@@ -11,6 +11,7 @@ window.XianApp = window.XianApp || {};
     portraitKey: "protag_1",
     portraitVariant: 0,
     role: "shou",
+    originId: "hehuan_heir",
     linggen: null
   };
 
@@ -18,7 +19,7 @@ window.XianApp = window.XianApp || {};
   var lastRenderedLogId = -1;
   var lastSkillsSig = "";
   var isPointerDown = false;
-  var currentSheetMode = null; // 'people' | 'person' | 'items' | 'abode' | 'ranking' | 'config' | 'logs' | 'gift' | 'personHistory' | 'memories' | 'memoryDetail' | 'saveSlots'
+  var currentSheetMode = null; // 'people' | 'person' | 'items' | 'abode' | 'ranking' | 'config' | 'logs' | 'gift' | 'personHistory' | 'memories' | 'memoryDetail' | 'saveSlots' | 'worldMap' | 'gazette' | 'duel' | 'auction'
   var currentSheetArg = null;
   var peopleState = { tab: "known", sect: "all", role: "all", sort: "level", desc: true, showDead: false, q: "", onlyRearVirgin: false, onlyHasYang: false, onlyCanDual: false, onlyHostile: false };
   var itemsTab = "dan";
@@ -27,7 +28,9 @@ window.XianApp = window.XianApp || {};
   var expeditionCompanionId = 0;
   var lastExpeditionResult = null;
   var rankingTab = "realm";
+  var familyFilter = "all";
   var memoryTab = "all";
+  var selectedMapSect = 0;
   var logSearchState = { q: "", cat: "all" };
   var selectedIntimateStyle = "tender";
   var selectedIntimateVenue = "auto";
@@ -159,6 +162,25 @@ window.XianApp = window.XianApp || {};
       rollDraftLinggen();
     });
 
+    // Origin background cards (6 distinct starting fates)
+    var oList = $("start-origin-list");
+    if (oList && app.PROTAG_ORIGINS) {
+      oList.innerHTML = app.PROTAG_ORIGINS.map(function (og) {
+        return '<button type="button" class="origin-card' + (og.id === draft.originId ? " active" : "") + '" data-origin-id="' + og.id + '">' +
+          '<div class="origin-card-head"><span class="origin-card-title">' + escHtml(og.name) + '</span><span class="origin-card-tag">' + escHtml(og.tag) + "</span></div>" +
+          '<div class="origin-card-desc">' + escHtml(og.desc) + "</div>" +
+        "</button>";
+      }).join("");
+      oList.addEventListener("click", function (ev) {
+        var card = ev.target.closest("[data-origin-id]");
+        if (!card) return;
+        draft.originId = card.getAttribute("data-origin-id");
+        Array.prototype.forEach.call(oList.querySelectorAll("[data-origin-id]"), function (c) {
+          c.classList.toggle("active", c === card);
+        });
+      });
+    }
+
     $("btn-start-new").addEventListener("click", function () {
       app.Audio.unlock();
       app.Audio.chime();
@@ -168,6 +190,7 @@ window.XianApp = window.XianApp || {};
       E.createNewWorld({
         name: nameVal,
         role: draft.role,
+        originId: draft.originId,
         age: ageVal,
         birthMonth: parseInt($("input-bmonth").value, 10) || 5,
         birthDay: parseInt($("input-bday").value, 10) || 18,
@@ -209,6 +232,26 @@ window.XianApp = window.XianApp || {};
 
   function refreshContinueBtn() {
     $("btn-continue-save").classList.toggle("hidden", !E.hasSave());
+    var legEl = $("start-legacy-banner");
+    if (legEl && E.getUnlockedEndings) {
+      var un = E.getUnlockedEndings();
+      var keys = Object.keys(un);
+      if (keys.length > 0) {
+        var b = E.getLegacyBonuses();
+        var parts = [];
+        if (b.startMoney) parts.push("開局靈石 +" + b.startMoney);
+        if (b.startYang) parts.push("開局陽氣 +" + b.startYang);
+        if (b.atkPct) parts.push("武力 +" + b.atkPct + "%");
+        if (b.expPct) parts.push("修煉 +" + b.expPct + "%");
+        if (b.lvupAdd) parts.push("突破 +" + b.lvupAdd + "%");
+        if (b.lovePct) parts.push("好感 +" + b.lovePct + "%");
+        if (b.heirRootBoost) parts.push("子嗣高階靈根加成");
+        legEl.innerHTML = "<strong>【已覺醒輪迴傳承 · " + keys.length + " / " + (app.ENDINGS_CATALOG ? app.ENDINGS_CATALOG.length : 6) + " 結局】</strong> " + parts.join(" · ");
+        legEl.classList.remove("hidden");
+      } else {
+        legEl.classList.add("hidden");
+      }
+    }
   }
 
   function updateStartPreview() {
@@ -280,11 +323,17 @@ window.XianApp = window.XianApp || {};
       speedBtns[i].classList.toggle("active", sp === w.config.speed);
     }
 
-    // Breakthrough-ready pulse alert in topbar
+    // Breakthrough-ready pulse alert & navigation notification red dots
     var p = w.protagonist;
     var canBt = p.live && !p.fly && p.exp >= E.getMaxExp(p);
     var btAlert = $("hud-bt-alert");
     if (btAlert) btAlert.classList.toggle("hidden", !canBt);
+
+    if (E.getNotificationBadges) {
+      var dots = E.getNotificationBadges();
+      if ($("dot-abode")) $("dot-abode").classList.toggle("hidden", !dots.abode);
+      if ($("dot-gazette")) $("dot-gazette").classList.toggle("hidden", !dots.gazette);
+    }
   }
 
   function renderLeftPanel() {
@@ -307,8 +356,11 @@ window.XianApp = window.XianApp || {};
     $("hud-protag-job").textContent = E.getSectJobText(p);
     $("hud-protag-linggen").textContent = E.getLinggenText(p);
 
-    // Protagonist rear virginity & fertility buff badges
+    // Protagonist rear virginity, travel location & fertility buff badges
     var pb = [];
+    if ((p.locFami || 0) !== 0 && app.SECTS[p.locFami]) {
+      pb.push('<span class="rel-pill rel-pill-near">遊歷中 · ' + escHtml(app.SECTS[p.locFami].name) + "</span>");
+    }
     if (p.rearVirgin) pb.push('<span class="rel-pill rel-pill-preg">後穴處男膜完好</span>');
     else pb.push('<span class="rel-pill">後穴已破</span>');
     if (p.fertilityBuff > 0) pb.push('<span class="rel-pill rel-pill-preg">送子香 ×' + p.fertilityBuff + "</span>");
@@ -558,6 +610,7 @@ window.XianApp = window.XianApp || {};
         relPills.push('<span class="rel-pill">' + app.getAgeStageLabel(npc.age) + "</span>");
       }
       if (npc.memoNote) relPills.push('<span class="memo-pill">' + escHtml(npc.memoNote) + "</span>");
+      if (npc.romanceTitle) relPills.push('<span class="rel-pill rel-pill-spouse">' + escHtml(npc.romanceTitle) + "</span>");
       if (!npc.live) relPills.push('<span class="rel-pill" style="color:#a0aec0">已隕落</span>');
       if (npc.fly) relPills.push('<span class="rel-pill">已飛升</span>');
 
@@ -867,10 +920,12 @@ window.XianApp = window.XianApp || {};
       }
       var gr = app.EQUIP_GRADES[eq.grade] || app.EQUIP_GRADES[0];
       var ef = app.EFFECT_LABELS[eq.effectType];
+      var effVal = E.getEquipEffectiveVal ? E.getEquipEffectiveVal(eq) : eq.value;
+      var refTag = eq.refineLv ? (" +" + eq.refineLv) : "";
       return '<div class="equip-slot-card">' +
         '<div class="muted">' + sl.name + ' · <span style="color:' + gr.color + '">' + gr.name + "</span></div>" +
-        '<div style="font-weight:700;color:' + gr.color + '">' + escHtml(eq.name) + "</div>" +
-        '<div class="muted">' + (ef ? ef.name + " +" + eq.value + ef.suffix : "") + "</div>" +
+        '<div style="font-weight:700;color:' + gr.color + '">' + escHtml(eq.name) + refTag + "</div>" +
+        '<div class="muted">' + (ef ? ef.name + " +" + effVal + ef.suffix : "") + "</div>" +
         (p.isProtagonist ? '<button type="button" class="btn-xs" style="margin-top:4px;" data-unequip="' + sl.id + '">卸除</button>' : "") +
       "</div>";
     }).join("");
@@ -913,6 +968,7 @@ window.XianApp = window.XianApp || {};
             (canConsort ? '<button type="button" class="btn btn-secondary" data-bestow-consort="' + p.id + '">冊封側君道伴</button>' : "") +
             (p.isConsortOfProtag ? '<button type="button" class="btn btn-ghost" data-revoke-consort="' + p.id + '">解除側君名分</button>' : "") +
             (canMatchmake ? '<button type="button" class="btn btn-gold" data-open-matchmake="' + p.id + '">為愛子撮合道侶</button>' : "") +
+            '<button type="button" class="btn btn-outline" data-start-duel="' + p.id + '">三回合策略鬥法</button>' +
             '<button type="button" class="btn btn-danger" data-npc-act="attack" data-nid="' + p.id + '">' + atkLabel + "</button>"
           ) : (
             '<button type="button" class="btn btn-gold" data-revive="' + p.id + '">九轉還魂丹復活 (持' + w.dans[12] + ")</button>" +
@@ -997,7 +1053,8 @@ window.XianApp = window.XianApp || {};
       '<div class="profile-top">' +
         '<div class="profile-portrait zoomable-portrait" data-lightbox-pid="' + p.id + '" title="點擊放大鑑賞高清立繪"><img src="' + app.getPortraitSrc(p) + '" style="filter:' + app.getPortraitFilter(p) + '" alt="' + escHtml(p.name) + '" /></div>' +
         '<div>' +
-          '<div class="name-line" style="font-size:20px;"><strong>' + escHtml(p.name) + "</strong> " + roleBadgeHtml(p.role) + " " + statusText + "</div>" +
+          '<div class="name-line" style="font-size:20px;"><strong>' + escHtml(p.name) + "</strong> " + roleBadgeHtml(p.role) + " " + statusText +
+            (p.romanceTitle ? ' <span class="rel-pill rel-pill-spouse">定情 · ' + escHtml(p.romanceTitle) + "</span>" : "") + "</div>" +
           '<div class="sub-line" style="margin-top:4px;">' + escHtml(E.getSectJobText(p)) + " · " + escHtml(E.getCultTypeText(p)) + ' <span class="muted">（點擊頭像可放大鑑賞）</span></div>' +
           pregHtml + ppBanner + hostileBanner +
           '<div class="profile-stats-grid">' +
@@ -1331,19 +1388,34 @@ window.XianApp = window.XianApp || {};
         }).join("") + "</div></div>";
     }
 
+    var famBar = '<div class="filter-chips-row" style="margin-bottom:10px;">' +
+      '<button type="button" class="filter-chip' + (familyFilter === "all" ? " active" : "") + '" data-fam-filter="all">全部脈絡</button>' +
+      '<button type="button" class="filter-chip' + (familyFilter === "spouses" ? " active" : "") + '" data-fam-filter="spouses">正室與後宮側君</button>' +
+      '<button type="button" class="filter-chip' + (familyFilter === "bloodline" ? " active" : "") + '" data-fam-filter="bloodline">雙親子嗣與孫輩</button>' +
+      '<button type="button" class="filter-chip' + (familyFilter === "bonds" ? " active" : "") + '" data-fam-filter="bonds">靈伴師徒與知己</button>' +
+    "</div>";
+
+    var showSpouses = familyFilter === "all" || familyFilter === "spouses";
+    var showBlood = familyFilter === "all" || familyFilter === "bloodline";
+    var showBonds = familyFilter === "all" || familyFilter === "bonds";
+
     var body =
+      famBar +
       '<div class="family-tree-wrap">' +
-        tierBox("先代雙親長輩", parents, function () { return "生父"; }) +
-        '<div class="family-tier"><div class="family-tier-title">本家主脈 · 主角（第 ' + (w.generation || 1) + ' 代）與正室道侶</div><div class="family-nodes">' +
-          renderRankCard("主角" + (protag.pregnant ? " · 有孕" : ""), protag) +
-          (daoPartner ? renderRankCard("正室道侶", daoPartner) : '<div class="empty-state" style="padding:12px;">尚未結契正室道侶（好感 ≥ 85 可主動求婚）</div>') +
-        "</div></div>" +
-        tierBox("後宮側君道伴（雙修效率 +20%）", consorts, function (p) { return "側君" + (p.pregnant ? " · 有孕" : ""); }) +
-        childHtml +
-        tierBox("第三代孫輩血脈（開枝散葉）", grandchildren, function () { return "愛孫"; }) +
-        tierBox("本命劍靈與契約神獸", spirits, function (p) { return p.specialType === "sword" ? "劍靈" : (p.specialType === "dragon" ? "龍君" : "鳳君"); }) +
-        tierBox("座下入室弟子", disciples, function () { return "弟子"; }) +
-        tierBox("傾心知己與情緣對象（好感 ≥ 50）", lovers, function (p) { return (p.pregnant ? "有孕 · " : "") + "好感 " + Math.floor(p.love); }) +
+        (showBlood ? tierBox("先代雙親長輩", parents, function () { return "生父"; }) : "") +
+        (showSpouses ? (
+          '<div class="family-tier"><div class="family-tier-title">本家主脈 · 主角（第 ' + (w.generation || 1) + ' 代）與正室道侶</div><div class="family-nodes">' +
+            renderRankCard("主角" + (protag.pregnant ? " · 有孕" : ""), protag) +
+            (daoPartner ? renderRankCard("正室道侶", daoPartner) : '<div class="empty-state" style="padding:12px;">尚未結契正室道侶（好感 ≥ 85 可主動求婚）</div>') +
+          "</div></div>" +
+          tierBox("後宮側君道伴（雙修效率 +20%）", consorts, function (p) { return "側君" + (p.pregnant ? " · 有孕" : ""); })
+        ) : "") +
+        (showBlood ? (childHtml + tierBox("第三代孫輩血脈（開枝散葉）", grandchildren, function () { return "愛孫"; })) : "") +
+        (showBonds ? (
+          tierBox("本命劍靈與契約神獸", spirits, function (p) { return p.specialType === "sword" ? "劍靈" : (p.specialType === "dragon" ? "龍君" : "鳳君"); }) +
+          tierBox("座下入室弟子", disciples, function () { return "弟子"; }) +
+          tierBox("傾心知己與情緣對象（好感 ≥ 50）", lovers, function (p) { return (p.pregnant ? "有孕 · " : "") + "好感 " + Math.floor(p.love); })
+        ) : "") +
       "</div>";
     return body;
   }
@@ -1713,10 +1785,14 @@ window.XianApp = window.XianApp || {};
 
   function renderStoryFontBarHtml(charCount) {
     var sz = (E.world && E.world.config && E.world.config.storyFontSize) || "md";
+    var rth = (E.world && E.world.config && E.world.config.readingTheme) || "dark";
     return '<div class="story-toolbar">' +
       '<span class="muted">' + (charCount ? "本文共 " + charCount + " 字" : "劇情鑑賞") + "</span>" +
       '<div class="font-size-group">' +
-        '<span class="muted">閱讀字級：</span>' +
+        '<span class="muted">底色：</span>' +
+        '<button type="button" class="btn-font-sz' + (rth === "dark" ? " active" : "") + '" data-read-theme="dark">深墨</button>' +
+        '<button type="button" class="btn-font-sz' + (rth === "parchment" ? " active" : "") + '" data-read-theme="parchment">宣紙</button>' +
+        '<span class="muted" style="margin-left:6px;">字級：</span>' +
         '<button type="button" class="btn-font-sz' + (sz === "sm" ? " active" : "") + '" data-story-font="sm">小</button>' +
         '<button type="button" class="btn-font-sz' + (sz === "md" ? " active" : "") + '" data-story-font="md">中</button>' +
         '<button type="button" class="btn-font-sz' + (sz === "lg" ? " active" : "") + '" data-story-font="lg">大</button>' +
@@ -1728,6 +1804,7 @@ window.XianApp = window.XianApp || {};
     var partnerIds = Array.isArray(partnerIdsOrId) ? partnerIdsOrId : [partnerIdsOrId];
     var primaryNpcId = partnerIds[0];
     var sz = (E.world && E.world.config && E.world.config.storyFontSize) || "md";
+    var rth = (E.world && E.world.config && E.world.config.readingTheme) || "dark";
     var totalChars = (scene.paragraphs || []).join("").length;
     var pillowHtml = "";
     if (scene.pillowChoices && scene.pillowChoices.length) {
@@ -1747,7 +1824,7 @@ window.XianApp = window.XianApp || {};
     var html =
       '<div class="muted" style="margin-bottom:8px;text-align:center;">' + escHtml(scene.roleSummary) + "</div>" +
       renderStoryFontBarHtml(totalChars) +
-      '<div class="story-scroll story-font-' + sz + '">' +
+      '<div class="story-scroll story-font-' + sz + (rth === "parchment" ? " theme-parchment" : "") + '">' +
         scene.paragraphs.map(function (para) { return "<p>" + escHtml(para) + "</p>"; }).join("") +
       "</div>" +
       '<div class="story-results' + (scene.becamePregnant ? " is-preg" : "") + '">' +
@@ -1890,6 +1967,7 @@ window.XianApp = window.XianApp || {};
         '<button type="button" class="tab-btn' + (abodeTab === "alchemy" ? " active" : "") + '" data-atab="alchemy">丹爐自主煉丹</button>' +
         '<button type="button" class="tab-btn' + (abodeTab === "forge" ? " active" : "") + '" data-atab="forge">靈材鑄器工坊</button>' +
         '<button type="button" class="tab-btn' + (abodeTab === "guests" ? " active" : "") + '" data-atab="guests">靈峰居客廳 (' + residentsAll.length + ')</button>' +
+        '<button type="button" class="tab-btn' + (abodeTab === "manuals" ? " active" : "") + '" data-atab="manuals">秘技書閣</button>' +
         '<button type="button" class="tab-btn' + (abodeTab === "sectHall" ? " active" : "") + '" data-atab="sectHall">宗門大殿</button>' +
       "</div>";
 
@@ -1968,8 +2046,40 @@ window.XianApp = window.XianApp || {};
           "</div>";
         }).join("") + "</div>";
     } else if (abodeTab === "forge") {
-      body = '<div style="margin-bottom:10px;">消耗多餘鑄劍靈材自主鍛造高階法寶（持有靈石 <strong class="accent-gold">' + app.formatNum(w.money) + '</strong> · 儲物戒現存法寶 ' + w.equips.length + " 件）</div>" +
-        '<div class="item-grid">' + app.FORGE_RECIPES.map(function (rec) {
+      var dustHave = w.spiritDust || 0;
+      var protagF = w.protagonist;
+      var equippedRefHtml = app.EQUIP_SLOTS.map(function (sl) {
+        var eq = protagF.equipped[sl.id];
+        if (!eq) {
+          return '<div class="item-card"><div class="item-card-top"><span class="muted">' + sl.name + '</span><span class="muted">未穿戴</span></div><div class="item-card-desc">請先至儲物戒裝備法寶後再進行精煉。</div></div>';
+        }
+        var curR = eq.refineLv || 0;
+        var gr = app.EQUIP_GRADES[eq.grade] || app.EQUIP_GRADES[0];
+        var ef = app.EFFECT_LABELS[eq.effectType];
+        var effV = E.getEquipEffectiveVal ? E.getEquipEffectiveVal(eq) : eq.value;
+        var dCost = (curR + 1) * 2;
+        var gCost = (curR + 1) * 250;
+        var canRef = curR < 5 && dustHave >= dCost && w.money >= gCost;
+        return '<div class="item-card" style="border-color:' + (curR > 0 ? "var(--border-gold-strong)" : "var(--border-subtle)") + ';">' +
+          '<div class="item-card-top"><strong style="color:' + gr.color + '">' + escHtml(eq.name) + (curR > 0 ? " +" + curR : "") + '</strong><span class="abode-lv-badge">+' + curR + ' / +5</span></div>' +
+          '<div class="item-card-desc">' + sl.name + " · " + (ef ? ef.name + " +" + effV + ef.suffix : "") + "（每階強化 +20% 詞條威力）</div>" +
+          '<div class="item-card-actions">' +
+            (curR < 5
+              ? '<button type="button" class="btn btn-gold btn-sm" data-refine-slot="' + sl.id + '"' + (!canRef ? " disabled" : "") + '>精煉 +' + (curR + 1) + "（" + dCost + "器魂石+" + gCost + "靈石）</button>"
+              : '<span class="accent-jade" style="font-size:12px;">已精煉至極境 +5</span>') +
+          "</div></div>";
+      }).join("");
+
+      var salvageHtml = w.equips.length
+        ? '<div class="group-invite-list">' + w.equips.slice(0, 12).map(function (eq, idx) {
+            return '<button type="button" class="group-invite-chip" data-salvage-eq="' + idx + '">熔煉「' + escHtml(eq.name) + '」(+ ' + ((eq.grade + 1) * 2) + ' 器魂石)</button>';
+          }).join("") + "</div>"
+        : '<div class="muted">儲物戒中暫無閒置法寶可供熔煉。</div>';
+
+      body = '<div style="margin-bottom:10px;">持有靈石 <strong class="accent-gold">' + app.formatNum(w.money) + '</strong> · 器魂石 <strong class="accent-pink">' + dustHave + ' 顆</strong> · 儲物戒現存法寶 ' + w.equips.length + " 件</div>" +
+        '<div class="profile-section" style="margin-top:0;border-top:none;padding-top:0;"><h4>隨身穿戴法寶精煉（+1 至 +5）</h4><div class="item-grid">' + equippedRefHtml + "</div></div>" +
+        '<div class="profile-section"><h4>熔煉閒置法寶提煉器魂石</h4>' + salvageHtml + "</div>" +
+        '<div class="profile-section"><h4>消耗靈材鍛造全新法寶</h4><div class="item-grid">' + app.FORGE_RECIPES.map(function (rec) {
           var canForge = w.money >= rec.money;
           var oreHtml = rec.ores.map(function (req) {
             var have = w.ores[req.id] || 0;
@@ -1984,6 +2094,23 @@ window.XianApp = window.XianApp || {};
               '<button type="button" class="btn btn-gold btn-sm" data-forge-eq="' + rec.id + '"' + (!canForge ? " disabled" : "") + '>開爐鍛造</button>' +
             "</div>" +
           "</div>";
+        }).join("") + "</div></div>";
+    } else if (abodeTab === "manuals") {
+      var mans = w.manuals || {};
+      body = '<div style="margin-bottom:10px;">洞府秘技書閣收錄八門上古修仙奇功，可消耗靈石與陽氣研習精進（亦可於地下拍賣行與正魔大戰免費習得）。持有：<strong class="accent-gold">' + app.formatNum(w.money) + ' 靈石</strong> · <strong class="accent-pink">' + w.yang + " 陽氣</strong></div>" +
+        '<div class="item-grid">' + (app.SECRET_MANUALS || []).map(function (m) {
+          var lv = mans[m.id] || 0;
+          var gCost = m.costMoney * (lv + 1);
+          var yCost = m.costYang || 0;
+          var canUp = lv < m.maxLv && w.money >= gCost && w.yang >= yCost;
+          return '<div class="item-card" style="border-color:' + (lv > 0 ? "var(--border-gold-strong)" : "var(--border-subtle)") + ';">' +
+            '<div class="item-card-top"><strong class="accent-gold">' + escHtml(m.name) + '</strong><span class="abode-lv-badge">Lv.' + lv + " / " + m.maxLv + "</span></div>" +
+            '<div class="item-card-desc">' + escHtml(m.desc) + "</div>" +
+            '<div class="item-card-actions">' +
+              (lv < m.maxLv
+                ? '<button type="button" class="btn btn-gold btn-sm" data-up-manual="' + m.id + '"' + (!canUp ? " disabled" : "") + '>' + (lv === 0 ? "參悟習得" : "精進 Lv." + (lv + 1)) + "（" + gCost + "靈石" + (yCost ? "+" + yCost + "陽氣" : "") + "）</button>"
+                : '<span class="accent-jade" style="font-size:12px;">已修至大圓滿</span>') +
+            "</div></div>";
         }).join("") + "</div>";
     } else if (abodeTab === "guests") {
       var curMonth = w.year * 12 + w.month;
@@ -2097,9 +2224,12 @@ window.XianApp = window.XianApp || {};
   function openMemoriesModal() {
     var w = E.world;
     var mems = (w && w.memories) ? w.memories : [];
+    if (E.checkAchievements) E.checkAchievements();
+    if (E.evaluateAndUnlockEndings) E.evaluateAndUnlockEndings();
     var achs = w.achievements || {};
     var unlockedCount = Object.keys(achs).length;
-
+    var unlockedEndings = E.getUnlockedEndings ? E.getUnlockedEndings() : {};
+    var endingCount = Object.keys(unlockedEndings).length;
     var tabs =
       '<div class="tab-bar">' +
         '<button type="button" class="tab-btn' + (memoryTab === "all" ? " active" : "") + '" data-mtab="all">全部記憶 (' + mems.length + ')</button>' +
@@ -2110,10 +2240,26 @@ window.XianApp = window.XianApp || {};
         '<button type="button" class="tab-btn' + (memoryTab === "wedding" ? " active" : "") + '" data-mtab="wedding">道侶與冊封</button>' +
         '<button type="button" class="tab-btn' + (memoryTab === "milestone" ? " active" : "") + '" data-mtab="milestone">成長與傳承</button>' +
         '<button type="button" class="tab-btn' + (memoryTab === "achievements" ? " active" : "") + '" data-mtab="achievements">仙途成就 (' + unlockedCount + '/' + (app.ACHIEVEMENTS || []).length + ')</button>' +
+        '<button type="button" class="tab-btn' + (memoryTab === "endings" ? " active" : "") + '" data-mtab="endings">輪迴結局圖鑑 (' + endingCount + '/' + (app.ENDINGS_CATALOG || []).length + ')</button>' +
       "</div>";
 
     var body = "";
-    if (memoryTab === "achievements") {
+    if (memoryTab === "endings") {
+      E.evaluateAndUnlockEndings();
+      unlockedEndings = E.getUnlockedEndings();
+      body = '<div class="muted" style="margin-bottom:10px;">達成修仙界各大里程碑結局後將永久刻入本機輪迴傳承，開啟任何新輪迴皆自動生效所有已解鎖加成！</div>' +
+        '<div class="ach-grid">' + (app.ENDINGS_CATALOG || []).map(function (ed) {
+          var st = unlockedEndings[ed.id];
+          return '<div class="ach-card' + (st ? " unlocked" : "") + '">' +
+            '<div>' +
+              '<div class="stat-row"><strong class="' + (st ? "accent-gold" : "") + '">' + escHtml(ed.name) + '</strong>' +
+                '<span class="muted">' + (st ? ("達成：" + escHtml(st.protagName)) : "未達成") + "</span></div>" +
+              '<div class="item-card-desc" style="margin-top:5px;">條件：' + escHtml(ed.condDesc) + "</div>" +
+              '<div class="accent-jade" style="font-size:12px;margin-top:6px;">' + escHtml(ed.legacyDesc) + "</div>" +
+            "</div>" +
+          "</div>";
+        }).join("") + "</div>";
+    } else if (memoryTab === "achievements") {
       E.checkAchievements();
       achs = w.achievements || {};
       body = '<div class="muted" style="margin-bottom:10px;">完成修仙界情緣與修煉里程碑即可解鎖成就並領取獎勵（陽氣、靈石、珍稀丹藥）。</div>' +
@@ -2167,6 +2313,7 @@ window.XianApp = window.XianApp || {};
     var mem = (w.memories || []).find(function (m) { return m.id === memId; });
     if (!mem) return;
     var sz = (w.config && w.config.storyFontSize) || "md";
+    var rthM = (w.config && w.config.readingTheme) || "dark";
     var totalChars = (mem.paragraphs || []).join("").length;
     var html =
       '<div style="margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
@@ -2177,7 +2324,7 @@ window.XianApp = window.XianApp || {};
         "</div>" +
       "</div>" +
       renderStoryFontBarHtml(totalChars) +
-      '<div class="story-scroll story-font-' + sz + '">' +
+      '<div class="story-scroll story-font-' + sz + (rthM === "parchment" ? " theme-parchment" : "") + '">' +
         mem.paragraphs.map(function (para) { return "<p>" + escHtml(para) + "</p>"; }).join("") +
       "</div>" +
       (mem.results && mem.results.length ? '<div class="story-results">' + mem.results.map(function (r) { return "<div>" + escHtml(r) + "</div>"; }).join("") + "</div>" : "");
@@ -2226,6 +2373,204 @@ window.XianApp = window.XianApp || {};
       }).join("") + "</div>";
 
     openSheet("離線多槽位存檔管理", html, "saveSlots", fromStartScreen);
+  }
+
+  // --- 7c. v9 Interactive Modals: Kyushu World Map, Monthly Gazette, 3-Round Tactical Duel, Live Auction ---
+
+  function openWorldMapModal() {
+    var w = E.world;
+    var protag = w.protagonist;
+    var curLoc = protag.locFami || 0;
+    if (!app.SECTS[selectedMapSect]) selectedMapSect = curLoc;
+    var allAlive = E.getAllPersons().filter(function (x) { return !x.isProtagonist && x.live && !x.fly; });
+    var coords = app.SECT_MAP_COORDS || {};
+
+    // SVG diplomacy lines connecting sect coordinates
+    var dipLinesSvg = (w.sectDiplomacy || []).map(function (d) {
+      var cA = coords[d.sectA], cB = coords[d.sectB];
+      if (!cA || !cB) return "";
+      var stroke = d.type === "alliance" ? "#68d391" : (d.type === "conflict" ? "#fc8181" : "#f6df87");
+      var dash = d.type === "conflict" ? ' stroke-dasharray="5,4"' : (d.type === "trade" ? ' stroke-dasharray="2,3"' : "");
+      return '<line x1="' + cA.x + '%" y1="' + cA.y + '%" x2="' + cB.x + '%" y2="' + cB.y + '%" stroke="' + stroke + '" stroke-width="2" stroke-opacity="0.65"' + dash + " />";
+    }).join("");
+
+    var nodesHtml = app.SECT_LIST.map(function (fid) {
+      var c = coords[fid] || { x: 50, y: 50 };
+      var s = app.SECTS[fid];
+      var here = curLoc === fid;
+      var sel = selectedMapSect === fid;
+      var residents = allAlive.filter(function (x) { return E.getPersonLocation(x, w) === fid; });
+      var knownHere = residents.filter(function (x) { return x.known; }).length;
+      return '<button type="button" class="map-sect-node' + (here ? " is-here" : "") + (sel ? " active" : "") + '" style="left:' + c.x + '%;top:' + c.y + '%;" data-map-sect="' + fid + '">' +
+        '<span class="map-node-name" style="color:' + s.accent + '">' + escHtml(s.name) + "</span>" +
+        '<span class="map-node-sub">駐 ' + residents.length + " · 熟 " + knownHere + "</span>" +
+        (here ? '<span class="map-here-tag">身處此地</span>' : "") +
+      "</button>";
+    }).join("");
+
+    var selSect = app.SECTS[selectedMapSect];
+    var selCoord = coords[selectedMapSect] || { region: selSect.name, landmark: "", specialties: [] };
+    var localKnown = allAlive.filter(function (x) { return x.known && E.getPersonLocation(x, w) === selectedMapSect; })
+      .sort(function (a, b) { return b.love - a.love; });
+    var isHereNow = curLoc === selectedMapSect;
+
+    var specCards = (selCoord.specialties || []).map(function (sp, idx) {
+      var baseP = 800, nm = "";
+      if (sp.cat === "dan") { baseP = app.DANS[sp.idx].price; nm = app.DANS[sp.idx].name; }
+      else if (sp.cat === "herb") { baseP = app.HERBS[sp.idx].price; nm = app.HERBS[sp.idx].name; }
+      else if (sp.cat === "ore") { baseP = app.ORES[sp.idx].price; nm = app.ORES[sp.idx].name; }
+      else { baseP = 800; nm = "當地高階盲拍法寶"; }
+      var discP = Math.max(10, Math.round(E.getShopPrice(baseP) * (sp.disc || 0.85)));
+      return '<div class="item-card">' +
+        '<div class="item-card-top"><strong>' + escHtml(nm) + '</strong><span class="accent-jade">特產折價</span></div>' +
+        '<div class="item-card-actions"><button type="button" class="btn btn-gold btn-sm" data-buy-spec="' + selectedMapSect + ":" + idx + '"' + (!isHereNow ? " disabled" : "") + '>' + (isHereNow ? ("特惠購入 (" + discP + "靈石)") : "須親臨購買 (" + discP + "靈石)") + "</button></div>" +
+      "</div>";
+    }).join("");
+
+    var html =
+      '<div class="map-legend">' +
+        '<span><strong style="color:#68d391">━━</strong> 仙門同盟</span>' +
+        '<span><strong style="color:#f6df87">┄┄</strong> 靈脈商約</span>' +
+        '<span><strong style="color:#fc8181">╌╌</strong> 邊境交鋒</span>' +
+        '<span style="margin-left:auto;">當前所在：<strong class="accent-pink">' + escHtml(E.getLocationName(curLoc)) + "</strong></span>" +
+      "</div>" +
+      '<div class="kyushu-map-wrap"><svg class="kyushu-svg">' + dipLinesSvg + "</svg>" + nodesHtml + "</div>" +
+      '<div class="stat-card">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">' +
+          '<div><strong style="font-size:16px;color:' + selSect.accent + '">' + escHtml(selSect.name) + '</strong> <span class="muted">· ' + escHtml(selCoord.region) + "</span>" +
+            '<div class="muted" style="margin-top:3px;">' + escHtml(selCoord.landmark) + "</div></div>" +
+          (isHereNow
+            ? '<span class="rel-pill rel-pill-near" style="padding:5px 10px;font-size:12px;">主角目前駐足於此</span>'
+            : '<button type="button" class="btn btn-gold btn-sm" data-travel-sect="' + selectedMapSect + '">御劍親行至此（耗時 3 日）</button>') +
+        "</div>" +
+        '<div class="profile-section"><h4>當地特色坊市（持有靈石 ' + app.formatNum(w.money) + '）</h4><div class="item-grid">' + specCards + "</div></div>" +
+        '<div class="profile-section"><h4>現正身處此宗之已結識修士（' + localKnown.length + ' 人 · 親臨後可就近 2P～6P 共修）</h4>' +
+          (localKnown.length
+            ? '<div class="people-grid">' + localKnown.slice(0, 8).map(function (p) { return renderRankCard("好感 " + Math.floor(p.love), p); }).join("") + "</div>"
+            : '<div class="muted">此處暫無已結識熟人駐留，御劍親赴有高機率結識當地修士！</div>') +
+        "</div>" +
+      "</div>";
+
+    openSheet("九州十宗互動大世界地圖", html, "worldMap");
+  }
+
+  function openGazetteModal(issueIdx) {
+    var w = E.world;
+    if (!w.gazettes || w.gazettes.length === 0) E.compileMonthlyGazette(true);
+    E.markGazetteRead();
+    renderTopbar();
+    var idx = Math.max(0, Math.min((w.gazettes.length || 1) - 1, issueIdx || 0));
+    var g = w.gazettes[idx];
+    var opts = w.gazettes.map(function (it, i) {
+      return '<option value="' + i + '"' + (i === idx ? " selected" : "") + ">第 " + it.issue + " 期 · " + escHtml(it.date) + "</option>";
+    }).join("");
+
+    var html =
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap;">' +
+        '<span class="muted">每月自動彙整修仙界情緣喜訊、十宗外交異動與通緝榜首</span>' +
+        '<select id="sel-gazette-issue" style="width:auto;">' + opts + "</select>" +
+      "</div>" +
+      '<div class="gazette-sheet">' +
+        '<div class="gazette-masthead">' +
+          "<h3>仙 途 月 報</h3>" +
+          '<div class="muted">第 ' + g.issue + " 期 · " + escHtml(g.date) + " · 天象：" + escHtml(g.eraName) + "</div>" +
+        "</div>" +
+        '<div class="gazette-headline"><strong>【本月頭條】</strong>' + escHtml(g.headline) + "</div>" +
+        '<div class="gazette-cols">' +
+          '<div class="gazette-box"><h4>九州情緣與血脈佳話</h4>' + g.romanceLines.map(function (l) { return "<div>· " + escHtml(l) + "</div>"; }).join("") + "</div>" +
+          '<div class="gazette-box"><h4>仙門風雲與大能動態</h4>' + g.sectLines.map(function (l) { return "<div>· " + escHtml(l) + "</div>"; }).join("") + "</div>" +
+          '<div class="gazette-box"><h4>最新十宗外交局勢</h4>' + (g.dipLines.length ? g.dipLines.map(function (l) { return "<div>· " + escHtml(l) + "</div>"; }).join("") : '<div class="muted">十宗暫無重大外交變動</div>') + "</div>" +
+          '<div class="gazette-box"><h4>通緝榜首與下期預告</h4><div><strong class="accent-red">頭號通緝：</strong>' + escHtml(g.wantedTop) + '</div><div style="margin-top:6px;" class="accent-gold">' + escHtml(g.nextNotice) + "</div></div>" +
+        "</div>" +
+      "</div>";
+    openSheet("修真界《仙途月報》", html, "gazette", idx);
+  }
+
+  function openDuelModal() {
+    var d = E.activeDuel;
+    if (!d) return;
+    var w = E.world;
+    var protag = w.protagonist;
+    var enemy = E.getPerson(d.enemyId);
+    if (!enemy) return;
+    var pPct = Math.max(0, Math.round((d.pHp / d.pMaxHp) * 100));
+    var ePct = Math.max(0, Math.round((d.eHp / d.eMaxHp) * 100));
+    var intentObj = (app.DUEL_MOVES || []).find(function (m) { return m.id === d.enemyIntent; }) || { name: "凌厲劍訣" };
+
+    var movesHtml = d.finished
+      ? '<div style="display:flex;justify-content:flex-end;margin-bottom:10px;"><button type="button" class="btn btn-gold" id="btn-duel-finish">收劍退場</button></div>'
+      : '<div class="duel-moves-grid">' + (app.DUEL_MOVES || []).map(function (m) {
+          var disabled = (m.id === "artifact_burst" && d.usedArtifact) || (m.id === "ally_combo" && d.usedAlly);
+          return '<button type="button" class="choice-btn-card" data-duel-move="' + m.id + '"' + (disabled ? " disabled" : "") + '>' +
+            "<strong>" + escHtml(m.name) + (disabled ? "（已用）" : "") + "</strong>" +
+            "<span>" + escHtml(m.desc) + "</span>" +
+          "</button>";
+        }).join("") + "</div>" +
+        '<div style="display:flex;justify-content:flex-end;margin-bottom:10px;"><button type="button" class="btn btn-outline btn-sm" id="btn-duel-auto">一鍵策略快算結算</button></div>';
+
+    var html =
+      '<div class="duel-arena">' +
+        '<div class="duel-fighter">' +
+          '<div class="duel-fighter-head"><img src="' + app.getPortraitSrc(protag) + '" alt="" /><div><strong>' + escHtml(protag.name) + '</strong><div class="muted">武力 ' + app.formatNum(protag.atk) + "</div></div></div>" +
+          '<div class="bar-track"><div class="bar-fill bar-jade" style="width:' + pPct + '%"></div></div>' +
+          '<div class="muted">真元氣血：' + app.formatNum(d.pHp) + " / " + app.formatNum(d.pMaxHp) + "</div>" +
+        "</div>" +
+        '<div style="text-align:center;">' +
+          '<div class="accent-gold" style="font-family:var(--font-serif);font-size:15px;font-weight:700;">第 ' + d.round + " / " + d.maxRounds + " 合</div>" +
+          (!d.finished ? '<div class="duel-intent-pill" style="margin-top:6px;">敵方蓄勢意圖：<br/><strong>' + escHtml(intentObj.name) + "</strong></div>" : '<div class="rel-pill" style="margin-top:6px;">' + (d.won ? "大獲全勝" : "惜敗退走") + "</div>") +
+        "</div>" +
+        '<div class="duel-fighter">' +
+          '<div class="duel-fighter-head"><img src="' + app.getPortraitSrc(enemy) + '" alt="" /><div><strong>' + escHtml(enemy.name) + '</strong><div class="muted">武力 ' + app.formatNum(enemy.atk) + "</div></div></div>" +
+          '<div class="bar-track"><div class="bar-fill bar-crimson" style="width:' + ePct + '%"></div></div>' +
+          '<div class="muted">敵方真元：' + app.formatNum(d.eHp) + " / " + app.formatNum(d.eMaxHp) + "</div>" +
+        "</div>" +
+      "</div>" +
+      movesHtml +
+      '<div class="duel-log-box">' + d.log.map(function (line) { return "<div>" + escHtml(line) + "</div>"; }).join("") + "</div>";
+
+    openSheet("仙家策略鬥法 · " + protag.name + " 對陣 " + enemy.name, html, "duel");
+  }
+
+  function openAuctionModal() {
+    var auc = E.activeAuction;
+    if (!auc) return;
+    var w = E.world;
+    var lot = auc.lots[auc.lotIndex];
+    var rivalsHtml = (auc.rivalIds || []).map(function (rid) {
+      var r = E.getPerson(rid);
+      if (!r) return "";
+      var willYield = r.known && r.love >= 75;
+      return '<span class="rel-pill' + (willYield ? " rel-pill-near" : "") + '">' + escHtml(r.name) + "（" + escHtml(E.getSectJobText(r)) + (willYield ? " · 熟人會讓價" : "") + "）</span>";
+    }).join(" ");
+
+    var next12 = lot && lot.highestBidderId === null ? lot.basePrice : (lot ? Math.round(lot.currentBid * 1.12) : 0);
+    var next25 = lot && lot.highestBidderId === null ? Math.round(lot.basePrice * 1.15) : (lot ? Math.round(lot.currentBid * 1.25) : 0);
+
+    var ctrlHtml = auc.finished
+      ? '<div style="display:flex;justify-content:flex-end;margin-bottom:10px;"><button type="button" class="btn btn-gold" id="btn-auc-close">離開拍賣行</button></div>'
+      : '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">' +
+          '<button type="button" class="btn btn-gold" data-auc-bid="0.12"' + (w.money < next12 ? " disabled" : "") + '>舉牌出價 (' + next12 + ' 靈石)</button>' +
+          '<button type="button" class="btn btn-pink" data-auc-bid="0.25"' + (w.money < next25 ? " disabled" : "") + '>豪擲加價 (' + next25 + ' 靈石)</button>' +
+          '<button type="button" class="btn btn-ghost" id="btn-auc-pass">放棄此件拍品</button>' +
+        "</div>";
+
+    var html =
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">' +
+        '<span>拍品進度：<strong>第 ' + (auc.lotIndex + 1) + " / " + auc.lots.length + " 件</strong></span>" +
+        '<span>你的靈石：<strong class="accent-gold">' + app.formatNum(w.money) + "</strong></span>" +
+      "</div>" +
+      '<div style="margin-bottom:10px;"><span class="muted">同場貴賓競拍者：</span>' + rivalsHtml + "</div>" +
+      (lot ? (
+        '<div class="auction-lot-card">' +
+          '<div class="stat-row"><strong class="accent-gold" style="font-size:17px;">' + escHtml(lot.name) + '</strong><span class="abode-lv-badge">當前最高：' + escHtml(lot.highestBidderName) + "</span></div>" +
+          '<div class="item-card-desc" style="margin-top:6px;">' + escHtml(lot.desc) + "</div>" +
+          '<div style="margin-top:10px;display:flex;align-items:baseline;gap:10px;"><span class="muted">當前拍價</span><span class="auction-bid-price">' + lot.currentBid + " 靈石</span></div>" +
+        "</div>"
+      ) : "") +
+      ctrlHtml +
+      '<div class="duel-log-box">' + auc.log.map(function (line) { return "<div>" + escHtml(line) + "</div>"; }).join("") + "</div>";
+
+    openSheet("修真界地下珍寶拍賣行（即時喊價）", html, "auction");
   }
 
   // --- 7b. All Logs Modal (with Keyword Search & Category Filter) ---
@@ -2513,6 +2858,9 @@ window.XianApp = window.XianApp || {};
     $("btn-open-people-quick").addEventListener("click", function () { app.Audio.click(); openPeopleModal(); });
     $("nav-items").addEventListener("click", function () { app.Audio.click(); openItemsModal(); });
     if ($("nav-abode")) $("nav-abode").addEventListener("click", function () { app.Audio.click(); openAbodeModal(); });
+    if ($("nav-map")) $("nav-map").addEventListener("click", function () { app.Audio.click(); openWorldMapModal(); });
+    if ($("nav-gazette")) $("nav-gazette").addEventListener("click", function () { app.Audio.click(); openGazetteModal(0); });
+    if ($("btn-batch-greet")) $("btn-batch-greet").addEventListener("click", function () { app.Audio.unlock(); E.batchGreetStarred(); });
     if ($("nav-expedition")) $("nav-expedition").addEventListener("click", function () { app.Audio.click(); openExpeditionModal(); });
     if ($("btn-protag-prenatal")) $("btn-protag-prenatal").addEventListener("click", function () { E.carePregnant(0); });
     if ($("btn-protag-postpartum")) $("btn-protag-postpartum").addEventListener("click", function () { E.carePostpartum(0); });
@@ -3080,6 +3428,106 @@ window.XianApp = window.XianApp || {};
         if (E.issueSectDecree("crusade")) openAbodeModal();
         return;
       }
+
+      // 9. v9 Delegated Controls: Kyushu Map, Manuals, Refine/Salvage, Tactical Duel, Live Auction, Reading Theme, Family Filter
+      var mapNode = ev.target.closest("[data-map-sect]");
+      if (mapNode) {
+        selectedMapSect = parseInt(mapNode.getAttribute("data-map-sect"), 10);
+        openWorldMapModal();
+        return;
+      }
+
+      var travBtn = ev.target.closest("[data-travel-sect]");
+      if (travBtn) {
+        var tSid = parseInt(travBtn.getAttribute("data-travel-sect"), 10);
+        if (E.travelToSect(tSid)) {
+          selectedMapSect = tSid;
+          openWorldMapModal();
+        }
+        return;
+      }
+
+      var specBtn = ev.target.closest("[data-buy-spec]");
+      if (specBtn) {
+        var spParts = specBtn.getAttribute("data-buy-spec").split(":");
+        if (E.buyLocalSpecialty(parseInt(spParts[0], 10), parseInt(spParts[1], 10))) openWorldMapModal();
+        return;
+      }
+
+      var upMan = ev.target.closest("[data-up-manual]");
+      if (upMan) {
+        if (E.unlockOrUpgradeManual(upMan.getAttribute("data-up-manual"))) openAbodeModal();
+        return;
+      }
+
+      var refSlot = ev.target.closest("[data-refine-slot]");
+      if (refSlot) {
+        if (E.refineEquipped(parseInt(refSlot.getAttribute("data-refine-slot"), 10))) openAbodeModal();
+        return;
+      }
+
+      var salvEq = ev.target.closest("[data-salvage-eq]");
+      if (salvEq) {
+        if (E.salvageEquip(parseInt(salvEq.getAttribute("data-salvage-eq"), 10))) openAbodeModal();
+        return;
+      }
+
+      var duelBtn = ev.target.closest("[data-start-duel]");
+      if (duelBtn) {
+        var enemyIdD = parseInt(duelBtn.getAttribute("data-start-duel"), 10);
+        E.startTacticalDuel(enemyIdD, "attack");
+        return;
+      }
+
+      var dMove = ev.target.closest("[data-duel-move]");
+      if (dMove) {
+        E.playDuelRound(dMove.getAttribute("data-duel-move"));
+        return;
+      }
+
+      if (ev.target.id === "btn-duel-auto") {
+        E.autoResolveDuel();
+        return;
+      }
+
+      if (ev.target.id === "btn-duel-finish" || ev.target.id === "btn-auc-close") {
+        closeSheet();
+        return;
+      }
+
+      var aucBid = ev.target.closest("[data-auc-bid]");
+      if (aucBid) {
+        E.bidAuction(parseFloat(aucBid.getAttribute("data-auc-bid")) || 0.12);
+        return;
+      }
+
+      if (ev.target.id === "btn-auc-pass") {
+        E.passAuctionLot();
+        return;
+      }
+
+      var rThemeBtn = ev.target.closest("[data-read-theme]");
+      if (rThemeBtn) {
+        var rth = rThemeBtn.getAttribute("data-read-theme");
+        if (E.world && E.world.config) {
+          E.world.config.readingTheme = rth;
+          E.saveGame(true);
+        }
+        document.querySelectorAll(".story-scroll").forEach(function (el) {
+          el.classList.toggle("theme-parchment", rth === "parchment");
+        });
+        document.querySelectorAll("[data-read-theme]").forEach(function (b) {
+          b.classList.toggle("active", b.getAttribute("data-read-theme") === rth);
+        });
+        return;
+      }
+
+      var famBtn = ev.target.closest("[data-fam-filter]");
+      if (famBtn) {
+        familyFilter = famBtn.getAttribute("data-fam-filter");
+        openRankingModal();
+        return;
+      }
     });
 
     // Delegated inputs inside People / Expedition / Logs modals
@@ -3088,6 +3536,7 @@ window.XianApp = window.XianApp || {};
       else if (ev.target.id === "people-role") { peopleState.role = ev.target.value; openPeopleModal(); }
       else if (ev.target.id === "people-sort") { peopleState.sort = ev.target.value; openPeopleModal(); }
       else if (ev.target.id === "sel-exp-comp") { expeditionCompanionId = parseInt(ev.target.value, 10) || 0; }
+      else if (ev.target.id === "sel-gazette-issue") { openGazetteModal(parseInt(ev.target.value, 10) || 0); }
     });
     $("modal-sheet-body").addEventListener("input", function (ev) {
       if (ev.target.id === "people-search") {
@@ -3115,6 +3564,10 @@ window.XianApp = window.XianApp || {};
         $("modal-intimate").classList.remove("hidden");
         syncUiPause();
         renderIntimateStoryResult(payload.partnerId, payload.scene);
+      } else if (type === "openDuel" || type === "duelUpdated") {
+        openDuelModal();
+      } else if (type === "openAuction" || type === "auctionUpdated") {
+        openAuctionModal();
       } else if (type === "modalQueue") {
         showEventModal(payload);
       } else if (type === "modalClosed") {

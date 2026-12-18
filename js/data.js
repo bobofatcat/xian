@@ -546,6 +546,282 @@ window.XianApp = window.XianApp || {};
     }
   ];
 
+  // Six selectable protagonist origins for character creation & replayability
+  app.PROTAG_ORIGINS = [
+    {
+      id: "hehuan_heir",
+      name: "合歡秘傳少主",
+      tag: "人脈與艷名",
+      desc: "自幼得合歡長老親授情道心法。開局靈石 +300、陽氣 +2、艷名 +15，並多結識一位同門師兄。",
+      bonusMoney: 300, bonusYang: 2, bonusAllure: 15, extraTags: [0, 4]
+    },
+    {
+      id: "pure_vessel",
+      name: "天生純陰靈體",
+      tag: "雙修與孕脈",
+      desc: "天生罕見純陰無垢體質，最受十方強者垂涎。開局陽氣 +3、送子靈香 ×1、雙修效率額外 +15%。",
+      bonusMoney: 150, bonusYang: 3, bonusDualPct: 15, bonusDan: { 15: 1 }, extraTags: [7, 4]
+    },
+    {
+      id: "sword_orphan",
+      name: "名門劍修遺孤",
+      tag: "武力與鑄劍",
+      desc: "昔年劍道世族後人，身懷天生劍骨。開局自帶 2 份鑄劍靈材、清譽 +15，並預先結識一位萬劍山同道。",
+      bonusMoney: 200, bonusRighteous: 15, bonusOres: [0, 1], extraSectFriend: 4, extraTags: [6, 4]
+    },
+    {
+      id: "yaowang_disciple",
+      name: "藥谷靈草傳人",
+      tag: "丹藥與資材",
+      desc: "曾隨藥王谷丹師辨識百草。開局攜多株靈草、還春丹 ×2、築基丹 ×1，並結識一位藥王谷醫修。",
+      bonusMoney: 200, bonusHerbs: { 0: 2, 1: 2 }, bonusDan: { 0: 2, 1: 1 }, extraSectFriend: 2, extraTags: [0, 4]
+    },
+    {
+      id: "yao_bloodline",
+      name: "妖皇混血後裔",
+      tag: "靈獸與體魄",
+      desc: "體內流淌遠古神獸血脈。開局即攜一枚神秘靈蛋（進度 25%），體魄強健且結識十萬大山妖修。",
+      bonusMoney: 250, startWithEgg: true, extraSectFriend: 7, extraTags: [3, 4]
+    },
+    {
+      id: "rogue_lucky",
+      name: "散修氣運之子",
+      tag: "財富與破境",
+      desc: "機緣逆天的游方散修帶藝投師。開局靈石 +600、突破機率 +10%，並額外附贈一件玄階以上法寶。",
+      bonusMoney: 600, bonusLvup: 10, bonusEquipGrade: 2, extraTags: [4, 5]
+    }
+  ];
+
+  // Kyushu 10-Sect interactive map coordinates (0..100 viewport space) & regional specialty goods
+  app.SECT_MAP_COORDS = {
+    0:  { x: 50, y: 54, region: "桃花靈峰 · 紅塵仙域",  landmark: "千頃桃花林與白玉溫泉靈脈，乃合歡宗根基所在。", specialties: [{ cat: "dan", idx: 15, disc: 0.85 }, { cat: "dan", idx: 16, disc: 0.85 }] },
+    1:  { x: 48, y: 19, region: "中州玉京 · 正道盟首",  landmark: "雲海仙階九千級，正道魁首凌霄宗俯瞰九州。",   specialties: [{ cat: "dan", idx: 10, disc: 0.85 }, { cat: "dan", idx: 1, disc: 0.82 }] },
+    2:  { x: 22, y: 47, region: "西南翠谷 · 百草丹鄉",  landmark: "十里藥香縈繞山谷，天下丹師求藥問丹之聖地。", specialties: [{ cat: "dan", idx: 0, disc: 0.75 }, { cat: "dan", idx: 14, disc: 0.82 }] },
+    3:  { x: 75, y: 42, region: "東海清溪 · 樂律畫舫",  landmark: "碧水畫舫夜夜笙歌，妙音門琴笛雅士雲集於此。", specialties: [{ cat: "herb", idx: 3, disc: 0.82 }, { cat: "dan", idx: 15, disc: 0.88 }] },
+    4:  { x: 21, y: 20, region: "西北孤峰 · 萬劍朝宗",  landmark: "霜月劍氣衝破蒼穹，古劍塚常有神兵靈材出世。", specialties: [{ cat: "ore", idx: 0, disc: 0.80 }, { cat: "ore", idx: 3, disc: 0.82 }] },
+    5:  { x: 73, y: 18, region: "東北天樞 · 觀星高閣",  landmark: "周天星陣日夜推演天機，星機閣秘製辟雷奇符。", specialties: [{ cat: "dan", idx: 11, disc: 0.80 }, { cat: "dan", idx: 2, disc: 0.85 }] },
+    6:  { x: 35, y: 74, region: "南麓白蓮 · 古剎禪庭",  landmark: "鐘聲悠遠白蓮滿池，佛修於此靜修金身抵禦天劫。", specialties: [{ cat: "dan", idx: 11, disc: 0.85 }, { cat: "herb", idx: 5, disc: 0.84 }] },
+    7:  { x: 15, y: 79, region: "南疆密林 · 萬妖祖庭",  landmark: "古木參天靈潭遍布，妖修與太古異獸盤踞深山。", specialties: [{ cat: "herb", idx: 4, disc: 0.80 }, { cat: "ore", idx: 5, disc: 0.82 }] },
+    8:  { x: 66, y: 72, region: "江南錦城 · 仙商望族",  landmark: "玉樓朱閣商隊絡繹，修仙世家掌握九州靈石命脈。", specialties: [{ cat: "mysteryEquip", idx: 0, disc: 0.82 }, { cat: "dan", idx: 13, disc: 0.88 }] },
+    20: { x: 86, y: 80, region: "極東血淵 · 魔道禁土",  landmark: "赤焰黑霧終年不散，魔域黑市暗藏逆天奇珍。",   specialties: [{ cat: "dan", idx: 12, disc: 0.85 }, { cat: "ore", idx: 6, disc: 0.82 }] }
+  };
+
+  // Collectible & upgradable Secret Manuals (max Lv.5) wired directly into gameplay math
+  app.SECRET_MANUALS = [
+    { id: "yinlong", name: "《引龍採陽訣》", maxLv: 5, costMoney: 420, costYang: 1, effectPerLv: 15, desc: "初次汲取男修元陽時，額外獲得 +15%/級 純粹陽氣。" },
+    { id: "lianli",  name: "《同心連理陣》", maxLv: 5, costMoney: 380, costYang: 1, effectPerLv: 8,  desc: "每次 2P～6P 雙修後，自動為參與夥伴回補 +8%/級 精氣。" },
+    { id: "lingtai", name: "《靈胎蘊玉法》", maxLv: 5, costMoney: 480, costYang: 1, effectPerLv: 12, desc: "孕育血脈子嗣時，大幅提升誕生天靈根與單靈根機率（+12%/級）。" },
+    { id: "qiankun", name: "《乾坤匿跡術》", maxLv: 5, costMoney: 360, costYang: 0, effectPerLv: 10, desc: "逃離囚禁成功率 +8%/級，遭宿敵伏擊時所受傷害減免 10%/級。" },
+    { id: "jianxin", name: "《太虛劍心訣》", maxLv: 5, costMoney: 500, costYang: 1, effectPerLv: 8,  desc: "淬鍊主角本源劍意，總武力上限永久提升 +8%/級。" },
+    { id: "wanhua",  name: "《萬花攝神引》", maxLv: 5, costMoney: 360, costYang: 0, effectPerLv: 10, desc: "拜訪、增進感情與送禮獲得的好感額外加成 +10%/級。" },
+    { id: "tianyan", name: "《天衍辟劫篇》", maxLv: 5, costMoney: 520, costYang: 1, effectPerLv: 3,  desc: "大境界突破機率永久 +3%/級，同時天劫致死風險永久 -3%/級。" },
+    { id: "juqi",    name: "《聚靈吐納經》", maxLv: 5, costMoney: 400, costYang: 0, effectPerLv: 10, desc: "主角每日自然吐納修煉所得靈氣速率永久提升 +10%/級。" }
+  ];
+
+  // Five male-archetype personal romance milestone arcs (triggered at love 40 / 70 / 100)
+  app.ROMANCE_MILESTONES = {
+    sword_cold: {
+      archetypeName: "清冷劍修專線",
+      title100: "劍心唯君",
+      stages: {
+        40: {
+          stageTitle: "寒霜初融 · 劍意微偏",
+          body: "向來眼高於頂、心若冰霜的{NPC}，竟於暮雪紛飛之夜默默立在你的石階外，手裡握著一柄親手削製的溫玉護身劍符。他耳根藏在領口後微紅，聲線依舊清冷卻放輕了幾分：「順路罷了，拿著防身。」",
+          choices: [
+            { label: "笑著伸手連玉符帶他冰涼指尖一併握住", desc: "好感 +8 · 獨佔欲 +8", love: 8, lust: 8, lvup: 2, reply: "{NPC}指尖猛地一顫卻沒抽開，垂眸低聲道了句「胡鬧」，眼底冰霜卻徹底融化了一角。" },
+            { label: "鄭重繫於腰間，許諾日後常去劍台陪他練劍", desc: "好感 +6 · 突破 +4%", love: 6, lust: 4, lvup: 4, reply: "{NPC}唇角極淡地揚起一絲弧度，輕輕點頭應下與你的劍台之約。" }
+          ]
+        },
+        70: {
+          stageTitle: "破冰傾心 · 寧負劍道",
+          body: "月色如霜的問劍台邊，{NPC}練劍忽亂了章法。他收劍歸鞘，破天荒一步步逼近將你困在石柱與他懷抱之間，素來平靜的眼眸翻湧著壓抑許久的熾熱：「{PROTAG}，我修劍百年本該心無旁騖，如今劍鋒所指卻盡是你的名字。」",
+          choices: [
+            { label: "踮腳貼近他唇畔，低聲回應「那便把心交給我」", desc: "好感 +10 · 獨佔欲 +12", love: 10, lust: 12, lvup: 3, reply: "{NPC}呼吸驟亂，再也顧不得清冷自持，扣住你的後頸落下既克制又炙熱的深吻。" },
+            { label: "握住他的劍柄溫言安撫，願與他並肩證道", desc: "好感 +9 · 突破 +5%", love: 9, lust: 6, lvup: 5, reply: "{NPC}將額頭抵在你肩窩輕輕歎息，許諾此生手中三尺青鋒只為護你周全。" }
+          ]
+        },
+        100: {
+          stageTitle: "終極定情 · 劍心唯君",
+          body: "萬劍齊鳴的晨曦之中，{NPC}當著漫天劍影將自己的本命劍穗親手繫上你的手腕。他褪去所有高嶺之花的疏離，目光熾烈而虔誠地凝視你：「縱然前路天劫萬重，有你在側，這無上劍道方算圓滿。」",
+          choices: [
+            { label: "與他十指緊扣，共許山河萬年不負之約", desc: "解鎖稱號「劍心唯君」· 雙方突破 +8% · 收錄記憶冊", love: 10, lust: 10, lvup: 8, reply: "從此劍氣為聘、歲月為證，清冷劍修的一顆孤傲劍心徹底為你臣服。" }
+          ]
+        }
+      }
+    },
+    buddha_vow: {
+      archetypeName: "禁慾佛子專線",
+      title100: "渡厄入塵",
+      stages: {
+        40: {
+          stageTitle: "禪心微瀾 · 念珠初亂",
+          body: "古剎白蓮池畔，素來六根清淨的{NPC}正閉目撥動佛珠，卻在你靠近身側的剎那停下指尖。他睜開眼望著你微微笑著的臉龐，喉結微不可察地滾動，輕歎道：「施主屢次擾亂貧僧清修，真是好大的業障。」",
+          choices: [
+            { label: "輕輕撥開他手裡念珠，笑問佛祖可曾教他躲人", desc: "好感 +8 · 獨佔欲 +9", love: 8, lust: 9, lvup: 2, reply: "{NPC}耳尖泛起克制的紅潮，低念一聲阿彌陀佛，卻始終沒有退開半步。" },
+            { label: "陪他在白蓮池旁靜坐聽經，共品一盞清茶", desc: "好感 +6 · 渡劫護心", love: 6, lust: 4, lvup: 4, reply: "檀香嫋嫋間，{NPC}望向你的目光愈發溫柔慈悲，亦悄悄多了一縷紅塵牽掛。" }
+          ]
+        },
+        70: {
+          stageTitle: "甘墮紅塵 · 破戒相擁",
+          body: "驟雨打落古殿屋簷，燭火搖曳的禪房裡，{NPC}親手摘下頸間戴了數十年的白玉佛珠放進你掌心。他眼尾泛紅、聲線低啞地貼近你耳廓：「萬卷佛經教我斷情絕愛，可唯獨遇見{PROTAG}，我甘願破此清戒。」",
+          choices: [
+            { label: "將佛珠繞上兩人交握的手腕，回應他的深情", desc: "好感 +10 · 獨佔欲 +12", love: 10, lust: 12, lvup: 3, reply: "白玉念珠在指間微涼相碰，禁慾高僧終於放下重重枷鎖將你緊緊擁入懷中。" },
+            { label: "輕拭他眼角水光，柔聲道「紅塵有我陪你共渡」", desc: "好感 +9 · 突破 +5%", love: 9, lust: 7, lvup: 5, reply: "{NPC}閉目將臉埋進你的頸窩，久久不願放開這場他傾盡半生修行換來的溫暖。" }
+          ]
+        },
+        100: {
+          stageTitle: "終極定情 · 渡厄入塵",
+          body: "晨鐘悠遠，白蓮盛開滿院。{NPC}一襲雪白僧衣在花雨中向你伸出手，眼底再無猶疑掙扎，唯有澄明如鏡的深愛：「不求獨登彼岸成佛，但求與{PROTAG}攜手紅塵，生生世世同修大道。」",
+          choices: [
+            { label: "牽起他的手，共赴這場萬劫不悔的紅塵之約", desc: "解鎖稱號「渡厄入塵」· 雙方突破 +8% · 收錄記憶冊", love: 10, lust: 10, lvup: 8, reply: "世人皆道佛子不染塵埃，唯有你知曉他藏在衣袖下最滾燙虔誠的一顆凡心。" }
+          ]
+        }
+      }
+    },
+    demon_lord: {
+      archetypeName: "偏執魔尊專線",
+      title100: "魔心獨寵",
+      stages: {
+        40: {
+          stageTitle: "魔焰灼目 · 獵物入網",
+          body: "赤霧翻湧的山崖上，殺伐果斷的{NPC}忽地從暗影現身，修長指節輕挑起你一縷長髮，暗紅眼眸鎖死你的唇角低笑：「正道那些偽君子配不上你，合歡宗的小美人，倒不如早些跟本座回魔域。」",
+          choices: [
+            { label: "不退反進拍開他的手，反笑問他魔域拿得出什麼聘禮", desc: "好感 +9 · 獨佔欲 +10", love: 9, lust: 10, lvup: 2, reply: "{NPC}朗聲大笑，眼底興致更濃，竟當場把一枚稀有魔玉塞進你懷中當作定金。" },
+            { label: "神色從容與他對酌一盞魔域烈酒", desc: "好感 +7 · 魔威微增", love: 7, lust: 6, lvup: 3, reply: "{NPC}欣賞你的膽識，望著你飲酒微紅的臉頰，眼神暗得幾乎要將你吞入腹中。" }
+          ]
+        },
+        70: {
+          stageTitle: "血海柔情 · 偏執成狂",
+          body: "血月當空之夜，一向傲慢狠辣的{NPC}竟為你擋下一道暗算毒箭，肩頭滲血卻渾不在意，反手將你死死扣進懷裡低吼：「{PROTAG}，這天下誰敢動你一根寒毛我便屠他滿門——你也休想逃離我視線半步！」",
+          choices: [
+            { label: "心疼地替他敷藥包紮，吻住他發燙的唇堵住狠話", desc: "好感 +10 · 獨佔欲 +14", love: 10, lust: 14, lvup: 3, reply: "{NPC}僵了一瞬隨即反客為主加深這個吻，狂躁魔氣在你溫柔安撫下竟徹底溫順下來。" },
+            { label: "回抱住他的腰身，輕聲道「我哪兒也不去」", desc: "好感 +9 · 突破 +5%", love: 9, lust: 8, lvup: 5, reply: "不可一世的魔道強者眼底竟浮現一抹脆弱的珍視，收緊雙臂彷彿擁住了全世界。" }
+          ]
+        },
+        100: {
+          stageTitle: "終極定情 · 魔心獨寵",
+          body: "魔宮高座之上，{NPC}將半壁魔域印信交到你手中，單膝微屈親吻你的指背，低啞笑聲裡帶著不容置疑的寵溺：「世間萬靈皆可負我，唯獨{PROTAG}，是我此生唯一的軟肋與尊主。」",
+          choices: [
+            { label: "接過印信抬起他的下巴，笑納這份傾世偏愛", desc: "解鎖稱號「魔心獨寵」· 雙方突破 +8% · 收錄記憶冊", love: 10, lust: 10, lvup: 8, reply: "自此魔焰為炬、血海為盟，最狂妄的魔尊心甘情願為你俯首稱臣。" }
+          ]
+        }
+      }
+    },
+    gentle_elder: {
+      archetypeName: "溫潤尊長專線",
+      title100: "春風長伴",
+      stages: {
+        40: {
+          stageTitle: "燈下添香 · 溫柔偏愛",
+          body: "夜露漸重，素來端方雅正的{NPC}特地提著食盒前來你的洞府，替你將散落桌案的功法卷軸一一理齊，又倒上一杯溫熱靈茶：「修行固然要緊，切莫熬壞身子。往後有什麼難處，隨時來尋我。」",
+          choices: [
+            { label: "歪頭笑著撒嬌，讓他親手餵一口桂花靈糕", desc: "好感 +8 · 獨佔欲 +7", love: 8, lust: 7, lvup: 2, reply: "{NPC}無奈失笑，眼底寵溺幾乎滿溢，指尖擦過你唇角時微微一頓，耳尖透紅。" },
+            { label: "與他促膝長談功法疑難至夜深", desc: "好感 +6 · 突破 +4%", love: 6, lust: 4, lvup: 4, reply: "{NPC}傾囊相授數十年修行心得，溫潤眸光始終未曾自你身上移開。" }
+          ]
+        },
+        70: {
+          stageTitle: "克制決堤 · 暗藏執念",
+          body: "春雨微醺的花亭裡，向來進退有度的{NPC}破例多飲了幾盞花釀。他忽然握住你欲收回的手腕，眼底罕見流露出一絲壓抑已久的佔有欲：「{PROTAG}，我總想著做個體面人護你長大，可看見別人靠近你，我卻再也裝不出大度了。」",
+          choices: [
+            { label: "主動坐進他懷中環住脖頸，輕笑「那便別裝了」", desc: "好感 +10 · 獨佔欲 +12", love: 10, lust: 12, lvup: 3, reply: "{NPC}低喚你的名字，多年克制化作綿密滾燙的親吻與緊緊相擁，溫柔底下盡是熾熱愛火。" },
+            { label: "十指緊扣向他表明心跡，唯他最是無可替代", desc: "好感 +9 · 突破 +5%", love: 9, lust: 6, lvup: 5, reply: "{NPC}眉宇間最後一絲顧慮煙消雲散，柔聲起誓此後歲月定與你寸步不離。" }
+          ]
+        },
+        100: {
+          stageTitle: "終極定情 · 春風長伴",
+          body: "漫山桃花紛飛之際，{NPC}親手為你簪上一枝溫玉桃花簪，目光溫潤卻比任何誓言都堅定：「歷盡仙途百載風霜，能與{PROTAG}朝夕相對、共看雲起雲落，便是我畢生所求之大道。」",
+          choices: [
+            { label: "依偎在他懷裡許下白首長生之諾", desc: "解鎖稱號「春風長伴」· 雙方突破 +8% · 收錄記憶冊", love: 10, lust: 10, lvup: 8, reply: "溫柔如玉的知音從此與你靈犀相通，無論塵世風雨皆為你撐起一片安寧晴空。" }
+          ]
+        }
+      }
+    },
+    yao_clingy: {
+      archetypeName: "赤誠妖君專線",
+      title100: "靈獸結契",
+      stages: {
+        40: {
+          stageTitle: "林間獻寶 · 直球親近",
+          body: "剛從十萬大山跑回來的{NPC}眼睛亮晶晶地把一整籃剛摘的朱紅靈果塞進你懷裡，頭頂豎起的耳朵微微抖動，理直氣壯地湊近蹭著你肩頭：「這片山林最好吃的果子我都留給{PROTAG}了，你今天只准看我！」",
+          choices: [
+            { label: "笑著伸手揉揉他毛茸茸的耳尖誇他厲害", desc: "好感 +9 · 獨佔欲 +8", love: 9, lust: 8, lvup: 2, reply: "{NPC}頓時舒服得瞇起眼，整個人順勢貼進你懷中，喉間發出低沉又滿足的呼嚕聲。" },
+            { label: "拿過靈果與他一人一半邊吃邊聊山中趣事", desc: "好感 +7 · 靈氣精進", love: 7, lust: 5, lvup: 3, reply: "{NPC}開心得身後尾巴晃個不停，吵著下次要帶你去看大山深處的螢火靈潭。" }
+          ]
+        },
+        70: {
+          stageTitle: "血脈共鳴 · 唯你為伴",
+          body: "月華如水的靈潭岸邊，{NPC}收起平日孩子氣的嬉笑，金色豎瞳灼熱而專注地凝視著你，將一縷最珍貴的本源妖靈之息渡入你掌心：「妖族一生只認一個伴侶。{PROTAG}，我的血脈和心都已經刻上你的氣味了！」",
+          choices: [
+            { label: "回應他的炙熱，把臉貼近他心口聽那急促心跳", desc: "好感 +10 · 獨佔欲 +12", love: 10, lust: 12, lvup: 3, reply: "{NPC}雙臂猛地收緊將你整個圈進帶著山野草木清香的滾燙懷抱，細密親吻落下如雨。" },
+            { label: "笑著點頭接受妖族伴侶之誓，與他靈氣交融", desc: "好感 +9 · 突破 +5%", love: 9, lust: 7, lvup: 5, reply: "妖靈金光在兩人周身環繞流轉，彼此氣機從此緊緊相繫、靈肉相通。" }
+          ]
+        },
+        100: {
+          stageTitle: "終極定情 · 靈獸結契",
+          body: "星河垂落的萬妖山巔，{NPC}化出最華美威嚴的妖君本相載你騰雲遨遊九天，落下雲端後又化回俊美青年緊緊抱住你宣告：「從天上到人間，{PROTAG}永遠是我唯一的珍寶！」",
+          choices: [
+            { label: "笑著與他額頭相抵，結下永恆妖靈心契", desc: "解鎖稱號「靈獸結契」· 雙方突破 +8% · 收錄記憶冊", love: 10, lust: 10, lvup: 8, reply: "赤誠熾烈的愛意跨越人妖界限，這份毫無保留的偏愛將陪你走過漫長仙途。" }
+          ]
+        }
+      }
+    }
+  };
+
+  // Multi-ending catalog with permanent cross-reincarnation legacy bonuses
+  app.ENDINGS_CATALOG = [
+    {
+      id: "ascend_pair",
+      name: "攜侶雙飛仙眷",
+      condDesc: "擁有在世正室道侶（好感 ≥ 95）並突破至合體／渡劫／飛升境",
+      legacyDesc: "下世輪迴永久加成：所有熟人好感增幅 +12%",
+      bonus: { lovePct: 12 }
+    },
+    {
+      id: "harem_emperor",
+      name: "紅塵帝君 · 後宮滿堂",
+      condDesc: "同時擁有正室道侶與至少 3 位側君道伴",
+      legacyDesc: "下世輪迴永久加成：開局額外獲得純粹陽氣 +2",
+      bonus: { startYang: 2 }
+    },
+    {
+      id: "demon_sovereign",
+      name: "一代合歡魔主",
+      condDesc: "魔道威名達 60 以上，或魔域交好達 Lv.2 且境界達元嬰以上",
+      legacyDesc: "下世輪迴永久加成：主角總武力上限 +10%",
+      bonus: { atkPct: 10 }
+    },
+    {
+      id: "clan_patriarch",
+      name: "百代仙族老祖",
+      condDesc: "膝下育有至少 3 名子嗣，或已有第三代愛孫誕生",
+      legacyDesc: "下世輪迴永久加成：後代誕生高階靈根機率大幅提升",
+      bonus: { heirRootBoost: 1 }
+    },
+    {
+      id: "sect_hegemon",
+      name: "萬世仙門宗主",
+      condDesc: "登臨合歡宗宗主大位（分神期以上）並頒布過宗主政令",
+      legacyDesc: "下世輪迴永久加成：每世開局靈石 +600",
+      bonus: { startMoney: 600 }
+    },
+    {
+      id: "lone_immortal",
+      name: "無上問道仙尊",
+      condDesc: "修為突破至大乘期（含）以上或白日飛升上界",
+      legacyDesc: "下世輪迴永久加成：每日修煉靈氣 +10% · 突破率 +4%",
+      bonus: { expPct: 10, lvupAdd: 4 }
+    }
+  ];
+
+  // Tactical 3-round duel moves
+  app.DUEL_MOVES = [
+    { id: "sword_strike",   name: "凌厲劍訣", beats: "charm_disrupt", desc: "凝聚真元正面猛攻，剋制敵方擾心與蓄勢招式。", once: false },
+    { id: "spirit_guard",   name: "護體靈陣", beats: "sword_strike",  desc: "布陣化解敵方凌厲強攻並反震敵身，順勢回氣。", once: false },
+    { id: "charm_disrupt",  name: "合歡擾心", beats: "spirit_guard",  desc: "以合歡秘音破除龜縮靈陣，擾亂敵人心神大幅降防。", once: false },
+    { id: "artifact_burst", name: "催動本命法寶", beats: null,        desc: "祭出隨身最強法寶爆發高額真實傷害（每戰限用 1 次）。", once: true },
+    { id: "ally_combo",     name: "傳訊道侶合擊", beats: null,        desc: "捏碎玉簡召喚高好感摯友或靈伴破空合擊（每戰限用 1 次）。", once: true }
+  ];
+
   // Format large numbers cleanly
   app.formatNum = function (n) {
     if (n === undefined || n === null || isNaN(n)) return "0";

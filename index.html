@@ -94,6 +94,13 @@
             </div>
           </div>
 
+          <div class="form-group">
+            <label class="field-label">開局出身背景（決定初始資源、特質與開局人脈）</label>
+            <div id="start-origin-list" class="origin-grid"></div>
+          </div>
+
+          <div id="start-legacy-banner" class="legacy-banner hidden"></div>
+
           <div class="start-actions">
             <button type="button" id="btn-start-new" class="btn btn-gold btn-lg">踏入仙途（開始新輪迴）</button>
             <button type="button" id="btn-continue-save" class="btn btn-secondary btn-lg hidden">繼續前緣（選擇離線存檔槽）</button>
@@ -141,8 +148,10 @@
         <nav class="sys-nav">
           <button type="button" id="nav-people" class="btn-nav">人物</button>
           <button type="button" id="nav-items" class="btn-nav">道具</button>
-          <button type="button" id="nav-abode" class="btn-nav">洞府</button>
+          <button type="button" id="nav-abode" class="btn-nav has-dot">洞府<span id="dot-abode" class="nav-dot hidden"></span></button>
+          <button type="button" id="nav-map" class="btn-nav">九州圖</button>
           <button type="button" id="nav-expedition" class="btn-nav">歷練</button>
+          <button type="button" id="nav-gazette" class="btn-nav has-dot">月報<span id="dot-gazette" class="nav-dot hidden"></span></button>
           <button type="button" id="nav-ranking" class="btn-nav">榜單</button>
           <button type="button" id="nav-memories" class="btn-nav">記憶冊</button>
           <button type="button" id="nav-config" class="btn-nav">設定</button>
@@ -286,7 +295,8 @@
             <h2>關注人物</h2>
             <span id="hud-star-count" class="muted">1 / 10</span>
           </div>
-          <div class="center-header-actions">
+          <div class="center-header-actions" style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" id="btn-batch-greet" class="btn btn-secondary btn-sm" title="每月一次向全體關注人物群發飛鶴問候">一鍵問候</button>
             <button type="button" id="btn-open-people-quick" class="btn btn-outline btn-sm">結識與關注人物</button>
           </div>
         </div>
