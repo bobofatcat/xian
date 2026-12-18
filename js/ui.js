@@ -19,7 +19,10 @@ window.XianApp = window.XianApp || {};
   // UI view state
   var lastRenderedLogId = -1;
   var lastSkillsSig = "";
+  var lastRescueSig = "";
+  var lastUrgentSig = "";
   var isPointerDown = false;
+  var pointerResetTimer = null;
   var currentSheetMode = null; // 'people' | 'person' | 'items' | 'abode' | 'ranking' | 'config' | 'logs' | 'gift' | 'personHistory' | 'memories' | 'memoryDetail' | 'saveSlots' | 'worldMap' | 'gazette' | 'duel' | 'auction'
   var currentSheetArg = null;
   var peopleState = { tab: "known", sect: "all", role: "all", originTier: "all", sort: "level", desc: true, showDead: false, q: "", onlyRearVirgin: false, onlyHasYang: false, onlyCanDual: false, onlyHostile: false, onlyCauldron: false, onlyConstitution: false, onlySpouse: false, onlyMasterDisciple: false, onlyNearby: false };
@@ -384,6 +387,8 @@ window.XianApp = window.XianApp || {};
     $("screen-game").classList.add("active");
     lastRenderedLogId = -1;
     lastSkillsSig = "";
+    lastRescueSig = "";
+    lastUrgentSig = "";
     renderAll();
     E.startLoop();
   }
@@ -478,6 +483,13 @@ window.XianApp = window.XianApp || {};
     var canBt = p.live && !p.fly && p.exp >= E.getMaxExp(p);
     var btAlert = $("hud-bt-alert");
     if (btAlert) btAlert.classList.toggle("hidden", !canBt);
+    var mobBt = $("btn-mob-breakthrough");
+    if (mobBt) mobBt.classList.toggle("hidden", !canBt);
+    var mobBadge = $("mob-center-badge");
+    if (mobBadge) {
+      var hasUrgent = (w.imprisonedBy !== null) || (w.cauldronMasterId !== null) || ((w.activeRescues || []).length > 0);
+      mobBadge.classList.toggle("hidden", !hasUrgent);
+    }
 
     if (E.getNotificationBadges) {
       var dots = E.getNotificationBadges();
@@ -538,6 +550,62 @@ window.XianApp = window.XianApp || {};
     if ($("hud-rep-r")) $("hud-rep-r").textContent = rep.righteous || 0;
     if ($("hud-rep-d")) $("hud-rep-d").textContent = rep.demonic || 0;
     if ($("hud-rep-a")) $("hud-rep-a").textContent = rep.allure || 0;
+
+    // Mobile & Quick Urgent Bar (shows active rescue / imprisonment / cauldron captivity right inside Left Panel so phone players never miss it!)
+    var urgBar = $("mobile-urgent-bar");
+    if (urgBar && !isPointerDown) {
+      var urgParts = [];
+      var urgSigParts = [];
+      if (w.cauldronMasterId !== null) {
+        var cmU = E.getPerson(w.cauldronMasterId);
+        if (cmU && cmU.live && !cmU.fly) {
+          urgSigParts.push("cauld:" + cmU.id + ":" + (w.cauldronCaptivityDays || 0));
+          urgParts.push(
+            '<div class="mobile-urgent-row">' +
+              '<span><strong class="accent-red">【危急 · 淪為爐鼎】</strong>遭 ' + escHtml(cmU.name) + ' 囚禁（受困 ' + (w.cauldronCaptivityDays || 0) + ' 日）</span>' +
+              '<button type="button" class="btn btn-danger btn-xs" data-jump-panel="panel-center">前往脫困操作</button>' +
+            "</div>"
+          );
+        }
+      }
+      if (w.imprisonedBy !== null) {
+        var impU = E.getPerson(w.imprisonedBy);
+        if (impU && impU.live && !impU.fly) {
+          urgSigParts.push("imp:" + impU.id);
+          urgParts.push(
+            '<div class="mobile-urgent-row">' +
+              '<span><strong class="accent-red">【遭囚禁中】</strong>遭 ' + escHtml(impU.name) + ' 軟禁洞府</span>' +
+              '<button type="button" class="btn btn-danger btn-xs" data-jump-panel="panel-center">前往逃離 / 周旋</button>' +
+            "</div>"
+          );
+        }
+      }
+      var resListU = w.activeRescues || [];
+      for (var riU = 0; riU < resListU.length; riU++) {
+        var rItemU = resListU[riU];
+        var vicU = E.getPerson(rItemU.victimId);
+        var capU = E.getPerson(rItemU.captorId);
+        if (!vicU || !capU) continue;
+        urgSigParts.push("res:" + rItemU.id + ":" + rItemU.daysLeft);
+        urgParts.push(
+          '<div class="mobile-urgent-row">' +
+            '<span><strong class="accent-red">【限時營救 · 餘 ' + rItemU.daysLeft + ' 日】</strong>' + escHtml(vicU.name) + ' 遭 ' + escHtml(capU.name) + ' 擄走！</span>' +
+            '<button type="button" class="btn btn-danger btn-xs" data-attempt-rescue="' + rItemU.id + '">立刻營救</button>' +
+          "</div>"
+        );
+      }
+      var nextUrgSig = urgSigParts.join("|");
+      if (nextUrgSig !== lastUrgentSig) {
+        lastUrgentSig = nextUrgSig;
+        if (urgParts.length > 0) {
+          urgBar.classList.remove("hidden");
+          urgBar.innerHTML = urgParts.join("");
+        } else {
+          urgBar.classList.add("hidden");
+          urgBar.innerHTML = "";
+        }
+      }
+    }
 
     // Protagonist pregnancy banner
     var pregBox = $("protag-preg-box");
@@ -735,28 +803,35 @@ window.XianApp = window.XianApp || {};
       }
     }
 
-    // Urgent 30-Day NPC Rescue Alerts
+    // Urgent 30-Day NPC Rescue Alerts (cached by signature & guarded by isPointerDown so mobile taps never get swallowed mid-tick!)
     var rescueBox = $("rescue-alert-list");
-    if (rescueBox) {
+    if (rescueBox && !isPointerDown) {
       var rescues = w.activeRescues || [];
-      if (rescues.length > 0) {
-        rescueBox.classList.remove("hidden");
-        rescueBox.innerHTML = rescues.map(function (r) {
-          var vic = E.getPerson(r.victimId);
-          var cap = E.getPerson(r.captorId);
-          if (!vic || !cap) return "";
-          return '<div class="rescue-card">' +
-            '<div style="flex:1;min-width:200px;">' +
-              '<div><strong class="accent-red">【限時營救 · 餘 ' + r.daysLeft + ' 日】</strong>' +
-                '<span class="p-link" data-pid="' + vic.id + '">' + escHtml(vic.name) + '</span> 遭 <span class="p-link" data-pid="' + cap.id + '">' + escHtml(cap.name) + "</span> 擄走！</div>" +
-              '<div class="muted" style="margin-top:3px;">' + escHtml(r.reason) + " · 敵武力 " + app.formatNum(cap.atk) + " vs 我 " + app.formatNum(protag.atk) + "（敗北將負傷甚至反遭生擒）</div>" +
-            "</div>" +
-            '<button type="button" class="btn btn-danger btn-sm" data-attempt-rescue="' + r.id + '">千里破陣營救</button>' +
-          "</div>";
-        }).join("");
-      } else {
-        rescueBox.classList.add("hidden");
-        rescueBox.innerHTML = "";
+      var rSig = rescues.map(function (r) {
+        var capR = E.getPerson(r.captorId);
+        return r.id + ":" + r.daysLeft + ":" + (capR ? Math.round(capR.atk) : 0);
+      }).join("|") + "@" + Math.round(protag.atk);
+      if (rSig !== lastRescueSig) {
+        lastRescueSig = rSig;
+        if (rescues.length > 0) {
+          rescueBox.classList.remove("hidden");
+          rescueBox.innerHTML = rescues.map(function (r) {
+            var vic = E.getPerson(r.victimId);
+            var cap = E.getPerson(r.captorId);
+            if (!vic || !cap) return "";
+            return '<div class="rescue-card">' +
+              '<div style="flex:1;min-width:190px;">' +
+                '<div><strong class="accent-red">【限時營救 · 餘 ' + r.daysLeft + ' 日】</strong>' +
+                  '<span class="p-link" data-pid="' + vic.id + '">' + escHtml(vic.name) + '</span> 遭 <span class="p-link" data-pid="' + cap.id + '">' + escHtml(cap.name) + "</span> 擄走！</div>" +
+                '<div class="muted" style="margin-top:3px;">' + escHtml(r.reason) + " · 敵武力 " + app.formatNum(cap.atk) + " vs 我 " + app.formatNum(protag.atk) + "（敗北將負傷甚至反遭生擒）</div>" +
+              "</div>" +
+              '<button type="button" class="btn btn-danger btn-sm" data-attempt-rescue="' + r.id + '">千里破陣營救</button>' +
+            "</div>";
+          }).join("");
+        } else {
+          rescueBox.classList.add("hidden");
+          rescueBox.innerHTML = "";
+        }
       }
     }
 
@@ -843,11 +918,16 @@ window.XianApp = window.XianApp || {};
       }
       var npcLoc = E.getPersonLocation(npc, w);
       var npcDays = E.getTotalDays(w);
+      if (npc.blessedMarriage && E.isMarriedToOther && E.isMarriedToOther(npc)) {
+        relPills.push('<span class="rel-pill">已婚故交</span>');
+      }
       if (npc.live && !npc.fly) {
-        if (npc.guestUntilDay && npc.guestUntilDay >= npcDays) {
+        if (E.isAbodePermanentResident && E.isAbodePermanentResident(npc, w)) {
+          relPills.push('<span class="rel-pill rel-pill-near">洞府常駐</span>');
+        } else if (E.isAbodeGuest && E.isAbodeGuest(npc, w)) {
           relPills.push('<span class="rel-pill rel-pill-near">小住餘 ' + (npc.guestUntilDay - npcDays + 1) + " 日</span>");
         } else if (npcLoc === 0) {
-          relPills.push('<span class="rel-pill rel-pill-near">身處洞府</span>');
+          relPills.push('<span class="rel-pill">合歡宗境內</span>');
         } else if (app.SECTS[npcLoc]) {
           relPills.push('<span class="rel-pill">' + escHtml(app.SECTS[npcLoc].name) + "</span>");
         }
@@ -1192,8 +1272,12 @@ window.XianApp = window.XianApp || {};
 
     var curLoc = E.getPersonLocation(p, w);
     var curDaysTotal = E.getTotalDays(w);
-    var guestDaysLeft = (!p.isProtagonist && p.guestUntilDay && p.guestUntilDay >= curDaysTotal) ? (p.guestUntilDay - curDaysTotal + 1) : 0;
-    var locText = E.getLocationName(curLoc) + (guestDaysLeft > 0 ? "（受邀小住餘 " + guestDaysLeft + " 日）" : "");
+    var isPermRes = !p.isProtagonist && E.isAbodePermanentResident && E.isAbodePermanentResident(p, w);
+    var isGuestRes = !p.isProtagonist && E.isAbodeGuest && E.isAbodeGuest(p, w);
+    var guestDaysLeft = isGuestRes ? (p.guestUntilDay - curDaysTotal + 1) : 0;
+    var locText = isPermRes
+      ? "主角洞府 · 常駐"
+      : (isGuestRes ? ("主角洞府 · 受邀小住（餘 " + guestDaysLeft + " 日）") : E.getLocationName(curLoc));
     var isFoeOfProtag = !p.isProtagonist && ((p.enemyIds && p.enemyIds.indexOf(0) !== -1) || (w.protagonist.enemyIds && w.protagonist.enemyIds.indexOf(p.id) !== -1));
     var isWantedDemon = !p.isProtagonist && p.wantedBounty > 0;
 
@@ -1228,7 +1312,7 @@ window.XianApp = window.XianApp || {};
         var canPropose = p.live && !p.fly && p.age >= 16 && p.partnerId === null && w.protagonist.partnerId === null && p.love >= 85 && !p.isCauldron;
         var canConsort = p.live && !p.fly && p.age >= 16 && p.partnerId === null && !p.isConsortOfProtag && p.love >= 75 && !p.isCauldron;
         var canMatchmake = p.live && !p.fly && p.age >= 16 && p.partnerId === null && p.parents && p.parents.indexOf(0) !== -1;
-        var canInviteAbode = p.live && !p.fly && p.age >= 16 && curLoc !== 0 && !isFoeOfProtag;
+        var canInviteAbode = p.live && !p.fly && p.age >= 16 && !isPermRes && !isGuestRes && !(E.isMarriedToOther && E.isMarriedToOther(p)) && !isFoeOfProtag;
         var canSpar = p.live && !p.fly && p.age >= 16 && !isFoeOfProtag;
         var canReqIntro = p.live && !p.fly && p.age >= 16 && !p.specialType && !isFoeOfProtag && p.love >= 75;
         var canRecruit = p.live && !p.fly && w.protagonist.levelL >= 1 && (w.protagonist.discipleIds || []).length < 4 &&
@@ -1393,6 +1477,23 @@ window.XianApp = window.XianApp || {};
           "</div>" +
         "</div>"
       : "";
+    var sameRoleBanner = "";
+    if (!p.isProtagonist && p.live && p.age >= 16 && w.protagonist.role === p.role && p.role !== "hu") {
+      var pairEval = E.evaluatePairRoles(w.protagonist, p);
+      if (p.role === "gong") {
+        sameRoleBanner = '<div class="role-compat-hint"><strong>【同屬性相性 · 攻×攻】</strong>' +
+          (pairEval.allowed
+            ? escHtml(pairEval.reason) + "（目前可直接雙修）"
+            : ("同為純攻，彼此皆不願輕易居下。破局方式：① 任一方武力達對方 1.3 倍以上即可強勢壓制為攻；② 對方好感達 95 以上願意「為愛讓步」互換攻受；③ 邀身旁受／互攻同道開啟 3P–6P 多人共修。")) +
+        "</div>";
+      } else {
+        sameRoleBanner = '<div class="role-compat-hint"><strong>【同屬性相性 · 受×受】</strong>' +
+          (pairEval.allowed
+            ? escHtml(pairEval.reason) + "（目前可直接雙修）"
+            : ("同為純受，難以直接雙人入體。破局方式：① 對方好感達 95 以上願意「為愛反攻」自由互換攻受；② 邀身旁攻／互攻同道開啟 3P–6P 多人共修。")) +
+        "</div>";
+      }
+    }
     var constInfo = (p.constitution && app.CONSTITUTIONS && app.CONSTITUTIONS[p.constitution]) ? app.CONSTITUTIONS[p.constitution] : null;
     var origInfo = (p.originId && app.getOriginById) ? app.getOriginById(p.originId) : null;
     var origDescText = origInfo ? (p.isProtagonist ? origInfo.desc : (origInfo.npcDesc || origInfo.desc)) : "";
@@ -1403,9 +1504,10 @@ window.XianApp = window.XianApp || {};
         '<div>' +
           '<div class="name-line" style="font-size:20px;"><strong>' + escHtml(p.name) + "</strong> " + roleBadgeHtml(p.role) + " " + statusText +
             (p.romanceTitle ? ' <span class="rel-pill rel-pill-spouse">定情 · ' + escHtml(p.romanceTitle) + "</span>" : "") +
+            (p.blessedMarriage && E.isMarriedToOther && E.isMarriedToOther(p) ? ' <span class="rel-pill">已婚故交 · 已賀喜成全</span>' : "") +
             (constInfo ? ' <span class="rel-pill rel-pill-const">' + escHtml(constInfo.name) + "</span>" : "") + "</div>" +
           '<div class="sub-line" style="margin-top:4px;">' + escHtml(E.getSectJobText(p)) + " · " + escHtml(E.getCultTypeText(p)) + ' <span class="muted">（點擊頭像可放大鑑賞）</span></div>' +
-          pregHtml + ppBanner + injuryBanner + spiritRestBanner + abductedBanner + cauldronBanner + hostileBanner +
+          pregHtml + ppBanner + injuryBanner + spiritRestBanner + abductedBanner + cauldronBanner + hostileBanner + sameRoleBanner +
           '<div class="profile-stats-grid">' +
             '<div><span class="muted">境界：</span><strong>' + app.getRealmText(p.levelL, p.levelS) + "</strong></div>" +
             '<div><span class="muted">靈根：</span><strong class="accent-jade">' + escHtml(E.getLinggenText(p)) + "</strong></div>" +
@@ -2958,11 +3060,15 @@ window.XianApp = window.XianApp || {};
       var canBanquet = w.lastBanquetMonth !== curMonth;
       var harmVal = Math.round(w.haremHarmony || 50);
       var harmActive = harmVal >= 70;
+      var hasOffHarem = E.hasOfficialHarem ? E.hasOfficialHarem(w) : false;
       var haremCands = E.getHaremCandidates ? E.getHaremCandidates() : [];
-      var canDrama = haremCands.length >= 2 && w.lastHaremDramaMonth !== curMonth;
+      var canDrama = hasOffHarem && haremCands.length >= 2 && w.lastHaremDramaMonth !== curMonth;
       var distantLovers = E.getAllPersons().filter(function (x) {
         return !x.isProtagonist && x.live && !x.fly && x.known && x.age >= 16 && x.love >= 50 &&
-          (!x.enemyIds || x.enemyIds.indexOf(0) === -1) && E.getPersonLocation(x, w) !== 0;
+          (!x.enemyIds || x.enemyIds.indexOf(0) === -1) &&
+          !(E.isAbodePermanentResident && E.isAbodePermanentResident(x, w)) &&
+          !(E.isAbodeGuest && E.isAbodeGuest(x, w)) &&
+          !(E.isMarriedToOther && E.isMarriedToOther(x));
       }).sort(function (a, b) { return b.love - a.love; });
 
       body = '<div class="stat-card" style="margin-bottom:10px;">' +
@@ -2970,7 +3076,7 @@ window.XianApp = window.XianApp || {};
             '<div><strong class="accent-pink">後宮和睦度：' + harmVal + ' / 100</strong> ' +
               (harmActive ? '<span class="rel-pill rel-pill-near">後宮和睦生效：3P–6P 效率 +25% · 默契 +5</span>' : '<span class="muted">（達 70 解鎖 3P–6P 共修效率 +25% 與額外默契）</span>') +
             '</div>' +
-            '<button type="button" id="btn-harem-drama" class="btn btn-outline btn-sm"' + (!canDrama ? " disabled" : "") + '>' + (haremCands.length < 2 ? "需 ≥2 位心上人" : (canDrama ? "召開後宮茶敘調停" : "本月已調停")) + "</button>" +
+            '<button type="button" id="btn-harem-drama" class="btn btn-outline btn-sm"' + (!canDrama ? " disabled" : "") + '>' + (!hasOffHarem ? "須先立正室或側君" : (haremCands.length < 2 ? "需 ≥2 位心上人" : (canDrama ? "召開後宮茶敘調停" : "本月已調停"))) + "</button>" +
           "</div>" +
           '<div class="bar-track" style="margin-top:6px;"><div class="bar-fill bar-pink" style="width:' + harmVal + '%"></div></div>' +
         "</div>" +
@@ -2979,10 +3085,10 @@ window.XianApp = window.XianApp || {};
           '<div class="muted">邀請當前身處洞府之全體成年居客共飲泡湯（全員好感 +6、默契 +4、精氣恢復 20%、艷名 +5）</div></div>' +
           '<button type="button" id="btn-host-banquet" class="btn btn-pink btn-sm"' + (!canBanquet ? " disabled" : "") + '>' + (canBanquet ? "舉辦靈峰夜宴 (120靈石)" : "本月已設宴") + "</button>" +
         "</div>" +
-        '<div class="profile-section" style="margin-top:0;border-top:none;padding-top:0;"><h4>當前身處洞府靈峰之常駐與小住名冊（' + residentsAll.length + ' 人 · 可就近展開 3P～6P 共修）</h4>' +
+        '<div class="profile-section" style="margin-top:0;border-top:none;padding-top:0;"><h4>洞府常駐與小住名冊（' + residentsAll.length + ' 人 · 常駐僅限正室／側君／弟子／未婚愛子／爐鼎／靈伴，小住期滿自動返宗）</h4>' +
         '<div class="people-grid">' +
         (residentsAll.length === 0
-          ? '<div class="empty-state">洞府內暫無其他居客。</div>'
+          ? '<div class="empty-state">洞府內暫無常駐親眷或小住賓客。</div>'
           : residentsAll.map(function (r) {
               var gp = r.person;
               var canDualG = gp.age >= 16 && gp.love >= E.getFeelThreshold(gp) && !(gp.postpartumDays > 0);
@@ -2996,9 +3102,9 @@ window.XianApp = window.XianApp || {};
               "</div>";
             }).join("")) +
         "</div></div>" +
-        '<div class="profile-section"><h4>飛鴿速邀他宗紅心知己前來小住（好感 ≥ 50）</h4>' +
+        '<div class="profile-section"><h4>飛鴿速邀未婚紅心知己前來小住 30 日（好感 ≥ 50）</h4>' +
         (distantLovers.length === 0
-          ? '<div class="muted">目前無身處他宗且好感達 50 以上之男修。</div>'
+          ? '<div class="muted">目前無未常駐、未婚且好感達 50 以上之男修可邀約。</div>'
           : '<div class="group-invite-list">' + distantLovers.slice(0, 16).map(function (dl) {
               return '<button type="button" class="group-invite-chip" data-invite-abode="' + dl.id + '">邀 ' + escHtml(dl.name) + "（" + escHtml(E.getLocationName(E.getPersonLocation(dl, w))) + " · " + app.ROLES[dl.role].name + "）</button>";
             }).join("") + "</div>") +
@@ -4117,9 +4223,15 @@ window.XianApp = window.XianApp || {};
     $("modal-event").classList.remove("hidden");
     syncUiPause();
 
-    if ($("ev-btn-yes")) $("ev-btn-yes").addEventListener("click", function () { E.resolveCurrentModal("yes"); });
-    if ($("ev-btn-no")) $("ev-btn-no").addEventListener("click", function () { E.resolveCurrentModal("no"); });
-    if ($("ev-btn-ok")) $("ev-btn-ok").addEventListener("click", function () { E.resolveCurrentModal("ok"); });
+    var resolved = false;
+    function safeResolve(act, extra) {
+      if (resolved) return;
+      resolved = true;
+      E.resolveCurrentModal(act, extra);
+    }
+    if ($("ev-btn-yes")) $("ev-btn-yes").addEventListener("click", function () { safeResolve("yes"); });
+    if ($("ev-btn-no")) $("ev-btn-no").addEventListener("click", function () { safeResolve("no"); });
+    if ($("ev-btn-ok")) $("ev-btn-ok").addEventListener("click", function () { safeResolve("ok"); });
     if ($("ev-btn-reroll")) {
       $("ev-btn-reroll").addEventListener("click", function () {
         modal.choices = app.getAvailableNames(E.world, 6);
@@ -4130,14 +4242,14 @@ window.XianApp = window.XianApp || {};
     for (var ci = 0; ci < choiceBtns.length; ci++) {
       choiceBtns[ci].addEventListener("click", function () {
         var cIdx = parseInt(this.getAttribute("data-modal-choice"), 10);
-        E.resolveCurrentModal("choice", modal.choices[cIdx]);
+        safeResolve("choice", modal.choices[cIdx]);
       });
     }
     var sectBtns = $("modal-event-body").querySelectorAll("[data-pick-sect]");
     for (var si = 0; si < sectBtns.length; si++) {
       sectBtns[si].addEventListener("click", function () {
         var fid = parseInt(this.getAttribute("data-pick-sect"), 10);
-        E.resolveCurrentModal("pickSect", fid);
+        safeResolve("pickSect", fid);
         showToast("已將愛子送入「" + app.SECTS[fid].name + "」拜師學藝！");
       });
     }
@@ -4145,7 +4257,7 @@ window.XianApp = window.XianApp || {};
     for (var i = 0; i < pickBtns.length; i++) {
       pickBtns[i].addEventListener("click", function () {
         var chosen = this.getAttribute("data-pick-name");
-        E.resolveCurrentModal("pickName", chosen);
+        safeResolve("pickName", chosen);
         showToast("已為愛子賜名「" + chosen + "」！");
       });
     }
@@ -4154,9 +4266,21 @@ window.XianApp = window.XianApp || {};
   // ================= GLOBAL EVENT BINDINGS =================
 
   function bindEvents() {
-    document.addEventListener("pointerdown", function () { isPointerDown = true; });
-    document.addEventListener("pointerup", function () { isPointerDown = false; });
-    document.addEventListener("pointercancel", function () { isPointerDown = false; });
+    function markPointerDown() {
+      isPointerDown = true;
+      if (pointerResetTimer) clearTimeout(pointerResetTimer);
+      pointerResetTimer = setTimeout(function () { isPointerDown = false; }, 1200);
+    }
+    function markPointerUp() {
+      isPointerDown = false;
+      if (pointerResetTimer) { clearTimeout(pointerResetTimer); pointerResetTimer = null; }
+    }
+    document.addEventListener("pointerdown", markPointerDown);
+    document.addEventListener("pointerup", markPointerUp);
+    document.addEventListener("pointercancel", markPointerUp);
+    document.addEventListener("touchstart", markPointerDown, { passive: true });
+    document.addEventListener("touchend", markPointerUp, { passive: true });
+    document.addEventListener("touchcancel", markPointerUp, { passive: true });
 
     // Topbar controls
     $("btn-pause").addEventListener("click", function () { app.Audio.unlock(); E.togglePause(); });
@@ -4252,19 +4376,29 @@ window.XianApp = window.XianApp || {};
       if (ev.target === $("modal-lightbox")) closeLightbox();
     });
 
+    function switchMobilePanel(targetId) {
+      document.querySelectorAll(".mob-tab[data-mob-panel]").forEach(function (b) {
+        b.classList.toggle("active", b.getAttribute("data-mob-panel") === targetId);
+      });
+      ["panel-left", "panel-center", "panel-right"].forEach(function (pid) {
+        $(pid).classList.toggle("mobile-active", pid === targetId);
+      });
+    }
+
     // Mobile bottom tabs (supports panel switching + quick Abode / Expedition sheets)
     document.querySelectorAll(".mob-tab").forEach(function (tabBtn) {
       tabBtn.addEventListener("click", function () {
         var mobAct = tabBtn.getAttribute("data-mob-action");
         if (mobAct === "abode") { app.Audio.click(); openAbodeModal(); return; }
         if (mobAct === "expedition") { app.Audio.click(); openExpeditionModal(); return; }
-        var targetId = tabBtn.getAttribute("data-mob-panel");
-        document.querySelectorAll(".mob-tab[data-mob-panel]").forEach(function (b) { b.classList.toggle("active", b === tabBtn); });
-        ["panel-left", "panel-center", "panel-right"].forEach(function (pid) {
-          $(pid).classList.toggle("mobile-active", pid === targetId);
-        });
+        switchMobilePanel(tabBtn.getAttribute("data-mob-panel"));
       });
     });
+
+    // Mobile quick action strip inside Left Panel
+    if ($("btn-mob-explore")) $("btn-mob-explore").addEventListener("click", function () { app.Audio.click(); E.manualExploreBoost(); });
+    if ($("btn-mob-journey")) $("btn-mob-journey").addEventListener("click", function () { app.Audio.click(); E.setAction("journey"); });
+    if ($("btn-mob-breakthrough")) $("btn-mob-breakthrough").addEventListener("click", triggerProtagBreakthrough);
 
     // Keyboard shortcuts (Space, 1-4, E, Esc)
     document.addEventListener("keydown", function (ev) {
@@ -4368,9 +4502,18 @@ window.XianApp = window.XianApp || {};
 
     // Global delegated clicks (person links, NPC card actions, modal interactive buttons)
     document.body.addEventListener("click", function (ev) {
+      // 0a. Jump mobile panel shortcut (e.g. from urgent alert bar to Center Panel)
+      var jmpBtn = ev.target.closest("[data-jump-panel]");
+      if (jmpBtn) {
+        switchMobilePanel(jmpBtn.getAttribute("data-jump-panel"));
+        return;
+      }
+
       // 0b. Urgent NPC Rescue Mission trigger
       var rescBtn = ev.target.closest("[data-attempt-rescue]");
       if (rescBtn) {
+        lastRescueSig = "";
+        lastUrgentSig = "";
         E.attemptRescueNpc(parseInt(rescBtn.getAttribute("data-attempt-rescue"), 10));
         return;
       }
@@ -5262,7 +5405,12 @@ window.XianApp = window.XianApp || {};
     // Engine callbacks
     E.onUpdate(function (type, payload) {
       if (type === "toast") { showToast(payload); }
-      else if (type === "tick" || type === "worldInit" || type === "actionChanged" || type === "configChanged" || type === "pauseChanged") {
+      else if (type === "worldInit") {
+        lastRescueSig = "";
+        lastUrgentSig = "";
+        lastSkillsSig = "";
+        renderAll();
+      } else if (type === "tick" || type === "actionChanged" || type === "configChanged" || type === "pauseChanged") {
         renderAll();
       } else if (type === "openIntimateStory" && payload && payload.scene) {
         $("modal-backdrop").classList.remove("hidden");

@@ -208,6 +208,16 @@
           </div>
         </div>
 
+        <!-- Mobile & Quick Urgent Rescue / Captivity Alert Bar -->
+        <div id="mobile-urgent-bar" class="mobile-urgent-bar hidden"></div>
+
+        <!-- Mobile Quick Action Strip (Always Reachable Without Scrolling on Phones) -->
+        <div id="mobile-quick-bar" class="mobile-quick-bar">
+          <button type="button" id="btn-mob-explore" class="btn-act btn-act-highlight">探索推進</button>
+          <button type="button" id="btn-mob-journey" class="btn-act">外出遊歷</button>
+          <button type="button" id="btn-mob-breakthrough" class="btn btn-gold btn-sm hidden">立刻突破</button>
+        </div>
+
         <!-- Protagonist Pregnancy Banner -->
         <div id="protag-preg-box" class="preg-banner hidden">
           <div class="preg-banner-top">
@@ -397,7 +407,7 @@
     <!-- Mobile / Narrow Screen Bottom Tab Bar (5-action thumb-friendly bar) -->
     <nav id="mobile-tabs" class="mobile-tabs" aria-label="行動分頁">
       <button type="button" class="mob-tab active" data-mob-panel="panel-left">主角修煉</button>
-      <button type="button" class="mob-tab" data-mob-panel="panel-center">關注人物</button>
+      <button type="button" class="mob-tab" data-mob-panel="panel-center">關注人物<span id="mob-center-badge" class="mob-badge hidden">急</span></button>
       <button type="button" class="mob-tab" data-mob-action="abode">洞府大殿</button>
       <button type="button" class="mob-tab" data-mob-action="expedition">秘境歷練</button>
       <button type="button" class="mob-tab" data-mob-panel="panel-right">天下履歷</button>

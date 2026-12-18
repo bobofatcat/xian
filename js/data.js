@@ -1483,6 +1483,7 @@ window.XianApp = window.XianApp || {};
     },
     {
       id: "banquet_toast",
+      requiresMultipleOfficial: true,
       title: "靈峰夜話 · 正側同席試探",
       body: "洞府花廳華燈初上，{A}主動設下一桌百花仙釀宴請同處靈峰的{B}與你對坐共飲。推杯換盞間兩人言語你來我往暗藏機鋒，都在悄悄試探你往後打算如何安排府中位分與親疏。",
       choices: [
