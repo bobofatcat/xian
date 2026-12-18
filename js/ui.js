@@ -21,7 +21,7 @@ window.XianApp = window.XianApp || {};
   var isPointerDown = false;
   var currentSheetMode = null; // 'people' | 'person' | 'items' | 'abode' | 'ranking' | 'config' | 'logs' | 'gift' | 'personHistory' | 'memories' | 'memoryDetail' | 'saveSlots' | 'worldMap' | 'gazette' | 'duel' | 'auction'
   var currentSheetArg = null;
-  var peopleState = { tab: "known", sect: "all", role: "all", sort: "level", desc: true, showDead: false, q: "", onlyRearVirgin: false, onlyHasYang: false, onlyCanDual: false, onlyHostile: false };
+  var peopleState = { tab: "known", sect: "all", role: "all", sort: "level", desc: true, showDead: false, q: "", onlyRearVirgin: false, onlyHasYang: false, onlyCanDual: false, onlyHostile: false, onlyCauldron: false, onlyConstitution: false };
   var itemsTab = "dan";
   var abodeTab = "facility";
   var expeditionTab = "realms";
@@ -385,8 +385,15 @@ window.XianApp = window.XianApp || {};
     $("hud-protag-job").textContent = E.getSectJobText(p);
     $("hud-protag-linggen").textContent = E.getLinggenText(p);
 
-    // Protagonist rear virginity, travel location & fertility buff badges
+    // Protagonist constitution, meridian injury, rear virginity, travel location & fertility buff badges
     var pb = [];
+    if (p.constitution && app.CONSTITUTIONS && app.CONSTITUTIONS[p.constitution]) {
+      var pcObj = app.CONSTITUTIONS[p.constitution];
+      pb.push('<span class="rel-pill rel-pill-const" title="' + escHtml(pcObj.desc) + '">' + escHtml(pcObj.name) + "</span>");
+    }
+    if (p.meridianInjuryDays && p.meridianInjuryDays > 0) {
+      pb.push('<span class="rel-pill rel-pill-injury" title="經脈受創期間每日修煉靈氣減半，可服用還春丹立刻治癒">經脈暗傷 餘' + p.meridianInjuryDays + "日</span>");
+    }
     if ((p.locFami || 0) !== 0 && app.SECTS[p.locFami]) {
       pb.push('<span class="rel-pill rel-pill-near">遊歷中 · ' + escHtml(app.SECTS[p.locFami].name) + "</span>");
     }
@@ -467,7 +474,9 @@ window.XianApp = window.XianApp || {};
     var maxAtk = E.getMaxAtk(p, w);
     $("hud-atk").textContent = app.formatNum(p.atk) + " / " + app.formatNum(maxAtk);
     $("hud-atk-bar").style.width = Math.min(100, Math.round((p.atk / maxAtk) * 100)) + "%";
-    $("btn-quick-heal").classList.toggle("hidden", p.atk >= maxAtk || w.dans[0] <= 0);
+    var needHealBtn = (p.atk < maxAtk || (p.meridianInjuryDays && p.meridianInjuryDays > 0)) && w.dans[0] > 0;
+    $("btn-quick-heal").classList.toggle("hidden", !needHealBtn);
+    $("btn-quick-heal").title = p.meridianInjuryDays > 0 ? "服用還春丹治癒經脈暗傷並恢復武力" : "服用還春丹療傷";
 
     // 3 Sect Skills (only rebuild DOM when skill levels change so clicks never race)
     var skillsSig = w.skills.skill0 + ":" + w.skills.skill1 + ":" + w.skills.skill2;
@@ -569,6 +578,24 @@ window.XianApp = window.XianApp || {};
       impBanner.classList.add("hidden");
     }
 
+    // Captive Cauldron Alert Banner (Protagonist Captured as Another's Cauldron)
+    var cauldBanner = $("cauldron-captive-banner");
+    if (cauldBanner) {
+      if (w.cauldronMasterId !== null) {
+        var cMaster = E.getPerson(w.cauldronMasterId);
+        if (cMaster && cMaster.live && !cMaster.fly) {
+          cauldBanner.classList.remove("hidden");
+          $("cauldron-captive-stats").textContent = "受困 " + (w.cauldronCaptivityDays || 0) + " 日 · 戒心 " + Math.round(w.cauldronVigilance || 35) + "%";
+          $("cauldron-captive-desc").textContent = "你正被 " + cMaster.name + "（" + E.getSectJobText(cMaster) + " · 武力 " + app.formatNum(cMaster.atk) + "）種下鎖靈紋囚作爐鼎，每 6 日將遭強榨 6% 修為！可忍辱降戒心、破財贖身、賭命破陣（失敗將重創暗傷）或傳訊好感 ≥ 75 摯愛血戰營救。";
+        } else {
+          w.cauldronMasterId = null;
+          cauldBanner.classList.add("hidden");
+        }
+      } else {
+        cauldBanner.classList.add("hidden");
+      }
+    }
+
     // Active NPC action progress strip
     var strip = $("center-act-strip");
     if (w.action.targetId !== null && (w.action.type === "act1" || w.action.type === "act2" || w.action.type === "act4" || w.action.type === "act5")) {
@@ -597,16 +624,17 @@ window.XianApp = window.XianApp || {};
       return;
     }
 
-    // Pin Dao Partner, Pregnant companions & Consorts to top, then filter by quick filter bar
+    // Pin Dao Partner, Pregnant companions, Consorts & Cauldrons to top, then filter by quick filter bar
     var filteredStarred = starred.slice().sort(function (a, b) {
-      var sa = (a.partnerId === 0 ? 400 : 0) + (a.pregnant ? 250 : 0) + (a.isConsortOfProtag ? 120 : 0) + (a.specialType ? 80 : 0);
-      var sb = (b.partnerId === 0 ? 400 : 0) + (b.pregnant ? 250 : 0) + (b.isConsortOfProtag ? 120 : 0) + (b.specialType ? 80 : 0);
+      var sa = (a.partnerId === 0 ? 400 : 0) + (a.pregnant ? 250 : 0) + (a.isConsortOfProtag ? 120 : 0) + (a.isCauldron ? 95 : 0) + (a.specialType ? 80 : 0);
+      var sb = (b.partnerId === 0 ? 400 : 0) + (b.pregnant ? 250 : 0) + (b.isConsortOfProtag ? 120 : 0) + (b.isCauldron ? 95 : 0) + (b.specialType ? 80 : 0);
       if (sa !== sb) return sb - sa;
       return b.love - a.love;
     }).filter(function (npc) {
       if (starFilter === "spouses") return npc.partnerId === 0 || npc.isConsortOfProtag;
       if (starFilter === "pregnant") return !!npc.pregnant || (npc.postpartumDays && npc.postpartumDays > 0);
-      if (starFilter === "canDual") return npc.live && (!npc.fly || w.inImmortalRealm) && (npc.love >= E.getFeelThreshold(npc) || w.imprisonedBy === npc.id) && npc.age >= 16;
+      if (starFilter === "canDual") return npc.live && (!npc.fly || w.inImmortalRealm) && (npc.love >= E.getFeelThreshold(npc) || w.imprisonedBy === npc.id || npc.isCauldron) && npc.age >= 16;
+      if (starFilter === "cauldron") return !!npc.isCauldron;
       return true;
     });
 
@@ -622,14 +650,18 @@ window.XianApp = window.XianApp || {};
       var exp1Pct = Math.min(100, Math.round((npc.exp1 / maxExp1) * 100));
       var eff = E.getDualEfficiency(protag, npc, w);
       var isTarget = w.action.targetId === npc.id;
-      var canVisit = npc.live && !npc.fly && npc.lastVisitMonth !== curMonthIdx && w.imprisonedBy === null;
+      var canVisit = npc.live && !npc.fly && npc.lastVisitMonth !== curMonthIdx && w.imprisonedBy === null && w.cauldronMasterId === null;
       var isChildOrDisciple = npc.masterId === 0 || (npc.parents && npc.parents.indexOf(0) !== -1);
-      var canDualNow = npc.live && (!npc.fly || w.inImmortalRealm) && (npc.love >= E.getFeelThreshold(npc) || w.imprisonedBy === npc.id) && npc.age >= 16;
+      var canDualNow = npc.live && (!npc.fly || w.inImmortalRealm) && (npc.love >= E.getFeelThreshold(npc) || w.imprisonedBy === npc.id || npc.isCauldron) && npc.age >= 16;
       var glowCls = npc.pregnant ? " glow-pregnant" : ((npc.partnerId === 0 || npc.romanceTitle || npc.love >= 100) ? " glow-destined" : "");
 
       var relPills = [];
       if (npc.partnerId === 0) relPills.push('<span class="rel-pill rel-pill-spouse">正室道侶</span>');
       if (npc.isConsortOfProtag) relPills.push('<span class="rel-pill rel-pill-consort">側君道伴</span>');
+      if (npc.isCauldron) relPills.push('<span class="rel-pill rel-pill-cauldron">靜室爐鼎 · 順從' + Math.floor(npc.cauldronObedience || 0) + "</span>");
+      if (npc.constitution && app.CONSTITUTIONS && app.CONSTITUTIONS[npc.constitution]) {
+        relPills.push('<span class="rel-pill rel-pill-const" title="' + escHtml(app.CONSTITUTIONS[npc.constitution].desc) + '">' + escHtml(app.CONSTITUTIONS[npc.constitution].name) + "</span>");
+      }
       if (npc.masterId === 0) relPills.push('<span class="rel-pill">弟子</span>');
       if (npc.parents && npc.parents.indexOf(0) !== -1) relPills.push('<span class="rel-pill">子嗣</span>');
       if (npc.specialType === "sword") relPills.push('<span class="rel-pill">劍靈</span>');
@@ -842,6 +874,8 @@ window.XianApp = window.XianApp || {};
       if (peopleState.onlyHasYang && (p.lostYang || p.age < 16)) return false;
       if (peopleState.onlyCanDual && (!p.live || p.fly || p.age < 16 || p.love < E.getFeelThreshold(p))) return false;
       if (peopleState.onlyHostile && !((p.enemyIds && p.enemyIds.indexOf(0) !== -1) || p.wantedBounty > 0)) return false;
+      if (peopleState.onlyCauldron && !p.isCauldron) return false;
+      if (peopleState.onlyConstitution && !p.constitution) return false;
       if (peopleState.q && p.name.indexOf(peopleState.q) === -1) return false;
       return true;
     });
@@ -890,6 +924,8 @@ window.XianApp = window.XianApp || {};
         '<button type="button" class="filter-chip' + (peopleState.onlyHasYang ? " active" : "") + '" data-pchip="onlyHasYang">僅看元陽未失</button>' +
         '<button type="button" class="filter-chip' + (peopleState.onlyCanDual ? " active" : "") + '" data-pchip="onlyCanDual">僅看紅心可雙修</button>' +
         '<button type="button" class="filter-chip' + (peopleState.onlyHostile ? " active" : "") + '" data-pchip="onlyHostile">僅看仇敵／通緝魔修</button>' +
+        '<button type="button" class="filter-chip' + (peopleState.onlyCauldron ? " active" : "") + '" data-pchip="onlyCauldron">僅看靜室爐鼎</button>' +
+        '<button type="button" class="filter-chip' + (peopleState.onlyConstitution ? " active" : "") + '" data-pchip="onlyConstitution">僅看先天靈體</button>' +
         '<span class="muted" style="margin-left:auto;align-self:center;">符合條件：' + list.length + " 人</span>" +
       "</div>" +
       '<div class="people-grid">' +
@@ -903,6 +939,8 @@ window.XianApp = window.XianApp || {};
             '<div class="npc-name-row"><strong>' + escHtml(p.name) + "</strong> " + roleBadgeHtml(p.role) +
               (p.partnerId === 0 ? ' <span class="rel-pill rel-pill-spouse">正室</span>' : "") +
               (p.isConsortOfProtag ? ' <span class="rel-pill rel-pill-consort">側君</span>' : "") +
+              (p.isCauldron ? ' <span class="rel-pill rel-pill-cauldron">靈鼎</span>' : "") +
+              (p.constitution && app.CONSTITUTIONS && app.CONSTITUTIONS[p.constitution] ? ' <span class="rel-pill rel-pill-const">' + escHtml(app.CONSTITUTIONS[p.constitution].name) + "</span>" : "") +
               (isWanted ? ' <span class="rel-pill rel-pill-hostile">通緝 ' + p.wantedBounty + '</span>' : "") +
               (isFoe ? ' <span class="rel-pill rel-pill-hostile">宿敵</span>' : "") +
               (p.pregnant ? ' <span class="rel-pill rel-pill-preg">有孕</span>' : "") +
@@ -1002,8 +1040,8 @@ window.XianApp = window.XianApp || {};
             : '<strong>【素昧平生 · 尚未結識】</strong>你與此人尚無相逢之緣，無法直接關注、拜訪、送禮或增進感情。<br/>請透過「<strong>遊歷</strong>」或前往頂部「<strong>歷練 → 五大秘境</strong>」探索結識對方！') +
         "</div>";
       } else {
-        var canPropose = p.live && !p.fly && p.age >= 16 && p.partnerId === null && w.protagonist.partnerId === null && p.love >= 85;
-        var canConsort = p.live && !p.fly && p.age >= 16 && p.partnerId === null && !p.isConsortOfProtag && p.love >= 75;
+        var canPropose = p.live && !p.fly && p.age >= 16 && p.partnerId === null && w.protagonist.partnerId === null && p.love >= 85 && !p.isCauldron;
+        var canConsort = p.live && !p.fly && p.age >= 16 && p.partnerId === null && !p.isConsortOfProtag && p.love >= 75 && !p.isCauldron;
         var canMatchmake = p.live && !p.fly && p.age >= 16 && p.partnerId === null && p.parents && p.parents.indexOf(0) !== -1;
         var canInviteAbode = p.live && !p.fly && p.age >= 16 && curLoc !== 0 && !isFoeOfProtag;
         var canSpar = p.live && !p.fly && p.age >= 16 && !isFoeOfProtag;
@@ -1109,18 +1147,32 @@ window.XianApp = window.XianApp || {};
     var ppBanner = (p.postpartumDays && p.postpartumDays > 0)
       ? '<div class="preg-banner" style="margin-top:8px;border-color:rgba(104,211,145,0.6);background:rgba(104,211,145,0.12);"><strong class="accent-jade">產後靜養保護期（尚餘 ' + p.postpartumDays + ' 日）</strong> · 期間暫緩雙修與激烈衝突</div>'
       : "";
+    var injuryBanner = (p.meridianInjuryDays && p.meridianInjuryDays > 0)
+      ? '<div class="hostile-banner" style="margin-top:8px;"><strong>【經脈暗傷（尚餘 ' + p.meridianInjuryDays + ' 日）】</strong>每日修煉靈氣減半，可服用「還春丹」立刻根治！</div>'
+      : "";
+    var cauldronBanner = p.isCauldron
+      ? '<div class="cauldron-banner" style="margin:8px 0 0;padding:9px 12px;">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
+            '<span><strong style="color:#e9d8fd;">【洞府靜室爐鼎】</strong>順從度 ' + Math.floor(p.cauldronObedience || 0) + '/100 · 契合度 ' + Math.floor(p.cauldronAffinity || 0) + '/100（' + (p.cauldronOrigin === "blackmarket" ? "黑市贖買" : "戰敗強擄") + "）</span>" +
+            '<button type="button" class="btn btn-outline btn-xs" data-goto-cauldron="1">前往爐鼎閣管理</button>' +
+          "</div>" +
+        "</div>"
+      : "";
+    var constInfo = (p.constitution && app.CONSTITUTIONS && app.CONSTITUTIONS[p.constitution]) ? app.CONSTITUTIONS[p.constitution] : null;
     var ageStageTxt = app.getAgeStageLabel ? (" · " + app.getAgeStageLabel(p.age)) : "";
     var html =
       '<div class="profile-top">' +
         '<div class="profile-portrait zoomable-portrait" data-lightbox-pid="' + p.id + '" title="點擊放大鑑賞高清立繪"><img src="' + app.getPortraitSrc(p) + '" style="filter:' + app.getPortraitFilter(p) + '" alt="' + escHtml(p.name) + '" /></div>' +
         '<div>' +
           '<div class="name-line" style="font-size:20px;"><strong>' + escHtml(p.name) + "</strong> " + roleBadgeHtml(p.role) + " " + statusText +
-            (p.romanceTitle ? ' <span class="rel-pill rel-pill-spouse">定情 · ' + escHtml(p.romanceTitle) + "</span>" : "") + "</div>" +
+            (p.romanceTitle ? ' <span class="rel-pill rel-pill-spouse">定情 · ' + escHtml(p.romanceTitle) + "</span>" : "") +
+            (constInfo ? ' <span class="rel-pill rel-pill-const">' + escHtml(constInfo.name) + "</span>" : "") + "</div>" +
           '<div class="sub-line" style="margin-top:4px;">' + escHtml(E.getSectJobText(p)) + " · " + escHtml(E.getCultTypeText(p)) + ' <span class="muted">（點擊頭像可放大鑑賞）</span></div>' +
-          pregHtml + ppBanner + hostileBanner +
+          pregHtml + ppBanner + injuryBanner + cauldronBanner + hostileBanner +
           '<div class="profile-stats-grid">' +
             '<div><span class="muted">境界：</span><strong>' + app.getRealmText(p.levelL, p.levelS) + "</strong></div>" +
             '<div><span class="muted">靈根：</span><strong class="accent-jade">' + escHtml(E.getLinggenText(p)) + "</strong></div>" +
+            '<div style="grid-column:1 / -1;"><span class="muted">先天體質：</span>' + (constInfo ? '<strong style="color:' + constInfo.color + '">' + escHtml(constInfo.name) + '</strong> <span class="muted">（' + escHtml(constInfo.desc) + "）</span>" : '<span class="muted">凡骨常胎</span>') + "</div>" +
             '<div style="grid-column:1 / -1;"><span class="muted">當前所在：</span><strong class="accent-gold">' + escHtml(locText) + "</strong></div>" +
             '<div><span class="muted">年齡壽元：</span>' + p.age + " / " + maxAge + " 歲" + ageStageTxt + "</div>" +
             '<div><span class="muted">生辰：</span>' + p.birthMonth + "月" + p.birthDay + "日</div>" +
@@ -1232,7 +1284,11 @@ window.XianApp = window.XianApp || {};
 
     var body = "";
     if (itemsTab === "dan") {
-      body = '<div class="item-grid">' + app.DANS.map(function (d, i) {
+      body = '<div class="bulk-qol-bar">' +
+        '<span class="muted">快捷減負：一鍵服用當前大境界對應的所有破境丹，快速疊滿突破加成。</span>' +
+        '<button type="button" id="btn-bulk-break-pills" class="btn btn-gold btn-sm">一鍵服用本境所有破境丹</button>' +
+      "</div>" +
+      '<div class="item-grid">' + app.DANS.map(function (d, i) {
         return '<div class="item-card"><div class="item-card-top"><strong>' + d.name + '</strong><span class="accent-gold">持有 ' + w.dans[i] + '</span></div>' +
           '<div class="item-card-desc">' + d.desc + '</div>' +
           '<div class="item-card-actions"><button type="button" class="btn btn-gold btn-sm" data-use-item="dan:' + i + '"' + (w.dans[i] <= 0 ? " disabled" : "") + '>服用 / 使用</button></div></div>';
@@ -1255,7 +1311,14 @@ window.XianApp = window.XianApp || {};
             '<div class="item-card-desc">' + o.desc + "</div></div>";
         }).join("") + "</div>";
     } else if (itemsTab === "equip") {
-      body = '<div class="item-grid">' + (w.equips.length === 0 ? '<div class="empty-state">儲物戒中尚無未穿戴的法寶。</div>' : w.equips.map(function (eq, idx) {
+      body = '<div class="bulk-qol-bar">' +
+        '<span class="muted">批次熔解閒置低階法寶為器魂石（當前器魂石：<strong class="accent-pink">' + (w.spiritDust || 0) + '</strong> 顆）</span>' +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+          '<button type="button" class="btn btn-outline btn-sm" data-bulk-salvage="3">一鍵熔解黃階以下</button>' +
+          '<button type="button" class="btn btn-ghost btn-sm" data-bulk-salvage="4">一鍵熔解玄階以下</button>' +
+        "</div>" +
+      "</div>" +
+      '<div class="item-grid">' + (w.equips.length === 0 ? '<div class="empty-state">儲物戒中尚無未穿戴的法寶。</div>' : w.equips.map(function (eq, idx) {
         var gr = app.EQUIP_GRADES[eq.grade];
         var ef = app.EFFECT_LABELS[eq.effectType];
         return '<div class="item-card"><div class="item-card-top"><strong style="color:' + gr.color + '">' + escHtml(eq.name) + '</strong><span style="color:' + gr.color + '">' + gr.name + '</span></div>' +
@@ -1437,6 +1500,9 @@ window.XianApp = window.XianApp || {};
 
     (protag.childrenIds || []).slice(0, 6).forEach(function (cid) { addNode(outerNodes, E.getPerson(cid), "親生愛子", "#68d391", false); });
     (protag.discipleIds || []).slice(0, 4).forEach(function (did) { addNode(outerNodes, E.getPerson(did), "座下弟子", "#63b3ed", false); });
+    all.filter(function (x) { return !x.isProtagonist && x.live && x.isCauldron && !used[x.id]; }).slice(0, 4).forEach(function (cd) {
+      addNode(outerNodes, cd, "靜室爐鼎", "#b794f4", true);
+    });
     all.filter(function (x) { return !x.isProtagonist && x.known && !used[x.id] && x.enemyIds && x.enemyIds.indexOf(0) !== -1; }).slice(0, 3).forEach(function (en) {
       addNode(outerNodes, en, "宿敵", "#ef6461", true);
     });
@@ -1500,6 +1566,7 @@ window.XianApp = window.XianApp || {};
         '<span><i class="legend-dot" style="background:#68d391"></i>親生子嗣</span>' +
         '<span><i class="legend-dot" style="background:#63b3ed"></i>座下弟子</span>' +
         '<span><i class="legend-dot" style="background:#fbb6ce"></i>紅塵知己</span>' +
+        '<span><i class="legend-dot" style="background:#b794f4"></i>靜室爐鼎</span>' +
         '<span><i class="legend-dot" style="background:#ef6461"></i>宿敵恩怨</span>' +
         '<span class="muted">（點擊星網中任一頭像節點可直達人物詳情）</span>' +
       "</div>";
@@ -1653,18 +1720,22 @@ window.XianApp = window.XianApp || {};
       if (w.config.lastVenue) selectedIntimateVenue = w.config.lastVenue;
       if (w.config.lastStyle) selectedIntimateStyle = w.config.lastStyle;
     }
-    if (!npc.known && w.imprisonedBy !== npc.id) {
+    if (w.cauldronMasterId !== null && w.cauldronMasterId !== npc.id) {
+      showToast("你正被鎖靈紋囚為他人爐鼎，無法與外界男修雙修！");
+      return;
+    }
+    if (!npc.known && w.imprisonedBy !== npc.id && !npc.isCauldron) {
       showToast("你與 " + npc.name + " 素昧平生，無法進行親密雙修！");
       return;
     }
 
     var sect = app.SECTS[npc.fami];
-    if (sect && sect.skill0Req && w.skills.skill0 < sect.skill0Req && !npc.specialType) {
+    if (sect && sect.skill0Req && w.skills.skill0 < sect.skill0Req && !npc.specialType && !npc.isCauldron) {
       showToast("需先將《上善訣》升至 " + sect.skill0Req + " 級，方可與" + sect.name + "男修雙修！");
       return;
     }
     var threshold = E.getFeelThreshold(npc);
-    if (npc.love < threshold && w.imprisonedBy !== npc.id) {
+    if (npc.love < threshold && w.imprisonedBy !== npc.id && !npc.isCauldron) {
       showToast(npc.name + "對你好感尚未達標（需 " + threshold + "，目前 " + Math.floor(npc.love) + "），請先「增進感情」或送禮拜訪！");
       return;
     }
@@ -2064,13 +2135,15 @@ window.XianApp = window.XianApp || {};
     renderAll();
   }
 
-  // --- 6c. Secret Realms Expedition (Companion Co-Op) & Monthly Sect Bounty Board ---
+  // --- 6c. Secret Realms Expedition (Companion Co-Op), Nine-Heavens Trial Tower & Monthly Sect Bounty Board ---
   function openExpeditionModal() {
     var w = E.world;
     var protag = w.protagonist;
+    var clearedFloors = w.towerFloorCleared || 0;
     var tabs =
       '<div class="tab-bar">' +
         '<button type="button" class="tab-btn' + (expeditionTab === "realms" ? " active" : "") + '" data-etab="realms">五大秘境定向歷練</button>' +
+        '<button type="button" class="tab-btn' + (expeditionTab === "tower" ? " active" : "") + '" data-etab="tower">九霄試煉塔 (' + clearedFloors + '/9)</button>' +
         '<button type="button" class="tab-btn' + (expeditionTab === "bounties" ? " active" : "") + '" data-etab="bounties">宗門月度懸賞板</button>' +
       "</div>";
 
@@ -2083,9 +2156,10 @@ window.XianApp = window.XianApp || {};
           escHtml(c.name) + "（" + E.getSectJobText(c) + " · 武力 " + app.formatNum(c.atk) + "）</option>";
       }).join("");
 
+      var lastRealmName = lastExpeditionResult ? (lastExpeditionResult.realm ? lastExpeditionResult.realm.name : (lastExpeditionResult.realmName || "秘境")) : "";
       var resBanner = lastExpeditionResult
-        ? '<div class="story-results" style="margin-bottom:12px;">' +
-            '<div class="accent-gold" style="font-weight:700;margin-bottom:4px;">最近歷練回報 · ' + escHtml(lastExpeditionResult.realm.name) + "</div>" +
+        ? '<div class="story-results" style="margin-bottom:12px;' + (lastExpeditionResult.failed ? "border-color:#fc8181;background:rgba(229,62,62,0.14);" : "") + '">' +
+            '<div class="' + (lastExpeditionResult.failed ? "accent-red" : "accent-gold") + '" style="font-weight:700;margin-bottom:4px;">最近歷練回報 · ' + escHtml(lastRealmName) + "</div>" +
             lastExpeditionResult.lines.map(function (l) { return "<div>" + escHtml(l) + "</div>"; }).join("") +
           "</div>"
         : "";
@@ -2105,6 +2179,32 @@ window.XianApp = window.XianApp || {};
             "</div>" +
             '<div class="item-card-actions">' +
               '<button type="button" class="btn btn-gold btn-sm" data-run-realm="' + rm.id + '"' + (locked ? " disabled" : "") + '>' + (locked ? ("需達" + app.REALMS[rm.minRealm].name + "期") : "出發歷練") + "</button>" +
+            "</div>" +
+          "</div>";
+        }).join("") + "</div>";
+    } else if (expeditionTab === "tower") {
+      var curMonthT = w.year * 12 + w.month;
+      var lockedThisMonth = w.lastTowerMonth === curMonthT;
+      body = '<div class="stat-card" style="margin-bottom:12px;">' +
+          '<div class="stat-row"><span>九霄試煉塔 · 當前最高通關</span><strong class="accent-gold">第 ' + clearedFloors + ' / 9 重</strong></div>' +
+          '<div class="muted" style="margin-top:4px;">每重採三回合策略鬥法死戰！首通即賜海量靈石、器魂石與對應高階法寶。<strong class="accent-red">警示：挑戰敗北將導致修為倒退 10%、武力重創並封禁試煉至下月！</strong></div>' +
+          (lockedThisMonth ? '<div class="accent-red" style="margin-top:6px;font-weight:700;">本月已於試煉塔敗退負傷，須待下月方可再度入塔挑戰。</div>' : "") +
+        "</div>" +
+        '<div class="tower-grid">' + (app.TRIAL_TOWER_FLOORS || []).map(function (fl) {
+          var isCleared = clearedFloors >= fl.floor;
+          var isUnlocked = fl.floor <= clearedFloors + 1;
+          var grObj = app.EQUIP_GRADES[fl.equipGrade] || app.EQUIP_GRADES[2];
+          var cls = isCleared ? " cleared" : (isUnlocked ? " current" : " locked");
+          return '<div class="tower-card' + cls + '">' +
+            '<div>' +
+              '<div class="stat-row"><strong class="accent-gold">' + escHtml(fl.name) + '</strong><span class="abode-lv-badge">' + (isCleared ? "已首通" : (isUnlocked ? "可挑戰" : "未解鎖")) + "</span></div>" +
+              '<div class="item-card-desc" style="margin-top:5px;">' + escHtml(fl.desc) + "</div>" +
+              '<div class="muted" style="margin-top:6px;">守關境界：' + app.REALMS[fl.realmL].name + '期 · 首通賞：' + fl.money + '靈石 ＋ 器魂石×' + fl.dust + ' ＋ <span style="color:' + grObj.color + '">' + grObj.name + "法寶</span></div>" +
+            "</div>" +
+            '<div class="item-card-actions">' +
+              '<button type="button" class="btn ' + (isCleared ? "btn-outline" : "btn-gold") + ' btn-sm" data-tower-floor="' + fl.floor + '"' + ((!isUnlocked || lockedThisMonth) ? " disabled" : "") + '>' +
+                (!isUnlocked ? "需先破前重" : (lockedThisMonth ? "本月休養中" : (isCleared ? "再次切磋試煉" : "登塔迎戰"))) +
+              "</button>" +
             "</div>" +
           "</div>";
         }).join("") + "</div>";
@@ -2165,11 +2265,14 @@ window.XianApp = window.XianApp || {};
     var w = E.world;
     var ab = w.abode || { spiritVeinLv: 1, gardenLv: 1, furnaceLv: 1, gardenDays: 0, lastHarvestText: "靈田初闢", totalCrafted: 0, totalForged: 0 };
     var residentsAll = E.getAbodeResidents ? E.getAbodeResidents() : [];
+    var cauldronsAll = E.getCauldrons ? E.getCauldrons() : [];
+    var maxCauld = E.getMaxCauldrons ? E.getMaxCauldrons() : 2;
     var tabs =
       '<div class="tab-bar">' +
         '<button type="button" class="tab-btn' + (abodeTab === "facility" ? " active" : "") + '" data-atab="facility">靈脈靈田升級</button>' +
         '<button type="button" class="tab-btn' + (abodeTab === "alchemy" ? " active" : "") + '" data-atab="alchemy">丹爐自主煉丹</button>' +
         '<button type="button" class="tab-btn' + (abodeTab === "forge" ? " active" : "") + '" data-atab="forge">靈材鑄器工坊</button>' +
+        '<button type="button" class="tab-btn' + (abodeTab === "cauldron" ? " active" : "") + '" data-atab="cauldron">靜室爐鼎閣 (' + cauldronsAll.length + '/' + maxCauld + ')</button>' +
         '<button type="button" class="tab-btn' + (abodeTab === "guests" ? " active" : "") + '" data-atab="guests">靈峰居客廳 (' + residentsAll.length + ')</button>' +
         '<button type="button" class="tab-btn' + (abodeTab === "manuals" ? " active" : "") + '" data-atab="manuals">秘技書閣</button>' +
         '<button type="button" class="tab-btn' + (abodeTab === "sectHall" ? " active" : "") + '" data-atab="sectHall">宗門大殿</button>' +
@@ -2183,6 +2286,30 @@ window.XianApp = window.XianApp || {};
           '<button type="button" id="btn-claim-past-relic" class="btn btn-gold btn-sm">開啟前世洞府遺藏</button>' +
         "</div>"
       : "";
+
+    var visitorBannerHtml = "";
+    if (w.pendingVisitor) {
+      var vis = w.pendingVisitor;
+      var vOptMap = {
+        righteous_inspector: ["開門坦然受檢（藏有爐鼎將遭罰沒！）", "託詞閉關 · 塞 450 靈石打發"],
+        shady_merchant: ["花 450 靈石賭匣（可能得高寶或中劇毒！）", "轟走可疑黑袍游商"],
+        wounded_fugitive: ["仗義收留療傷（可能結緣或引來追兵！）", "丟下傷藥閉門謝客"],
+        blackmarket_cauldron: ["花 900 靈石贖買收入爐鼎閣（損清譽）", "冷眼拒絕暗使交易"],
+        old_flame_trouble: ["答應合資共探古窟（高回報伴隨重傷風險）", "婉拒高風險探秘邀約"]
+      };
+      var vBtns = vOptMap[vis.id] || ["應下此事", "閉門謝客"];
+      visitorBannerHtml = '<div class="visitor-banner">' +
+        '<div class="visitor-banner-head">' +
+          '<strong class="accent-gold">' + escHtml(vis.title) + "</strong>" +
+          '<span class="abode-lv-badge">山門候客</span>' +
+        "</div>" +
+        '<div style="font-size:12.5px;line-height:1.55;">' + escHtml(vis.desc) + "</div>" +
+        '<div class="visitor-banner-actions">' +
+          '<button type="button" class="btn btn-gold btn-sm" data-visitor-choice="0">' + escHtml(vBtns[0]) + "</button>" +
+          '<button type="button" class="btn btn-outline btn-sm" data-visitor-choice="1">' + escHtml(vBtns[1]) + "</button>" +
+        "</div>" +
+      "</div>";
+    }
 
     var body = "";
     if (abodeTab === "facility") {
@@ -2278,7 +2405,8 @@ window.XianApp = window.XianApp || {};
         "</div>";
     } else if (abodeTab === "alchemy") {
       var fLv2 = ab.furnaceLv || 1;
-      body = '<div style="margin-bottom:10px;">九轉丹爐：<strong>Lv.' + fLv2 + '</strong>（雙丹機率 <strong class="accent-pink">' + Math.round(app.ABODE_UPGRADES.furnace.bonusYieldChance[fLv2 - 1] * 100) + '%</strong>） · 持有靈石 <strong class="accent-gold">' + app.formatNum(w.money) + "</strong></div>" +
+      var ywAlch = E.getSectPerkVal ? E.getSectPerkVal(2, w) : 0;
+      body = '<div style="margin-bottom:10px;">九轉丹爐：<strong>Lv.' + fLv2 + '</strong>（雙丹率 <strong class="accent-pink">' + Math.round(app.ABODE_UPGRADES.furnace.bonusYieldChance[fLv2 - 1] * 100) + '%</strong>' + (ywAlch > 0 ? " · 藥王谷加持 +" + ywAlch + "%" : "") + ' · 高階丹方存有炸爐損材風險，升級丹爐可穩固成丹率） · 持有靈石 <strong class="accent-gold">' + app.formatNum(w.money) + "</strong></div>" +
         '<div class="item-grid">' + app.ALCHEMY_RECIPES.map(function (rec) {
           var dan = app.DANS[rec.danId];
           var unlocked = fLv2 >= rec.minFurnace;
@@ -2325,11 +2453,18 @@ window.XianApp = window.XianApp || {};
           "</div></div>";
       }).join("");
 
-      var salvageHtml = w.equips.length
-        ? '<div class="group-invite-list">' + w.equips.slice(0, 12).map(function (eq, idx) {
-            return '<button type="button" class="group-invite-chip" data-salvage-eq="' + idx + '">熔煉「' + escHtml(eq.name) + '」(+ ' + ((eq.grade + 1) * 2) + ' 器魂石)</button>';
-          }).join("") + "</div>"
-        : '<div class="muted">儲物戒中暫無閒置法寶可供熔煉。</div>';
+      var salvageHtml = '<div class="bulk-qol-bar">' +
+          '<span class="muted">一鍵批次熔解低階閒置法寶（亦可逐件點擊下方熔煉）</span>' +
+          '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+            '<button type="button" class="btn btn-outline btn-sm" data-bulk-salvage="3">一鍵熔解黃階以下</button>' +
+            '<button type="button" class="btn btn-ghost btn-sm" data-bulk-salvage="4">一鍵熔解玄階以下</button>' +
+          "</div>" +
+        "</div>" +
+        (w.equips.length
+          ? '<div class="group-invite-list">' + w.equips.slice(0, 12).map(function (eq, idx) {
+              return '<button type="button" class="group-invite-chip" data-salvage-eq="' + idx + '">熔煉「' + escHtml(eq.name) + '」(+ ' + ((eq.grade + 1) * 2) + ' 器魂石)</button>';
+            }).join("") + "</div>"
+          : '<div class="muted">儲物戒中暫無閒置法寶可供熔煉。</div>');
 
       body = '<div style="margin-bottom:10px;">持有靈石 <strong class="accent-gold">' + app.formatNum(w.money) + '</strong> · 器魂石 <strong class="accent-pink">' + dustHave + ' 顆</strong> · 儲物戒現存法寶 ' + w.equips.length + " 件</div>" +
         '<div class="profile-section" style="margin-top:0;border-top:none;padding-top:0;"><h4>隨身穿戴法寶精煉（+1 至 +5）</h4><div class="item-grid">' + equippedRefHtml + "</div></div>" +
@@ -2350,6 +2485,42 @@ window.XianApp = window.XianApp || {};
             "</div>" +
           "</div>";
         }).join("") + "</div></div>";
+    } else if (abodeTab === "cauldron") {
+      body = '<div class="stat-card" style="margin-bottom:12px;">' +
+          '<div class="stat-row"><span>洞府靜室爐鼎閣（上限隨靈脈等級與境界擴容）</span><strong style="color:#d6bcfa;">收錄 ' + cauldronsAll.length + ' / ' + maxCauld + " 位</strong></div>" +
+          '<div class="muted" style="margin-top:4px;">取得途徑：襲擊戰勝後的「勝者裁決 → 強擄為爐鼎」或山門黑市暗使贖買（正室道侶與靈伴絕不可成為爐鼎）。<strong class="accent-red">警示：順從度低於 35 將伺機偷襲叛逃並捲走靈石；私藏他宗修士亦可能招來原宗門長老殺上山門劫獄！</strong></div>' +
+        "</div>" +
+        (cauldronsAll.length === 0
+          ? '<div class="empty-state">靜室爐鼎閣目前空置。<br/>於對敵襲擊勝出時可於「勝者裁決」強擄敵修為爐鼎，或留意山門魔淵暗使訪客。</div>'
+          : '<div class="cauldron-grid">' + cauldronsAll.map(function (c) {
+              var ob = Math.floor(c.cauldronObedience || 0);
+              var af = Math.floor(c.cauldronAffinity || 0);
+              var cConst = c.constitution && app.CONSTITUTIONS && app.CONSTITUTIONS[c.constitution];
+              var canThaw = ob >= 85 && c.love >= 70;
+              return '<div class="cauldron-card">' +
+                '<div class="cauldron-card-head">' +
+                  '<img src="' + app.getPortraitSrc(c) + '" style="filter:' + app.getPortraitFilter(c) + '" data-open-person="' + c.id + '" alt="' + escHtml(c.name) + '" />' +
+                  '<div style="flex:1;min-width:0;">' +
+                    '<div class="npc-name-row"><span class="p-link" data-pid="' + c.id + '">' + escHtml(c.name) + "</span> " + roleBadgeHtml(c.role) +
+                      (cConst ? ' <span class="rel-pill rel-pill-const">' + escHtml(cConst.name) + "</span>" : "") + "</div>" +
+                    '<div class="npc-sub">' + escHtml(E.getSectJobText(c)) + " · " + app.getRealmText(c.levelL, c.levelS) + "</div>" +
+                    '<div class="muted">精氣 ' + app.formatNum(c.exp1) + "/" + app.formatNum(E.getMaxExp1(c)) + " · 好感 " + Math.floor(c.love) + " · 壽元餘 " + Math.max(0, E.getMaxAge(c) - c.age) + "年</div>" +
+                  "</div>" +
+                "</div>" +
+                '<div class="cauldron-bars">' +
+                  '<div><div class="meter-label"><span>順從度' + (ob < 35 ? ' <strong class="accent-red">(易叛)</strong>' : "") + '</span><strong>' + ob + '/100</strong></div>' +
+                    '<div class="bar-track"><div class="bar-fill bar-pink" style="width:' + ob + '%"></div></div></div>' +
+                  '<div><div class="meter-label"><span>爐鼎契合</span><strong>' + af + '/100</strong></div>' +
+                    '<div class="bar-track"><div class="bar-fill bar-sky" style="width:' + af + '%"></div></div></div>' +
+                "</div>" +
+                '<div class="cauldron-actions">' +
+                  '<button type="button" class="btn btn-pink btn-sm" data-cauld-gentle="' + c.id + '">溫養汲取 (120靈石)</button>' +
+                  '<button type="button" class="btn btn-danger btn-sm" data-cauld-ruthless="' + c.id + '">霸道強榨 (損壽+恨)</button>' +
+                  (canThaw ? '<button type="button" class="btn btn-gold btn-sm" data-cauld-convert="' + c.id + '">由恨轉愛 · 解紋封側君</button>' : "") +
+                  '<button type="button" class="btn btn-ghost btn-sm" data-cauld-release="' + c.id + '">解禁釋放</button>' +
+                "</div>" +
+              "</div>";
+            }).join("") + "</div>");
     } else if (abodeTab === "manuals") {
       var mans = w.manuals || {};
       body = '<div style="margin-bottom:10px;">洞府秘技書閣收錄八門上古修仙奇功，可消耗靈石與陽氣研習精進（亦可於地下拍賣行與正魔大戰免費習得）。持有：<strong class="accent-gold">' + app.formatNum(w.money) + ' 靈石</strong> · <strong class="accent-pink">' + w.yang + " 陽氣</strong></div>" +
@@ -2475,7 +2646,7 @@ window.XianApp = window.XianApp || {};
         "</div>";
     }
 
-    openSheet("個人洞府與宗門大殿", tabs + relicBannerHtml + body, "abode");
+    openSheet("個人洞府與宗門大殿", tabs + visitorBannerHtml + relicBannerHtml + body, "abode");
   }
 
   // --- 7. Romance Memory Album, Xianxia Achievements & TXT Export ---
@@ -2603,6 +2774,32 @@ window.XianApp = window.XianApp || {};
             "</div>" +
             '<div class="item-card-actions">' +
               (st ? (st.claimed ? '<span class="accent-jade" style="font-size:12px;">已領取</span>' : '<button type="button" class="btn btn-gold btn-sm" data-claim-ach="' + a.id + '">領取獎勵</button>') : '<span class="muted" style="font-size:11px;">待解鎖</span>') +
+            "</div>" +
+          "</div>";
+        }).join("") + "</div>";
+    } else if (expeditionTab === "tower") {
+      var curMonthT = w.year * 12 + w.month;
+      var lockedThisMonth = w.lastTowerMonth === curMonthT;
+      body = '<div class="stat-card" style="margin-bottom:12px;">' +
+          '<div class="stat-row"><span>九霄試煉塔 · 當前最高通關</span><strong class="accent-gold">第 ' + clearedFloors + ' / 9 重</strong></div>' +
+          '<div class="muted" style="margin-top:4px;">每重採三回合策略鬥法死戰！首通即賜海量靈石、器魂石與對應高階法寶。<strong class="accent-red">警示：挑戰敗北將導致修為倒退 10%、武力重創並封禁試煉至下月！</strong></div>' +
+          (lockedThisMonth ? '<div class="accent-red" style="margin-top:6px;font-weight:700;">本月已於試煉塔敗退負傷，須待下月方可再度入塔挑戰。</div>' : "") +
+        "</div>" +
+        '<div class="tower-grid">' + (app.TRIAL_TOWER_FLOORS || []).map(function (fl) {
+          var isCleared = clearedFloors >= fl.floor;
+          var isUnlocked = fl.floor <= clearedFloors + 1;
+          var grObj = app.EQUIP_GRADES[fl.equipGrade] || app.EQUIP_GRADES[2];
+          var cls = isCleared ? " cleared" : (isUnlocked ? " current" : " locked");
+          return '<div class="tower-card' + cls + '">' +
+            '<div>' +
+              '<div class="stat-row"><strong class="accent-gold">' + escHtml(fl.name) + '</strong><span class="abode-lv-badge">' + (isCleared ? "已首通" : (isUnlocked ? "可挑戰" : "未解鎖")) + "</span></div>" +
+              '<div class="item-card-desc" style="margin-top:5px;">' + escHtml(fl.desc) + "</div>" +
+              '<div class="muted" style="margin-top:6px;">守關境界：' + app.REALMS[fl.realmL].name + '期 · 首通賞：' + fl.money + '靈石 ＋ 器魂石×' + fl.dust + ' ＋ <span style="color:' + grObj.color + '">' + grObj.name + "法寶</span></div>" +
+            "</div>" +
+            '<div class="item-card-actions">' +
+              '<button type="button" class="btn ' + (isCleared ? "btn-outline" : "btn-gold") + ' btn-sm" data-tower-floor="' + fl.floor + '"' + ((!isUnlocked || lockedThisMonth) ? " disabled" : "") + '>' +
+                (!isUnlocked ? "需先破前重" : (lockedThisMonth ? "本月休養中" : (isCleared ? "再次切磋試煉" : "登塔迎戰"))) +
+              "</button>" +
             "</div>" +
           "</div>";
         }).join("") + "</div>";
@@ -3503,6 +3700,12 @@ window.XianApp = window.XianApp || {};
       if (E.world.imprisonedBy !== null) openIntimateModal(E.world.imprisonedBy);
     });
 
+    // Captive Cauldron Alert Banner actions
+    if ($("btn-cauld-escape")) $("btn-cauld-escape").addEventListener("click", function () { E.actAsCauldron("escape"); });
+    if ($("btn-cauld-endure")) $("btn-cauld-endure").addEventListener("click", function () { E.actAsCauldron("endure"); });
+    if ($("btn-cauld-ransom")) $("btn-cauld-ransom").addEventListener("click", function () { E.actAsCauldron("ransom"); });
+    if ($("btn-cauld-rescue")) $("btn-cauld-rescue").addEventListener("click", function () { E.actAsCauldron("call_rescue"); });
+
     $("chk-filter-logs").addEventListener("change", function (ev) {
       E.world.config.filterLogs = ev.target.checked;
       renderLogsPanel(true);
@@ -4129,6 +4332,58 @@ window.XianApp = window.XianApp || {};
       }
       if (ev.target.id === "btn-mortal-avatar") {
         if (E.sendMortalAvatar()) openImmortalModal();
+        return;
+      }
+
+      // 12. v12 Delegated Controls: Cauldron Chamber, Mountain-Gate Visitors, Nine-Heavens Trial Tower & Bulk QoL
+      var visChoice = ev.target.closest("[data-visitor-choice]");
+      if (visChoice) {
+        if (E.resolveGateVisitor(parseInt(visChoice.getAttribute("data-visitor-choice"), 10))) {
+          openAbodeModal();
+        }
+        return;
+      }
+      var gotoCauld = ev.target.closest("[data-goto-cauldron]");
+      if (gotoCauld) {
+        abodeTab = "cauldron";
+        openAbodeModal();
+        return;
+      }
+      var cauldGentle = ev.target.closest("[data-cauld-gentle]");
+      if (cauldGentle) {
+        if (E.extractCauldron(parseInt(cauldGentle.getAttribute("data-cauld-gentle"), 10), "gentle")) openAbodeModal();
+        return;
+      }
+      var cauldRuth = ev.target.closest("[data-cauld-ruthless]");
+      if (cauldRuth) {
+        if (E.extractCauldron(parseInt(cauldRuth.getAttribute("data-cauld-ruthless"), 10), "ruthless")) openAbodeModal();
+        return;
+      }
+      var cauldConv = ev.target.closest("[data-cauld-convert]");
+      if (cauldConv) {
+        if (E.releaseCauldron(parseInt(cauldConv.getAttribute("data-cauld-convert"), 10), true)) openAbodeModal();
+        return;
+      }
+      var cauldRel = ev.target.closest("[data-cauld-release]");
+      if (cauldRel) {
+        if (E.releaseCauldron(parseInt(cauldRel.getAttribute("data-cauld-release"), 10), false)) openAbodeModal();
+        return;
+      }
+      var towerBtn = ev.target.closest("[data-tower-floor]");
+      if (towerBtn) {
+        E.challengeTrialTower(parseInt(towerBtn.getAttribute("data-tower-floor"), 10));
+        return;
+      }
+      var bulkSalv = ev.target.closest("[data-bulk-salvage]");
+      if (bulkSalv) {
+        E.salvageLowGradeEquips(parseInt(bulkSalv.getAttribute("data-bulk-salvage"), 10));
+        if (currentSheetMode === "abode") openAbodeModal();
+        else if (currentSheetMode === "items") openItemsModal();
+        return;
+      }
+      if (ev.target.id === "btn-bulk-break-pills") {
+        E.consumeAllRealmBreakPills();
+        openItemsModal();
         return;
       }
     });

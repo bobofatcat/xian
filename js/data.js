@@ -1064,6 +1064,82 @@ window.XianApp = window.XianApp || {};
     { id: "gal_205", need: 205, name: "全圖鑑仙主", rewardText: "靈石 +9999 · 陽氣 +12",money: 9999, yang: 12 }
   ];
 
+  // Innate Dual-Cultivation Constitutions (rare physiques granting combat, dual & cauldron resonance)
+  app.CONSTITUTIONS = {
+    xuanyin:  { id: "xuanyin",  name: "玄陰靈體", color: "#F687B3", dualPct: 35, yangBonus: 2, twinsPct: 0.12, cauldronYield: 1.45, desc: "天生極陰靈脈，雙修靈氣轉化 +35%、初採元陽 +2、受孕雙胎率大幅提升，最受魔修與大能垂涎。" },
+    chunyang: { id: "chunyang", name: "純陽聖體", color: "#F6AD55", dualPct: 25, atkPct: 18,  yangBonus: 3, cauldronYield: 1.35, desc: "體內陽元熾烈如日，武力上限 +18%、雙修效率 +25%，初次採陽額外提供 +3 陽氣。" },
+    qinglian: { id: "qinglian", name: "青蓮道胎", color: "#68D391", dualPct: 20, lvupAdd: 8,  yangBonus: 1, cauldronYield: 1.30, desc: "道心澄明如青蓮出塵，突破機率永久 +8%、雙修靈氣 +20%，並能撫平經脈暗傷。" },
+    meigu:    { id: "meigu",    name: "魅骨天成", color: "#E07A9A", dualPct: 40, sdayAdd: 6,  yangBonus: 1, cauldronYield: 1.50, desc: "舉手投足皆帶天然情韻，雙修效率 +40%、每次雙修默契額外 +6，極易引動他人偏執佔有欲。" },
+    yaoti:    { id: "yaoti",    name: "荒古妖體", color: "#4FD1C5", dualPct: 20, atkPct: 22,  twinsPct: 0.08, cauldronYield: 1.30, desc: "血脈蘊藏太古神獸餘威，武力上限 +22%、體魄極其強健且精氣恢復極快。" }
+  };
+
+  // Forced Self-Sacrifice scenarios (coerced / trapped / hostage ransom with real failure stakes)
+  app.FORCED_RESCUE_SCENARIOS = [
+    {
+      id: "hostage_ransom",
+      title: "被迫捨身 · 親友淪為人質",
+      causeTag: "強敵脅迫以身抵命",
+      body: "噩耗驟至！實力強橫的{FOE}（{FOE_SECT} · {FOE_REALM}）竟在山外截獲了與你親近的「{HOSTAGE}」，傳來血書逼你獨自赴約——若不親身留下替{HOSTAGE}抵償一夜並供其雙修汲取，便當場廢去{HOSTAGE}畢生修為！",
+      submitNote: "為了保住{HOSTAGE}性命與修為，你咬緊牙關卸下防備，被迫留下任由{FOE}於暗室中強勢索取與導引靈氣。"
+    },
+    {
+      id: "sealed_array",
+      title: "被迫捨身 · 上古合歡絕陣",
+      causeTag: "上古合歡殺陣封路",
+      body: "地宮石門轟然落下！你與同入遺跡的{FOE}（{FOE_SECT} · {FOE_REALM}）竟誤觸上古合歡死陣。陣靈金紋閃爍，四周赤炎不斷收縮，陣碑明刻「若不於半刻內完成陰陽合氣解陣，陣內二人皆將化為灰燼」——對方眼神微暗步步逼近，顯然不惜動武也要逼你配合破陣！",
+      submitNote: "赤炎炙烤得衣衫作響，生死存亡之際已無退路，你被迫與{FOE}在陣眼石台上褪衣合氣，以合歡秘法硬生生衝開死陣。"
+    },
+    {
+      id: "trapped_poison",
+      title: "被迫捨身 · 強敵毒發封洞",
+      causeTag: "高階強敵情毒強留",
+      body: "你在密林石窟避雨時，意外撞見身中霸道奇毒、雙眸赤紅理智盡失的{FOE}（{FOE_SECT} · {FOE_REALM}）！他感應到你身上的合歡靈氣，當場揮袖拍下重石封死洞口，渾身滾燙靈壓死死壓住你肩頭，嗓音沙啞危險：「別想逃……留下替我解毒！」",
+      submitNote: "洞口巨石紋絲不動，對方修為靈壓如山般壓下，你在無處可逃之下被迫承接其狂暴熾熱的毒火與靈息。"
+    }
+  ];
+
+  // Nine-Heavens Trial Tower (9 replayable floors matching realms 0..8, real defeat penalties!)
+  app.TRIAL_TOWER_FLOORS = [
+    { floor: 1, name: "第一重 · 練氣問劍台", realmL: 0, atkScale: 0.95, dust: 3,  money: 300,  equipGrade: 2, desc: "初階守關劍影，適合剛入門之修士檢驗武力。" },
+    { floor: 2, name: "第二重 · 築基青蓮閣", realmL: 1, atkScale: 1.00, dust: 5,  money: 600,  equipGrade: 3, desc: "築基期守關仙修，攻勢穩健靈陣森嚴。" },
+    { floor: 3, name: "第三重 · 金丹赤焰殿", realmL: 2, atkScale: 1.05, dust: 7,  money: 1100, equipGrade: 4, desc: "金丹期丹火強敵，考驗法寶精煉與破招節奏。" },
+    { floor: 4, name: "第四重 · 元嬰星河陣", realmL: 3, atkScale: 1.10, dust: 10, money: 2000, equipGrade: 5, desc: "元嬰星宿傀儡，擅長以靈陣反震強攻。" },
+    { floor: 5, name: "第五重 · 出竅幽冥淵", realmL: 4, atkScale: 1.15, dust: 14, money: 3400, equipGrade: 5, desc: "出竅魔影重重，敗退將遭重創與靈氣震盪。" },
+    { floor: 6, name: "第六重 · 分神白蓮堂", realmL: 5, atkScale: 1.20, dust: 18, money: 5500, equipGrade: 6, desc: "分神金身佛修鎮守，防禦驚人不容輕敵。" },
+    { floor: 7, name: "第七重 · 合體萬劍墟", realmL: 6, atkScale: 1.25, dust: 24, money: 8500, equipGrade: 6, desc: "合體古劍尊殘念，每一劍皆具裂山之威。" },
+    { floor: 8, name: "第八重 · 渡劫雷雲巔", realmL: 7, atkScale: 1.30, dust: 32, money: 13000,equipGrade: 7, desc: "渡劫大能幻象坐鎮，首通即賜天階絕世仙寶。" },
+    { floor: 9, name: "第九重 · 大乘太虛闕", realmL: 8, atkScale: 1.35, dust: 45, money: 22000,equipGrade: 7, desc: "九州之巔終極試煉，唯有登峰造極者方可破關！" }
+  ];
+
+  // Cave Abode Mountain-Gate Visitor Encounters (mixed opportunities & real traps/raids)
+  app.GATE_VISITORS = [
+    {
+      id: "righteous_inspector",
+      title: "山門訪客 · 正道巡察長老登門",
+      desc: "一位面色肅穆的正道巡察長老攜執法弟子叩響山門，聲稱近來有失蹤修士氣息流向此峰，要求入府核查你是否私藏爐鼎或違禁魔物。"
+    },
+    {
+      id: "shady_merchant",
+      title: "山門訪客 · 神秘黑袍游商",
+      desc: "一名遮面的黑市行商於暮色中悄然現身洞府外，掏出一隻封著古老符紙的赤銅玉匣，開價 450 靈石兜售，聲稱內藏上古奇珍（然真偽難辨，恐藏詐局毒機）。"
+    },
+    {
+      id: "wounded_fugitive",
+      title: "山門訪客 · 渾身血污的落難修士",
+      desc: "一名身受重傷、衣衫染血的年輕男修跌倒在山門石階前苦苦求援，聲稱遭強敵追殺走投無路；救他或得重謝結緣，但也極可能把高階追兵引上自家洞府！"
+    },
+    {
+      id: "blackmarket_cauldron",
+      title: "山門訪客 · 魔淵暗使密薦靈鼎",
+      desc: "魔域暗使踏霧而至，低聲透露黑市剛捕獲一名身負稀有體質且被種下封印的俊美男修，願以重金轉讓供你收入洞府爐鼎閣（必損正道清譽且易招原宗報復）。"
+    },
+    {
+      id: "old_flame_trouble",
+      title: "山門訪客 · 攜殘圖上門的冒險同道",
+      desc: "一位相熟同道帶著半張上古秘窟殘圖前來邀你合資探險，言稱裡頭靈石法寶堆積如山，但古陣殺機未滅、稍有差池便會鎩羽負傷。"
+    }
+  ];
+
   // Format large numbers cleanly
   app.formatNum = function (n) {
     if (n === undefined || n === null || isNaN(n)) return "0";
