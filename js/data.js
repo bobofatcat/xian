@@ -2098,6 +2098,80 @@ window.XianApp = window.XianApp || {};
     harmony: { name: "紅塵同心合歡訣", dmgMult: 1.26, shieldMult: 0.38, healPct: 0.12, lifesteal: 0.0,  reflect: false, desc: "合歡／妙音／凌霄／世家／散修連攜奧義：攻守兼備並額外提升雙方好感 +8！" }
   };
 
+  // v19: Realm-Tiered Mandatory Breakthrough Quests (100% tailored & achievable at each realm!)
+  app.REALM_QUESTS = {
+    0: {
+      realmName: "練氣期 · 築基破境試煉",
+      tasks: [
+        { id: "q0_journey", title: "踏出山門遊歷 3 次", metric: "journeyCount", target: 3, rewardText: "靈石 +180 · 突破率 +4%", reward: { money: 180, lvup: 4 } },
+        { id: "q0_meet",    title: "結識至少 3 位修士", metric: "knownCount",   target: 3, rewardText: "靈石 +150 · 還春丹 ×1",  reward: { money: 150, danId: 0, danQty: 1 } },
+        { id: "q0_skill",   title: "任一功法 Lv.2 或持 400 靈石", metric: "skillOrMoney0", target: 1, rewardText: "靈石 +150 · 陽氣 +1", reward: { money: 150, yang: 1 } }
+      ]
+    },
+    1: {
+      realmName: "築基期 · 金丹破境試煉",
+      tasks: [
+        { id: "q1_exp",   title: "完成任一秘境歷練 1 次", metric: "expeditionCount", target: 1, rewardText: "靈石 +350 · 突破率 +5%", reward: { money: 350, lvup: 5 } },
+        { id: "q1_bond",  title: "至少 1 位修士好感達 50", metric: "maxLove",         target: 50, rewardText: "靈石 +300 · 送子靈香 ×1", reward: { money: 300, danId: 15, danQty: 1 } },
+        { id: "q1_abode", title: "洞府設施 Lv.2 或煉丹 1 次", metric: "abodeOrCraft1", target: 1, rewardText: "靈石 +320 · 淬靈仙塵 ×1", reward: { money: 320, dust: 1 } }
+      ]
+    },
+    2: {
+      realmName: "金丹期 · 元嬰破境試煉",
+      tasks: [
+        { id: "q2_dual",   title: "累計親密雙修達 3 次", metric: "dualCount",     target: 3, rewardText: "靈石 +600 · 陽氣 +1", reward: { money: 600, yang: 1 } },
+        { id: "q2_combat", title: "通關試煉塔 1 層或遊歷 10 次", metric: "combatOrJourney2", target: 1, rewardText: "靈石 +650 · 突破率 +6%", reward: { money: 650, lvup: 6 } },
+        { id: "q2_ore",    title: "收集 3 種靈材或持 1200 靈石", metric: "oreOrMoney2", target: 1, rewardText: "靈石 +500 · 淬靈仙塵 ×2", reward: { money: 500, dust: 2 } }
+      ]
+    },
+    3: {
+      realmName: "元嬰期 · 化神破境試煉",
+      tasks: [
+        { id: "q3_love",  title: "至少 1 位知己好感達 80", metric: "maxLove",         target: 80, rewardText: "靈石 +1000 · 突破率 +6%", reward: { money: 1000, lvup: 6 } },
+        { id: "q3_abode", title: "洞府六大設施總等級達 9 級", metric: "abodeTotalLv", target: 9,  rewardText: "靈石 +1000 · 淬靈仙塵 ×2", reward: { money: 1000, dust: 2 } },
+        { id: "q3_exp",   title: "秘境歷練 3 次或試煉塔第 2 層", metric: "expOrTower3", target: 1, rewardText: "靈石 +900 · 還春丹 ×2", reward: { money: 900, danId: 0, danQty: 2 } }
+      ]
+    },
+    4: {
+      realmName: "化神期 · 合體破境試煉",
+      tasks: [
+        { id: "q4_sect",  title: "任一宗門交好友善或任長老", metric: "sectOrJob4", target: 1,  rewardText: "靈石 +1600 · 突破率 +6%", reward: { money: 1600, lvup: 6 } },
+        { id: "q4_equip", title: "全身裝備至少 3 件法寶",   metric: "equippedCount", target: 3, rewardText: "靈石 +1500 · 淬靈仙塵 ×3", reward: { money: 1500, dust: 3 } },
+        { id: "q4_known", title: "結識至少 10 位修士",      metric: "knownCount",   target: 10, rewardText: "靈石 +1400 · 陽氣 +2", reward: { money: 1400, yang: 2 } }
+      ]
+    },
+    5: {
+      realmName: "合體期 · 渡劫破境試煉",
+      tasks: [
+        { id: "q5_rep",   title: "清譽／魔威／艷名任一達 45", metric: "maxRep",       target: 45, rewardText: "靈石 +2400 · 突破率 +6%", reward: { money: 2400, lvup: 6 } },
+        { id: "q5_harem", title: "立道侶／側君／子徒或 2 位摯愛", metric: "bondDepth5", target: 1,  rewardText: "靈石 +2200 · 陽氣 +2", reward: { money: 2200, yang: 2 } },
+        { id: "q5_abode", title: "洞府六大設施總等級達 13 級", metric: "abodeTotalLv", target: 13, rewardText: "靈石 +2400 · 淬靈仙塵 ×3", reward: { money: 2400, dust: 3 } }
+      ]
+    },
+    6: {
+      realmName: "渡劫期 · 大乘破境試煉",
+      tasks: [
+        { id: "q6_hd",    title: "心魔 ≤ 50 且無經脈暗傷",  metric: "calmBody6",   target: 1, rewardText: "靈石 +3500 · 突破率 +8%", reward: { money: 3500, lvup: 8 } },
+        { id: "q6_tower", title: "試煉塔第 3 層或結識 15 人", metric: "towerOrKnown6", target: 1, rewardText: "靈石 +3500 · 延壽丹 ×1", reward: { money: 3500, danId: 13, danQty: 1 } },
+        { id: "q6_dual",  title: "累計親密雙修達 8 次",     metric: "dualCount",   target: 8, rewardText: "靈石 +3200 · 陽氣 +2", reward: { money: 3200, yang: 2 } }
+      ]
+    },
+    7: {
+      realmName: "大乘期 · 羽化前試煉",
+      tasks: [
+        { id: "q7_wealth", title: "持有 4000 靈石或洞府總 Lv.16", metric: "wealthOrAbode7", target: 1, rewardText: "靈石 +5000 · 突破率 +8%", reward: { money: 5000, lvup: 8 } },
+        { id: "q7_bond",   title: "有道侶／側君／靈伴或好感 95 知己", metric: "topBond7",  target: 1, rewardText: "靈石 +5000 · 陽氣 +3", reward: { money: 5000, yang: 3 } }
+      ]
+    },
+    8: {
+      realmName: "羽化登仙 · 飛升終極試煉",
+      tasks: [
+        { id: "q8_calm",   title: "心魔低於 45 且武力逾八成", metric: "ascendBody8", target: 1, rewardText: "靈石 +8000 · 突破率 +10%", reward: { money: 8000, lvup: 10 } },
+        { id: "q8_legacy", title: "結識 18 人且累計雙修 10 次", metric: "ascendLegacy8", target: 1, rewardText: "靈石 +8000 · 延壽丹 ×1", reward: { money: 8000, danId: 13, danQty: 1 } }
+      ]
+    }
+  };
+
   // Format large numbers cleanly
   app.formatNum = function (n) {
     if (n === undefined || n === null || isNaN(n)) return "0";

@@ -2819,6 +2819,29 @@ input:focus, select:focus { border-color: var(--gold-bright); }
   font-size: 13.5px;
   line-height: 1.55;
 }
+.realm-quest-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.realm-quest-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.24);
+  font-size: 13px;
+}
+.realm-quest-row.is-done {
+  border-left: 2px solid var(--jade);
+  background: rgba(104, 211, 145, 0.10);
+}
+.realm-quest-meta {
+  font-size: 12px;
+  color: var(--text-sub);
+}
 
 /* Responsive Layout for Narrower Viewports / Mobile Tab Mode */
 @media (max-width: 1080px) {

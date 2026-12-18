@@ -21,6 +21,7 @@ window.XianApp = window.XianApp || {};
   var lastSkillsSig = "";
   var lastRescueSig = "";
   var lastUrgentSig = "";
+  var lastRealmQuestSig = "";
   var isPointerDown = false;
   var pointerResetTimer = null;
   var currentSheetMode = null; // 'people' | 'person' | 'items' | 'abode' | 'ranking' | 'config' | 'logs' | 'gift' | 'personHistory' | 'memories' | 'memoryDetail' | 'saveSlots' | 'worldMap' | 'gazette' | 'duel' | 'auction'
@@ -389,6 +390,7 @@ window.XianApp = window.XianApp || {};
     lastSkillsSig = "";
     lastRescueSig = "";
     lastUrgentSig = "";
+    lastRealmQuestSig = "";
     renderAll();
     E.startLoop();
   }
@@ -707,6 +709,37 @@ window.XianApp = window.XianApp || {};
       $("hud-skills-list").innerHTML = skHtml;
     }
 
+    // Render Realm-Tiered Mandatory Breakthrough Quests (cached by signature)
+    var rqCard = $("hud-realm-quests-card");
+    if (rqCard && E.getRealmQuestStatus && !isPointerDown) {
+      var rqSt = E.getRealmQuestStatus(p.levelL);
+      if (rqSt.totalCount > 0 && !p.fly) {
+        rqCard.classList.remove("hidden");
+        var rqSig = p.levelL + ":" + rqSt.tasks.map(function (t) { return t.id + ":" + t.cur + ":" + (t.done ? 1 : 0) + ":" + (t.claimed ? 1 : 0); }).join("|");
+        if (rqSig !== lastRealmQuestSig) {
+          lastRealmQuestSig = rqSig;
+          if ($("hud-rq-title")) $("hud-rq-title").textContent = rqSt.realmName + (rqSt.allDone ? "（已圓滿）" : "（大境必做）");
+          if ($("hud-rq-count")) $("hud-rq-count").textContent = rqSt.doneCount + " / " + rqSt.totalCount;
+          if ($("hud-rq-list")) {
+            $("hud-rq-list").innerHTML = rqSt.tasks.map(function (t) {
+              var progTxt = t.target > 1 ? (" (" + t.cur + "/" + t.target + ")") : (t.done ? " (已達成)" : " (進行中)");
+              var actHtml = t.claimed
+                ? '<span class="accent-jade" style="font-size:12px;white-space:nowrap;">已領賞</span>'
+                : (t.done
+                  ? '<button type="button" class="btn-xs" data-claim-rq="' + escHtml(t.id) + '" style="border-color:var(--gold-bright);color:var(--gold-bright);">領賞</button>'
+                  : '<span class="muted" style="font-size:11.5px;white-space:nowrap;">' + escHtml(t.rewardText.split("·")[0].trim()) + "</span>");
+              return '<div class="realm-quest-row' + (t.done ? " is-done" : "") + '" title="獎勵：' + escHtml(t.rewardText) + '">' +
+                '<div style="min-width:0;flex:1;"><div>' + escHtml(t.title) + ' <span class="realm-quest-meta">' + progTxt + "</span></div></div>" +
+                actHtml +
+              "</div>";
+            }).join("");
+          }
+        }
+      } else {
+        rqCard.classList.add("hidden");
+      }
+    }
+
     // Self Actions status
     var actMap = {
       journey: "遊歷中", sword: "溫養本命劍", egg: "照料靈蛋", heal: "強制養傷中",
@@ -977,13 +1010,18 @@ window.XianApp = window.XianApp || {};
 
         '<div class="npc-actions">' +
           (npc.live && !npc.fly ? (
-            '<button type="button" class="btn btn-outline" data-npc-act="act1" data-nid="' + npc.id + '">增進感情</button>' +
-            '<button type="button" class="btn ' + (canDualNow ? "btn-pink" : "btn-ghost") + '" data-npc-act="intimate" data-nid="' + npc.id + '">親密雙修</button>' +
-            '<button type="button" class="btn btn-ghost" data-npc-act="visit" data-nid="' + npc.id + '"' + (!canVisit ? " disabled" : "") + '>' + (canVisit ? "拜訪" : "本月已訪") + "</button>" +
-            (npc.pregnant ? '<button type="button" class="btn btn-pink" data-npc-act="prenatal" data-nid="' + npc.id + '">撫腹安胎</button>' : "") +
-            (npc.postpartumDays > 0 ? '<button type="button" class="btn btn-secondary" data-npc-act="postpartum" data-nid="' + npc.id + '">溫補照料</button>' : "") +
-            (isChildOrDisciple ? '<button type="button" class="btn btn-secondary" data-npc-act="act5" data-nid="' + npc.id + '">教導</button>' : "") +
-            (npc.partnerId === 0 ? '<button type="button" class="btn btn-danger" data-npc-act="divorce" data-nid="' + npc.id + '">離婚</button>' : "")
+            (E.isNpcAbducted && E.isNpcAbducted(npc)) ? (
+              '<button type="button" class="btn btn-danger" data-rescue-captive="' + npc.id + '">強闖敵巢破陣營救（受困第 ' + (npc.abductedDays || 1) + ' 日）</button>' +
+              '<button type="button" class="btn btn-outline" data-open-person="' + npc.id + '">查看囚禁詳情</button>'
+            ) : (
+              '<button type="button" class="btn btn-outline" data-npc-act="act1" data-nid="' + npc.id + '">增進感情</button>' +
+              '<button type="button" class="btn ' + (canDualNow ? "btn-pink" : "btn-ghost") + '" data-npc-act="intimate" data-nid="' + npc.id + '">親密雙修</button>' +
+              '<button type="button" class="btn btn-ghost" data-npc-act="visit" data-nid="' + npc.id + '"' + (!canVisit ? " disabled" : "") + '>' + (canVisit ? "拜訪" : "本月已訪") + "</button>" +
+              (npc.pregnant ? '<button type="button" class="btn btn-pink" data-npc-act="prenatal" data-nid="' + npc.id + '">撫腹安胎</button>' : "") +
+              (npc.postpartumDays > 0 ? '<button type="button" class="btn btn-secondary" data-npc-act="postpartum" data-nid="' + npc.id + '">溫補照料</button>' : "") +
+              (isChildOrDisciple ? '<button type="button" class="btn btn-secondary" data-npc-act="act5" data-nid="' + npc.id + '">教導</button>' : "") +
+              (npc.partnerId === 0 ? '<button type="button" class="btn btn-danger" data-npc-act="divorce" data-nid="' + npc.id + '">離婚</button>' : "")
+            )
           ) : (npc.live && npc.fly && w.inImmortalRealm ? (
             '<button type="button" class="btn btn-pink" data-npc-act="intimate" data-nid="' + npc.id + '">仙域雙修</button>' +
             '<button type="button" class="btn btn-outline" data-open-person="' + npc.id + '">查看上界履歷</button>'
@@ -1466,9 +1504,16 @@ window.XianApp = window.XianApp || {};
     var spiritRestBanner = (p.spiritRestDays && p.spiritRestDays > 0)
       ? '<div class="preg-banner" style="margin-top:8px;border-color:rgba(99,179,237,0.65);background:rgba(99,179,237,0.12);"><strong>【契約靈伴本源休養（尚餘 ' + p.spiritRestDays + ' 日）】</strong>護主受創退回本源休養中，期滿自動滿血復甦。</div>'
       : "";
-    var abductedBanner = p.abductedBy
-      ? '<div class="hostile-banner" style="margin-top:8px;"><strong>【危急 · 遭強敵擄走囚禁！】</strong>正陷於敵修密室之中，請速至主畫面中央「限時營救警報」發起營救！</div>'
-      : "";
+    var abductedBanner = "";
+    if (E.isNpcAbducted && E.isNpcAbducted(p)) {
+      var abCaptorObj = E.getPerson(p.abductedBy);
+      abductedBanner = '<div class="hostile-banner" style="margin-top:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
+        '<div><strong>【遭擄囚禁採補中 · 受困第 ' + (p.abductedDays || 1) + ' 日】</strong>正被 ' +
+          (abCaptorObj ? '<span class="p-link" data-pid="' + abCaptorObj.id + '">' + escHtml(abCaptorObj.name) + '</span>（武力 ' + app.formatNum(abCaptorObj.atk) + '）' : '強敵') +
+          ' 關押於密室每 6 日強行採補，在獲你營救、原宗長老救出或自行逃脫前無法自由行動！</div>' +
+        '<button type="button" class="btn btn-danger btn-sm" data-rescue-captive="' + p.id + '">強闖敵巢破陣營救</button>' +
+      "</div>";
+    }
     var cauldronBanner = p.isCauldron
       ? '<div class="cauldron-banner" style="margin:8px 0 0;padding:9px 12px;">' +
           '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
@@ -3031,8 +3076,8 @@ window.XianApp = window.XianApp || {};
                 '<div class="cauldron-actions">' +
                   '<button type="button" class="btn btn-pink btn-sm" data-cauld-int-gentle="' + c.id + '">靜室溫養纏綿（長篇 · 120靈石）</button>' +
                   '<button type="button" class="btn btn-danger btn-sm" data-cauld-int-ruthless="' + c.id + '">靜室霸道強採（長篇 · 損壽）</button>' +
-                  '<button type="button" class="btn btn-outline btn-sm" data-cauld-gentle="' + c.id + '">快速溫養汲取</button>' +
-                  '<button type="button" class="btn btn-ghost btn-sm" data-cauld-ruthless="' + c.id + '">快速霸道強榨</button>' +
+                  '<button type="button" class="btn btn-gold btn-sm" data-cauld-np-gentle="' + c.id + '">靜室多人溫養共採（NP · 3000字）</button>' +
+                  '<button type="button" class="btn btn-danger btn-sm" data-cauld-np-ruthless="' + c.id + '">靜室多人霸道群採（NP · 3000字）</button>' +
                   (canThaw ? '<button type="button" class="btn btn-gold btn-sm" data-cauld-convert="' + c.id + '">由恨轉愛 · 解紋封側君</button>' : "") +
                   '<button type="button" class="btn btn-ghost btn-sm" data-cauld-release="' + c.id + '">解禁釋放</button>' +
                 "</div>" +
@@ -3669,9 +3714,10 @@ window.XianApp = window.XianApp || {};
         var sender = E.getPerson(slip.senderId);
         var imgSrc = sender ? app.getPortraitSrc(sender) : "assets/portraits/sect_0_1.jpg";
         var tpl = app.JADE_SLIP_TEMPLATES && app.JADE_SLIP_TEMPLATES[slip.category];
+        var choiceList = (slip.choices && slip.choices.length) ? slip.choices : (tpl && tpl.choices ? tpl.choices : null);
         var choicesHtml = "";
-        if (!slip.replied && tpl && tpl.choices) {
-          choicesHtml = '<div class="choice-list" style="margin-top:6px;">' + tpl.choices.map(function (ch, idx) {
+        if (!slip.replied && choiceList) {
+          choicesHtml = '<div class="choice-list" style="margin-top:6px;">' + choiceList.map(function (ch, idx) {
             return '<button type="button" class="choice-btn-card" data-reply-slip="' + slip.id + ":" + idx + '">' +
               "<strong>" + escHtml(ch.label) + "</strong>" +
               "<span>" + escHtml(ch.desc) + "</span>" +
@@ -3680,13 +3726,14 @@ window.XianApp = window.XianApp || {};
         } else if (slip.replied) {
           choicesHtml = '<div class="slip-reply-box"><strong>已回覆：</strong>' + escHtml(slip.replyText || "已飛訊回覆對方。") + "</div>";
         }
+        var slipDateStr = (slip.year && slip.month && slip.day) ? ("第" + slip.year + "年" + slip.month + "月" + slip.day + "日") : (slip.date || "");
         return '<div class="slip-card' + (!slip.replied ? " unread" : "") + '">' +
           '<div class="slip-header">' +
             '<div class="slip-sender">' +
               '<img src="' + imgSrc + '" alt="" data-pid="' + slip.senderId + '" style="cursor:pointer;" />' +
               '<div>' +
                 '<div><span class="p-link" data-pid="' + slip.senderId + '">' + escHtml(slip.senderName) + '</span> <span class="rel-pill">' + escHtml(slip.tag) + '</span>' + (!slip.replied ? ' <span class="rel-pill rel-pill-preg">待回覆</span>' : "") + "</div>" +
-                '<div class="muted" style="font-size:11.5px;">' + escHtml(slip.title) + " · 第" + slip.year + "年" + slip.month + "月" + slip.day + "日</div>" +
+                '<div class="muted" style="font-size:11.5px;">' + escHtml(slip.title) + (slipDateStr ? " · " + escHtml(slipDateStr) : "") + "</div>" +
               "</div>" +
             "</div>" +
           "</div>" +
@@ -4326,6 +4373,14 @@ window.XianApp = window.XianApp || {};
       if (!protag) return;
       var isMajor = (protag.levelL === 0 && protag.levelS >= 9) || (protag.levelL > 0 && protag.levelS >= 3);
       var ready = protag.exp >= E.getMaxExp(protag);
+      if (isMajor && ready && E.getRealmQuestStatus) {
+        var rqCheck = E.getRealmQuestStatus(protag.levelL);
+        if (!rqCheck.allDone) {
+          var missT = rqCheck.tasks.find(function (t) { return !t.done; });
+          showToast("須先完成「" + rqCheck.realmName + "」全部必做試煉方可破境（尚缺：" + (missT ? missT.title : "必做試煉") + "）！");
+          return;
+        }
+      }
       var guardians = (isMajor && protag.levelL >= 3 && E.getEligibleGuardians) ? E.getEligibleGuardians() : [];
       if (isMajor && ready && guardians.length > 0) {
         var choices = guardians.slice(0, 4).map(function (g) {
@@ -4509,12 +4564,27 @@ window.XianApp = window.XianApp || {};
         return;
       }
 
-      // 0b. Urgent NPC Rescue Mission trigger
+      // 0b. Urgent NPC Rescue Mission trigger & Long-Term Captive Rescue & Realm Quest Reward Claim
       var rescBtn = ev.target.closest("[data-attempt-rescue]");
       if (rescBtn) {
         lastRescueSig = "";
         lastUrgentSig = "";
         E.attemptRescueNpc(parseInt(rescBtn.getAttribute("data-attempt-rescue"), 10));
+        return;
+      }
+      var rescCapBtn = ev.target.closest("[data-rescue-captive]");
+      if (rescCapBtn) {
+        lastRescueSig = "";
+        lastUrgentSig = "";
+        var rcPid = parseInt(rescCapBtn.getAttribute("data-rescue-captive"), 10);
+        E.rescueLongTermCaptive(rcPid);
+        if (currentSheetMode === "person") openPersonModal(rcPid);
+        return;
+      }
+      var claimRqBtn = ev.target.closest("[data-claim-rq]");
+      if (claimRqBtn) {
+        lastRealmQuestSig = "";
+        E.claimRealmQuestReward(claimRqBtn.getAttribute("data-claim-rq"));
         return;
       }
 
@@ -5342,6 +5412,18 @@ window.XianApp = window.XianApp || {};
         if (E.extractCauldronIntimate(cidR, "ruthless")) { $("modal-sheet").classList.add("hidden"); currentSheetMode = null; }
         return;
       }
+      var cNpG = ev.target.closest("[data-cauld-np-gentle]");
+      if (cNpG) {
+        var cidNG = parseInt(cNpG.getAttribute("data-cauld-np-gentle"), 10);
+        if (E.extractCauldronGroupIntimate(cidNG, "gentle", false)) { $("modal-sheet").classList.add("hidden"); currentSheetMode = null; }
+        return;
+      }
+      var cNpR = ev.target.closest("[data-cauld-np-ruthless]");
+      if (cNpR) {
+        var cidNR = parseInt(cNpR.getAttribute("data-cauld-np-ruthless"), 10);
+        if (E.extractCauldronGroupIntimate(cidNR, "ruthless", false)) { $("modal-sheet").classList.add("hidden"); currentSheetMode = null; }
+        return;
+      }
       var tutBtn = ev.target.closest("[data-tutor-child]");
       if (tutBtn) {
         var tParts = tutBtn.getAttribute("data-tutor-child").split(":");
@@ -5409,6 +5491,7 @@ window.XianApp = window.XianApp || {};
         lastRescueSig = "";
         lastUrgentSig = "";
         lastSkillsSig = "";
+        lastRealmQuestSig = "";
         renderAll();
       } else if (type === "tick" || type === "actionChanged" || type === "configChanged" || type === "pauseChanged") {
         renderAll();
