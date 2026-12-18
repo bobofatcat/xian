@@ -2451,6 +2451,49 @@ input:focus, select:focus { border-color: var(--gold-bright); }
   border: 1px solid var(--border-gold);
 }
 
+/* v14 Urgent NPC Rescue Alerts, Duel Ally Selector & Personal Bond Timeline */
+.rescue-alert-list {
+  margin: 8px 12px 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rescue-card {
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, rgba(130, 32, 32, 0.48), rgba(40, 20, 32, 0.90));
+  border: 1px solid rgba(252, 129, 129, 0.78);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.duel-ally-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  border-radius: var(--radius-sm);
+  background: rgba(224, 122, 154, 0.10);
+  border: 1px solid rgba(224, 122, 154, 0.45);
+}
+.bond-entry {
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  background: rgba(15, 19, 29, 0.78);
+  border-left: 3px solid var(--border-gold);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.bond-entry.is-memory {
+  border-left-color: var(--rose);
+  background: rgba(224, 122, 154, 0.10);
+}
+
 /* Responsive Layout for Narrower Viewports / Mobile Tab Mode */
 @media (max-width: 1080px) {
   html, body { overflow: hidden; max-width: 100vw; }

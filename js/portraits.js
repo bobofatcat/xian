@@ -1,5 +1,5 @@
-/* Portrait registry for 210 original 2D Chinese Danmei ink-watercolor manhua portraits:
- * 5 refined androgynous exclusive protagonist portraits + 5 rogue cultivator portraits +
+/* Portrait registry for 217 original 2D Chinese Danmei ink-watercolor manhua portraits:
+ * 5 refined androgynous exclusive protagonist portraits + 12 rogue cultivator portraits +
  * 10 exclusive protagonist-child portraits + 4 toddler + 4 young kid + 9 teen youth + 170 sect faces (10x17) + 3 special spirits. */
 window.XianApp = window.XianApp || {};
 
@@ -7,7 +7,7 @@ window.XianApp = window.XianApp || {};
   "use strict";
 
   app.SECT_PORTRAIT_COUNT = 17;
-  app.ROGUE_PORTRAIT_COUNT = 5;
+  app.ROGUE_PORTRAIT_COUNT = 12;
   app.PROTAG_EXCLUSIVE_COUNT = 5;
   app.PROTAG_CHILD_COUNT = 10;
   app.TODDLER_COUNT = 4;
@@ -57,7 +57,7 @@ window.XianApp = window.XianApp || {};
     });
   }
 
-  // Complete portrait map (210 JPGs total)
+  // Complete portrait map (217 JPGs total)
   app.PORTRAIT_MAP = {
     spirit_sword:   "assets/portraits/spirit_sword.jpg",
     spirit_dragon:  "assets/portraits/spirit_dragon.jpg",

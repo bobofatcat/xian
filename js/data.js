@@ -895,6 +895,93 @@ window.XianApp = window.XianApp || {};
           ]
         }
       }
+    },
+    spirit_sword: {
+      archetypeName: "本命劍靈專線",
+      title100: "劍魂相依",
+      stages: {
+        40: {
+          stageTitle: "劍鳴護心 · 器魂初萌",
+          body: "夜半風起，本命神劍無風自鳴。化作清冷銀衣青年的{NPC}自寒光中步出，靜靜為你披上外袍，指尖冰涼卻極其珍重地停在你的腕脈上：「{PROTAG}，你的每一次呼吸與心跳都與我劍骨相連。往後傷你者，皆須先問過我手中霜鋒。」",
+          choices: [
+            { label: "握住他微涼的手指貼近心口，讓劍魂感受你的體溫", desc: "好感 +9 · 獨佔欲 +8 · 突破 +3%", love: 9, lust: 8, lvup: 3, reply: "{NPC}瞳孔微縮，素來鋒利無情的劍靈竟在你掌心裡微微顫抖，低聲應道：「此生此世，劍只為君出鞘。」" },
+            { label: "以自身精純真元替他溫養劍魂靈脈", desc: "好感 +7 · 突破 +4%", love: 7, lust: 5, lvup: 4, reply: "淡青劍輝在靜室中流轉如水，{NPC}眉眼間的冷意悄然化為只屬於你的溫柔。" }
+          ]
+        },
+        70: {
+          stageTitle: "人劍合一 · 蝕骨眷戀",
+          body: "靜室靈霧瀰漫，{NPC}忽然自背後緊緊環住你的腰身，將下巴輕輕抵在你的肩窩。向來寡言克制的劍靈嗓音竟帶著難以壓抑的暗啞與執著：「{PROTAG}，他們都說劍不該生出私心……可每當你與外人親近，我劍心便如遭火灼。你本就是我的主人，只看我一人不好嗎？」",
+          choices: [
+            { label: "轉身吻上他微涼唇畔，低語「本命之劍無人可替」", desc: "好感 +10 · 獨佔欲 +12 · 突破 +4%", love: 10, lust: 12, lvup: 4, reply: "{NPC}呼吸驟然失控，收緊雙臂將你緊緊鎖在懷中，清冽劍氣瞬間染上炙熱深情。" },
+            { label: "輕撫他銀白眉梢，許諾今生必定攜他同登仙途絕頂", desc: "好感 +9 · 突破 +6%", love: 9, lust: 7, lvup: 6, reply: "劍魂與你的元神發出璀璨共鳴，從此生死相依、威勢更勝往昔。" }
+          ]
+        },
+        100: {
+          stageTitle: "終極定情 · 劍魂相依",
+          body: "萬里星輝映照洞府靈台，{NPC}單膝跪地將一縷與自身劍心相連的本源魂火呈至你眼前，抬眸時眼底盡是此生不移的虔誠與深愛：「身雖化自神鐵，心卻只為{PROTAG}而跳。無論塵世仙域，我願永遠作你的刃，亦作你的伴。」",
+          choices: [
+            { label: "牽起他十指緊扣，收下這份貫穿萬載的本命誓言", desc: "解鎖稱號「劍魂相依」· 雙方突破 +8% · 收錄記憶冊", love: 10, lust: 10, lvup: 8, reply: "銀輝化作纏繞兩人指間的無形劍契，這柄為你而生的絕世神劍徹底有了歸宿。" }
+          ]
+        }
+      }
+    },
+    spirit_dragon: {
+      archetypeName: "蒼龍龍君專線",
+      title100: "真龍護世",
+      stages: {
+        40: {
+          stageTitle: "鱗光初現 · 傲龍護食",
+          body: "甫化人形不久的蒼龍龍君{NPC}眉間猶帶一抹淡青龍紋，威嚴俊朗卻總喜歡霸道地把你圈在雲床內側。他隨手把從東海水府尋來的夜明靈珠塞進你懷中，金瞳微瞇：「{PROTAG}既孵化了本君，這九州的珍寶都該先歸你，而你——自然歸本君。」",
+          choices: [
+            { label: "笑著伸手輕觸他耳畔隱現的溫潤龍角", desc: "好感 +9 · 獨佔欲 +9 · 突破 +3%", love: 9, lust: 9, lvup: 3, reply: "{NPC}渾身猛地一僵，耳根瞬間燒紅，卻硬是沒有躲開，只低哼一聲反手將你按進懷裡。" },
+            { label: "欣然收下海淵靈珠並與他共飲百年靈釀", desc: "好感 +7 · 突破 +4%", love: 7, lust: 5, lvup: 4, reply: "龍君見你展顏，眉梢盡是藏不住的得意與溫柔，承諾往後替你鎮守洞府無虞。" }
+          ]
+        },
+        70: {
+          stageTitle: "逆鱗為契 · 傲骨俯首",
+          body: "雷雲滾動的山巔夜雨裡，{NPC}展開浩蕩龍威替你擋去漫天寒雨，隨後竟親手拉過你的指尖按在自己心口那片最致命的逆鱗上。他金色龍瞳深邃滾燙：「真龍逆鱗觸之即死，唯獨{PROTAG}，我甘願將命門與心魂一併交給你掌管。」",
+          choices: [
+            { label: "踮腳吻上他滾燙的鎖骨，承諾一生護他逆鱗周全", desc: "好感 +10 · 獨佔欲 +12 · 突破 +4%", love: 10, lust: 12, lvup: 4, reply: "一聲低沉龍吟響徹雲霄，{NPC}將你打橫抱起抵在石壁上深吻，熾熱龍息令夜雨都化作氤氳霧氣。" },
+            { label: "以自身精元與龍氣相融，共訂太古龍族伴侶之盟", desc: "好感 +9 · 突破 +6%", love: 9, lust: 8, lvup: 6, reply: "青金龍紋在兩人掌心交相輝映，從此天地劫難亦無法將你們分開。" }
+          ]
+        },
+        100: {
+          stageTitle: "終極定情 · 真龍護世",
+          body: "九重祥雲翻湧，蒼龍龍君{NPC}化作千丈青龍繞峰盤旋三匝後重歸俊美青年之姿，執起你的手落下一枚溫熱吻痕：「萬族皆尊本君為蒼龍之主，可唯獨在{PROTAG}面前，我甘作你一人的守護之龍，生生世世永不背離。」",
+          choices: [
+            { label: "與他攜手並立雲端，共證真龍護世之約", desc: "解鎖稱號「真龍護世」· 雙方突破 +8% · 收錄記憶冊", love: 10, lust: 10, lvup: 8, reply: "雲霞漫天化作金紅喜色，太古蒼龍從此只為你一人斂去傲氣、守護終生。" }
+          ]
+        }
+      }
+    },
+    spirit_phoenix: {
+      archetypeName: "赤鳳鳳君專線",
+      title100: "鳳凰于飛",
+      stages: {
+        40: {
+          stageTitle: "緋羽暖懷 · 鳳炎生情",
+          body: "衣袂流轉赤金流火的鳳君{NPC}眉眼穠麗張揚，正把玩著一枚自己褪下的溫熱鳳羽。見你走進靜室，他眼波流轉笑意瀲灩，親手將那支散發暖意的赤羽別在你髮間：「{PROTAG}身子總畏寒，戴著本君的尾羽，走到哪裡都帶著我的氣息，旁人便不敢輕易覬覦了。」",
+          choices: [
+            { label: "笑著靠進他散發暖香的懷裡，誇他尾羽最是好看", desc: "好感 +9 · 獨佔欲 +9 · 突破 +3%", love: 9, lust: 9, lvup: 3, reply: "{NPC}眼尾笑意愈發妖冶動人，修長指尖勾起你一縷墨髮輕吻：「小嘴真甜，今晚可不許推開我。」" },
+            { label: "以神識溫柔梳理他羽翼間殘留的涅槃靈火", desc: "好感 +7 · 突破 +4%", love: 7, lust: 5, lvup: 4, reply: "赤金火光溫順地纏繞在你指間，鳳君滿眼眷戀地靠在你肩頭低語。" }
+          ]
+        },
+        70: {
+          stageTitle: "涅槃同心 · 烈火傾情",
+          body: "梧桐夜色裡火樹銀花，{NPC}罕見地收起了平日戲謔風流的笑意，赤金眼眸倒映著你的身影，一字一句炙熱如熔金：「鳳凰歷劫涅槃本該孤傲獨行，直到被{PROTAG}以心血孵出那日，我便知曉——若前路沒有你，縱然長生不滅又有何趣？」",
+          choices: [
+            { label: "捧住他俊美微燙的臉頰主動深吻，回應他的赤誠烈火", desc: "好感 +10 · 獨佔欲 +12 · 突破 +4%", love: 10, lust: 12, lvup: 4, reply: "{NPC}眸中燃起奪目喜悅，反手扣緊你的腰肢深深回吻，漫天赤羽化作暖雪紛落帳前。" },
+            { label: "與他交換一縷元神真火，許諾生死涅槃皆共渡", desc: "好感 +9 · 突破 +6%", love: 9, lust: 8, lvup: 6, reply: "鳳炎與合歡靈息相融相生，兩人修為與心意皆臻圓滿之境。" }
+          ]
+        },
+        100: {
+          stageTitle: "終極定情 · 鳳凰于飛",
+          body: "百鳥朝鳴的朝霞之中，赤鳳鳳君{NPC}展開絢爛流火羽翼將你溫柔擁入懷中，在漫天金紅霞光裡輕吻你的額頭：「世人歌詠鳳凰于飛，今日起，你我雙羽相依、共翱九霄，縱歷萬劫亦永不相負。」",
+          choices: [
+            { label: "含笑依偎在他羽翼之下，共譜鳳凰于飛傳奇", desc: "解鎖稱號「鳳凰于飛」· 雙方突破 +8% · 收錄記憶冊", love: 10, lust: 10, lvup: 8, reply: "赤金鳳鳴響徹九州雲海，這場熾烈絢爛的紅塵情緣自此銘刻仙史。" }
+          ]
+        }
+      }
     }
   };
 
@@ -944,13 +1031,14 @@ window.XianApp = window.XianApp || {};
     }
   ];
 
-  // Tactical 3-round duel moves
+  // Tactical 3-round duel moves (including Partner Assist Combo & Secret Ultimate Art)
   app.DUEL_MOVES = [
-    { id: "sword_strike",   name: "凌厲劍訣", beats: "charm_disrupt", desc: "凝聚真元正面猛攻，剋制敵方擾心與蓄勢招式。", once: false },
-    { id: "spirit_guard",   name: "護體靈陣", beats: "sword_strike",  desc: "布陣化解敵方凌厲強攻並反震敵身，順勢回氣。", once: false },
-    { id: "charm_disrupt",  name: "合歡擾心", beats: "spirit_guard",  desc: "以合歡秘音破除龜縮靈陣，擾亂敵人心神大幅降防。", once: false },
-    { id: "artifact_burst", name: "催動本命法寶", beats: null,        desc: "祭出隨身最強法寶爆發高額真實傷害（每戰限用 1 次）。", once: true },
-    { id: "ally_combo",     name: "傳訊道侶合擊", beats: null,        desc: "捏碎玉簡召喚高好感摯友或靈伴破空合擊（每戰限用 1 次）。", once: true }
+    { id: "sword_strike",    name: "凌厲劍訣",     beats: "charm_disrupt", desc: "凝聚真元正面猛攻，剋制敵方擾心與蓄勢招式。", once: false },
+    { id: "spirit_guard",    name: "護體靈陣",     beats: "sword_strike",  desc: "布陣化解敵方凌厲強攻並反震敵身，順勢回氣。", once: false },
+    { id: "charm_disrupt",   name: "合歡擾心",     beats: "spirit_guard",  desc: "以合歡秘音破除龜縮靈陣，擾亂敵人心神大幅降防。", once: false },
+    { id: "artifact_burst",  name: "催動本命法寶", beats: null,            desc: "祭出隨身最強法寶爆發高額真實傷害（每戰限用 1 次）。", once: true },
+    { id: "ally_combo",      name: "道侶靈伴合擊", beats: null,            desc: "與同行助戰之摯愛或靈伴發動雙人絕殺合擊並大幅減傷（每戰限用 1 次）。", once: true },
+    { id: "secret_ultimate", name: "秘技體質絕招", beats: null,            desc: "引動本命劍意、先天體質或高階秘技爆發破陣絕殺（每戰限用 1 次）。", once: true }
   ];
 
   // Interactive Jade Slip private correspondence templates (6 categories)
@@ -1172,7 +1260,119 @@ window.XianApp = window.XianApp || {};
     { id: "gal_50",  need: 50,  name: "九州識俊",   rewardText: "靈石 +900 · 陽氣 +2", money: 900,  yang: 2 },
     { id: "gal_100", need: 100, name: "紅塵百美圖", rewardText: "靈石 +2000 · 陽氣 +4",money: 2000, yang: 4 },
     { id: "gal_150", need: 150, name: "十宗盡覽",   rewardText: "靈石 +4000 · 陽氣 +6",money: 4000, yang: 6 },
-    { id: "gal_205", need: 210, name: "全圖鑑仙主", rewardText: "靈石 +9999 · 陽氣 +12",money: 9999, yang: 12 }
+    { id: "gal_205", need: 217, name: "全圖鑑仙主", rewardText: "靈石 +9999 · 陽氣 +12",money: 9999, yang: 12 }
+  ];
+
+  // Exclusive Origin Fate Questlines (all 18 origins receive tailored turning-point arcs with real failure stakes)
+  app.ORIGIN_FATE_EVENTS = {
+    disgraced_betrothed: {
+      title: "宿命支線 · 三年之約登門雪恥",
+      body: "昔日當眾退婚羞辱你的勢利家族竟派來高階護道強者「{FOE}」與當年退婚書信一同登門，冷笑譏諷你寄身合歡宗不過苟延殘喘。山門內外數十道目光齊聚於你——今日究竟是一劍雪恥，抑或再度蒙羞？",
+      winText: "你劍光如虹力壓{FOE}，當眾震碎退婚舊契奪回雙倍聘禮與玄階法寶，昔日恥辱盡數洗刷（清譽 +22、靈石 +900、突破 +8%）！",
+      failText: "你不敵對方強大護道者反被震傷吐血，不僅添經脈暗傷 18 日且遭奪去 20% 靈石，羞辱之名傳遍九州！",
+      yieldText: "你忍辱吞聲交出 350 靈石息事寧人，雖保住了性命卻道心受挫（清譽 -12）。",
+      winMoney: 900, winLvup: 8, winRighteous: 22, winEquip: 4, yieldMoney: 350, riskCauldron: false
+    },
+    cauldron_escapee: {
+      title: "宿命支線 · 舊主尋蹤魔窟索鼎",
+      body: "當年將你擄作爐鼎折辱的魔修舊主「{FOE}」竟憑殘留禁紋追查至合歡宗外圍！他陰笑著甩出鎖靈鐵鏈逼你跟回暗室：「逃了這許久，也該乖乖回籠替本座供奉修為了！」",
+      winText: "你以如今修為徹底斬斷昔年夢魘，重創{FOE}並奪得其儲物戒重寶，魔窟舊債一筆勾銷（靈石 +1100、陽氣 +2、突破 +8%）！",
+      failText: "你拼死反抗卻終究舊傷未癒不敵{FOE}，鎖靈禁紋再度纏身——竟遭舊主生擒押回魔窟重淪爐鼎！",
+      yieldText: "你咬牙引爆護身靈寶並散去 500 靈石買通外圍巡山修士才勉強甩開追兵，心有餘悸（暗傷 10 日）。",
+      winMoney: 1100, winLvup: 8, winYang: 2, yieldMoney: 500, riskCauldron: true
+    },
+    debt_slave: {
+      title: "宿命支線 · 黑心坊主登門逼債",
+      body: "曾壓榨你多年的黑市坊主「{FOE}」攜帶偽造的賣身利滾利契書殺至山門，口出狂言要你償還 650 靈石或重回黑坊為奴！",
+      winText: "你當場揭穿假契並一舉擊潰{FOE}與打手，反而反抄黑坊奪回歷年血汗錢，並治癒了早年落下的舊疾（靈石 +850、清譽 +15、移除殘疾）！",
+      failText: "對方招攬的散修護衛兇狠異常，你落敗負傷暗傷 16 日，更被強行搜刮走 30% 靈石！",
+      yieldText: "你忍痛籌出 450 靈石徹底買斷賣身死契，從此兩不相欠。",
+      winMoney: 850, winLvup: 6, winRighteous: 15, cureTagId: 11, yieldMoney: 450, riskCauldron: false
+    },
+    weak_meridians: {
+      title: "宿命支線 · 洗經伐髓逆命古泉",
+      body: "你在古籍中尋得一處傳說能重塑先天淤塞經脈的「太古冰火靈泉」，但泉眼旁盤踞著高階守泉強敵「{FOE}」，且強行淬體稍有不慎便會經脈盡裂！是否賭命一試？",
+      winText: "你力克{FOE}並咬牙挺過冰火噬骨之痛，淤塞多年的先天經脈竟徹底貫通重塑（永久清除淤塞、獲青蓮道胎體質、突破 +10%）！",
+      failText: "冰火煞氣與敵襲雙重反噬令你險些走火入魔，經脈暗傷暴增至 25 日、修為倒退 12%！",
+      yieldText: "你謹慎收集泉邊數株靈草便抽身退去，雖未根治體質卻保得平安（靈石 +220）。",
+      winMoney: 300, winLvup: 10, grantConstitution: "qinglian", yieldMoney: -220, riskCauldron: false
+    },
+    penniless_orphan: {
+      title: "宿命支線 · 寒門逆襲百丈問道階",
+      body: "荒野孤兒出身的你受邀踏上正道世族不屑一顧的「寒門問道古階」，階頂守關的世家傲慢天驕「{FOE}」冷笑斷言你這等泥腿子絕無登頂資格！",
+      winText: "你頂著威壓硬生生踏上百丈高階力壓{FOE}，古碑震鳴賜下海量靈石與高階法寶，寒門威名震動九州（靈石 +1000、清譽 +18、突破 +8%）！",
+      failText: "威壓與對方毒招令你自石階滾落重傷，添暗傷 16 日且損失 15% 靈氣！",
+      yieldText: "你冷眼記下今日輕蔑，轉身下山潛修積蓄實力（突破 +3%）。",
+      winMoney: 1000, winLvup: 8, winRighteous: 18, winEquip: 4, yieldMoney: 0, riskCauldron: false
+    },
+    cursed_blood: {
+      title: "宿命支線 · 魔種反噬正道執法圍剿",
+      body: "你體內殘缺魔種突於月圓之夜爆發黑氣，引來正道執法堂強者「{FOE}」率眾封山圍捕，揚言要將你押入鎮魔塔永世封禁！",
+      winText: "你於死境中反客為主徹底煉化魔種威能並殺出重圍，魔威暴漲且突破枷鎖（靈石 +800、陽氣 +2、突破 +10%、魔威 +20）！",
+      failText: "執法金光將你重重鎮壓！你不但受暗傷 20 日、靈石被罰沒 25%，更有可能落入強敵密室遭封脈囚禁！",
+      yieldText: "你耗費 400 靈石購置匿息古符險險瞞天過海逃離包圍。",
+      winMoney: 800, winLvup: 10, winYang: 2, winDemonic: 20, yieldMoney: 400, riskCauldron: true
+    },
+    reincarnated_sage: {
+      title: "宿命支線 · 前世仙尊遺敵認出",
+      body: "修真界一名隱世古修「{FOE}」竟一眼認出你元神中那一縷前世仙尊氣息！昔年仙魔舊怨重燃，他冷笑邀你於古台了斷前世因果！",
+      winText: "你引動前世劍意覺醒記憶碎片，力克古敵並奪回前世遺落的絕世珍寶（靈石 +1200、玄天高寶 ×1、突破 +10%）！",
+      failText: "前世修為尚未恢復，你遭古敵重創暗傷 18 日且遺失 20% 靈石！",
+      yieldText: "你以星陣秘語點破天機，贈予 350 靈石化解前世舊怨。",
+      winMoney: 1200, winLvup: 10, winEquip: 5, yieldMoney: 350, riskCauldron: false
+    },
+    default_good: {
+      title: "宿命支線 · 顯赫出身招致同輩嫉恨",
+      body: "因你出身尊貴、天賦資源令旁人眼紅，暗中嫉恨已久的強敵「{FOE}」竟設局在山外伏擊，意圖奪你隨身傳承重寶與靈脈氣運！",
+      winText: "你從容反殺破局，不僅保住家世榮光更反奪對方儲物珍藏（靈石 +950、高階法寶 ×1、清譽 +12）！",
+      failText: "伏擊早有準備，你負傷突圍添暗傷 15 日，隨身 22% 靈石慘遭劫掠！",
+      yieldText: "你果斷丟出 400 靈石買路脫身，保住了自身根基未損。",
+      winMoney: 950, winLvup: 6, winRighteous: 12, winEquip: 4, yieldMoney: 400, riskCauldron: true
+    },
+    default_medium: {
+      title: "宿命支線 · 凡骨逆天奇遇爭鋒",
+      body: "憑藉早年歷練積累的眼界，你在山谷密洞中搶先發現一處前人坐化遺跡，卻正好撞上聞風而至的強敵「{FOE}」威逼你交出密藏！",
+      winText: "你憑紮實根基與機智佈陣撃退對手，獨吞前人洞府傳承（靈石 +800、器魂石 +5、突破 +8%）！",
+      failText: "激戰失利被迫棄寶遁走，身負經脈暗傷 14 日且修為震盪！",
+      yieldText: "你順水推舟與對方平分外層靈石，安穩帶回 200 靈石全身而退。",
+      winMoney: 800, winLvup: 8, winDust: 5, yieldMoney: -200, riskCauldron: false
+    }
+  };
+
+  // Advanced Pregnancy Trimester Events (Early / Mid / Late with real prenatal protection stakes)
+  app.PREGNANCY_EVENTS = [
+    {
+      id: "morning_sickness", trimester: 1, title: "孕早期 · 靈氣逆湧孕吐",
+      body: "懷胎初成，體內兩股靈氣尚在磨合，{PREG}晨起時忽覺胸口翻湧、頭暈乏力，腹中暖意卻隱隱作響。",
+      choices: [
+        { label: "以溫潤靈茶調息並讓生父貼身渡氣安撫", desc: "穩固胎氣 · 雙親好感 +8 · 胎兒資質 +1", love: 8, boost: 1, costMoney: 80 },
+        { label: "硬撐著繼續打坐修煉不耽誤進度", desc: "可能傷及胎氣（40% 機率令孕期延滯並受暗傷！）", risky: true }
+      ]
+    },
+    {
+      id: "spirit_kick", trimester: 2, title: "孕中期 · 胎動靈光共鳴",
+      body: "月華灑落軒窗，{PREG}微隆的小腹忽然傳來一陣活潑有力的胎動，甚至激起周遭天地靈氣化作點點光暈圍繞床榻流轉！",
+      choices: [
+        { label: "牽起生父的手一同覆上小腹引導靈脈灌體", desc: "胎兒靈根與體質遺傳大幅提升 · 雙方好感 +10 · 突破 +3%", love: 10, boost: 2, lvup: 3 },
+        { label: "服用一枚安神靈果靜享親子溫馨時光", desc: "穩妥安胎 · 縮短 15 日孕期 · 好感 +6", love: 6, daysAdd: 15 }
+      ]
+    },
+    {
+      id: "lover_tonic", trimester: 2, title: "孕中期 · 摯愛深夜親煎安胎靈湯",
+      body: "深夜燭影搖紅，生父親自守在丹爐旁慢火熬製了百草安胎靈膳，輕輕吹涼後一匙匙遞到{PREG}唇邊，眼底盡是珍重與柔情。",
+      choices: [
+        { label: "含笑飲盡靈湯並主動依偎進他懷裡撒嬌", desc: "恢復全部傷勢 · 胎兒資質 +1 · 好感 +10 · 獨佔欲 +6", love: 10, lust: 6, boost: 1, fullHeal: true },
+        { label: "與他商議孩子出生後的啟蒙宗門與小名", desc: "後宮和睦 +6 · 雙方好感 +8", love: 8, harmony: 6 }
+      ]
+    },
+    {
+      id: "qi_surge", trimester: 3, title: "孕晚期 · 胎息躁動臨盆護持",
+      body: "距離瓜熟蒂落已近，腹中血脈靈力過於充沛反而引起經脈脹痛，必須立即穩住胎息以防早產動了根本！",
+      choices: [
+        { label: "耗費 180 靈石啟動聚靈安胎陣全力穩護", desc: "100% 穩固胎氣 · 胎兒資質 +2 · 縮短 20 日孕期", costMoney: 180, boost: 2, daysAdd: 20 },
+        { label: "憑自身體魄硬抗胎息衝擊（保胎檢定！）", desc: "檢定成功可免費省錢並獲靈氣 · 失敗將胎氣受損並添經脈暗傷！", risky: true }
+      ]
+    }
   ];
 
   // Innate Dual-Cultivation Constitutions (rare physiques granting combat, dual & cauldron resonance)

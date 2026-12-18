@@ -673,6 +673,31 @@ window.XianApp = window.XianApp || {};
       }
     }
 
+    // Urgent 30-Day NPC Rescue Alerts
+    var rescueBox = $("rescue-alert-list");
+    if (rescueBox) {
+      var rescues = w.activeRescues || [];
+      if (rescues.length > 0) {
+        rescueBox.classList.remove("hidden");
+        rescueBox.innerHTML = rescues.map(function (r) {
+          var vic = E.getPerson(r.victimId);
+          var cap = E.getPerson(r.captorId);
+          if (!vic || !cap) return "";
+          return '<div class="rescue-card">' +
+            '<div style="flex:1;min-width:200px;">' +
+              '<div><strong class="accent-red">【限時營救 · 餘 ' + r.daysLeft + ' 日】</strong>' +
+                '<span class="p-link" data-pid="' + vic.id + '">' + escHtml(vic.name) + '</span> 遭 <span class="p-link" data-pid="' + cap.id + '">' + escHtml(cap.name) + "</span> 擄走！</div>" +
+              '<div class="muted" style="margin-top:3px;">' + escHtml(r.reason) + " · 敵武力 " + app.formatNum(cap.atk) + " vs 我 " + app.formatNum(protag.atk) + "（敗北將負傷甚至反遭生擒）</div>" +
+            "</div>" +
+            '<button type="button" class="btn btn-danger btn-sm" data-attempt-rescue="' + r.id + '">千里破陣營救</button>' +
+          "</div>";
+        }).join("");
+      } else {
+        rescueBox.classList.add("hidden");
+        rescueBox.innerHTML = "";
+      }
+    }
+
     // Active NPC action progress strip
     var strip = $("center-act-strip");
     if (w.action.targetId !== null && (w.action.type === "act1" || w.action.type === "act2" || w.action.type === "act4" || w.action.type === "act5")) {
@@ -736,6 +761,8 @@ window.XianApp = window.XianApp || {};
       if (npc.partnerId === 0) relPills.push('<span class="rel-pill rel-pill-spouse">正室道侶</span>');
       if (npc.isConsortOfProtag) relPills.push('<span class="rel-pill rel-pill-consort">側君道伴</span>');
       if (npc.isCauldron) relPills.push('<span class="rel-pill rel-pill-cauldron">靜室爐鼎 · 順從' + Math.floor(npc.cauldronObedience || 0) + "</span>");
+      if (npc.abductedBy) relPills.push('<span class="rel-pill rel-pill-injury">遭擄待救</span>');
+      if (npc.spiritRestDays && npc.spiritRestDays > 0) relPills.push('<span class="rel-pill">靈伴休養 餘' + npc.spiritRestDays + "日</span>");
       if (npc.constitution && app.CONSTITUTIONS && app.CONSTITUTIONS[npc.constitution]) {
         relPills.push('<span class="rel-pill rel-pill-const" title="' + escHtml(app.CONSTITUTIONS[npc.constitution].desc) + '">' + escHtml(app.CONSTITUTIONS[npc.constitution].name) + "</span>");
       }
@@ -1140,6 +1167,7 @@ window.XianApp = window.XianApp || {};
         var atkLabel = isWantedDemon ? ("誅魔領賞 (" + p.wantedBounty + "靈石)") : (isFoeOfProtag ? "血仇襲擊" : "襲擊奪寶");
         actionsBar = '<div class="profile-section" style="display:flex;flex-wrap:wrap;gap:8px;">' +
           '<button type="button" class="btn ' + (p.starred ? "btn-gold" : "btn-outline") + '" data-toggle-star="' + p.id + '">' + (p.starred ? "已關注（點擊取消）" : "加入關注列表") + "</button>" +
+          '<button type="button" class="btn btn-pink" data-open-bond="' + p.id + '">專屬羈絆大事記</button>' +
           '<button type="button" class="btn btn-outline" data-open-phistory="' + p.id + '">個人生平履歷</button>' +
           (p.live && !p.fly ? (
             '<button type="button" class="btn btn-outline" data-open-gift="' + p.id + '">送禮</button>' +
@@ -1238,6 +1266,12 @@ window.XianApp = window.XianApp || {};
     var injuryBanner = (p.meridianInjuryDays && p.meridianInjuryDays > 0)
       ? '<div class="hostile-banner" style="margin-top:8px;"><strong>【經脈暗傷（尚餘 ' + p.meridianInjuryDays + ' 日）】</strong>每日修煉靈氣減半，可服用「還春丹」立刻根治！</div>'
       : "";
+    var spiritRestBanner = (p.spiritRestDays && p.spiritRestDays > 0)
+      ? '<div class="preg-banner" style="margin-top:8px;border-color:rgba(99,179,237,0.65);background:rgba(99,179,237,0.12);"><strong>【契約靈伴本源休養（尚餘 ' + p.spiritRestDays + ' 日）】</strong>護主受創退回本源休養中，期滿自動滿血復甦。</div>'
+      : "";
+    var abductedBanner = p.abductedBy
+      ? '<div class="hostile-banner" style="margin-top:8px;"><strong>【危急 · 遭強敵擄走囚禁！】</strong>正陷於敵修密室之中，請速至主畫面中央「限時營救警報」發起營救！</div>'
+      : "";
     var cauldronBanner = p.isCauldron
       ? '<div class="cauldron-banner" style="margin:8px 0 0;padding:9px 12px;">' +
           '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
@@ -1258,7 +1292,7 @@ window.XianApp = window.XianApp || {};
             (p.romanceTitle ? ' <span class="rel-pill rel-pill-spouse">定情 · ' + escHtml(p.romanceTitle) + "</span>" : "") +
             (constInfo ? ' <span class="rel-pill rel-pill-const">' + escHtml(constInfo.name) + "</span>" : "") + "</div>" +
           '<div class="sub-line" style="margin-top:4px;">' + escHtml(E.getSectJobText(p)) + " · " + escHtml(E.getCultTypeText(p)) + ' <span class="muted">（點擊頭像可放大鑑賞）</span></div>' +
-          pregHtml + ppBanner + injuryBanner + cauldronBanner + hostileBanner +
+          pregHtml + ppBanner + injuryBanner + spiritRestBanner + abductedBanner + cauldronBanner + hostileBanner +
           '<div class="profile-stats-grid">' +
             '<div><span class="muted">境界：</span><strong>' + app.getRealmText(p.levelL, p.levelS) + "</strong></div>" +
             '<div><span class="muted">靈根：</span><strong class="accent-jade">' + escHtml(E.getLinggenText(p)) + "</strong></div>" +
@@ -1306,6 +1340,28 @@ window.XianApp = window.XianApp || {};
     var html = '<div style="margin-bottom:10px;"><button type="button" class="btn btn-outline btn-sm" data-open-person="' + p.id + '">返回個人資訊</button></div>' +
       '<div style="display:flex;flex-direction:column;gap:8px;">' + rows + "</div>";
     openSheet(p.name + " · 生平履歷", html, "personHistory", p.id);
+  }
+
+  function openPersonBondModal(personId) {
+    var p = E.getPerson(personId);
+    if (!p) return;
+    var items = E.getPersonBondTimeline ? E.getPersonBondTimeline(p.id) : [];
+    var rows = items.length ? items.map(function (it) {
+      if (it.kind === "memory") {
+        return '<div class="bond-entry is-memory">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><strong class="accent-pink">【記憶冊】' + escHtml(it.title) + '</strong><span class="muted">' + escHtml(it.date) + "</span></div>" +
+          '<div style="margin-top:3px;">' + escHtml(it.text) + "</div>" +
+        "</div>";
+      }
+      return '<div class="bond-entry"><span class="log-date">' + escHtml(it.date) + "</span>" + formatLogHtml(it.text) + "</div>";
+    }).join("") : '<div class="empty-state">你與 ' + escHtml(p.name) + ' 尚無專屬羈絆大事記，不妨先拜訪、贈禮或邀其共修吧！</div>';
+
+    var html = '<div style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
+      '<span class="muted">收錄你與 <strong>' + escHtml(p.name) + '</strong> 從初識、贈禮、雙修、生子到定情的專屬互動紀錄（共 ' + items.length + " 筆）</span>" +
+      '<button type="button" class="btn btn-outline btn-sm" data-open-person="' + p.id + '">返回個人資訊</button>' +
+    "</div>" +
+    '<div style="display:flex;flex-direction:column;gap:8px;">' + rows + "</div>";
+    openSheet("專屬羈絆大事記 · " + p.name, html, "personBond", p.id);
   }
 
   // --- 3. Gift Modal ---
@@ -1987,8 +2043,14 @@ window.XianApp = window.XianApp || {};
       var distantHint = nearbyInfo.distantCount > 0
         ? '<div class="muted" style="margin-top:6px;">另有 ' + nearbyInfo.distantCount + ' 位紅心男修身在他宗，無法遠距參與；可至其個人資訊頁點選「飛鴿邀至洞府小住」或冊封側君同居靈峰！</div>'
         : "";
+      var savedSquad = (w.config && w.config.savedSquadIds) || [];
+      var squadPresetBar = '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;">' +
+        '<button type="button" id="btn-save-squad" class="btn btn-outline btn-xs">儲存目前夥伴為常用小隊</button>' +
+        '<button type="button" id="btn-load-squad" class="btn btn-secondary btn-xs"' + (!savedSquad.length ? " disabled" : "") + '>一鍵載入常用小隊 (' + savedSquad.length + "人)</button>" +
+      "</div>";
       var inviteHtml = '<div class="form-group">' +
         '<label class="field-label">邀請附近同修夥伴 · 場地：' + escHtml(nearbyInfo.sceneLocName) + '（當前 ' + totalP + 'P / 最高 6P，僅限身處附近、同居側君、隨身靈伴或小住洞府之紅心男修）</label>' +
+        squadPresetBar +
         (extraEligible.length > 0
           ? '<div class="group-invite-list" id="group-invite-list">' +
               extraEligible.slice(0, 14).map(function (ex) {
@@ -2065,6 +2127,35 @@ window.XianApp = window.XianApp || {};
           var memObj = E.getPerson(pid);
           if (!memObj || memObj.role !== "hu") return;
           state.roleAssign[pid] = (state.roleAssign[pid] === "top") ? "bot" : "top";
+          renderSetupBody();
+        });
+      }
+      if ($("btn-save-squad")) {
+        $("btn-save-squad").addEventListener("click", function () {
+          if (w.config) {
+            w.config.savedSquadIds = state.partnerIds.slice();
+            E.saveGame(true);
+            showToast("已將目前 " + state.partnerIds.length + " 位雙修夥伴儲存為常用小隊！");
+            renderSetupBody();
+          }
+        });
+      }
+      if ($("btn-load-squad")) {
+        $("btn-load-squad").addEventListener("click", function () {
+          var saved = (w.config && w.config.savedSquadIds) || [];
+          var eligSet = {};
+          extraEligible.forEach(function (x) { eligSet[x.id] = x; });
+          var loaded = 0;
+          for (var si = 0; si < saved.length; si++) {
+            var sid = saved[si];
+            if (sid === npc.id || state.partnerIds.indexOf(sid) !== -1) continue;
+            if (eligSet[sid] && state.partnerIds.length < 5) {
+              ensureDefaultRole(eligSet[sid]);
+              state.partnerIds.push(sid);
+              loaded++;
+            }
+          }
+          showToast(loaded > 0 ? ("已載入 " + loaded + " 位附近常用小隊夥伴！") : "常用小隊夥伴目前不在附近或皆已選入。");
           renderSetupBody();
         });
       }
@@ -2695,9 +2786,43 @@ window.XianApp = window.XianApp || {};
         return '<option value="' + fid + '">' + escHtml(app.SECTS[fid].name) + "（" + escHtml(app.SECTS[fid].type) + "）</option>";
       }).join("");
 
+      var curSectNameH = protagH.fami === 100 ? (w.customSectName || "自創仙宗") : (app.SECTS[protagH.fami] ? app.SECTS[protagH.fami].name : "合歡宗");
+      var transferOpts = app.SECT_LIST.filter(function (fid) { return fid !== protagH.fami; }).map(function (fid) {
+        var afT = E.getSectAffinity(fid, w);
+        return '<option value="' + fid + '">' + escHtml(app.SECTS[fid].name) + "（交好 Lv." + afT.tier + (fid === 9 ? " · 隨時可歸隱散修" : " · 需金丹期+Lv.2") + "）</option>";
+      }).join("");
+      var ownSectSection = "";
+      if (w.customSectName) {
+        var cElders = (w.customSectElders || []).map(function (id) { return E.getPerson(id); }).filter(function (x) { return x && x.live; });
+        var canCustomTrib = w.lastCustomTributeMonth !== curMonthH && protagH.fami === 100;
+        var elderCands = E.getAllPersons().filter(function (x) {
+          return !x.isProtagonist && x.live && !x.fly && x.known && !x.isCauldron && (w.customSectElders || []).indexOf(x.id) === -1 &&
+            (x.partnerId === 0 || x.isConsortOfProtag || x.love >= 70 || (x.parents && x.parents.indexOf(0) !== -1));
+        }).sort(function (a, b) { return b.atk - a.atk; });
+        ownSectSection = '<div class="profile-section"><h4>自創仙宗 · ' + escHtml(w.customSectName) + '（護法長老 ' + cElders.length + ' / 4 位）</h4>' +
+          '<div class="bulk-qol-bar">' +
+            '<span>每月可向自創宗門弟子與長老徵收靈石供奉（靈石 +' + (700 + cElders.length * 360) + '、器魂石 +' + (2 + cElders.length) + "）</span>" +
+            '<button type="button" id="btn-custom-tribute" class="btn btn-gold btn-sm"' + (!canCustomTrib ? " disabled" : "") + '>' + (canCustomTrib ? "徵收本月本宗供奉" : "本月已徵收") + "</button>" +
+          "</div>" +
+          (cElders.length ? '<div style="margin-bottom:8px;">現任護法長老：' + cElders.map(function (el) { return '<span class="p-link" data-pid="' + el.id + '">' + escHtml(el.name) + "</span>"; }).join("、") + "</div>" : "") +
+          (cElders.length < 4 && elderCands.length
+            ? '<div class="muted" style="margin-bottom:5px;">任命摯愛、愛子或心腹為護法長老（常駐洞府並提升每月供奉）：</div><div class="group-invite-list">' +
+                elderCands.slice(0, 10).map(function (ec) {
+                  return '<button type="button" class="group-invite-chip" data-appoint-elder="' + ec.id + '">任命 ' + escHtml(ec.name) + "（武力 " + app.formatNum(ec.atk) + "）</button>";
+                }).join("") + "</div>"
+            : "") +
+        "</div>";
+      } else {
+        ownSectSection = '<div class="profile-section"><h4>開山立派 · 自立仙宗（分神期＋5000靈石＋2位好感≥75心腹）</h4>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' +
+            '<input type="text" id="inp-custom-sect-name" maxlength="8" placeholder="輸入自創宗門名號（如：浮生仙宗）" value="浮生仙宗" style="max-width:240px;" />' +
+            '<button type="button" id="btn-found-sect" class="btn btn-gold btn-sm">耗 5000 靈石開山建宗</button>' +
+          "</div></div>";
+      }
+
       body = '<div class="stat-card" style="margin-bottom:12px;">' +
-          '<div class="stat-row"><span>當前合歡宗職銜</span><strong class="accent-gold">' + escHtml(E.getSectJobText(protagH)) + "</strong></div>" +
-          '<div class="muted" style="margin-top:4px;">晉升路徑：築基以前為弟子 → 突破金丹期晉升「合歡宗長老」解鎖開壇講道 → 突破分神期登臨「合歡宗宗主」執掌全宗政令！</div>' +
+          '<div class="stat-row"><span>當前所屬勢力與職銜</span><strong class="accent-gold">' + escHtml(E.getSectJobText(protagH)) + '（' + escHtml(curSectNameH) + "）</strong></div>" +
+          '<div class="muted" style="margin-top:4px;">晉升路徑：築基以前為弟子 → 金丹期長老解鎖開壇講道 → 分神期宗主執掌政令；亦可改投他宗、歸隱散修或自立開山建宗！</div>' +
         "</div>" +
         '<div class="abode-grid">' +
           '<div class="abode-card">' +
@@ -2734,7 +2859,15 @@ window.XianApp = window.XianApp || {};
               '<button type="button" id="btn-decree-crusade" class="btn btn-danger btn-sm"' + (!canDecree ? " disabled" : "") + '>頒布魔域討伐令</button>' +
             "</div>" +
           "</div>" +
-        "</div>";
+        "</div>" +
+        '<div class="profile-section"><h4>改換門庭 · 申請轉投他宗或歸隱散修</h4>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' +
+            '<select id="sel-transfer-sect" style="max-width:340px;">' + transferOpts + "</select>" +
+            '<button type="button" id="btn-transfer-sect" class="btn btn-outline btn-sm">正式轉投該勢力</button>' +
+          "</div>" +
+          '<div class="muted" style="margin-top:4px;">註：魔威過高且私藏爐鼎敗露時，亦可能遭宗門執法堂問責逐出師門淪為散修！</div>' +
+        "</div>" +
+        ownSectSection;
     }
 
     openSheet("個人洞府與宗門大殿", tabs + visitorBannerHtml + relicBannerHtml + body, "abode");
@@ -2760,7 +2893,7 @@ window.XianApp = window.XianApp || {};
     var unlockedCount = Object.keys(achs).length;
     var unlockedEndings = E.getUnlockedEndings ? E.getUnlockedEndings() : {};
     var endingCount = Object.keys(unlockedEndings).length;
-    var galStats = E.getGalleryStats ? E.getGalleryStats() : { seen: {}, collected: 0, total: 210 };
+    var galStats = E.getGalleryStats ? E.getGalleryStats() : { seen: {}, collected: 0, total: 217 };
     var tabs =
       '<div class="tab-bar">' +
         '<button type="button" class="tab-btn' + (memoryTab === "all" ? " active" : "") + '" data-mtab="all">全部記憶 (' + mems.length + ')</button>' +
@@ -3282,10 +3415,22 @@ window.XianApp = window.XianApp || {};
     var ePct = Math.max(0, Math.round((d.eHp / d.eMaxHp) * 100));
     var intentObj = (app.DUEL_MOVES || []).find(function (m) { return m.id === d.enemyIntent; }) || { name: "凌厲劍訣" };
 
+    var eligAllies = E.getEligibleDuelAllies ? E.getEligibleDuelAllies(enemy.id) : [];
+    var allyOpts = '<option value="0">獨自單挑迎戰（無助戰伴侶）</option>' + eligAllies.slice(0, 12).map(function (a) {
+      return '<option value="' + a.id + '"' + (d.allyId === a.id ? " selected" : "") + ">" +
+        escHtml(a.name) + "（" + E.getSectJobText(a) + " · 武力 " + app.formatNum(a.atk) + "）</option>";
+    }).join("");
+    var allyBarHtml = !d.finished
+      ? '<div class="duel-ally-bar">' +
+          '<div><strong class="accent-pink">道侶／靈伴助戰：</strong><span class="muted">選派同處摯愛合擊（警示：戰敗時助戰伴侶將同受重創，遇魔修更可能遭擄走！）</span></div>' +
+          '<select id="sel-duel-ally" style="width:auto;max-width:280px;"' + (d.round > 1 || d.usedAlly ? " disabled" : "") + '>' + allyOpts + "</select>" +
+        "</div>"
+      : "";
+
     var movesHtml = d.finished
       ? '<div style="display:flex;justify-content:flex-end;margin-bottom:10px;"><button type="button" class="btn btn-gold" id="btn-duel-finish">收劍退場</button></div>'
-      : '<div class="duel-moves-grid">' + (app.DUEL_MOVES || []).map(function (m) {
-          var disabled = (m.id === "artifact_burst" && d.usedArtifact) || (m.id === "ally_combo" && d.usedAlly);
+      : allyBarHtml + '<div class="duel-moves-grid">' + (app.DUEL_MOVES || []).map(function (m) {
+          var disabled = (m.id === "artifact_burst" && d.usedArtifact) || (m.id === "ally_combo" && d.usedAlly) || (m.id === "secret_ultimate" && d.usedUltimate);
           return '<button type="button" class="choice-btn-card" data-duel-move="' + m.id + '"' + (disabled ? " disabled" : "") + '>' +
             "<strong>" + escHtml(m.name) + (disabled ? "（已用）" : "") + "</strong>" +
             "<span>" + escHtml(m.desc) + "</span>" +
@@ -3416,6 +3561,10 @@ window.XianApp = window.XianApp || {};
 
       '<div class="config-row"><div><strong>四季飄景（春櫻／夏螢／秋楓／冬雪／仙域星塵）</strong></div>' +
         '<button type="button" class="btn btn-sm ' + (cfg.petals !== false ? "btn-gold" : "btn-ghost") + '" id="cfg-petals">' + (cfg.petals !== false ? "開" : "關") + "</button></div>" +
+      '<div class="config-row"><div><strong>一般隨機小事件彈窗自動暫停掛機</strong></div>' +
+        '<button type="button" class="btn btn-sm ' + (cfg.autoPauseMinorEvents !== false ? "btn-gold" : "btn-ghost") + '" id="cfg-pause-minor">' + (cfg.autoPauseMinorEvents !== false ? "開" : "關") + "</button></div>" +
+      '<div class="config-row"><div><strong>玉簡新來信紅點與提示音</strong></div>' +
+        '<button type="button" class="btn btn-sm ' + (cfg.notifyOnSlip !== false ? "btn-gold" : "btn-ghost") + '" id="cfg-notify-slip">' + (cfg.notifyOnSlip !== false ? "開" : "關") + "</button></div>" +
 
       (function () {
         var heirs = E.getEligibleHeirs();
@@ -3502,6 +3651,20 @@ window.XianApp = window.XianApp || {};
       E.saveGame(true);
       openConfigModal();
     });
+    if ($("cfg-pause-minor")) {
+      $("cfg-pause-minor").addEventListener("click", function () {
+        cfg.autoPauseMinorEvents = cfg.autoPauseMinorEvents === false ? true : false;
+        E.saveGame(true);
+        openConfigModal();
+      });
+    }
+    if ($("cfg-notify-slip")) {
+      $("cfg-notify-slip").addEventListener("click", function () {
+        cfg.notifyOnSlip = cfg.notifyOnSlip === false ? true : false;
+        E.saveGame(true);
+        openConfigModal();
+      });
+    }
     $("cfg-save-now").addEventListener("click", function () { E.saveGame(false); });
     $("cfg-open-slots").addEventListener("click", function () { openSaveSlotsModal(false); });
     $("cfg-export-json").addEventListener("click", function () {
@@ -3798,6 +3961,7 @@ window.XianApp = window.XianApp || {};
     if ($("btn-cauld-endure")) $("btn-cauld-endure").addEventListener("click", function () { E.actAsCauldron("endure"); });
     if ($("btn-cauld-ransom")) $("btn-cauld-ransom").addEventListener("click", function () { E.actAsCauldron("ransom"); });
     if ($("btn-cauld-rescue")) $("btn-cauld-rescue").addEventListener("click", function () { E.actAsCauldron("call_rescue"); });
+    if ($("btn-cauld-spirit")) $("btn-cauld-spirit").addEventListener("click", function () { E.triggerSpiritGuardianRescue(); });
 
     $("chk-filter-logs").addEventListener("change", function (ev) {
       E.world.config.filterLogs = ev.target.checked;
@@ -3816,6 +3980,13 @@ window.XianApp = window.XianApp || {};
 
     // Global delegated clicks (person links, NPC card actions, modal interactive buttons)
     document.body.addEventListener("click", function (ev) {
+      // 0b. Urgent NPC Rescue Mission trigger
+      var rescBtn = ev.target.closest("[data-attempt-rescue]");
+      if (rescBtn) {
+        E.attemptRescueNpc(parseInt(rescBtn.getAttribute("data-attempt-rescue"), 10));
+        return;
+      }
+
       // 0. HD Portrait Lightbox trigger
       var lbTrig = ev.target.closest("[data-lightbox-pid]");
       if (lbTrig) {
@@ -4479,6 +4650,32 @@ window.XianApp = window.XianApp || {};
         openItemsModal();
         return;
       }
+
+      // 13. v14 Delegated Controls: Bond Timeline, Sect Transfer, Found Own Sect, Appoint Elder, Tribute
+      var bondBtn = ev.target.closest("[data-open-bond]");
+      if (bondBtn) {
+        openPersonBondModal(parseInt(bondBtn.getAttribute("data-open-bond"), 10));
+        return;
+      }
+      if (ev.target.id === "btn-transfer-sect") {
+        var tSel = $("sel-transfer-sect");
+        if (tSel && E.transferToSect(parseInt(tSel.value, 10))) openAbodeModal();
+        return;
+      }
+      if (ev.target.id === "btn-found-sect") {
+        var sInp = $("inp-custom-sect-name");
+        if (E.foundOwnSect(sInp ? sInp.value : "浮生仙宗")) openAbodeModal();
+        return;
+      }
+      var appElder = ev.target.closest("[data-appoint-elder]");
+      if (appElder) {
+        if (E.appointCustomSectElder(parseInt(appElder.getAttribute("data-appoint-elder"), 10))) openAbodeModal();
+        return;
+      }
+      if (ev.target.id === "btn-custom-tribute") {
+        if (E.collectCustomSectTribute()) openAbodeModal();
+        return;
+      }
     });
 
     // Delegated inputs inside People / Expedition / Logs modals
@@ -4488,6 +4685,7 @@ window.XianApp = window.XianApp || {};
       else if (ev.target.id === "people-origin-tier") { peopleState.originTier = ev.target.value; openPeopleModal(); }
       else if (ev.target.id === "people-sort") { peopleState.sort = ev.target.value; openPeopleModal(); }
       else if (ev.target.id === "sel-exp-comp") { expeditionCompanionId = parseInt(ev.target.value, 10) || 0; }
+      else if (ev.target.id === "sel-duel-ally") { E.setDuelAlly(parseInt(ev.target.value, 10) || null); }
       else if (ev.target.id === "sel-gazette-issue") { openGazetteModal(parseInt(ev.target.value, 10) || 0); }
     });
     $("modal-sheet-body").addEventListener("input", function (ev) {
