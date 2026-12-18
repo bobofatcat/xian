@@ -115,6 +115,8 @@
         <div class="date-box">
           <span id="hud-date">第1年1月1日</span>
         </div>
+        <span id="hud-era-badge" class="era-pill" title="當前修真界大勢天象">仙界安瀾</span>
+        <span id="hud-ui-paused" class="pause-pill hidden" title="開啟視窗期間世界時間已自動凍結，絕不相撞">時間靜止</span>
         <div class="time-controls">
           <button type="button" id="btn-pause" class="btn-icon" title="暫停/繼續">暫停</button>
           <button type="button" class="btn-speed" data-speed="2">慢</button>
@@ -154,7 +156,7 @@
       <section id="panel-left" class="panel panel-left mobile-active">
         <div class="protag-header" id="protag-profile-trigger" title="點擊查看自身詳細資訊與裝備">
           <div class="protag-avatar-wrap">
-            <img id="hud-protag-img" src="assets/portraits/sect_0_1.jpg" alt="主角頭像" />
+            <img id="hud-protag-img" src="assets/portraits/protag_1.jpg" alt="主角頭像" />
           </div>
           <div class="protag-meta">
             <div class="name-line">
@@ -164,6 +166,11 @@
             <div id="hud-protag-job" class="sub-line">合歡宗弟子</div>
             <div id="hud-protag-linggen" class="sub-line accent-jade">水天靈根</div>
             <div id="hud-protag-badges" class="rel-pills"></div>
+            <div id="hud-rep-row" class="rep-row" title="清譽降正道門檻 · 魔威降魔妖門檻 · 艷名吸引主動來訪">
+              <span>清譽 <strong id="hud-rep-r">0</strong></span>
+              <span>魔威 <strong id="hud-rep-d">0</strong></span>
+              <span>艷名 <strong id="hud-rep-a">0</strong></span>
+            </div>
           </div>
         </div>
 
@@ -177,6 +184,18 @@
           <div style="display:flex;justify-content:space-between;align-items:center;margin-top:5px;gap:6px;">
             <div id="protag-preg-father" class="preg-sub">胎兒生父：—</div>
             <button type="button" id="btn-protag-prenatal" class="btn-xs">撫腹安胎</button>
+          </div>
+        </div>
+
+        <!-- Protagonist Postpartum 30-Day Rest Banner -->
+        <div id="protag-postpartum-box" class="preg-banner hidden" style="border-color:rgba(104,211,145,0.6);background:rgba(104,211,145,0.12);">
+          <div class="preg-banner-top">
+            <span class="accent-jade">產後靜養保護期</span>
+            <span id="protag-pp-days">尚餘 30 日</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:5px;gap:6px;">
+            <div class="preg-sub">靜養期間暫停雙修與遠行爭鬥</div>
+            <button type="button" id="btn-protag-postpartum" class="btn-xs">溫補調理</button>
           </div>
         </div>
 

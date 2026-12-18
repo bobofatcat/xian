@@ -408,9 +408,12 @@ window.XianApp = window.XianApp || {};
     ];
     var p1 = "";
     var customVenueLong = (opts.venue && opts.venue !== "auto") ? getVenueAtmosphere(opts.venue, true) : "";
+    var rScen = opts.rescueScenario || null;
     if (isLovePoisonRescue) {
       var pvObj = (poisonVictimId === topPerson.id) ? topPerson : bottomPerson;
-      p1 = "幽深秘境的僻靜岩洞之內，石壁滲著細微寒露，數叢幽藍螢草散發出忽明忽暗的微光，將洞內照得一片朦朧昏沉。洞口早已倉促布下一道隔音結界，把山谷外的獸吼與寒風阻隔在石壁之外，唯餘石筍滴落積水的滴答輕響。寬大的仙袍匆忙鋪在乾燥青石之上權作床褥，空氣裡卻瀰漫著一股甜得令人頭暈目眩的奇詭花毒氣息。" + pvObj.name + "靠在冰冷岩壁邊劇烈喘息，額前黑髮早已被滾燙冷汗濕透黏在泛著異常緋紅的雙頰上，微敞的衣領間胸膛劇烈起伏，皮膚燙得彷彿隨時要燃起火來。那股霸道至極的秘境情毒正在他經脈裡瘋狂亂竄，逼得平日裡風度翩翩的男修雙眼赤紅泛淚、指節死死摳進石縫，幾乎要徹底喪失最後一絲清明神智。";
+      var causeLabel = rScen ? rScen.causeTag : "秘境奇詭情毒";
+      var causePrompt = rScen ? rScen.promptText : "身中奇詭情毒、雙頰泛起異常潮紅，正強撐著最後一絲清明。";
+      p1 = "幽深秘境的僻靜岩洞之內，石壁滲著細微寒露，數叢幽藍螢草散發出忽明忽暗的微光，將洞內照得一片朦朧昏沉。洞口早已倉促布下一道隔音結界，把山谷外的獸吼與寒風阻隔在石壁之外，唯餘石筍滴落積水的滴答輕響。寬大的仙袍匆忙鋪在乾燥青石之上權作床褥，空氣裡瀰漫著緊繃而灼人的靈氣波動。" + pvObj.name + "靠在冰冷岩壁邊劇烈喘息，" + causePrompt + "那股霸道至極的" + causeLabel + "正在他經脈裡瘋狂亂竄，額前黑髮早已被滾燙冷汗濕透黏在雙頰上，微敞的衣領間胸膛劇烈起伏，逼得平日裡風度翩翩的男修眼眶泛紅、指節死死摳進石縫，唯有藉合歡心法陰陽交融疏導方能化險為夷。";
     } else if (customVenueLong) {
       p1 = customVenueLong;
     } else if (isImprisoned) {
@@ -426,6 +429,21 @@ window.XianApp = window.XianApp || {};
       p1 = spEnv + "這份跨越血契與元神的深層羈絆，讓兩人只需一個眼神便能聽見彼此識海裡洶湧澎湃的心跳。夜色溫柔覆蓋四野，連呼吸交錯間激起的靈力微瀾，都在無聲催促著這場靈肉合一的徹底交融。";
     } else {
       p1 = envPool[Math.floor(Math.random() * envPool.length)];
+    }
+
+    // Weave non-repeating romance scene / mood / conditional tags into opening atmosphere
+    var poolAccent = [];
+    if (opts.poolScene && opts.poolScene.text && !isLovePoisonRescue && (!opts.venue || opts.venue === "auto")) {
+      poolAccent.push(opts.poolScene.text);
+    }
+    if (opts.poolMood && opts.poolMood.text && !isLovePoisonRescue) {
+      poolAccent.push(opts.poolMood.text);
+    }
+    if (opts.poolConditional && opts.poolConditional.text) {
+      poolAccent.push(opts.poolConditional.text);
+    }
+    if (poolAccent.length > 0) {
+      p1 = poolAccent.join("") + p1;
     }
 
     // Movement 2: Deep Psychological Monologues (>=150 chars each) & Natural Dialogue (~600 chars)
@@ -534,6 +552,16 @@ window.XianApp = window.XianApp || {};
     if (styleObj) {
       aftermath.push("【雙修韻味】本次選用「" + styleObj.name + "」模式（" + styleObj.desc + "）。");
     }
+    var poolTagBits = [];
+    if (opts.poolScene) poolTagBits.push("景致：" + opts.poolScene.name);
+    if (opts.poolMood) poolTagBits.push("情調：" + opts.poolMood.name);
+    if (opts.poolConditional) poolTagBits.push("限定觸發：" + opts.poolConditional.name);
+    if (poolTagBits.length > 0) {
+      aftermath.push("【不重複情緣詞條】" + poolTagBits.join(" · "));
+    }
+    if (rScen && isLovePoisonRescue) {
+      aftermath.push("【捨身化險】" + rScen.aftermathNote + "。");
+    }
     if (yangGained > 0) {
       aftermath.push("【元陽汲取】此番交融共汲得純粹陽氣 +" + yangGained + " 點，靈台一片清明。");
     }
@@ -554,7 +582,7 @@ window.XianApp = window.XianApp || {};
       aftermath.push("因選擇體外斂息未行內射，本次不會觸發懷孕。");
     }
 
-    var sceneSubtitle = isLovePoisonRescue ? ("情毒解毒 · 捨身救人" + (brokeRearVirgin ? "（初破處男膜）" : ""))
+    var sceneSubtitle = isLovePoisonRescue ? ((rScen ? rScen.causeTag : "情毒解毒") + " · 捨身救人" + (brokeRearVirgin ? "（初破處男膜）" : ""))
       : (brokeRearVirgin ? "初破處男膜 · 深度長篇"
       : (alreadyPregnant ? "孕期溫存 · 深度長篇"
       : (isImprisoned ? "禁室囚歡 · 深度長篇"
@@ -610,9 +638,12 @@ window.XianApp = window.XianApp || {};
     var atmosphere = "";
     var customVenueShort = (opts.venue && opts.venue !== "auto") ? getVenueAtmosphere(opts.venue, false) : "";
     if (isLovePoisonRescue) {
-      atmosphere = "秘境僻靜岩洞之內螢草微亮，洞口倉促設下結界。奇詭情毒發作得勢不可擋，滾燙藥香混著急促灼熱的呼吸填滿石室，兩人褪去外袍鋪於青石之上，以合歡心法行緊急解毒之舉。";
+      var rScenS = opts.rescueScenario || null;
+      atmosphere = "秘境僻靜岩洞之內螢草微亮，洞口倉促設下結界。" + (rScenS ? rScenS.causeTag : "奇詭情毒") + "發作得勢不可擋，滾燙氣息混著急促呼吸填滿石室，兩人褪去外袍鋪於青石之上，以合歡心法行緊急解圍之舉。";
     } else if (customVenueShort) {
       atmosphere = customVenueShort;
+    } else if (opts.poolScene && opts.poolScene.text) {
+      atmosphere = opts.poolScene.text + (opts.poolMood ? opts.poolMood.text : "") + (opts.poolConditional ? opts.poolConditional.text : "");
     } else if (isImprisoned) {
       atmosphere = "禁制密布的石室幽暗深沉，唯有壁上長明靈燈投下曖昧緋光。玉鍊輕碰發出冷冽脆響，空氣中瀰漫著濃烈得幾乎令人窒息的執念與獨佔欲。";
     } else if (partner.specialType === "sword") {

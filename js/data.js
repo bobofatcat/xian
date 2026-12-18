@@ -412,6 +412,98 @@ window.XianApp = window.XianApp || {};
     { id: "ascension_win", name: "白日飛升",   desc: "成功渡過重重劫難得證大道飛升上界",               reward: { yang: 10 },          rewardText: "陽氣 +10" }
   ];
 
+  // 10-Sect Affinity Perks (3 tiers based on total love sum across living known members of each sect)
+  app.SECT_AFFINITY_PERKS = {
+    0:  { name: "合歡宗",   thresholds: [80, 200, 360], perkName: "合歡靈犀", vals: [6, 14, 24],  descFn: function (v) { return "全體雙修靈氣轉化效率額外 +" + v + "%"; } },
+    1:  { name: "凌霄宗",   thresholds: [80, 200, 360], perkName: "凌霄清氣", vals: [5, 12, 20],  descFn: function (v) { return "主角每日自然修煉速率 +" + v + "%，突破率額外 +" + Math.round(v / 3) + "%"; } },
+    2:  { name: "藥王谷",   thresholds: [80, 200, 360], perkName: "岐黃丹訣", vals: [10, 20, 35], descFn: function (v) { return "洞府煉丹雙丹同出率 +" + v + "%，每季致贈珍稀靈草"; } },
+    3:  { name: "妙音門",   thresholds: [80, 200, 360], perkName: "清音駐情", vals: [30, 55, 80], descFn: function (v) { return "熟人好感自然衰減減緩 " + v + "%，拜訪與交流額外加好感"; } },
+    4:  { name: "萬劍山",   thresholds: [80, 200, 360], perkName: "劍心淬鋒", vals: [8, 18, 30],  descFn: function (v) { return "主角總武力值永久提升 +" + v + "%"; } },
+    5:  { name: "星機閣",   thresholds: [80, 200, 360], perkName: "星軌縮地", vals: [8, 16, 25],  descFn: function (v) { return "外出遊歷所需天數縮短 " + v + "%"; } },
+    6:  { name: "大自在殿", thresholds: [80, 200, 360], perkName: "金身護劫", vals: [4, 9, 15],   descFn: function (v) { return "大境界渡劫致死風險永久降低 -" + v + "%"; } },
+    7:  { name: "十萬大山", thresholds: [80, 200, 360], perkName: "萬獸靈韻", vals: [20, 45, 80], descFn: function (v) { return "靈蛋孵化與洞府靈田成長速率 +" + v + "%"; } },
+    8:  { name: "修仙世家", thresholds: [80, 200, 360], perkName: "仙商金脈", vals: [5, 12, 20],  descFn: function (v) { return "坊市購物享 -" + v + "% 折讓，靈脈日產靈石 +" + (v * 2) + "%"; } },
+    20: { name: "魔域",     thresholds: [80, 200, 360], perkName: "魔淵威懾", vals: [15, 30, 45], descFn: function (v) { return "戰鬥襲擊所受反傷減少 " + v + "%，宿敵更容易屈服求和"; } }
+  };
+
+  // Multi-pool non-repeating romantic & atmospheric xianxia elements (independently recycled when exhausted)
+  app.ROMANCE_POOLS = {
+    scenes: [
+      { id: "sc_boudoir",  name: "紅紗暖帳",     text: "拔步床四角點著暖黃琉璃燈，龍涎沉香嫋嫋繞過素錦屏風，夜露輕叩雕窗，室內微溫旖旎。" },
+      { id: "sc_spring",   name: "翠竹靈泉",     text: "半山白玉溫泉霧氣氤氳，月華透過層層翠竹灑落水面，溫熱水波在兩人肩畔漾開細碎銀光。" },
+      { id: "sc_boat",     name: "雲江畫舫",     text: "畫舫泊於蘆花深處隨江波微晃，遠岸燈火映入雕窗，艙內梨花靈釀香氣伴著低緩吐息瀰漫。" },
+      { id: "sc_sword",    name: "霜月劍閣",     text: "孤峰劍閣月色如霜，昔日凌厲劍氣收斂成柔和清風，寒玉榻上卻被兩具滾燙身軀暖得發熱。" },
+      { id: "sc_temple",   name: "古剎禪房",     text: "白蓮青銅燈在幽靜禪院搖曳微光，檀香清苦與凡塵溫熱交織，玉質念珠靜靜滑落錦褥邊。" },
+      { id: "sc_star",     name: "太虛星台",     text: "高閣穹頂周天星盤緩緩流轉，細碎星輝灑落眼睫與鎖骨，萬籟俱寂間唯聞彼此急促心跳。" },
+      { id: "sc_rain",     name: "雨夜客棧",     text: "山鎮驟雨敲打青瓦，窗外雷聲陣陣，燭火昏黃的小室裡衣衫半解，唯有彼此體溫最為真實。" },
+      { id: "sc_peach",    name: "桃林雲亭",     text: "萬樹桃花隨晚風紛飛如雪，靈陣隔絕塵囂的亭台軟榻上，落英沾染墨髮與衣襟，清甜醉人。" },
+      { id: "sc_snow",     name: "雪夜暖爐",     text: "峰頂飛雪壓枝，洞府內炭爐靈火劈啪作響，厚軟狐裘錦被中兩人相擁取暖，呼吸交融。" },
+      { id: "sc_bamboo",   name: "竹海茶軒",     text: "無邊翠竹隨山風沙沙低語，茶煙未散的竹軒內玉壺傾倒，清苦茶香染上了曖昧微熱的甜意。" },
+      { id: "sc_lotus",    name: "蓮池水榭",     text: "夏夜碧蓮田田、螢火點點掠過水面，水榭垂下重重輕紗，晚風送來陣陣幽蘭與蓮香。" },
+      { id: "sc_secret",   name: "靈脈秘室",     text: "地底聚靈玉室靈霧充沛，四壁符紋流轉柔光，純粹靈氣隨兩人氣機牽引形成周天循環。" }
+    ],
+    moods: [
+      { id: "md_tender",   name: "細水長流溫存", text: "不疾不徐地十指緊扣，唇齒間盡是克制又綿長的憐惜與溫柔試探。" },
+      { id: "md_tipsy",    name: "花釀微醺傾訴", text: "數盞百年靈釀入喉令眼尾染上薄紅，平日藏在心底的愛意與脆弱隨著低啞呢喃盡數傾瀉。" },
+      { id: "md_spar",     name: "切磋擦出火花", text: "方才過招的餘熱尚未散去，掌心抵著胸膛感受劇烈心跳，勝負欲悄然轉化為灼熱牽引。" },
+      { id: "md_jealous",  name: "醋海翻湧索愛", text: "因思念與酸意交織而格外黏人，低頭埋進頸窩反覆確認自己在對方心中的獨一無二。" },
+      { id: "md_reunion",  name: "久別重逢深擁", text: "闊別多日再度相見，千言萬語化作不容抗拒的緊緊相擁，彷彿要將離別的空缺一次填滿。" },
+      { id: "md_heal",     name: "療傷渡氣相貼", text: "以溫潤靈氣沿著經脈寸寸安撫，指腹輕拭微汗眉宇，關切與心疼漸漸點燃深情火苗。" },
+      { id: "md_music",    name: "琴笛和鳴訴情", text: "一曲清音未絕便已被拉入懷中，未出口的深情盡數融進貼近耳廓的溫熱吐息裡。" },
+      { id: "md_hair",     name: "燈下挽髮描眉", text: "親手替對方解下玉冠梳理長髮，指尖偶爾擦過敏感耳垂，激起一陣難以自抑的輕顫。" },
+      { id: "md_umbrella", name: "雨中共傘相依", text: "微涼水氣沾濕肩頭衣料，兩人貼得極近共享一柄油紙靈傘，歸房後便再難抑制滿腔悸動。" },
+      { id: "md_scroll",   name: "共參古卷耳語", text: "並肩翻閱雙修古籍卻心神漸亂，目光早已自書頁移至對方微微發熱的耳根與唇角。" }
+    ],
+    conditional: [
+      { id: "cd_honeymoon", name: "道侶蜜月之誓", check: "married",   text: "紅綢喜氣猶在眉梢，正室道侶名分已定，每一聲相喚都帶著明媒正娶的踏實與濃情。" },
+      { id: "cd_guest",     name: "洞府小住朝夕", check: "guest",     text: "趁著受邀小住靈峰的難得光陰，拋開宗門繁務朝夕相伴，連晨露暮色都顯得格外偏愛。" },
+      { id: "cd_break",     name: "破境慶賀共鳴", check: "highRealm", text: "修為精進後靈海澎湃如潮，兩人氣機呼應之間，天地靈氣自發匯聚為璀璨光暈。" },
+      { id: "cd_bloodmoon", name: "紅鸞血月天象", check: "bloodMoon", text: "窗外赤月當空、紅鸞星動，天地靈息染上一層迷離暖緋，令彼此情絲格外熾烈難抑。" },
+      { id: "cd_pregnant",  name: "有孕胎息溫護", check: "pregnant",  text: "顧念腹中尚在孕育的新生血脈，動作格外輕柔珍重，掌心時時護著暖腹以溫潤靈氣安撫胎息。" }
+    ]
+  };
+
+  // Multi-cause Self-Sacrifice Rescue scenarios (cycled without repetition)
+  app.RESCUE_SCENARIOS = [
+    {
+      id: "love_poison",
+      title: "秘境奇遇 · 情毒危局",
+      causeTag: "上古合歡情毒",
+      promptText: "身中奇詭上古情毒、雙頰泛起異常潮紅且神志漸迷，仍拼著最後一絲清明勸你速速離去。",
+      aftermathNote: "奇毒終在交融渡氣間盡數化散"
+    },
+    {
+      id: "qi_deviation",
+      title: "洞府急變 · 靈力暴走",
+      causeTag: "破境走火入魔",
+      promptText: "衝擊境界時靈力逆流暴走、經脈熾熱如焚瀕臨爆體，唯有以合歡心法陰陽導引方能平復狂暴靈息！",
+      aftermathNote: "狂暴靈流經雙修引導終於重歸平穩丹田"
+    },
+    {
+      id: "ice_toxin",
+      title: "寒潭深處 · 極陰冰毒",
+      causeTag: "千年玄冰寒毒",
+      promptText: "遭秘境玄冰妖獸所傷、極陰寒毒直逼心脈，渾身冷如冰霜瑟瑟發抖，急需貼身渡入熾熱元氣驅散寒毒！",
+      aftermathNote: "刺骨玄冰寒毒被滾燙靈息寸寸逼出體外"
+    },
+    {
+      id: "illusion_mist",
+      title: "古陣迷霧 · 心魔幻境",
+      causeTag: "太古紅塵心魔陣",
+      promptText: "誤陷上古紅塵心魔大陣之中，七情翻湧、雙眸染滿迷離霧氣，再不以同源靈息相合喚醒神識恐將永墜心魔！",
+      aftermathNote: "心魔霧陣隨兩人靈息圓融瞬間瓦解"
+    }
+  ];
+
+  // Dynamic Annual World Eras (changes world-wide rhythm every 1-2 years)
+  app.WORLD_ERAS = {
+    normal:         { id: "normal",         name: "仙界安瀾",     color: "#C8D6E5", desc: "天地靈氣平穩流轉，各宗按部就班修行歷練。" },
+    spirit_tide:    { id: "spirit_tide",    name: "百年靈氣潮汐", color: "#68D391", desc: "地脈仙泉大開，全修仙界每日自然修煉速率 +35%！" },
+    blood_moon:     { id: "blood_moon",     name: "紅鸞血月天象", color: "#F687B3", desc: "紅鸞星動情絲沸騰，雙修默契增幅 +50%，親密內射受孕機率升至 22%！" },
+    flower_banquet: { id: "flower_banquet", name: "合歡花朝盛會", color: "#F6AD55", desc: "十方俊傑齊赴花朝夜宴，結緣與好感增幅大幅提升！" },
+    demon_tide:     { id: "demon_tide",     name: "魔潮湧動之年", color: "#FC8181", desc: "魔域異動頻頻，通緝魔修賞格翻倍，正道除魔名望大增！" }
+  };
+
   // Format large numbers cleanly
   app.formatNum = function (n) {
     if (n === undefined || n === null || isNaN(n)) return "0";

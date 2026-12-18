@@ -1618,6 +1618,78 @@ input:focus, select:focus { border-color: var(--gold-bright); }
   color: #9ae6b4;
   border-color: rgba(104, 211, 145, 0.55);
 }
+.era-pill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  border: 1px solid var(--border-gold);
+  background: rgba(216, 179, 114, 0.14);
+  color: var(--gold-bright);
+  white-space: nowrap;
+}
+.pause-pill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  border: 1px solid rgba(99, 179, 237, 0.7);
+  background: rgba(99, 179, 237, 0.2);
+  color: #bee3f8;
+  white-space: nowrap;
+}
+.rep-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--text-sub);
+}
+.rep-row strong { color: var(--gold-bright); }
+.thumb-btn.is-exclusive {
+  border-color: var(--gold-bright);
+  background: rgba(216, 179, 114, 0.14);
+}
+.mini-face-btn.is-exclusive {
+  border-color: var(--gold-bright);
+  box-shadow: 0 0 0 1px rgba(246, 223, 135, 0.35);
+}
+.sect-perk-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+}
+.sect-perk-card {
+  padding: 11px 13px;
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.sect-perk-card.unlocked {
+  border-color: var(--border-gold-strong);
+}
+.world-net-section {
+  margin-bottom: 14px;
+  padding: 11px 13px;
+  border-radius: var(--radius-md);
+  background: rgba(12, 15, 22, 0.55);
+  border: 1px solid var(--border-subtle);
+}
+.world-net-section h4 {
+  font-family: var(--font-serif);
+  color: var(--gold);
+  font-size: 14px;
+  margin-bottom: 8px;
+}
+.world-net-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
 
 /* Secret Realm & Achievement Cards */
 .realm-grid {

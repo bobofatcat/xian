@@ -1,29 +1,61 @@
-/* Portrait registry for 124 original 2D Chinese Danmei ink-watercolor manhua portraits (12 per sect + 4 special). */
+/* Portrait registry for 155 original 2D Chinese Danmei ink-watercolor manhua portraits:
+ * 5 exclusive protagonist portraits + 10 exclusive protagonist-child portraits +
+ * 4 toddler (0-4) + 4 young kid (5-9) + 9 teen youth (10-14) + 120 sect faces (10x12) + 3 special spirits. */
 window.XianApp = window.XianApp || {};
 
 (function (app) {
   "use strict";
 
   app.SECT_PORTRAIT_COUNT = 12;
+  app.PROTAG_EXCLUSIVE_COUNT = 5;
+  app.PROTAG_CHILD_COUNT = 10;
+  app.TODDLER_COUNT = 4;
+  app.KID_COUNT = 4;
   app.YOUTH_PORTRAIT_COUNT = 9; // youth_1..8 + youth_disciple
 
-  var PROTAG_LABELS = [
+  var PROTAG_EX_LABELS = [
+    "專屬·玉冠傾城", "專屬·雪梅清貴", "專屬·緋衣魅仙", "專屬·竹影雅君", "專屬·月華玄尊"
+  ];
+  var PROTAG_SECT_LABELS = [
     "清眸", "溫潤", "狐韻", "朗眉",
     "慵懶", "俊逸", "柔雅", "冷艷",
     "瀟灑", "端方", "魅影", "疏朗"
   ];
+  var PCHILD_LABELS = [
+    "桃韻公子", "霜劍少君", "竹雅公子", "赤焰驕子", "銀月仙裔",
+    "藥香溫君", "玄鳳貴裔", "翠笛風流", "星紋少君", "青龍玉裔"
+  ];
 
-  // Protagonist belongs to Hehuan Sect (fami 0) and can choose any of the 12 distinct Hehuan faces
+  // Protagonist portraits: 5 exclusive protagonist portraits FIRST + 12 Hehuan sect faces
   app.PROTAG_PORTRAITS = [];
+  for (var pe = 1; pe <= app.PROTAG_EXCLUSIVE_COUNT; pe++) {
+    app.PROTAG_PORTRAITS.push({
+      id: "protag_" + pe,
+      name: PROTAG_EX_LABELS[pe - 1] || ("專屬容貌" + pe),
+      src: "assets/portraits/protag_" + pe + ".jpg",
+      exclusive: true
+    });
+  }
   for (var i = 1; i <= app.SECT_PORTRAIT_COUNT; i++) {
     app.PROTAG_PORTRAITS.push({
       id: "sect_0_" + i,
-      name: PROTAG_LABELS[i - 1] || ("容貌" + i),
-      src: "assets/portraits/sect_0_" + i + ".jpg"
+      name: PROTAG_SECT_LABELS[i - 1] || ("容貌" + i),
+      src: "assets/portraits/sect_0_" + i + ".jpg",
+      exclusive: false
     });
   }
 
-  // Build complete portrait map for all 10 sects (120 faces) + 4 special + 8 youth portraits
+  // 10 Exclusive Protagonist's Grown Child Portraits (Age 15+)
+  app.PROTAG_CHILD_PORTRAITS = [];
+  for (var pc = 1; pc <= app.PROTAG_CHILD_COUNT; pc++) {
+    app.PROTAG_CHILD_PORTRAITS.push({
+      id: "pchild_" + pc,
+      name: PCHILD_LABELS[pc - 1] || ("愛子容貌" + pc),
+      src: "assets/portraits/pchild_" + pc + ".jpg"
+    });
+  }
+
+  // Complete portrait map (155 JPGs total)
   app.PORTRAIT_MAP = {
     spirit_sword:   "assets/portraits/spirit_sword.jpg",
     spirit_dragon:  "assets/portraits/spirit_dragon.jpg",
@@ -39,6 +71,19 @@ window.XianApp = window.XianApp || {};
     youth_8:        "assets/portraits/youth_8.jpg"
   };
 
+  for (var pe2 = 1; pe2 <= app.PROTAG_EXCLUSIVE_COUNT; pe2++) {
+    app.PORTRAIT_MAP["protag_" + pe2] = "assets/portraits/protag_" + pe2 + ".jpg";
+  }
+  for (var td = 1; td <= app.TODDLER_COUNT; td++) {
+    app.PORTRAIT_MAP["toddler_" + td] = "assets/portraits/toddler_" + td + ".jpg";
+  }
+  for (var kd = 1; kd <= app.KID_COUNT; kd++) {
+    app.PORTRAIT_MAP["kid_" + kd] = "assets/portraits/kid_" + kd + ".jpg";
+  }
+  for (var pc2 = 1; pc2 <= app.PROTAG_CHILD_COUNT; pc2++) {
+    app.PORTRAIT_MAP["pchild_" + pc2] = "assets/portraits/pchild_" + pc2 + ".jpg";
+  }
+
   var SECT_IDS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 20];
   for (var s = 0; s < SECT_IDS.length; s++) {
     var fid = SECT_IDS[s];
@@ -50,10 +95,6 @@ window.XianApp = window.XianApp || {};
 
   // Backward-compatibility mapping for legacy saves
   app.LEGACY_PORTRAIT_FALLBACK = {
-    protag_1: "sect_0_1",
-    protag_2: "sect_0_2",
-    protag_3: "sect_0_3",
-    protag_4: "sect_0_4",
     sect_hehuan: "sect_0_1",
     sect_lingxiao: "sect_1_1",
     sect_yaowang: "sect_2_1",
@@ -74,57 +115,15 @@ window.XianApp = window.XianApp || {};
     { id: 3, name: "濃墨映雪", filter: "contrast(1.06) saturate(0.95)" }
   ];
 
-  // Assign a unique least-used face from the matching sect so every sect has 12 distinct faces in the same uniform
-  app.pickNpcPortrait = function (fami, specialType, age, world) {
-    if (specialType === "sword") return { key: "spirit_sword", variant: 0 };
-    if (specialType === "dragon") return { key: "spirit_dragon", variant: 0 };
-    if (specialType === "phoenix") return { key: "spirit_phoenix", variant: 0 };
-
-    var targetFami = app.SECTS && app.SECTS[fami] ? fami : 0;
-    var counts = {};
-    for (var idx = 1; idx <= app.SECT_PORTRAIT_COUNT; idx++) {
-      counts["sect_" + targetFami + "_" + idx] = 0;
-    }
-
-    if (world) {
-      if (world.protagonist && counts[world.protagonist.portraitKey] !== undefined) {
-        counts[world.protagonist.portraitKey]++;
-      }
-      if (world.persons) {
-        for (var pid in world.persons) {
-          if (!Object.prototype.hasOwnProperty.call(world.persons, pid)) continue;
-          var p = world.persons[pid];
-          if (p.live && !p.fly && counts[p.portraitKey] !== undefined) {
-            counts[p.portraitKey]++;
-          }
-        }
-      }
-    }
-
-    var minCount = Infinity;
-    for (var k in counts) {
-      if (counts[k] < minCount) minCount = counts[k];
-    }
-    var candidates = [];
-    for (var k2 in counts) {
-      if (counts[k2] === minCount) candidates.push(k2);
-    }
-
-    var chosen = candidates[Math.floor(Math.random() * candidates.length)] || ("sect_" + targetFami + "_1");
-    return { key: chosen, variant: 0 };
-  };
-
-  // Assign a unique least-used youth portrait for children & adolescent disciples (<15 years old)
-  app.pickYouthPortrait = function (world) {
-    var keys = ["youth_disciple", "youth_1", "youth_2", "youth_3", "youth_4", "youth_5", "youth_6", "youth_7", "youth_8"];
+  function pickLeastUsedKey(keys, world, fieldName) {
     var counts = {};
     for (var i = 0; i < keys.length; i++) counts[keys[i]] = 0;
     if (world && world.persons) {
       for (var pid in world.persons) {
         if (!Object.prototype.hasOwnProperty.call(world.persons, pid)) continue;
         var p = world.persons[pid];
-        if (p.youthPortraitKey && counts[p.youthPortraitKey] !== undefined) {
-          counts[p.youthPortraitKey]++;
+        if (p[fieldName] && counts[p[fieldName]] !== undefined) {
+          counts[p[fieldName]]++;
         }
       }
     }
@@ -132,21 +131,74 @@ window.XianApp = window.XianApp || {};
     for (var k in counts) { if (counts[k] < minC) minC = counts[k]; }
     var cands = [];
     for (var k2 in counts) { if (counts[k2] === minC) cands.push(k2); }
-    return cands[Math.floor(Math.random() * cands.length)] || "youth_disciple";
+    return cands[Math.floor(Math.random() * cands.length)] || keys[0];
+  }
+
+  // Assign a unique least-used face from the matching sect so every sect has 12 distinct faces in the same uniform
+  app.pickNpcPortrait = function (fami, specialType, age, world) {
+    if (specialType === "sword") return { key: "spirit_sword", variant: 0 };
+    if (specialType === "dragon") return { key: "spirit_dragon", variant: 0 };
+    if (specialType === "phoenix") return { key: "spirit_phoenix", variant: 0 };
+
+    var targetFami = app.SECTS && app.SECTS[fami] ? fami : 0;
+    var keys = [];
+    for (var idx = 1; idx <= app.SECT_PORTRAIT_COUNT; idx++) {
+      keys.push("sect_" + targetFami + "_" + idx);
+    }
+    return { key: pickLeastUsedKey(keys, world, "portraitKey"), variant: 0 };
+  };
+
+  // Multi-stage child portraits: Toddler (0-4), Young Kid (5-9), Teen Youth (10-14), and Protagonist's Grown Child (15+)
+  app.pickToddlerPortrait = function (world) {
+    return pickLeastUsedKey(["toddler_1", "toddler_2", "toddler_3", "toddler_4"], world, "toddlerPortraitKey");
+  };
+
+  app.pickKidPortrait = function (world) {
+    return pickLeastUsedKey(["kid_1", "kid_2", "kid_3", "kid_4"], world, "kidPortraitKey");
+  };
+
+  app.pickYouthPortrait = function (world) {
+    var keys = ["youth_disciple", "youth_1", "youth_2", "youth_3", "youth_4", "youth_5", "youth_6", "youth_7", "youth_8"];
+    return pickLeastUsedKey(keys, world, "youthPortraitKey");
+  };
+
+  app.pickProtagChildPortrait = function (world) {
+    var keys = [];
+    for (var i = 1; i <= app.PROTAG_CHILD_COUNT; i++) keys.push("pchild_" + i);
+    return pickLeastUsedKey(keys, world, "protagChildPortraitKey");
+  };
+
+  app.getAgeStageLabel = function (age) {
+    if (age <= 4) return "幼兒";
+    if (age <= 9) return "小童";
+    if (age <= 14) return "少年";
+    return "成年";
   };
 
   app.getPortraitSrc = function (person) {
-    if (!person) return app.PORTRAIT_MAP.sect_0_1;
+    if (!person) return app.PORTRAIT_MAP.protag_1;
     if (person.specialType === "sword") return app.PORTRAIT_MAP.spirit_sword;
     if (person.specialType === "dragon") return app.PORTRAIT_MAP.spirit_dragon;
     if (person.specialType === "phoenix") return app.PORTRAIT_MAP.spirit_phoenix;
-    if (!person.isProtagonist && person.age < 15) {
-      return app.PORTRAIT_MAP[person.youthPortraitKey] || app.PORTRAIT_MAP.youth_disciple;
+    if (!person.isProtagonist) {
+      if (person.age <= 4) {
+        return app.PORTRAIT_MAP[person.toddlerPortraitKey] || app.PORTRAIT_MAP.toddler_1;
+      }
+      if (person.age <= 9) {
+        return app.PORTRAIT_MAP[person.kidPortraitKey] || app.PORTRAIT_MAP.kid_1;
+      }
+      if (person.age <= 14) {
+        return app.PORTRAIT_MAP[person.youthPortraitKey] || app.PORTRAIT_MAP.youth_disciple;
+      }
+      // Grown protagonist's child defaults to their exclusive heirloom portrait unless toggled to sect uniform
+      if (person.protagChildPortraitKey && !person.useSectUniform && app.PORTRAIT_MAP[person.protagChildPortraitKey]) {
+        return app.PORTRAIT_MAP[person.protagChildPortraitKey];
+      }
     }
     var key = person.portraitKey;
     if (app.PORTRAIT_MAP[key]) return app.PORTRAIT_MAP[key];
     if (app.LEGACY_PORTRAIT_FALLBACK[key]) return app.PORTRAIT_MAP[app.LEGACY_PORTRAIT_FALLBACK[key]];
-    return app.PORTRAIT_MAP["sect_" + (person.fami || 0) + "_1"] || app.PORTRAIT_MAP.sect_0_1;
+    return app.PORTRAIT_MAP["sect_" + (person.fami || 0) + "_1"] || app.PORTRAIT_MAP.protag_1;
   };
 
   app.getPortraitFilter = function (person) {
