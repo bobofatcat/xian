@@ -18,18 +18,18 @@ window.XianApp = window.XianApp || {};
   app.PREGNANCY_DAYS = 300;
   app.MAX_SAVE_SLOTS = 5;
 
-  // Major cultivation realms (0..9)
+  // Major cultivation realms (0..9) with exponential late-realm difficulty scaling
   app.REALMS = [
-    { id: 0, name: "練氣", color: "#C8D6E5", stages: 10, baseAge: 100,   baseAtk: 100,       baseExp: 1200,      baseExp1: 1500,     lvupRate: 55, deathRate: 0,  yangYield: 1  },
-    { id: 1, name: "築基", color: "#68D391", stages: 4,  baseAge: 250,   baseAtk: 600,       baseExp: 6000,      baseExp1: 4500,     lvupRate: 45, deathRate: 0,  yangYield: 2  },
-    { id: 2, name: "金丹", color: "#4FD1C5", stages: 4,  baseAge: 500,   baseAtk: 3500,      baseExp: 25000,     baseExp1: 14000,    lvupRate: 38, deathRate: 0,  yangYield: 4  },
-    { id: 3, name: "元嬰", color: "#63B3ED", stages: 4,  baseAge: 1000,  baseAtk: 18000,     baseExp: 90000,     baseExp1: 40000,    lvupRate: 32, deathRate: 0,  yangYield: 7  },
-    { id: 4, name: "出竅", color: "#9F7AEA", stages: 4,  baseAge: 1800,  baseAtk: 80000,     baseExp: 280000,    baseExp1: 110000,   lvupRate: 28, deathRate: 0,  yangYield: 11 },
-    { id: 5, name: "分神", color: "#D69E2E", stages: 4,  baseAge: 3000,  baseAtk: 320000,    baseExp: 800000,    baseExp1: 280000,   lvupRate: 24, deathRate: 0,  yangYield: 16 },
-    { id: 6, name: "合體", color: "#ED8936", stages: 4,  baseAge: 5000,  baseAtk: 1200000,   baseExp: 2200000,   baseExp1: 700000,   lvupRate: 20, deathRate: 5,  yangYield: 22 },
-    { id: 7, name: "渡劫", color: "#F56565", stages: 4,  baseAge: 8000,  baseAtk: 4500000,   baseExp: 6000000,   baseExp1: 1800000,  lvupRate: 16, deathRate: 22, yangYield: 30 },
-    { id: 8, name: "大乘", color: "#F6AD55", stages: 4,  baseAge: 15000, baseAtk: 16000000,  baseExp: 16000000,  baseExp1: 4500000,  lvupRate: 12, deathRate: 35, yangYield: 45 },
-    { id: 9, name: "飛升", color: "#FBD38D", stages: 1,  baseAge: 99999, baseAtk: 60000000,  baseExp: 99999999,  baseExp1: 9999999,  lvupRate: 100,deathRate: 0,  yangYield: 60 }
+    { id: 0, name: "練氣", color: "#C8D6E5", stages: 10, baseAge: 100,   baseAtk: 100,       baseExp: 1200,      baseExp1: 1500,     realmDays: 120,  lvupRate: 58, deathRate: 0,  yangYield: 1,  yangLvupCost: 1 },
+    { id: 1, name: "築基", color: "#68D391", stages: 4,  baseAge: 250,   baseAtk: 600,       baseExp: 8000,      baseExp1: 5000,     realmDays: 240,  lvupRate: 44, deathRate: 0,  yangYield: 2,  yangLvupCost: 1 },
+    { id: 2, name: "金丹", color: "#4FD1C5", stages: 4,  baseAge: 500,   baseAtk: 3500,      baseExp: 36000,     baseExp1: 16000,    realmDays: 420,  lvupRate: 32, deathRate: 0,  yangYield: 4,  yangLvupCost: 2 },
+    { id: 3, name: "元嬰", color: "#63B3ED", stages: 4,  baseAge: 1000,  baseAtk: 18000,     baseExp: 140000,    baseExp1: 48000,    realmDays: 680,  lvupRate: 24, deathRate: 0,  yangYield: 7,  yangLvupCost: 2 },
+    { id: 4, name: "出竅", color: "#9F7AEA", stages: 4,  baseAge: 1800,  baseAtk: 80000,     baseExp: 480000,    baseExp1: 130000,   realmDays: 1050, lvupRate: 18, deathRate: 3,  yangYield: 11, yangLvupCost: 3 },
+    { id: 5, name: "分神", color: "#D69E2E", stages: 4,  baseAge: 3000,  baseAtk: 320000,    baseExp: 1500000,   baseExp1: 350000,   realmDays: 1550, lvupRate: 13, deathRate: 8,  yangYield: 16, yangLvupCost: 3 },
+    { id: 6, name: "合體", color: "#ED8936", stages: 4,  baseAge: 5000,  baseAtk: 1200000,   baseExp: 4500000,   baseExp1: 900000,   realmDays: 2250, lvupRate: 9,  deathRate: 16, yangYield: 22, yangLvupCost: 5 },
+    { id: 7, name: "渡劫", color: "#F56565", stages: 4,  baseAge: 8000,  baseAtk: 4500000,   baseExp: 13000000,  baseExp1: 2400000,  realmDays: 3200, lvupRate: 6,  deathRate: 28, yangYield: 30, yangLvupCost: 5 },
+    { id: 8, name: "大乘", color: "#F6AD55", stages: 4,  baseAge: 15000, baseAtk: 16000000,  baseExp: 36000000,  baseExp1: 6000000,  realmDays: 4500, lvupRate: 4,  deathRate: 42, yangYield: 45, yangLvupCost: 8 },
+    { id: 9, name: "飛升", color: "#FBD38D", stages: 1,  baseAge: 99999, baseAtk: 60000000,  baseExp: 99999999,  baseExp1: 9999999,  realmDays: 9999, lvupRate: 100,deathRate: 0,  yangYield: 60, yangLvupCost: 8 }
   ];
 
   app.STAGE_NAMES_QI = ["初階", "二階", "三階", "四階", "五階", "六階", "七階", "八階", "九階", "大圓滿"];

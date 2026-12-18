@@ -138,7 +138,10 @@ window.XianApp = window.XianApp || {};
       savedAsBeast: false,
       nicknameForProtag: "",
       memoNote: "",
-      lastPrenatalMonth: -99
+      lastPrenatalMonth: -99,
+      locFami: fami,
+      guestUntilDay: 0,
+      wantedBounty: (fami === 20 && !opts.isProtagonist && Math.random() < 0.35) ? (400 * (levelL + 1)) : 0
     };
 
     // Initialize derived full pools
@@ -153,6 +156,7 @@ window.XianApp = window.XianApp || {};
     timer: null,
     paused: false,
     modalPaused: false,
+    uiPaused: false,
 
     onUpdate: function (fn) {
       this.listeners.push(fn);
@@ -220,7 +224,7 @@ window.XianApp = window.XianApp || {};
 
     getMaxExp: function (p) {
       var realm = app.REALMS[clamp(p.levelL, 0, 9)];
-      var stageScale = p.levelL === 0 ? (1 + p.levelS * 0.18) : (1 + p.levelS * 0.35);
+      var stageScale = p.levelL === 0 ? (1 + p.levelS * 0.18) : (1 + p.levelS * 0.45);
       return Math.round(realm.baseExp * stageScale);
     },
 
@@ -232,10 +236,17 @@ window.XianApp = window.XianApp || {};
     getDailyExp: function (p) {
       var realm = app.REALMS[clamp(p.levelL, 0, 9)];
       var lg = app.LINGGEN_TYPES[p.linggen] || app.LINGGEN_TYPES[7];
-      var base = realm.baseExp / 160;
+      var base = realm.baseExp / (realm.realmDays || 160);
       var tagMult = 1 + this.getTagStat(p, "expMult");
       var equipMult = 1 + this.getEquipBonus(p, "expPct") / 100;
       return Math.max(2, base * lg.expMult * tagMult * equipMult);
+    },
+
+    getYangLvupCost: function (p) {
+      var target = p || (this.world && this.world.protagonist);
+      if (!target) return 1;
+      var realm = app.REALMS[clamp(target.levelL, 0, 9)] || app.REALMS[0];
+      return realm.yangLvupCost || 1;
     },
 
     getMaxAtk: function (p, world) {
@@ -259,14 +270,14 @@ window.XianApp = window.XianApp || {};
       var realm = app.REALMS[clamp(p.levelL, 0, 9)];
       var base = realm.lvupRate;
       var isMajor = (p.levelL === 0 && p.levelS >= 9) || (p.levelL > 0 && p.levelS >= 3);
-      if (!isMajor) base += 28; // Minor stages are easier to advance
+      if (!isMajor) base += Math.max(6, 26 - p.levelL * 3); // Minor stages become much harder in late realms
       var total = base + (p.lvupBonus || 0) + this.getTagStat(p, "lvupAdd") + this.getEquipBonus(p, "lvupAdd");
       return clamp(Math.round(total * 10) / 10, 1, 100);
     },
 
     getDeathRate: function (p) {
       var isMajor = (p.levelL === 0 && p.levelS >= 9) || (p.levelL > 0 && p.levelS >= 3);
-      if (!isMajor || p.levelL < 6) return 0;
+      if (!isMajor || p.levelL < 4) return 0; // Tribulation death risk begins at Out-of-Body (出竅)
       var realm = app.REALMS[clamp(p.levelL, 0, 9)];
       var rate = realm.deathRate - (p.fuBonus || 0) - this.getTagStat(p, "deathReduce") - this.getEquipBonus(p, "deathSub");
       return clamp(Math.round(rate * 10) / 10, 0, 95);
@@ -296,7 +307,13 @@ window.XianApp = window.XianApp || {};
       var skillBonus = (w.skills.skill0 - 1) * 5;
       var partnerBonus = (npc.partnerId === protag.id) ? 35 : (npc.isConsortOfProtag ? 20 : 0);
       var tacitBonus = Math.min(180, Math.floor((npc.sday || 0) / 2));
-      var realmFactor = 1 + Math.max(0, npc.levelL - protag.levelL) * 0.25;
+      var realmFactor = 1;
+      if (npc.levelL > protag.levelL) {
+        realmFactor = 1 + (npc.levelL - protag.levelL) * 0.25;
+      } else if (npc.levelL < protag.levelL - 1) {
+        // Diminishing returns when dual cultivating with much lower-realm partners in late game
+        realmFactor = Math.max(0.25, 1 - (protag.levelL - npc.levelL - 1) * 0.25);
+      }
       var roleBonus = this.areRolesNaturalPair(protag.role, npc.role) ? 15 : 0;
       return Math.round((100 + skillBonus + partnerBonus + tacitBonus + roleBonus) * realmFactor);
     },
@@ -306,7 +323,69 @@ window.XianApp = window.XianApp || {};
       return (roleA === "gong" && roleB === "shou") || (roleA === "shou" && roleB === "gong");
     },
 
+    // Strict Top/Bottom role compatibility & locking rules
+    evaluatePairRoles: function (a, b, isImprisonedCaptorB) {
+      if (!a || !b) return { allowed: false, canSwitch: false, forcedTopId: null, mode: "invalid", reason: "無效角色。" };
+      if (isImprisonedCaptorB) {
+        return {
+          allowed: true, canSwitch: false, forcedTopId: b.id, mode: "imprisoned",
+          reason: "囚禁強佔：由 " + b.name + " 居於主導攻位。"
+        };
+      }
+      var ra = a.role, rb = b.role;
+      if (ra === "gong" && rb === "shou") {
+        return { allowed: true, canSwitch: false, forcedTopId: a.id, mode: "natural", reason: "依雙方攻受定位自然契合：" + a.name + "（主攻）× " + b.name + "（主受）。" };
+      }
+      if (ra === "shou" && rb === "gong") {
+        return { allowed: true, canSwitch: false, forcedTopId: b.id, mode: "natural", reason: "依雙方攻受定位自然契合：" + b.name + "（主攻）× " + a.name + "（主受）。" };
+      }
+      if (ra === "gong" && rb === "hu") {
+        return { allowed: true, canSwitch: false, forcedTopId: a.id, mode: "natural", reason: a.name + "為主攻定位，本次固定由其主導、" + b.name + "（互攻）順意承接。" };
+      }
+      if (ra === "hu" && rb === "gong") {
+        return { allowed: true, canSwitch: false, forcedTopId: b.id, mode: "natural", reason: b.name + "為主攻定位，本次固定由其主導、" + a.name + "（互攻）順意承接。" };
+      }
+      if (ra === "shou" && rb === "hu") {
+        return { allowed: true, canSwitch: false, forcedTopId: b.id, mode: "natural", reason: a.name + "為主受定位，本次固定由 " + b.name + "（互攻）主導、" + a.name + "承接。" };
+      }
+      if (ra === "hu" && rb === "shou") {
+        return { allowed: true, canSwitch: false, forcedTopId: a.id, mode: "natural", reason: b.name + "為主受定位，本次固定由 " + a.name + "（互攻）主導、" + b.name + "承接。" };
+      }
+      if (ra === "hu" && rb === "hu") {
+        return { allowed: true, canSwitch: true, forcedTopId: null, mode: "switch", reason: "雙方皆為「互攻」，可依心意自由選擇本次誰為攻、誰為受。" };
+      }
+      var npcObj = a.isProtagonist ? b : a;
+      if (ra === "gong" && rb === "gong") {
+        if (a.atk >= b.atk * 1.3) {
+          return { allowed: true, canSwitch: false, forcedTopId: a.id, mode: "overpower", reason: "雙攻壓制：" + a.name + "武力遠勝對手（達 1.3 倍以上），強勢壓制 " + b.name + " 居於主導之位！" };
+        }
+        if (b.atk >= a.atk * 1.3) {
+          return { allowed: true, canSwitch: false, forcedTopId: b.id, mode: "overpower", reason: "雙攻壓制：" + b.name + "武力遠勝對手（達 1.3 倍以上），強勢壓制 " + a.name + " 居於主導之位！" };
+        }
+        if (npcObj.love >= 95) {
+          return { allowed: true, canSwitch: true, forcedTopId: null, mode: "compromise", reason: "為愛讓步：" + npcObj.name + "好感已達 95 以上，願為摯愛破例退讓上下，本次可任選體位。" };
+        }
+        return {
+          allowed: false, canSwitch: false, forcedTopId: null, mode: "conflict_gong",
+          reason: "雙攻相撞：雙方皆為「主攻」定位，彼此不願屈居人下！須有一方武力壓制對手（達 1.3 倍以上）、令對方好感達 95 為愛破例，或邀附近「受／互攻」男修展開 3P 以上合歡。"
+        };
+      }
+      if (ra === "shou" && rb === "shou") {
+        if (npcObj.love >= 95) {
+          return { allowed: true, canSwitch: true, forcedTopId: null, mode: "compromise", reason: "為愛反攻：" + npcObj.name + "好感已達 95 以上，情深難抑願破例反攻主導，本次可任選體位。" };
+        }
+        return {
+          allowed: false, canSwitch: false, forcedTopId: null, mode: "conflict_shou",
+          reason: "雙受相逢：雙方皆為「主受」定位，雙修難以分出上下！可邀附近一位「攻／互攻」男修展開 3P 以上合歡，或待對方好感達 95 觸發為愛破例反攻。"
+        };
+      }
+      return { allowed: true, canSwitch: true, forcedTopId: null, mode: "switch", reason: "" };
+    },
+
     resolveTopBottom: function (a, b, chosenTopId) {
+      var evalRes = this.evaluatePairRoles(a, b, false);
+      if (evalRes.forcedTopId === a.id) return { top: a, bottom: b };
+      if (evalRes.forcedTopId === b.id) return { top: b, bottom: a };
       if (chosenTopId === a.id) return { top: a, bottom: b };
       if (chosenTopId === b.id) return { top: b, bottom: a };
       if (a.role === "gong" && b.role !== "gong") return { top: a, bottom: b };
@@ -314,6 +393,121 @@ window.XianApp = window.XianApp || {};
       if (a.role === "shou" && b.role !== "shou") return { top: b, bottom: a };
       if (b.role === "shou" && a.role !== "shou") return { top: a, bottom: b };
       return Math.random() < 0.5 ? { top: a, bottom: b } : { top: b, bottom: a };
+    },
+
+    // --- Location, Proximity & Mutual Enmity Helpers ---
+
+    getPersonLocation: function (p, world) {
+      var w = world || this.world;
+      if (!p || !w) return 0;
+      if (p.isProtagonist) {
+        if (w.imprisonedBy !== null) {
+          var cap = this.getPerson(w.imprisonedBy);
+          if (cap && cap.live) return cap.locFami !== undefined ? cap.locFami : cap.fami;
+        }
+        return 0;
+      }
+      if (p.specialType) {
+        return this.getPersonLocation(w.protagonist, w);
+      }
+      if (p.partnerId === 0 || p.isConsortOfProtag || p.masterId === 0) return 0;
+      if (p.parents && p.parents.indexOf(0) !== -1 && p.age < 15) return 0;
+      if (p.guestUntilDay && p.guestUntilDay >= this.getTotalDays(w)) return 0;
+      return p.locFami !== undefined ? p.locFami : p.fami;
+    },
+
+    getLocationName: function (locFami) {
+      if (locFami === 0) return "合歡宗 · 主角洞府靈峰";
+      var sect = app.SECTS[locFami];
+      return sect ? sect.name : "修真界遊歷中";
+    },
+
+    getNearbyIntimatePartners: function (primaryNpcId) {
+      var w = this.world;
+      var primary = this.getPerson(primaryNpcId);
+      if (!w || !primary) return { sceneLoc: 0, sceneLocName: this.getLocationName(0), nearby: [], distantCount: 0 };
+      var sceneLoc = this.getPersonLocation(primary, w);
+      var nearby = [];
+      var distantCount = 0;
+      var all = this.getAllPersons();
+      for (var i = 0; i < all.length; i++) {
+        var x = all[i];
+        if (x.isProtagonist || x.id === primary.id || !x.live || x.fly || !x.known || x.age < 16) continue;
+        if (x.exp1 < 15) continue;
+        var sect = app.SECTS[x.fami];
+        if (sect && sect.skill0Req && w.skills.skill0 < sect.skill0Req && !x.specialType) continue;
+        if (x.love < this.getFeelThreshold(x) && w.imprisonedBy !== x.id) continue;
+        var xLoc = this.getPersonLocation(x, w);
+        if (xLoc === sceneLoc || !!x.specialType) {
+          nearby.push(x);
+        } else {
+          distantCount++;
+        }
+      }
+      nearby.sort(function (u, v) { return v.love - u.love; });
+      return {
+        sceneLoc: sceneLoc,
+        sceneLocName: this.getLocationName(sceneLoc),
+        nearby: nearby,
+        distantCount: distantCount
+      };
+    },
+
+    inviteToAbode: function (npcId) {
+      var w = this.world;
+      var protag = w.protagonist;
+      var npc = this.getPerson(npcId);
+      if (!npc || !npc.live || npc.fly || npc.isProtagonist) return false;
+      if (!npc.known) {
+        this.emit("toast", "尚未與對方正式結識，無從飛鴿傳書。");
+        return false;
+      }
+      if (npc.age < 16) {
+        this.emit("toast", "對方尚未成年。");
+        return false;
+      }
+      if (w.imprisonedBy !== null) {
+        this.emit("toast", "正遭囚禁中，無法傳書邀客至洞府！");
+        return false;
+      }
+      if (this.getPersonLocation(npc, w) === 0) {
+        this.emit("toast", npc.name + " 目前已身處合歡宗靈峰洞府附近，無需重複邀約。");
+        return false;
+      }
+      if (npc.enemyIds && npc.enemyIds.indexOf(0) !== -1) {
+        this.emit("toast", npc.name + " 與你有仇怨在身，冷然拒收了你的傳書！");
+        return false;
+      }
+      if (npc.love < 50) {
+        this.emit("toast", "邀至洞府小住需對方好感達 50 以上（目前 " + Math.floor(npc.love) + "）。");
+        return false;
+      }
+      var curDay = this.getTotalDays(w);
+      npc.guestUntilDay = curDay + 29;
+      npc.lastContactDay = curDay;
+      npc.love = clamp(npc.love + 3, 0, 100);
+      this.addLog(
+        "【飛鴿邀客 · 洞府小住】" + app.pLink(protag) + "飛鴿傳書相邀，" + app.pLink(npc) + "欣然御劍前來合歡宗洞府小住三十日，期間可就近朝夕相伴或共修！",
+        { aboutProtag: true, highlight: "pink", personIds: [0, npc.id] }
+      );
+      app.Audio.chime();
+      this.emit("toast", "已邀 " + npc.name + " 前來洞府小住 30 日，現在已身處附近可隨時共修！");
+      this.emit("tick", w);
+      return true;
+    },
+
+    addMutualEnemy: function (a, b) {
+      if (!a || !b || a.id === b.id) return;
+      if (!a.enemyIds) a.enemyIds = [];
+      if (!b.enemyIds) b.enemyIds = [];
+      if (a.enemyIds.indexOf(b.id) === -1) a.enemyIds.push(b.id);
+      if (b.enemyIds.indexOf(a.id) === -1) b.enemyIds.push(a.id);
+    },
+
+    removeMutualEnemy: function (a, b) {
+      if (!a || !b) return;
+      if (a.enemyIds) a.enemyIds = a.enemyIds.filter(function (id) { return id !== b.id; });
+      if (b.enemyIds) b.enemyIds = b.enemyIds.filter(function (id) { return id !== a.id; });
     },
 
     getJourneyDays: function (world) {
@@ -572,6 +766,7 @@ window.XianApp = window.XianApp || {};
       this.refreshMonthlyBounties();
       this.paused = false;
       this.modalPaused = false;
+      this.uiPaused = false;
       this.saveGame(true);
       this.emit("worldInit", world);
       return world;
@@ -680,6 +875,20 @@ window.XianApp = window.XianApp || {};
           }
         }
       }
+      // Seed 2 initial NPC rivalries & ensure at least 3 wanted demons exist on Day 1
+      var demonList = npcs.filter(function (x) { return x.fami === 20; });
+      for (var di = 0; di < Math.min(3, demonList.length); di++) {
+        if (!demonList[di].wantedBounty) {
+          demonList[di].wantedBounty = 450 * (demonList[di].levelL + 1);
+        }
+      }
+      for (var fe = 0; fe < 2; fe++) {
+        var r1 = pick(npcs);
+        var r2 = pick(npcs);
+        if (r1 && r2 && r1.id !== r2.id && r1.partnerId !== r2.id && r1.masterId !== r2.id) {
+          this.addMutualEnemy(r1, r2);
+        }
+      }
     },
 
     // --- Real-Time Simulation Ticker ---
@@ -690,7 +899,7 @@ window.XianApp = window.XianApp || {};
       var intervals = { "-1": 45, 0: 120, 1: 320, 2: 700, 3: 1400 };
       var ms = intervals[this.world ? this.world.config.speed : 1] || 320;
       this.timer = setInterval(function () {
-        if (!self.world || self.paused || self.modalPaused || self.world.gameEnded) return;
+        if (!self.world || self.paused || self.modalPaused || self.uiPaused || self.world.gameEnded) return;
         self.tickDay();
         self.emit("tick", self.world);
       }, ms);
@@ -718,7 +927,7 @@ window.XianApp = window.XianApp || {};
     advanceDays: function (days) {
       if (!this.world || this.world.gameEnded) return;
       for (var i = 0; i < days; i++) {
-        if (this.modalPaused || this.world.gameEnded) break;
+        if (this.modalPaused || this.uiPaused || this.world.gameEnded) break;
         this.tickDay();
       }
       this.emit("tick", this.world);
@@ -790,8 +999,11 @@ window.XianApp = window.XianApp || {};
         }
       }
 
-      // 5. Autonomous NPC events (2-3 rolls per day so world stays vibrant without flooding)
-      if (Math.random() < 0.42) {
+      // 5. Autonomous living world events (active daily relationship evolution even when player is idle!)
+      if (Math.random() < 0.85) {
+        this.runAutonomousWorldEvent();
+      }
+      if (Math.random() < 0.45 && !this.modalPaused) {
         this.runAutonomousWorldEvent();
       }
       // Monthly NPC-NPC intimacy & marriage & birth dynamics + monthly bounty board refresh
@@ -929,6 +1141,7 @@ window.XianApp = window.XianApp || {};
       var child = this.getPerson(childId);
       if (!child || !app.SECTS[sectId]) return;
       child.fami = sectId;
+      child.locFami = sectId;
       child.portraitKey = app.pickNpcPortrait(sectId, null, 20, w).key;
       child.exp = Math.min(this.getMaxExp(child), child.exp + 220);
       child.lvupBonus += 5;
@@ -1218,6 +1431,15 @@ window.XianApp = window.XianApp || {};
         if (target.exp1 < 15) {
           this.emit("toast", target.name + "的精氣暫已枯竭，待其休養恢復後再行雙修吧。");
           return false;
+        }
+        var actRoleEval = this.evaluatePairRoles(protag, target, w.imprisonedBy === target.id);
+        if (!actRoleEval.allowed) {
+          this.emit("toast", actRoleEval.reason);
+          return false;
+        }
+        if (actRoleEval.forcedTopId !== null) {
+          extra = extra || {};
+          extra.topId = actRoleEval.forcedTopId;
         }
       }
 
@@ -1524,10 +1746,17 @@ window.XianApp = window.XianApp || {};
         return null;
       }
 
+      var roleEval = this.evaluatePairRoles(protag, npc, w.imprisonedBy === npc.id);
+      if (!roleEval.allowed) {
+        this.emit("toast", roleEval.reason);
+        return null;
+      }
+      var effectiveTopId = roleEval.forcedTopId !== null ? roleEval.forcedTopId : chosenTopId;
+
       var style = opts.style || "tender";
       var lengthMode = opts.lengthMode || (w.config && w.config.intimateLength) || "long";
 
-      var pos = this.resolveTopBottom(protag, npc, chosenTopId);
+      var pos = this.resolveTopBottom(protag, npc, effectiveTopId);
       var isFirstTime = !npc.lostYang;
       var wasAlreadyPregnant = !!pos.bottom.pregnant;
       var yangGained = 0;
@@ -1656,11 +1885,36 @@ window.XianApp = window.XianApp || {};
         partners.push(p);
       }
 
+      var sceneLoc = this.getPersonLocation(partners[0], w);
+      for (var pi = 1; pi < partners.length; pi++) {
+        var extraPartner = partners[pi];
+        var epLoc = this.getPersonLocation(extraPartner, w);
+        if (epLoc !== sceneLoc && !extraPartner.specialType) {
+          this.emit("toast", extraPartner.name + " 目前身處「" + this.getLocationName(epLoc) + "」，並不在「" + this.getLocationName(sceneLoc) + "」附近！請先至其資訊頁飛鴿邀至洞府小住或冊封側君同居靈峰。");
+          return null;
+        }
+      }
+
       var allIds = [0].concat(partnerIds);
       var tops = (topIds || []).map(function (id) { return this.getPerson(id); }.bind(this)).filter(Boolean);
       var bottoms = (bottomIds || []).map(function (id) { return this.getPerson(id); }.bind(this)).filter(Boolean);
+      // Enforce strict top/bottom assignments in multi-partner sessions: pure gong=top, pure shou=bottom, hu=switchable
+      var allMembers = [protag].concat(partners);
+      for (var rm = 0; rm < allMembers.length; rm++) {
+        var mem = allMembers[rm];
+        var inTop = tops.some(function (t) { return t.id === mem.id; });
+        var inBot = bottoms.some(function (b) { return b.id === mem.id; });
+        if (mem.role === "gong" && !inTop) {
+          this.emit("toast", mem.name + " 為「主攻」定位，多人合歡中固定為攻方！");
+          return null;
+        }
+        if (mem.role === "shou" && !inBot) {
+          this.emit("toast", mem.name + " 為「主受」定位，多人合歡中固定為受方！");
+          return null;
+        }
+      }
       if (tops.length === 0 || bottoms.length === 0) {
-        this.emit("toast", "多人合歡至少需指定 1 位攻方與 1 位受方！");
+        this.emit("toast", "多人合歡至少需同時包含 1 位攻方與 1 位受方！");
         return null;
       }
 
@@ -2504,79 +2758,138 @@ window.XianApp = window.XianApp || {};
       return true;
     },
 
-    // --- Journey Events (faithful to Xiulian Shouza) ---
+    // --- Journey Events (18 Rich Xianxia Encounters & Interactive Choices) ---
 
-    completeJourney: function () {
+    completeJourney: function (forceEventIdx) {
       var w = this.world;
       var protag = w.protagonist;
       w.journeyCount++;
       w.action.maxProgress = this.getJourneyDays(w);
 
-      var roll = Math.random();
       var pn = app.pLink(protag);
+      var curDay = this.getTotalDays(w);
+      var evIdx = forceEventIdx;
+      if (typeof evIdx !== "number") {
+        // Weighted selection across 18 distinct journey events
+        var weights = [
+          18, // 0: Meet new cultivator (realm-tiered)
+          3,  // 1: Spirit Egg / ancient spirit spring
+          7,  // 2: Mining natal sword ore
+          7,  // 3: Rare herb gathering
+          7,  // 4: Ancient pill cache / town artifact bargain
+          7,  // 5: Love-Poison Rescue (random top/bottom)
+          4,  // 6: Orphan disciple rescue
+          3,  // 7: Baby yao beast repayment
+          6,  // 8: Ancient Ruin 3-Door Riddle (choices)
+          6,  // 9: Secret Realm Treasure Dispute (choices)
+          5,  // 10: Black-Market Peddler (choices)
+          5,  // 11: Teahouse Cultivation Gossip
+          5,  // 12: Hidden Wild Hot Spring (may bump into known NPC)
+          5,  // 13: Demon/Bandit Ambush (choices)
+          4,  // 14: Heart-Mirror Ancient Stele Trial (choices)
+          5,  // 15: Coincidental Stroll with Known Acquaintance
+          4,  // 16: Sect Elder Dao Lecture
+          5   // 17: Wanted Demon / Enemy Trail Discovery (choices -> Ambush!)
+        ];
+        var totalW = 0;
+        for (var wi = 0; wi < weights.length; wi++) totalW += weights[wi];
+        var rollW = Math.random() * totalW;
+        var accW = 0;
+        evIdx = 0;
+        for (var wj = 0; wj < weights.length; wj++) {
+          accW += weights[wj];
+          if (rollW < accW) { evIdx = wj; break; }
+        }
+      }
 
-      // 1. Meet new NPC (36% — strictly weighted by realistic realm & status tier!)
-      if (roll < 0.36) {
+      // Event 0: Meet new NPC (realm-tiered)
+      if (evIdx === 0) {
         var met = this.pickEncounterCandidate(w, null, false);
         if (!met) {
           met = createPerson(w, { fami: pick(app.SECT_LIST), levelL: clamp(protag.levelL + randInt(-1, 2), 0, 7) });
           w.persons[met.id] = met;
         }
         met.known = true;
-        met.lastContactDay = this.getTotalDays(w);
+        met.lastContactDay = curDay;
         met.love = clamp(met.love + randInt(5, 16), 0, 100);
-        var places = ["在遊歷山川時結識了", "在秘境探索時偶遇了", "在執行宗門任務時結識了", "在地下拍賣會上結識了", "在宗門藏書閣偶遇了"];
+        var places = [
+          "在遊歷山川時結識了",
+          "在秘境古道旁偶遇了",
+          "在執行宗門任務時結識了",
+          "在雲江坊市茶樓結識了",
+          "在宗門藏書閣偶遇了",
+          "在山巔觀劍坪邂逅了",
+          "在飛舟渡口避雨時結識了",
+          "在月夜花船旁結識了"
+        ];
         this.addLog(pn + pick(places) + app.pLink(met) + "（" + this.getSectJobText(met) + " · " + app.ROLES[met.role].name + "）。", {
           aboutProtag: true, personIds: [0, met.id]
         });
         this.checkAchievements();
-        return;
+        return 0;
       }
 
-      // 2. Find Spirit Egg if not owned (7%)
-      if (roll < 0.41 && !w.egg.owned) {
-        w.egg.owned = true;
-        w.egg.species = Math.random() < 0.5 ? "dragon" : "phoenix";
-        w.egg.exp = 0;
-        this.addLog(pn + "在秘境深處撿到了一枚花紋神秘、散發微溫的靈蛋！可在左側切換為「照料靈蛋」進行孵化。", {
-          aboutProtag: true, highlight: "gold", personIds: [0]
-        });
-        app.Audio.chime();
-        return;
+      // Event 1: Find Spirit Egg (or Ancient Spirit Vein Epiphany if already owned)
+      if (evIdx === 1) {
+        if (!w.egg.owned) {
+          w.egg.owned = true;
+          w.egg.species = Math.random() < 0.5 ? "dragon" : "phoenix";
+          w.egg.exp = 0;
+          this.addLog(pn + "在秘境深處撿到了一枚花紋神秘、散發微溫的靈蛋！可在左側切換為「照料靈蛋」進行孵化。", {
+            aboutProtag: true, highlight: "gold", personIds: [0]
+          });
+          app.Audio.chime();
+        } else {
+          var veinExp = Math.round(this.getMaxExp(protag) * 0.11);
+          protag.exp = Math.min(this.getMaxExp(protag), protag.exp + veinExp);
+          w.money += randInt(120, 260) * (protag.levelL + 1);
+          this.addLog(pn + "循著靈獸氣息尋得一處無主靈脈眼，靜坐汲取天地靈氣 +" + app.formatNum(veinExp) + "，並順手採集了些許靈石。", {
+            aboutProtag: true, highlight: "gold", personIds: [0]
+          });
+        }
+        return 1;
       }
 
-      // 3. Find Natal Sword Ore / Herb / Pill / Equipment (25%)
-      if (roll < 0.66) {
-        var sub = Math.random();
-        if (sub < 0.30) {
-          // Prefer missing ore to help forge natal sword
-          var missingOres = [];
-          for (var o = 0; o < 8; o++) { if (w.ores[o] === 0) missingOres.push(o); }
-          var oIdx = missingOres.length > 0 && Math.random() < 0.72 ? pick(missingOres) : randInt(0, 7);
-          w.ores[oIdx]++;
-          this.addLog(pn + "在秘境探索中獲得了鑄劍靈材「" + app.ORES[oIdx].name + "」。", { aboutProtag: true, personIds: [0] });
-          this.checkForgeNatalSword();
-        } else if (sub < 0.58) {
-          var hIdx = clamp(protag.levelL + randInt(-1, 1), 0, 7);
-          w.herbs[hIdx]++;
-          this.addLog(pn + "於懸崖靈潭邊採獲珍稀靈草「" + app.HERBS[hIdx].name + "」。", { aboutProtag: true, personIds: [0] });
-        } else if (sub < 0.82) {
-          var dPool = [0, clamp(protag.levelL + 1, 1, 9), 10, 11];
+      // Event 2: Natal Sword Ore Mining
+      if (evIdx === 2) {
+        var missingOres = [];
+        for (var o = 0; o < 8; o++) { if (w.ores[o] === 0) missingOres.push(o); }
+        var oIdx = missingOres.length > 0 && Math.random() < 0.72 ? pick(missingOres) : randInt(0, 7);
+        w.ores[oIdx]++;
+        w.money += randInt(40, 120) * (protag.levelL + 1);
+        this.addLog(pn + "在古劍嶺殘破礦坑中發掘出珍稀鑄劍靈材「" + app.ORES[oIdx].name + "」。", { aboutProtag: true, personIds: [0] });
+        this.checkForgeNatalSword();
+        return 2;
+      }
+
+      // Event 3: Rare Herb Gathering
+      if (evIdx === 3) {
+        var hIdx = clamp(protag.levelL + randInt(-1, 1), 0, 7);
+        var hQty = Math.random() < 0.35 ? 2 : 1;
+        w.herbs[hIdx] += hQty;
+        w.money += randInt(40, 120) * (protag.levelL + 1);
+        this.addLog(pn + "於雲霧峭壁靈潭邊採獲珍稀靈草「" + app.HERBS[hIdx].name + "」×" + hQty + "。", { aboutProtag: true, personIds: [0] });
+        return 3;
+      }
+
+      // Event 4: Ancient Pill Cache or Town Artifact Bargain
+      if (evIdx === 4) {
+        if (Math.random() < 0.55) {
+          var dPool = [0, clamp(protag.levelL + 1, 1, 9), 10, 11, 14];
           var dIdx = pick(dPool);
           w.dans[dIdx]++;
-          this.addLog(pn + "偶入上古修士遺府，尋得「" + app.DANS[dIdx].name + "」一枚。", { aboutProtag: true, personIds: [0] });
+          this.addLog(pn + "偶入上古丹修遺府，於玉匣中尋得「" + app.DANS[dIdx].name + "」一枚。", { aboutProtag: true, highlight: "gold", personIds: [0] });
         } else {
           var eq = app.createRandomEquipment(clamp(protag.levelL + randInt(0, 1), 0, 7));
           w.equips.push(eq);
-          var gName = app.EQUIP_GRADES[eq.grade].name;
-          this.addLog(pn + "在海鎮坊市慧眼識珠，購得" + gName + "法寶「" + eq.name + "」！", { aboutProtag: true, highlight: "gold", personIds: [0] });
+          this.addLog(pn + "在海鎮坊市慧眼識珠，自舊攤拾漏購得" + app.EQUIP_GRADES[eq.grade].name + "法寶「" + eq.name + "」！", { aboutProtag: true, highlight: "gold", personIds: [0] });
         }
-        w.money += randInt(40, 160) * (protag.levelL + 1);
-        return;
+        w.money += randInt(50, 140) * (protag.levelL + 1);
+        return 4;
       }
 
-      // 4. Love-Poison Rescue Event (情毒解毒 — favors realm-appropriate peers with tiny rare bigshot serendipity!)
-      if (roll < 0.77) {
+      // Event 5: Love-Poison Rescue Event (pure 50/50 random top/bottom)
+      if (evIdx === 5) {
         var candidates = [];
         var allowRareBigshot = Math.random() < 0.08;
         for (var pk in w.persons) {
@@ -2588,79 +2901,462 @@ window.XianApp = window.XianApp || {};
           }
         }
         if (candidates.length > 0) {
-          var victim = pick(candidates);
-          this.triggerLovePoisonRescue(victim);
-          return;
+          this.triggerLovePoisonRescue(pick(candidates));
+          return 5;
         }
+        evIdx = 11;
       }
 
-      // 5. Rescue an Orphan & Adopt as Disciple (8%)
-      if (roll < 0.85 && protag.discipleIds.length < 4) {
-        var orphan = createPerson(w, {
-          fami: 0,
-          job: 0,
-          age: randInt(11, 15),
-          levelL: 0,
-          levelS: 0,
-          biasGood: true,
-          known: true
-        });
-        this.queueModal({
-          type: "confirm",
-          title: "遊歷收徒",
-          body: "你在遭異獸襲擊的村莊救下了一名清秀少年「" + orphan.name + "」（" + orphan.age + "歲 · " + this.getLinggenText(orphan) + " · " + app.ROLES[orphan.role].name + "），他叩首欲拜你為師，是否收其入座下？",
-          yesText: "收為弟子",
-          noText: "婉言謝絕",
-          onYes: function () {
-            orphan.masterId = 0;
-            orphan.love = 40;
-            orphan.starred = Engine.getStarredPersons().length < 10;
-            w.persons[orphan.id] = orphan;
-            protag.discipleIds.push(orphan.id);
-            Engine.addLog(pn + "在異獸肆虐的村莊救下孤兒" + app.pLink(orphan) + "並收為入室弟子，帶回合歡宗悉心教導。", {
-              aboutProtag: true, highlight: "gold", personIds: [0, orphan.id]
-            });
-          },
-          onNo: function () {
-            Engine.addLog(pn + "救下村莊孤兒後給予些許靈石安頓，未曾收徒。", { aboutProtag: true, personIds: [0] });
-          }
-        });
-        return;
+      // Event 6: Rescue Orphan Disciple
+      if (evIdx === 6) {
+        if (protag.discipleIds.length < 4) {
+          var orphan = createPerson(w, {
+            fami: 0, job: 0, age: randInt(11, 15), levelL: 0, levelS: 0, biasGood: true, known: true
+          });
+          this.queueModal({
+            type: "confirm",
+            title: "遊歷收徒",
+            body: "你在遭異獸襲擊的村莊救下了一名清秀少年「" + orphan.name + "」（" + orphan.age + "歲 · " + this.getLinggenText(orphan) + " · " + app.ROLES[orphan.role].name + "），他叩首欲拜你為師，是否收其入座下？",
+            yesText: "收為弟子",
+            noText: "婉言謝絕",
+            onYes: function () {
+              orphan.masterId = 0;
+              orphan.locFami = 0;
+              orphan.love = 40;
+              orphan.starred = Engine.getStarredPersons().length < ((w.config && w.config.maxStarred) || 10);
+              w.persons[orphan.id] = orphan;
+              protag.discipleIds.push(orphan.id);
+              Engine.addLog(pn + "在異獸肆虐的村莊救下孤兒" + app.pLink(orphan) + "並收為入室弟子，帶回合歡宗悉心教導。", {
+                aboutProtag: true, highlight: "gold", personIds: [0, orphan.id]
+              });
+            },
+            onNo: function () {
+              Engine.addLog(pn + "救下村莊孤兒後給予些許靈石安頓，未曾收徒。", { aboutProtag: true, personIds: [0] });
+            }
+          });
+        } else {
+          var meritGold = randInt(150, 320) * (protag.levelL + 1);
+          w.money += meritGold;
+          protag.lvupBonus += 3;
+          this.addLog(pn + "行俠仗義擊退侵擾山村的邪獸，村民籌集靈石 +" + meritGold + " 叩謝，心境通達突破率 +3%。", {
+            aboutProtag: true, highlight: "gold", personIds: [0]
+          });
+        }
+        return 6;
       }
 
-      // 6. Love-at-first-sight Dao-partner proposal OR Save a baby beast OR Epiphany/Combat (15%)
-      if (roll < 0.92) {
-        protag.lvupBonus += 5;
-        this.addLog(pn + "在遊歷中偶遇強敵，奮力破敵後忽然頓悟，突破機率上升 5%！", {
-          aboutProtag: true, highlight: "gold", personIds: [0]
-        });
-      } else if (roll < 0.96) {
-        var dmg = Math.round(this.getMaxAtk(protag, w) * 0.18);
-        protag.atk = Math.max(1, protag.atk - dmg);
-        this.addLog(pn + "在險地遭遇妖獸圍攻，耗損些許武力才得以脫身。", {
-          aboutProtag: true, personIds: [0]
-        });
-      } else {
-        // Rescue a little beast who will transform and come repay the debt years later!
+      // Event 7: Baby Yao Beast Repayment
+      if (evIdx === 7) {
         var spIdx = randInt(0, 8);
         var sp = app.YAO_SPECIES[spIdx];
         var beastNpc = createPerson(w, {
-          fami: 7,
-          job: 0,
-          yaoSpecies: spIdx,
-          age: randInt(16, 20),
-          levelL: clamp(protag.levelL, 0, 3),
-          known: true,
-          love: 50,
-          lust: 20,
-          tags: [0, 9]
+          fami: 7, job: 0, yaoSpecies: spIdx, age: randInt(16, 20),
+          levelL: clamp(protag.levelL, 0, 3), known: true, love: 50, lust: 20, tags: [0, 9]
         });
         beastNpc.savedAsBeast = true;
+        beastNpc.guestUntilDay = curDay + 19;
         w.persons[beastNpc.id] = beastNpc;
-        this.addLog(pn + "昔日在山林中順手救治過的一隻" + sp.young + "終於成功化形，名為" + app.pLink(beastNpc) + "，滿懷激動地尋上門來報答救命之恩！", {
+        this.addLog(pn + "昔日在山林中順手救治過的一隻" + sp.young + "終於成功化形，名為" + app.pLink(beastNpc) + "，滿懷激動地尋上合歡宗洞府小住二十日報答救命之恩！", {
           aboutProtag: true, highlight: "pink", personIds: [0, beastNpc.id]
         });
+        return 7;
       }
+
+      // Event 8: Ancient Ruin 3-Door Riddle (Interactive Choices)
+      if (evIdx === 8) {
+        this.queueModal({
+          type: "choices",
+          title: "上古秘宮 · 三門抉擇",
+          body: "你在密林深處發現一座剛開啟的上古洞府殘宮，眼前並立三道泛著靈光的石門，陣法隨時會再度合攏，你決定推開哪一道門？",
+          choices: [
+            {
+              label: "推開「丹霞左門」探尋煉丹室",
+              desc: "必定獲贈 2 枚實戰／突破靈丹",
+              onPick: function () {
+                var d1 = clamp(protag.levelL + 1, 1, 9);
+                var d2 = pick([0, 10, 11, 14]);
+                w.dans[d1]++; w.dans[d2]++;
+                Engine.addLog("【上古秘宮】" + pn + "推開丹霞左門，自古丹架取走「" + app.DANS[d1].name + "」與「" + app.DANS[d2].name + "」各一枚！", {
+                  aboutProtag: true, highlight: "gold", personIds: [0]
+                });
+              }
+            },
+            {
+              label: "推開「悟道中門」瞻仰殘碑",
+              desc: "突破機率 +6% · 靈氣大幅精進",
+              onPick: function () {
+                var eGain = Math.round(Engine.getMaxExp(protag) * 0.14);
+                protag.exp = Math.min(Engine.getMaxExp(protag), protag.exp + eGain);
+                protag.lvupBonus += 6;
+                Engine.addLog("【上古秘宮】" + pn + "於悟道中門參詳殘破道紋，頓覺茅塞頓開，靈氣 +" + app.formatNum(eGain) + "、突破機率 +6%！", {
+                  aboutProtag: true, highlight: "gold", personIds: [0]
+                });
+              }
+            },
+            {
+              label: "推開「藏兵右門」強取古寶",
+              desc: "獲得高階法寶一件（須硬抗劍陣微損武力）",
+              onPick: function () {
+                var eqR = app.createRandomEquipment(clamp(protag.levelL + randInt(1, 2), 2, 7));
+                w.equips.push(eqR);
+                protag.atk = Math.max(1, Math.round(protag.atk * 0.88));
+                Engine.addLog("【上古秘宮】" + pn + "硬抗藏兵閣殘餘劍氣，成功奪出" + app.EQUIP_GRADES[eqR.grade].name + "法寶「" + eqR.name + "」！", {
+                  aboutProtag: true, highlight: "gold", personIds: [0]
+                });
+              }
+            }
+          ],
+          onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); app.Audio.chime(); }
+        });
+        return 8;
+      }
+
+      // Event 9: Secret Realm Treasure Dispute (Interactive Choices)
+      if (evIdx === 9) {
+        var victimCand = this.pickEncounterCandidate(w, [1, 2, 3, 4, 5, 6, 8], false);
+        var villainCand = this.pickEncounterCandidate(w, [20, 7], false);
+        if (victimCand && villainCand && victimCand.id !== villainCand.id) {
+          this.queueModal({
+            type: "choices",
+            title: "荒嶺紛爭 · 路見圍攻",
+            body: "前方峽谷靈光迸濺，只見" + this.getSectJobText(victimCand) + "「" + victimCand.name + "」（" + app.ROLES[victimCand.role].name + "）剛尋獲一株寶藥，卻被" + this.getSectJobText(villainCand) + "「" + villainCand.name + "」截道強搶！你打算如何處置？",
+            choices: [
+              {
+                label: "拔劍相助「" + victimCand.name + "」擊退惡徒",
+                desc: "結識對方並大幅提升好感 +22 · 獲贈謝禮 · 與惡徒結仇",
+                onPick: function () {
+                  victimCand.known = true;
+                  victimCand.love = clamp(victimCand.love + 22, 0, 100);
+                  victimCand.lastContactDay = curDay;
+                  villainCand.known = true;
+                  villainCand.atk = Math.max(1, Math.round(villainCand.atk * 0.65));
+                  Engine.addMutualEnemy(protag, villainCand);
+                  var thankGold = 180 * (protag.levelL + 1);
+                  w.money += thankGold;
+                  protag.atk = Math.max(1, Math.round(protag.atk * 0.90));
+                  Engine.addLog("【仗義援手】" + pn + "出手替" + app.pLink(victimCand) + "擊退劫道的" + app.pLink(villainCand) + "，" + app.pLink(victimCand) + "感激萬分送上 " + thankGold + " 靈石謝禮（好感 +22），" + app.pLink(villainCand) + "則咬牙記恨離去！", {
+                    aboutProtag: true, highlight: "pink", personIds: [0, victimCand.id, villainCand.id]
+                  });
+                }
+              },
+              {
+                label: "趁兩人兩敗俱傷，出手捲走靈草與儲物袋",
+                desc: "奪得靈石與高階靈草 · 與兩人雙雙結仇",
+                onPick: function () {
+                  victimCand.known = true; villainCand.known = true;
+                  Engine.addMutualEnemy(protag, victimCand);
+                  Engine.addMutualEnemy(protag, villainCand);
+                  var stealGold = 280 * (protag.levelL + 1);
+                  var stealHerb = clamp(protag.levelL + 1, 0, 7);
+                  w.money += stealGold;
+                  w.herbs[stealHerb] += 2;
+                  Engine.addLog("【鷸蚌相爭】" + pn + "趁" + app.pLink(victimCand) + "與" + app.pLink(villainCand) + "纏鬥力竭之際橫插一手，掠走 " + stealGold + " 靈石與「" + app.HERBS[stealHerb].name + "」×2，從此遭兩人視作宿敵！", {
+                    aboutProtag: true, highlight: "danger", personIds: [0, victimCand.id, villainCand.id]
+                  });
+                }
+              },
+              {
+                label: "斂息旁觀鬥法身姿，悄然退去",
+                desc: "觀戰領悟突破率 +3% · 不沾是非",
+                onPick: function () {
+                  protag.lvupBonus += 3;
+                  Engine.addLog(pn + "隱於山石之後靜觀兩名修士鬥法，對靈力運轉頗有所得（突破機率 +3%），隨後悄然離去。", {
+                    aboutProtag: true, personIds: [0]
+                  });
+                }
+              }
+            ],
+            onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); app.Audio.click(); }
+          });
+          return 9;
+        }
+        evIdx = 11;
+      }
+
+      // Event 10: Black-Market Mysterious Peddler (Interactive Choices)
+      if (evIdx === 10) {
+        var missO = [];
+        for (var oi2 = 0; oi2 < 8; oi2++) { if (w.ores[oi2] === 0) missO.push(oi2); }
+        var pedOre = missO.length > 0 ? pick(missO) : randInt(0, 7);
+        var pedDan = Math.random() < 0.5 ? 10 : 15; // 洗髓丹 or 送子靈香
+        var oreCost = Math.round(app.ORES[pedOre].price * 0.55);
+        var danCost = Math.round(app.DANS[pedDan].price * 0.55);
+        this.queueModal({
+          type: "choices",
+          title: "暗巷黑市 · 雲遊奇商",
+          body: "你在偏僻坊市暗巷遇見一名戴著青銅面具的雲遊散商，他攤開靈布壓低聲音道：「道友有緣，這幾件稀罕物今日一律五五折出手！」（你目前持有：" + app.formatNum(w.money) + " 靈石）",
+          choices: [
+            {
+              label: "特惠購入「" + app.DANS[pedDan].name + "」（" + danCost + " 靈石）",
+              desc: app.DANS[pedDan].desc,
+              onPick: function () {
+                if (w.money < danCost) { Engine.emit("toast", "靈石不足，遺憾錯過這樁買賣！"); return; }
+                w.money -= danCost; w.dans[pedDan]++;
+                Engine.addLog("【黑市奇貨】" + pn + "以特惠價 " + danCost + " 靈石從雲遊奇商手中購得「" + app.DANS[pedDan].name + "」！", {
+                  aboutProtag: true, highlight: "gold", personIds: [0]
+                });
+              }
+            },
+            {
+              label: "特惠購入鑄劍靈材「" + app.ORES[pedOre].name + "」（" + oreCost + " 靈石）",
+              desc: "集齊八種靈材可鑄造本命神劍",
+              onPick: function () {
+                if (w.money < oreCost) { Engine.emit("toast", "靈石不足，未能成交。"); return; }
+                w.money -= oreCost; w.ores[pedOre]++;
+                Engine.addLog("【黑市奇貨】" + pn + "花費 " + oreCost + " 靈石向奇商買下「" + app.ORES[pedOre].name + "」。", {
+                  aboutProtag: true, highlight: "gold", personIds: [0]
+                });
+                Engine.checkForgeNatalSword();
+              }
+            },
+            {
+              label: "不買靈物，請他飲茶打探仙門秘聞",
+              desc: "免費獲得靈氣與突破感悟 +2%",
+              onPick: function () {
+                protag.lvupBonus += 2;
+                var expT = Math.round(Engine.getMaxExp(protag) * 0.06);
+                protag.exp = Math.min(Engine.getMaxExp(protag), protag.exp + expT);
+                Engine.addLog(pn + "與黑市奇商對坐品茶，聽得諸多秘境異聞，心有所感（靈氣 +" + app.formatNum(expT) + "、突破 +2%）。", {
+                  aboutProtag: true, personIds: [0]
+                });
+              }
+            }
+          ],
+          onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); app.Audio.click(); }
+        });
+        return 10;
+      }
+
+      // Event 11: Teahouse Cultivation Gossip & Inspiration
+      if (evIdx === 11) {
+        var expG = Math.round(this.getMaxExp(protag) * 0.08);
+        protag.exp = Math.min(this.getMaxExp(protag), protag.exp + expG);
+        protag.lvupBonus += 3;
+        var wantedList = this.getAllPersons().filter(function (x) { return !x.isProtagonist && x.live && !x.fly && x.wantedBounty > 0; });
+        var gossipMsg = "";
+        if (wantedList.length > 0 && Math.random() < 0.55) {
+          var wd = pick(wantedList);
+          wd.known = true;
+          gossipMsg = "席間眾修熱議魔修" + app.pLink(wd) + "遭正氣盟懸賞 " + wd.wantedBounty + " 靈石通緝的秘辛（已掌握其行蹤）";
+        } else {
+          gossipMsg = "眾散修高談闊論各派功法流變與近期秘境異象";
+        }
+        this.addLog("【茶樓奇聞】" + pn + "在雲江仙鎮茶樓小憩，" + gossipMsg + "，聽罷靈台清明，靈氣 +" + app.formatNum(expG) + "、突破率 +3%。", {
+          aboutProtag: true, personIds: [0]
+        });
+        return 11;
+      }
+
+      // Event 12: Hidden Wild Hot Spring (Healing + chance to bump into known NPC soaking!)
+      if (evIdx === 12) {
+        protag.atk = this.getMaxAtk(protag, w);
+        var expSp = Math.round(this.getMaxExp(protag) * 0.09);
+        protag.exp = Math.min(this.getMaxExp(protag), protag.exp + expSp);
+        var knownAdults = this.getAllPersons().filter(function (x) {
+          return !x.isProtagonist && x.live && !x.fly && x.known && x.age >= 16 && x.enemyIds.indexOf(0) === -1;
+        });
+        if (knownAdults.length > 0 && Math.random() < 0.50) {
+          var soakNpc = pick(knownAdults);
+          soakNpc.love = clamp(soakNpc.love + 7, 0, 100);
+          soakNpc.lust = clamp(soakNpc.lust + 6, 0, 100);
+          soakNpc.lastContactDay = curDay;
+          this.addLog("【霧泉偶遇】" + pn + "於深山尋得一泓暖熱靈泉褪衣浸泡，霧氣散開竟發現" + app.pLink(soakNpc) + "亦在泉石彼端沐浴！兩人四目相對耳根皆紅，於溫潤泉水中倚石閒談良久（武力全復、好感 +7、獨佔欲 +6）。", {
+            aboutProtag: true, highlight: "pink", personIds: [0, soakNpc.id]
+          });
+        } else {
+          this.addLog("【靈泉沐浴】" + pn + "在深谷尋得一處天然溫熱靈泉，浸泡半日後傷勢盡癒、武力全復，靈氣 +" + app.formatNum(expSp) + "。", {
+            aboutProtag: true, highlight: "gold", personIds: [0]
+          });
+        }
+        return 12;
+      }
+
+      // Event 13: Demon / Bandit Ambush (Interactive Choices)
+      if (evIdx === 13) {
+        var reqPower = Math.round(this.getMaxAtk(protag, w) * 0.78);
+        var toll = Math.min(w.money, 140 * (protag.levelL + 1));
+        this.queueModal({
+          type: "choices",
+          title: "幽谷攔路 · 劫修伏擊",
+          body: "行至斷魂谷口，數名蒙面黑衣劫修突然祭出法陣合圍而來，陰笑著命你交出儲物戒！你的當前武力為 " + app.formatNum(protag.atk) + "（估計敵首實力約 " + app.formatNum(reqPower) + "），你決定如何應對？",
+          choices: [
+            {
+              label: "祭劍正面死戰反殺劫修",
+              desc: "勝則盡奪財寶法寶並獲 +5% 實戰頓悟；弱於敵則易負傷",
+              onPick: function () {
+                if (protag.atk >= reqPower || Math.random() < 0.35) {
+                  var winG = randInt(200, 420) * (protag.levelL + 1);
+                  var eqB = app.createRandomEquipment(clamp(protag.levelL + 1, 1, 7));
+                  w.money += winG; w.equips.push(eqB);
+                  protag.lvupBonus += 5;
+                  protag.atk = Math.max(1, Math.round(protag.atk * 0.85));
+                  Engine.addLog("【反殺劫修】" + pn + "劍光縱橫破陣斬殺攔路劫修，繳獲 " + winG + " 靈石與法寶「" + eqB.name + "」，生死搏殺間頓悟突破率 +5%！", {
+                    aboutProtag: true, highlight: "gold", personIds: [0]
+                  });
+                } else {
+                  protag.atk = Math.max(1, Math.round(protag.atk * 0.65));
+                  Engine.addLog("【血戰脫身】" + pn + "與蒙面劫修力戰數十合終究勢寡，強行殺出一條血路負傷脫身。", {
+                    aboutProtag: true, highlight: "danger", personIds: [0]
+                  });
+                }
+              }
+            },
+            {
+              label: "催動身法《步步生蓮》甩開合圍",
+              desc: "身法等級越高越易全身而退",
+              onPick: function () {
+                var escRate = Math.min(0.95, 0.45 + w.skills.skill2 * 0.04);
+                if (Math.random() < escRate) {
+                  Engine.addLog(pn + "腳踏蓮華步法如青煙般掠出陣圍，輕鬆甩脫劫修追擊，毫髮無損！", { aboutProtag: true, personIds: [0] });
+                } else {
+                  protag.atk = Math.max(1, Math.round(protag.atk * 0.82));
+                  Engine.addLog(pn + "施展身法脫逃時擦中陣法流光，略受輕傷後順利甩開敵人。", { aboutProtag: true, personIds: [0] });
+                }
+              }
+            },
+            {
+              label: "拋出 " + toll + " 靈石破財消災",
+              desc: "免於流血衝突，保全身體無恙",
+              onPick: function () {
+                w.money = Math.max(0, w.money - toll);
+                Engine.addLog(pn + "權衡利弊拋出一袋靈石（-" + toll + "）引開劫修視線，安然離去。", { aboutProtag: true, personIds: [0] });
+              }
+            }
+          ],
+          onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); app.Audio.click(); }
+        });
+        return 13;
+      }
+
+      // Event 14: Heart-Mirror Ancient Stele Trial (Interactive Choices)
+      if (evIdx === 14) {
+        this.queueModal({
+          type: "choices",
+          title: "問心古碑 · 紅塵試煉",
+          body: "山崖古亭中矗立著一面上古「問心玉鏡」，鏡面映照出萬丈紅塵與大道雲階。你靜立鏡前，選擇以何種道心回應古碑拷問？",
+          choices: [
+            {
+              label: "斬斷雜念、堅守無上大道本心",
+              desc: "突破機率永久增幅 +7%",
+              onPick: function () {
+                protag.lvupBonus += 7;
+                Engine.addLog("【問心古碑】" + pn + "在問心鏡前眸光湛然不移，道心愈發澄澈，突破機率上升 7%！", {
+                  aboutProtag: true, highlight: "gold", personIds: [0]
+                });
+              }
+            },
+            {
+              label: "笑納七情六慾，以情入道修合歡真意",
+              desc: "陽氣 +1 · 靈氣大增",
+              onPick: function () {
+                w.yang += 1;
+                var expH = Math.round(Engine.getMaxExp(protag) * 0.12);
+                protag.exp = Math.min(Engine.getMaxExp(protag), protag.exp + expH);
+                Engine.addLog("【以情入道】" + pn + "坦然面對心底愛慾情思，反契合歡宗無上大道，陽氣 +1、靈氣 +" + app.formatNum(expH) + "！", {
+                  aboutProtag: true, highlight: "pink", personIds: [0]
+                });
+              }
+            }
+          ],
+          onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); app.Audio.chime(); }
+        });
+        return 14;
+      }
+
+      // Event 15: Coincidental Stroll & Gift from Known Acquaintance
+      if (evIdx === 15) {
+        var friends = this.getAllPersons().filter(function (x) {
+          return !x.isProtagonist && x.live && !x.fly && x.known && x.enemyIds.indexOf(0) === -1;
+        });
+        if (friends.length > 0) {
+          var fr = pick(friends);
+          fr.love = clamp(fr.love + 6, 0, 100);
+          fr.lastContactDay = curDay;
+          var hGift = clamp(protag.levelL, 0, 7);
+          w.herbs[hGift]++;
+          this.addLog("【他鄉遇故知】" + pn + "在靈城花街巧遇同來採買的" + app.pLink(fr) + "，兩人並肩賞燈小酌半日，臨別前" + app.pLink(fr) + "還笑著將一株「" + app.HERBS[hGift].name + "」塞入你袖中（好感 +6）。", {
+            aboutProtag: true, highlight: "pink", personIds: [0, fr.id]
+          });
+          return 15;
+        }
+        // Fallback: small coin & exp find
+        w.money += 120 * (protag.levelL + 1);
+        this.addLog(pn + "在靈市閒逛淘換些許靈石與丹方殘頁，滿載而歸。", { aboutProtag: true, personIds: [0] });
+        return 15;
+      }
+
+      // Event 16: Sect Elder Dao Lecture
+      if (evIdx === 16) {
+        var expL = Math.round(this.getMaxExp(protag) * 0.10);
+        protag.exp = Math.min(this.getMaxExp(protag), protag.exp + expL);
+        var extraMet = "";
+        var logP = [0];
+        if (Math.random() < 0.45) {
+          var peer = this.pickEncounterCandidate(w, [1, 2, 3, 4, 5, 6], false);
+          if (peer) {
+            peer.known = true;
+            peer.love = clamp(peer.love + 10, 0, 100);
+            peer.lastContactDay = curDay;
+            logP.push(peer.id);
+            extraMet = "，課後還與鄰座聽講的" + app.pLink(peer) + "（" + this.getSectJobText(peer) + "）切磋論道結為故交";
+          }
+        }
+        this.addLog("【名宿論道】" + pn + "恰逢正道大能開壇講道，盤膝傾聽三日靈氣大漲 +" + app.formatNum(expL) + extraMet + "！", {
+          aboutProtag: true, highlight: "gold", personIds: logP
+        });
+        return 16;
+      }
+
+      // Event 17: Discover Wanted Demon or Existing Enemy Hideout (Bridges Journey -> Combat!)
+      var targets = this.getAllPersons().filter(function (x) {
+        return !x.isProtagonist && x.live && !x.fly && (x.wantedBounty > 0 || x.enemyIds.indexOf(0) !== -1);
+      });
+      if (targets.length === 0) {
+        // Pick an evil demon cultivator and place a bounty on them!
+        var demons = this.getAllPersons().filter(function (x) { return !x.isProtagonist && x.live && !x.fly && x.fami === 20; });
+        if (demons.length > 0) {
+          var newW = pick(demons);
+          newW.wantedBounty = 500 * (newW.levelL + 1);
+          targets.push(newW);
+        }
+      }
+      if (targets.length > 0) {
+        var foe = pick(targets);
+        foe.known = true;
+        var bountyInfo = foe.wantedBounty > 0 ? ("正氣盟通緝賞格：" + foe.wantedBounty + " 靈石 + 陽氣 +2") : "宿敵狹路相逢";
+        this.queueModal({
+          type: "choices",
+          title: "追蹤線索 · 鎖定強敵行蹤",
+          body: "你在荒山洞窟外發現了「" + foe.name + "」（" + this.getSectJobText(foe) + " · " + app.getRealmText(foe.levelL, foe.levelS) + " · 武力 " + app.formatNum(foe.atk) + "）的落腳處！\n" + bountyInfo + "（你當前武力：" + app.formatNum(protag.atk) + "）",
+          choices: [
+            {
+              label: "趁其不備立即現身突襲！",
+              desc: "立即展開決鬥，勝者可處決奪寶、領取懸賞或強壓索歡",
+              onPick: function () {
+                Engine.attackNpc(foe.id);
+              }
+            },
+            {
+              label: "暗中標記其洞府座標，日後再伺機襲擊",
+              desc: "已掌握對方行蹤（加入已結識名錄），可隨時於人物頁發動襲擊",
+              onPick: function () {
+                Engine.addLog("【鎖定行蹤】" + pn + "探明" + app.pLink(foe) + "藏身之所後按兵不動，記下行蹤留待實力完備時再行襲擊。", {
+                  aboutProtag: true, personIds: [0, foe.id]
+                });
+              }
+            }
+          ],
+          onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); }
+        });
+        return 17;
+      }
+
+      // Final graceful fallback
+      protag.lvupBonus += 4;
+      this.addLog(pn + "行萬里路觀遍山河雲海，心境大為開闊，突破機率上升 4%！", {
+        aboutProtag: true, highlight: "gold", personIds: [0]
+      });
+      return 17;
     },
 
     // Love-Poison Rescue Event with random Top/Bottom & full intimate scene modal
@@ -3414,42 +4110,172 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var protag = w.protagonist;
       var npc = this.getPerson(npcId);
-      if (!npc || !npc.live || npc.fly) return;
+      if (!npc || !npc.live || npc.fly) return false;
       if (!npc.known) {
         this.emit("toast", "你尚不知曉 " + npc.name + " 行蹤，無從出手襲擊。");
-        return;
+        return false;
       }
-      if (protag.atk < npc.atk) {
-        this.emit("toast", "武力低於此人，當徐徐圖之！");
-        return;
+      if (w.imprisonedBy !== null && w.imprisonedBy !== npc.id) {
+        this.emit("toast", "你正遭囚禁中，無法外出襲擊他人！");
+        return false;
       }
+      if (protag.atk < npc.atk * 0.85) {
+        this.emit("toast", "對方武力遠勝於你（敵 " + app.formatNum(npc.atk) + " vs 我 " + app.formatNum(protag.atk) + "），貿然出手必遭重創，當徐徐圖之！");
+        return false;
+      }
+
       var pn = app.pLink(protag);
       var nn = app.pLink(npc);
-      var selfDmg = Math.round(npc.atk * 0.25);
+      var overwhelming = protag.atk >= npc.atk * 1.35;
+      var closeFight = npc.atk >= protag.atk * 0.55;
+      var selfDmg = Math.round(npc.atk * (overwhelming ? 0.14 : 0.28));
       protag.atk = Math.max(1, protag.atk - selfDmg);
 
-      if (protag.atk > npc.atk * 1.45) {
-        // Defeat & loot (or slay demonic cultivator for bounty)
-        npc.atk = Math.max(1, Math.round(npc.atk * 0.12));
-        var lootMoney = randInt(120, 400) * (npc.levelL + 1);
-        w.money += lootMoney;
-        var eq = app.createRandomEquipment(clamp(npc.levelL, 0, 7));
-        w.equips.push(eq);
-        if (npc.enemyIds.indexOf(0) === -1) npc.enemyIds.push(0);
-        npc.love = Math.max(0, npc.love - 45);
-        this.addLog(pn + "出手襲擊" + nn + "並將其打成重傷，奪得 " + lootMoney + " 靈石與法寶「" + eq.name + "」，雙方結下仇怨！", {
+      // Underdog fight (0.85x..1.0x) has a 45% victory chance; >= 1.0x wins cleanly
+      var won = (protag.atk + selfDmg >= npc.atk) ? true : (Math.random() < 0.45);
+      if (!won) {
+        npc.atk = Math.max(1, Math.round(npc.atk * 0.55));
+        this.addMutualEnemy(protag, npc);
+        npc.love = Math.max(0, npc.love - 35);
+        this.addLog("【襲擊失利】" + pn + "突襲" + nn + "反遭對方強硬反擊，雙方皆掛彩退走，從此結下深仇！", {
           aboutProtag: true, highlight: "danger", personIds: [0, npc.id]
         });
-      } else {
-        npc.atk = Math.max(1, Math.round(npc.atk * 0.45));
-        if (npc.enemyIds.indexOf(0) === -1) npc.enemyIds.push(0);
-        npc.love = Math.max(0, npc.love - 30);
-        this.addLog(pn + "襲擊" + nn + "，兩人交手後皆負傷，從此反目成仇。", {
-          aboutProtag: true, highlight: "danger", personIds: [0, npc.id]
+        app.Audio.alert();
+        this.emit("tick", w);
+        return false;
+      }
+
+      // Victory! Award Wanted Demon Bounty & Combat Epiphany immediately, then open Winner's Verdict modal!
+      var preNotes = [];
+      if (npc.wantedBounty > 0 || npc.fami === 20) {
+        var bGold = npc.wantedBounty > 0 ? npc.wantedBounty : (300 * (npc.levelL + 1));
+        w.money += bGold;
+        w.yang += 2;
+        npc.wantedBounty = 0;
+        preNotes.push("誅魔領賞：+" + bGold + " 靈石、陽氣 +2");
+        // Righteous known cultivators appreciate demon slaying!
+        var allP = this.getAllPersons();
+        for (var ri = 0; ri < allP.length; ri++) {
+          var rp = allP[ri];
+          if (!rp.isProtagonist && rp.live && rp.known && (rp.fami === 1 || rp.fami === 4 || rp.fami === 6) && rp.id !== npc.id) {
+            rp.love = clamp(rp.love + 4, 0, 100);
+          }
+        }
+      }
+      if (closeFight) {
+        protag.lvupBonus += 4;
+        preNotes.push("強敵死戰頓悟：突破機率 +4%");
+      }
+
+      var verdictChoices = [
+        {
+          label: "斬草除根 · 盡奪其寶庫法寶",
+          desc: "當場斬殺對方，掠奪大量靈石、高階法寶與稀缺靈材／丹藥（可能引其親友結仇，亦會令受其欺凌之人感激）",
+          onPick: function () {
+            npc.live = false;
+            npc.atk = 0;
+            if (w.imprisonedBy === npc.id) w.imprisonedBy = null;
+            var heavyGold = randInt(240, 520) * (npc.levelL + 1);
+            var lootEq = app.createRandomEquipment(clamp(npc.levelL + 1, 1, 7));
+            w.money += heavyGold;
+            w.equips.push(lootEq);
+            var extraItemTxt = "";
+            var missOres = [];
+            for (var oi = 0; oi < 8; oi++) { if (w.ores[oi] === 0) missOres.push(oi); }
+            if (missOres.length > 0 && Math.random() < 0.6) {
+              var mo = pick(missOres);
+              w.ores[mo]++;
+              extraItemTxt = "與靈材「" + app.ORES[mo].name + "」";
+              Engine.checkForgeNatalSword();
+            } else {
+              var dLoot = clamp(npc.levelL + 1, 1, 9);
+              w.dans[dLoot]++;
+              extraItemTxt = "與「" + app.DANS[dLoot].name + "」";
+            }
+            // Check avenging loved ones & npc's relatives swearing blood-feud
+            var avenged = [];
+            var avengers = [];
+            var everybody = Engine.getAllPersons();
+            for (var ai = 0; ai < everybody.length; ai++) {
+              var ep = everybody[ai];
+              if (ep.isProtagonist || !ep.live || ep.fly || ep.id === npc.id) continue;
+              if (ep.known && ep.enemyIds && ep.enemyIds.indexOf(npc.id) !== -1) {
+                ep.love = clamp(ep.love + 15, 0, 100);
+                avenged.push(ep.name);
+              }
+              if (ep.partnerId === npc.id || ep.masterId === npc.id || (ep.discipleIds && ep.discipleIds.indexOf(npc.id) !== -1)) {
+                ep.known = true;
+                Engine.addMutualEnemy(protag, ep);
+                avengers.push(ep.name);
+              }
+            }
+            Engine.addLog(
+              "【斬草除根】" + pn + "力克並當場斬殺了" + nn + "，搜括 " + heavyGold + " 靈石、" + app.EQUIP_GRADES[lootEq.grade].name + "法寶「" + lootEq.name + "」" + extraItemTxt +
+              (preNotes.length ? "（" + preNotes.join("；") + "）" : "") +
+              (avenged.length ? "；為" + avenged.join("、") + "報仇雪恨令其感激倍增" : "") +
+              (avengers.length ? "；其親友" + avengers.join("、") + "聞訊發誓必報血仇！" : "！"),
+              { aboutProtag: true, highlight: "gold", personIds: [0, npc.id] }
+            );
+            Engine.handleSectSuccession(npc);
+          }
+        },
+        {
+          label: "廢其修為 · 掠奪儲物戒後放歸",
+          desc: "令其修為跌落一階並重傷，奪取靈石與法寶，雙方結成宿敵（日後可能尋仇或登門求和）",
+          onPick: function () {
+            npc.atk = Math.max(1, Math.round(npc.atk * 0.14));
+            if (npc.levelS > 0) npc.levelS--;
+            else if (npc.levelL > 0) { npc.levelL--; npc.levelS = npc.levelL === 0 ? 7 : 2; }
+            npc.exp = 0;
+            var lootG = randInt(150, 340) * (npc.levelL + 1);
+            var lootEq2 = app.createRandomEquipment(clamp(npc.levelL, 0, 7));
+            w.money += lootG;
+            w.equips.push(lootEq2);
+            Engine.addMutualEnemy(protag, npc);
+            npc.love = Math.max(0, npc.love - 45);
+            Engine.addLog(
+              "【廢修奪寶】" + pn + "擊潰" + nn + "並震散其一階修為，奪走 " + lootG + " 靈石與法寶「" + lootEq2.name + "」後放其狼狽遁走" +
+              (preNotes.length ? "（" + preNotes.join("；") + "）" : "") + "，兩人結下深仇！",
+              { aboutProtag: true, highlight: "danger", personIds: [0, npc.id] }
+            );
+          }
+        }
+      ];
+
+      if (npc.age >= 16) {
+        verdictChoices.push({
+          label: "合歡秘術 · 封禁靈力強採元陽",
+          desc: "以合歡鎖靈術制住敗敵汲取大量靈氣與陽氣（若尚未失元陽則全額採得），大幅激起對方獨佔執念",
+          onPick: function () {
+            npc.atk = Math.max(1, Math.round(npc.atk * 0.25));
+            var yGain = !npc.lostYang ? Engine.extractYuanYang(protag, npc) : 0;
+            w.yang += 1;
+            var drainExp = Math.round(Engine.getMaxExp(protag) * 0.14);
+            protag.exp = Math.min(Engine.getMaxExp(protag), protag.exp + drainExp);
+            npc.lust = clamp(npc.lust + 25, 0, 100);
+            npc.love = Math.max(0, npc.love - 12);
+            if (npc.lust < 80) Engine.addMutualEnemy(protag, npc);
+            Engine.addLog(
+              "【合歡鎖靈 · 強採元陽】" + pn + "以合歡秘術鎮壓敗陣的" + nn + "，自其丹田強行汲取靈氣 +" + app.formatNum(drainExp) + " 與陽氣 +" + (yGain + 1) +
+              (preNotes.length ? "（" + preNotes.join("；") + "）" : "") + "；" + nn + "羞憤難當卻眼尾潮紅，對你的執念驟然暴漲（獨佔欲 +25）！",
+              { aboutProtag: true, highlight: "pink", personIds: [0, npc.id] }
+            );
+          }
         });
       }
+
+      this.queueModal({
+        type: "choices",
+        title: "激戰告捷 · 勝者裁決",
+        body: "你以凌厲劍勢將「" + npc.name + "」（" + this.getSectJobText(npc) + " · " + app.getRealmText(npc.levelL, npc.levelS) + "）壓制在地、令其再無反手之力！" +
+          (preNotes.length ? "\n【戰果附加】" + preNotes.join(" · ") : "") + "\n請裁決如何處置手下敗將：",
+        choices: verdictChoices,
+        onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); app.Audio.chime(); Engine.emit("tick", w); }
+      });
+
       app.Audio.alert();
       this.emit("tick", w);
+      return true;
     },
 
     triggerImprisonment: function (captor) {
@@ -3669,9 +4495,9 @@ window.XianApp = window.XianApp || {};
         this.emit("tick", w);
         return true;
       } else {
-        // Breakthrough failed
-        p.exp = Math.round(maxExp * 0.45);
-        p.atk = Math.max(1, Math.round(p.atk * 0.65));
+        // Breakthrough failed (heavier penalty on major realm bottlenecks)
+        p.exp = Math.round(maxExp * (isMajor ? 0.25 : 0.40));
+        p.atk = Math.max(1, Math.round(p.atk * (isMajor ? 0.55 : 0.72)));
         if (isMajor && deathRate > 0 && Math.random() * 100 < deathRate) {
           // Tribulation lethal hit! Check if high-love friend shields them!
           var savior = null;
@@ -3732,32 +4558,39 @@ window.XianApp = window.XianApp || {};
     useYang: function (kind) {
       var w = this.world;
       var protag = w.protagonist;
-      if (w.yang < 1) {
-        this.emit("toast", "未持有足夠的陽氣！可透過與尚未破身的男修雙修獲取元陽。");
-        return false;
-      }
       if (kind === "lvup") {
         if (this.getBreakthroughRate(protag) >= 100) {
           this.emit("toast", "突破機率已達 100%，無需再提升。");
           return false;
         }
-        w.yang--;
-        protag.lvupBonus += 5;
-        this.emit("toast", "消耗 1 點陽氣，突破機率 +5%！");
-      } else if (kind === "age") {
-        w.yang--;
-        protag.ageBonus += 100;
-        this.emit("toast", "消耗 1 點陽氣，壽元增加 100 年！");
-      } else if (kind === "skill0" || kind === "skill1" || kind === "skill2") {
-        if (w.skills[kind] >= 99) {
-          this.emit("toast", "該功法已修至滿級 99 級！");
+        var lvCost = this.getYangLvupCost(protag);
+        if (w.yang < lvCost) {
+          this.emit("toast", "境界越高破境越難！當前提升突破率需消耗 " + lvCost + " 點陽氣（目前持有 " + w.yang + " 點）。");
           return false;
         }
-        w.yang--;
-        w.skills[kind]++;
-        if (kind === "skill1") protag.atk = this.getMaxAtk(protag, w);
-        var skObj = app.SKILLS[kind === "skill0" ? 0 : (kind === "skill1" ? 1 : 2)];
-        this.emit("toast", "消耗 1 點陽氣，《" + skObj.name + "》升至 Lv." + w.skills[kind] + "！");
+        w.yang -= lvCost;
+        protag.lvupBonus += 5;
+        this.emit("toast", "消耗 " + lvCost + " 點陽氣，突破機率 +5%！");
+      } else {
+        if (w.yang < 1) {
+          this.emit("toast", "未持有足夠的陽氣！可透過與尚未破身的男修雙修獲取元陽。");
+          return false;
+        }
+        if (kind === "age") {
+          w.yang--;
+          protag.ageBonus += 100;
+          this.emit("toast", "消耗 1 點陽氣，壽元增加 100 年！");
+        } else if (kind === "skill0" || kind === "skill1" || kind === "skill2") {
+          if (w.skills[kind] >= 99) {
+            this.emit("toast", "該功法已修至滿級 99 級！");
+            return false;
+          }
+          w.yang--;
+          w.skills[kind]++;
+          if (kind === "skill1") protag.atk = this.getMaxAtk(protag, w);
+          var skObj = app.SKILLS[kind === "skill0" ? 0 : (kind === "skill1" ? 1 : 2)];
+          this.emit("toast", "消耗 1 點陽氣，《" + skObj.name + "》升至 Lv." + w.skills[kind] + "！");
+        }
       }
       app.Audio.chime();
       this.emit("tick", w);
@@ -4064,6 +4897,7 @@ window.XianApp = window.XianApp || {};
 
     runAutonomousWorldEvent: function () {
       var w = this.world;
+      var protag = w.protagonist;
       var alive = [];
       for (var k in w.persons) {
         if (!Object.prototype.hasOwnProperty.call(w.persons, k)) continue;
@@ -4079,129 +4913,389 @@ window.XianApp = window.XianApp || {};
       var bn = app.pLink(b);
       var r = Math.random();
 
-      if (r < 0.14) {
-        // Breakthrough epiphany / spirit fruit
-        a.lvupBonus += 8;
-        this.addLog(an + "在秘境遊歷時偶食靈果頓悟，突破機率上升 8%。", { personIds: [a.id] });
-      } else if (r < 0.24) {
-        // Bloodline awakening from mixed root
-        if (a.linggen >= 5) {
+      // 1. Autonomous NPC Master-Disciple Apprenticeship (名師收徒)
+      if (r < 0.11) {
+        var masters = alive.filter(function (x) { return x.levelL >= 2 && (x.discipleIds || []).length < 3 && !x.specialType; });
+        if (masters.length > 0) {
+          var mst = pick(masters);
+          var juniors = alive.filter(function (x) {
+            return x.id !== mst.id && x.fami === mst.fami && x.masterId === null && x.levelL < mst.levelL && !x.specialType && x.partnerId !== mst.id;
+          });
+          if (juniors.length > 0) {
+            var disc = pick(juniors);
+            disc.masterId = mst.id;
+            if (!mst.discipleIds) mst.discipleIds = [];
+            mst.discipleIds.push(disc.id);
+            disc.lvupBonus += 4;
+            this.addLog("【名師收徒】" + app.pLink(mst) + "見同門後輩" + app.pLink(disc) + "根骨出眾，正式收其為親傳弟子並傳授獨門心法。", {
+              aboutProtag: mst.starred || disc.starred, personIds: [mst.id, disc.id]
+            });
+            return;
+          }
+        }
+      }
+
+      // 2. Autonomous NPC x NPC Dao-Partner Marriage (佳偶天成)
+      if (r < 0.21) {
+        var singles = alive.filter(function (x) { return x.partnerId === null && !x.isConsortOfProtag && x.age >= 18 && x.fami !== 6 && !x.specialType; });
+        if (singles.length >= 2) {
+          var p1 = pick(singles);
+          var compat = singles.filter(function (x) {
+            return x.id !== p1.id && this.areRolesNaturalPair(p1.role, x.role) &&
+              (p1.enemyIds || []).indexOf(x.id) === -1 && p1.masterId !== x.id && x.masterId !== p1.id;
+          }.bind(this));
+          if (compat.length > 0) {
+            var p2 = pick(compat);
+            p1.partnerId = p2.id;
+            p2.partnerId = p1.id;
+            p1.lvupBonus += 5; p2.lvupBonus += 5;
+            this.addLog("【佳偶天成】" + app.pLink(p1) + "與" + app.pLink(p2) + "歷經同遊歷練情投意合，於眾修見證下結為道侶！", {
+              aboutProtag: p1.starred || p2.starred, highlight: (p1.starred || p2.starred) ? "pink" : null, personIds: [p1.id, p2.id]
+            });
+            return;
+          }
+        }
+      }
+
+      // 3. Autonomous NPC Dao-Partner Divorce / Breakup (道侶決裂)
+      if (r < 0.27) {
+        var married = alive.filter(function (x) { return x.partnerId !== null && x.partnerId !== 0; });
+        if (married.length > 0) {
+          var spA = pick(married);
+          var spB = this.getPerson(spA.partnerId);
+          if (spB && spB.live && !spB.isProtagonist) {
+            spA.partnerId = null;
+            spB.partnerId = null;
+            var becameFoes = Math.random() < 0.55;
+            if (becameFoes) this.addMutualEnemy(spA, spB);
+            this.addLog("【道侶決裂】" + app.pLink(spA) + "與" + app.pLink(spB) + "因道途理念分歧情斷義絕、正式和離" + (becameFoes ? "，雙方反目成仇！" : "。"), {
+              aboutProtag: spA.starred || spB.starred, highlight: becameFoes ? "danger" : null, personIds: [spA.id, spB.id]
+            });
+            return;
+          }
+        }
+      }
+
+      // 4. Autonomous NPC Treasure Clash & New Enmity (秘境結仇)
+      if (r < 0.37) {
+        if (a.partnerId !== b.id && a.masterId !== b.id && b.masterId !== a.id && (a.enemyIds || []).indexOf(b.id) === -1) {
+          this.addMutualEnemy(a, b);
+          a.atk = Math.max(1, Math.round(a.atk * 0.84));
+          b.atk = Math.max(1, Math.round(b.atk * 0.84));
+          this.addLog("【秘境結仇】" + an + "與" + bn + "在上古遺蹟爭奪同一株千年靈藥大打出手，各自負傷並結下深仇！", {
+            aboutProtag: a.starred || b.starred, highlight: (a.starred || b.starred) ? "danger" : null, personIds: [a.id, b.id]
+          });
+          return;
+        }
+      }
+
+      // 5. Autonomous NPC Blood-Feud Duel (宿敵死鬥)
+      if (r < 0.46) {
+        var feudists = alive.filter(function (x) {
+          return x.enemyIds && x.enemyIds.some(function (eid) { var e = this.getPerson(eid); return e && !e.isProtagonist && e.live && !e.fly; }.bind(this));
+        }.bind(this));
+        if (feudists.length > 0) {
+          var f1 = pick(feudists);
+          var livingFoes = f1.enemyIds.map(function (eid) { return this.getPerson(eid); }.bind(this))
+            .filter(function (e) { return e && !e.isProtagonist && e.live && !e.fly; });
+          if (livingFoes.length > 0) {
+            var f2 = pick(livingFoes);
+            var win = f1.atk >= f2.atk ? f1 : f2;
+            var lose = win.id === f1.id ? f2 : f1;
+            win.lvupBonus += 8;
+            win.atk = Math.max(1, Math.round(win.atk * 0.82));
+            if (Math.random() < 0.25 && !lose.starred) {
+              lose.live = false;
+              lose.atk = 0;
+              this.removeMutualEnemy(win, lose);
+              this.addLog("【宿敵死鬥】" + app.pLink(win) + "與宿敵" + app.pLink(lose) + "狹路相逢展開生死決戰，" + app.pLink(lose) + "力竭隕落，" + app.pLink(win) + "大仇得報突破率大增！", {
+                aboutProtag: win.starred || lose.starred, highlight: "danger", personIds: [win.id, lose.id]
+              });
+              // Loser's partner swears blood-feud against winner
+              if (lose.partnerId && lose.partnerId !== 0) {
+                var widow = this.getPerson(lose.partnerId);
+                if (widow && widow.live) this.addMutualEnemy(widow, win);
+              }
+              this.handleSectSuccession(lose);
+            } else {
+              lose.atk = Math.max(1, Math.round(lose.atk * 0.35));
+              this.addLog("【仇敵交鋒】" + app.pLink(win) + "在雲海截殺宿敵" + app.pLink(lose) + "，將對方打成重傷逼退，實戰領悟突破率 +8%。", {
+                aboutProtag: win.starred || lose.starred, personIds: [win.id, lose.id]
+              });
+            }
+            return;
+          }
+        }
+      }
+
+      // 6. Autonomous Sect Promotion to Elder (宗門晉升)
+      if (r < 0.52) {
+        var promCands = alive.filter(function (x) { return x.job === 0 && x.levelL >= 3 && !x.specialType; });
+        if (promCands.length > 0) {
+          var pm = pick(promCands);
+          pm.job = 1;
+          this.addLog("【宗門晉升】" + app.pLink(pm) + "修為深厚、屢立奇功，獲宗門破格提拔為新任" + this.getSectJobText(pm) + "！", {
+            aboutProtag: pm.starred, highlight: pm.starred ? "gold" : null, personIds: [pm.id]
+          });
+          return;
+        }
+      }
+
+      // 7. Classic World Flavor (Epiphany / Awakening / Broken Engagement / Old Pendant / Fall to Demon + Bounty)
+      if (r < 0.65) {
+        var sub = Math.random();
+        if (sub < 0.25) {
+          a.lvupBonus += 8;
+          this.addLog(an + "在秘境遊歷時偶食靈果頓悟，突破機率上升 8%。", { personIds: [a.id] });
+        } else if (sub < 0.42 && a.linggen >= 5) {
           a.linggen = 1;
           a.lgElements = [pick(app.BASE_ELEMENTS)];
           if (a.tags.indexOf(7) === -1) a.tags.push(7);
           this.addLog(an + "誤入上古秘境在生死關頭覺醒血脈，蛻變為天靈根並成就「無垢靈體」！", { personIds: [a.id] });
-        }
-      } else if (r < 0.36) {
-        // Broken engagement ("莫欺少年窮")
-        if (a.tags.indexOf(14) === -1 && !a.partnerId && a.age < 80) {
+        } else if (sub < 0.60 && a.tags.indexOf(14) === -1 && !a.partnerId && a.age < 80) {
           a.tags.push(14);
           a.lvupBonus += 35;
           this.addLog(an + "久未突破遭世族退婚，他冷笑怒言「三十年河東，三十年河西，莫欺少年窮」，心志激盪突破率大增！", { personIds: [a.id] });
-        }
-      } else if (r < 0.48) {
-        // Mysterious old pendant arc (老爺爺奪舍線)
-        if (a.pendantStage === 0) {
-          a.pendantStage = 1;
-          a.lvupBonus += 10;
-          this.addLog(an + "遊歷拾獲一枚古舊玉墜，內中竟藏上古大能神識指點修行。", { personIds: [a.id] });
-        } else if (a.pendantStage === 1) {
-          a.pendantStage = 2;
-          if (Math.random() < 0.55) {
-            a.atk = Math.max(1, Math.round(a.atk * 0.6));
-            a.lvupBonus += 20;
-            this.addLog("玉墜內邪異神識企圖奪舍" + an + "，幸被其拼死反殺捏滅，大難不死反得機緣！", { personIds: [a.id] });
-          } else {
-            if (a.tags.indexOf(24) === -1) a.tags.push(24);
-            this.addLog("玉墜邪魂突然發難，" + an + "毫無防備竟被上古老怪奪舍，性情自此大變。", { personIds: [a.id] });
+        } else if (sub < 0.78) {
+          if (a.pendantStage === 0) {
+            a.pendantStage = 1;
+            a.lvupBonus += 10;
+            this.addLog(an + "遊歷拾獲一枚古舊玉墜，內中竟藏上古大能神識指點修行。", { personIds: [a.id] });
+          } else if (a.pendantStage === 1) {
+            a.pendantStage = 2;
+            if (Math.random() < 0.55) {
+              a.atk = Math.max(1, Math.round(a.atk * 0.6));
+              a.lvupBonus += 20;
+              this.addLog("玉墜內邪異神識企圖奪舍" + an + "，幸被其拼死反殺捏滅，大難不死反得機緣！", { personIds: [a.id] });
+            } else {
+              if (a.tags.indexOf(24) === -1) a.tags.push(24);
+              this.addLog("玉墜邪魂突然發難，" + an + "毫無防備竟被上古老怪奪舍，性情自此大變。", { personIds: [a.id] });
+            }
           }
-        }
-      } else if (r < 0.60) {
-        // Fall to Demon Path
-        if (a.fami !== 20 && a.tags.indexOf(16) !== -1) {
+        } else if (a.fami !== 20 && !a.specialType && a.partnerId !== 0) {
+          // Fall to Demon Path & Post Wanted Bounty!
           a.fami = 20;
+          a.locFami = 20;
           a.job = 0;
+          a.known = true;
+          a.wantedBounty = 550 * (a.levelL + 1);
           if (a.tags.indexOf(15) === -1) a.tags.push(15);
           a.portraitKey = app.pickNpcPortrait(20, null, a.age, w).key;
-          this.addLog(an + "難敵心魔吞噬，墮入魔域化為魔修，正氣盟已發布懸賞令。", { personIds: [a.id] });
+          this.addLog("【魔道通緝】" + an + "難敵心魔吞噬墮入魔域，正氣盟已向天下發出 " + a.wantedBounty + " 靈石高額通緝令（可於人物頁追蹤並襲擊誅魔）！", {
+            aboutProtag: true, highlight: "danger", personIds: [a.id]
+          });
         }
-      } else if (r < 0.72) {
-        // Amnesia & memory recovery for starred NPCs
-        if (a.starred && !a.amnesia && a.love >= 65 && Math.random() < 0.15) {
+        return;
+      }
+
+      // 8. Enemy Retaliation Ambush OR Weak Enemy Surrender Tribute (Closes Attack -> World Loop!)
+      if (r < 0.76 && w.imprisonedBy === null && !this.modalPaused) {
+        var protagFoes = alive.filter(function (x) {
+          return (x.enemyIds && x.enemyIds.indexOf(0) !== -1) || (protag.enemyIds && protag.enemyIds.indexOf(x.id) !== -1);
+        });
+        if (protagFoes.length > 0) {
+          var foe = pick(protagFoes);
+          foe.known = true;
+          if (protag.atk >= foe.atk * 1.55) {
+            // Weak enemy begs for mercy & offers tribute!
+            var tribGold = 200 * (foe.levelL + 1);
+            var tribDan = clamp(protag.levelL + 1, 1, 9);
+            this.queueModal({
+              type: "choices",
+              title: "宿敵服軟 · 登門求和",
+              body: "聽聞你修為突飛猛進，昔日宿敵「" + foe.name + "」（" + this.getSectJobText(foe) + "）惴惴不安，竟親自捧著 " + tribGold + " 靈石與一枚「" + app.DANS[tribDan].name + "」登門叩首求和，懇請化解前嫌。",
+              choices: [
+                {
+                  label: "收下賠禮，從此一筆勾銷化敵為友",
+                  desc: "獲得 " + tribGold + " 靈石與「" + app.DANS[tribDan].name + "」· 消除雙方仇恨",
+                  onPick: function () {
+                    w.money += tribGold; w.dans[tribDan]++;
+                    Engine.removeMutualEnemy(protag, foe);
+                    foe.love = Math.max(foe.love, 25);
+                    Engine.addLog("【化干戈為玉帛】宿敵" + app.pLink(foe) + "畏懼威勢登門獻上 " + tribGold + " 靈石與「" + app.DANS[tribDan].name + "」求和，" + app.pLink(protag) + "收禮後消除了彼此仇怨。", {
+                      aboutProtag: true, highlight: "gold", personIds: [0, foe.id]
+                    });
+                  }
+                },
+                {
+                  label: "冷笑拒絕求和，當場出手教訓！",
+                  desc: "不接受求饒，直接展開襲擊決戰",
+                  onPick: function () {
+                    Engine.attackNpc(foe.id);
+                  }
+                }
+              ],
+              onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); }
+            });
+            return;
+          } else if (foe.atk >= protag.atk * 0.72) {
+            // Strong/equal enemy ambushes protagonist!
+            var guardian = (protag.partnerId !== null ? this.getPerson(protag.partnerId) : null);
+            if (!guardian || !guardian.live || guardian.fly) {
+              var sps = [w.sword.spiritId, w.egg.petId].map(function (id) { return id ? this.getPerson(id) : null; }.bind(this)).filter(function (s) { return s && s.live; });
+              guardian = sps.length ? sps[0] : null;
+            }
+            var ambChoices = [
+              {
+                label: "拔劍正面迎戰，趁勢反殺仇敵！",
+                desc: "迎頭痛擊；若武力勝敵將直接進入勝者裁決",
+                onPick: function () {
+                  if (protag.atk >= foe.atk * 0.85) {
+                    Engine.attackNpc(foe.id);
+                  } else {
+                    protag.atk = Math.max(1, Math.round(protag.atk * 0.62));
+                    Engine.addLog("【宿敵截殺】" + app.pLink(protag) + "遭宿敵" + app.pLink(foe) + "伏擊，力戰不敵負傷遁逃！", {
+                      aboutProtag: true, highlight: "danger", personIds: [0, foe.id]
+                    });
+                  }
+                }
+              },
+              {
+                label: "催動身法《步步生蓮》疾退避鋒",
+                desc: "減少戰損，保全元氣來日再報",
+                onPick: function () {
+                  protag.atk = Math.max(1, Math.round(protag.atk * 0.86));
+                  Engine.addLog("【巧妙避敵】宿敵" + app.pLink(foe) + "埋伏襲來，" + app.pLink(protag) + "憑藉精妙身法擦傷脫身。", {
+                    aboutProtag: true, highlight: "danger", personIds: [0, foe.id]
+                  });
+                }
+              }
+            ];
+            if (guardian) {
+              ambChoices.push({
+                label: "捏碎傳訊玉簡，召喚" + guardian.name + "聯手合擊！",
+                desc: "與" + guardian.name + "聯手重創仇敵，並增進好感 +6",
+                onPick: function () {
+                  foe.atk = Math.max(1, Math.round(foe.atk * 0.30));
+                  guardian.love = clamp(guardian.love + 6, 0, 100);
+                  Engine.addLog("【攜手退敵】宿敵" + app.pLink(foe) + "半道截殺，關鍵時刻" + app.pLink(guardian) + "御空趕至與" + app.pLink(protag) + "合擊重創仇敵！", {
+                    aboutProtag: true, highlight: "pink", personIds: [0, guardian.id, foe.id]
+                  });
+                }
+              });
+            }
+            this.queueModal({
+              type: "choices",
+              title: "血仇尋釁 · 宿敵伏擊",
+              body: "你外出採氣途經山谷時，宿敵「" + foe.name + "」（" + this.getSectJobText(foe) + " · 武力 " + app.formatNum(foe.atk) + "）忽自暗處持兵殺出，誓要報昔日之仇！（你當前武力：" + app.formatNum(protag.atk) + "）",
+              choices: ambChoices,
+              onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); }
+            });
+            return;
+          }
+        }
+      }
+
+      // 9. Proactive Friendly NPC Actions toward Protagonist (Even if Player Does Nothing!)
+      if (r < 0.87) {
+        var curDayNow = this.getTotalDays(w);
+        var admirers = alive.filter(function (x) {
+          return x.known && x.age >= 16 && x.love >= 35 && (x.enemyIds || []).indexOf(0) === -1 && !x.specialType;
+        });
+        if (admirers.length > 0) {
+          var adm = pick(admirers);
+          // High love unmarried -> proactive proposal!
+          if (adm.love >= 85 && adm.partnerId === null && protag.partnerId === null && !this.modalPaused && w.imprisonedBy === null && Math.random() < 0.35) {
+            this.triggerProposal(adm);
+            return;
+          }
+          // Proactive visit to stay at Protagonist's Cave Abode for 15 days!
+          if (this.getPersonLocation(adm, w) !== 0 && adm.love >= 50 && Math.random() < 0.45) {
+            adm.guestUntilDay = curDayNow + 14;
+            adm.love = clamp(adm.love + 4, 0, 100);
+            adm.lastContactDay = curDayNow;
+            this.addLog("【傾心來訪 · 洞府小住】" + app.pLink(adm) + "思念" + app.pLink(protag) + "難耐，主動御劍前來合歡宗洞府小住十五日（現已身處附近，好感 +4）！", {
+              aboutProtag: true, highlight: "pink", personIds: [0, adm.id]
+            });
+            return;
+          }
+          // Proactive gift delivery!
+          var giftRoll = randInt(0, 2);
+          var giftTxt = "";
+          if (giftRoll === 0) {
+            var dh = clamp(protag.levelL, 0, 7);
+            w.herbs[dh]++;
+            giftTxt = "一株「" + app.HERBS[dh].name + "」";
+          } else if (giftRoll === 1) {
+            var gm = 110 * (protag.levelL + 1);
+            w.money += gm;
+            giftTxt = gm + " 靈石";
+          } else {
+            var dp2 = pick([0, 10, 11, 14]);
+            w.dans[dp2]++;
+            giftTxt = "一枚「" + app.DANS[dp2].name + "」";
+          }
+          adm.love = clamp(adm.love + 3, 0, 100);
+          this.addLog("【飛鴿贈禮】" + app.pLink(adm) + "惦記" + app.pLink(protag) + "修行辛苦，主動遣靈鶴送來" + giftTxt + "與一封溫言書信（好感 +3）。", {
+            aboutProtag: true, highlight: "pink", personIds: [0, adm.id]
+          });
+          return;
+        }
+      }
+
+      // 10. Signature Drama Arcs (Amnesia / Stand-in Romance / Demon Raid / Harem / Neglected Lover)
+      if (r < 0.91) {
+        if (a.starred && !a.amnesia && a.love >= 65 && Math.random() < 0.25) {
           a.amnesia = true;
           a.amnesiaOldLove = a.love;
           a.love = 15;
-          this.addLog(an + "在除魔之戰中身受重創，醒來後竟失去了過往記憶，望著" + app.pLink(w.protagonist) + "時神色陌生卻隱隱心悸。", {
+          this.addLog(an + "在除魔之戰中身受重創，醒來後竟失去了過往記憶，望著" + app.pLink(protag) + "時神色陌生卻隱隱心悸。", {
             aboutProtag: true, highlight: "danger", personIds: [0, a.id]
           });
         } else if (a.amnesia) {
           a.amnesia = false;
           a.love = Math.max(a.love, a.amnesiaOldLove || 80);
           a.lust = clamp(a.lust + 15, 0, 100);
-          this.addLog(an + "一日驟然恢復記憶，想起失憶時對" + app.pLink(w.protagonist) + "的冷淡痛悔不已，飛奔而來傾訴滿腔愛意！", {
+          this.addLog(an + "一日驟然恢復記憶，想起失憶時對" + app.pLink(protag) + "的冷淡痛悔不已，飛奔而來傾訴滿腔愛意！", {
             aboutProtag: true, highlight: "pink", personIds: [0, a.id]
           });
-        }
-      } else if (r < 0.80) {
-        // NPC x NPC romance & marriage (all-male!)
-        if (!a.partnerId && !b.partnerId && a.age >= 18 && b.age >= 18 && a.fami !== 6 && b.fami !== 6 && this.areRolesNaturalPair(a.role, b.role)) {
-          a.partnerId = b.id;
-          b.partnerId = a.id;
-          this.addLog(an + "與" + bn + "情投意合，於眾修見證下結為道侶！", { personIds: [a.id, b.id] });
-        }
-      } else if (r < 0.88) {
-        // Classic Stand-in Romance Arc (替身文學：亡侶之眼)
-        var deadPartnerNpc = null;
-        if (a.partnerId !== null) {
+        } else if (a.partnerId !== null) {
           var dp = this.getPerson(a.partnerId);
-          if (dp && !dp.live) deadPartnerNpc = dp;
-        }
-        if (deadPartnerNpc && !b.partnerId && b.id !== deadPartnerNpc.id && b.age >= 18) {
-          if (Math.random() < 0.5) {
-            a.partnerId = b.id;
-            b.partnerId = a.id;
-            this.addLog(an + "發現" + bn + "有著一雙與亡侶" + app.pLink(deadPartnerNpc) + "一模一樣的眼眸，悉心照料下終令" + bn + "動心，兩人結為道侶。", { personIds: [a.id, b.id] });
-          } else {
-            b.lvupBonus = Math.max(-20, b.lvupBonus - 5);
-            this.addLog(bn + "原已被" + an + "的溫柔打動，卻意外得知自己只是亡侶" + app.pLink(deadPartnerNpc) + "的替身，悲憤之下與其一刀兩斷！", { personIds: [a.id, b.id] });
+          if (dp && !dp.live && !b.partnerId && b.id !== dp.id && b.age >= 18) {
+            if (Math.random() < 0.5) {
+              a.partnerId = b.id; b.partnerId = a.id;
+              this.addLog(an + "發現" + bn + "有著一雙與亡侶" + app.pLink(dp) + "一模一樣的眼眸，悉心照料下終令" + bn + "動心，兩人結為道侶。", { personIds: [a.id, b.id] });
+            } else {
+              b.lvupBonus = Math.max(-20, b.lvupBonus - 5);
+              this.addLog(bn + "原已被" + an + "的溫柔打動，卻意外得知自己只是亡侶" + app.pLink(dp) + "的替身，悲憤之下與其一刀兩斷！", { personIds: [a.id, b.id] });
+            }
           }
         }
-      } else if (r < 0.93 && w.protagonist.partnerId !== null) {
-        // Demon Cultivator storms mountain gate to steal protagonist! (魔修打上山門搶道侶)
+      } else if (r < 0.95 && protag.partnerId !== null) {
         var demonLovers = this.getStarredPersons().filter(function (x) {
-          return x.fami === 20 && x.id !== w.protagonist.partnerId && x.live && !x.fly && x.love >= 65 && x.lust >= 75;
+          return x.fami === 20 && x.id !== protag.partnerId && x.live && !x.fly && x.love >= 65 && x.lust >= 75;
         });
-        var curPartner = this.getPerson(w.protagonist.partnerId);
+        var curPartner = this.getPerson(protag.partnerId);
         if (demonLovers.length > 0 && curPartner && curPartner.live) {
           var dLord = pick(demonLovers);
           if (curPartner.atk >= dLord.atk) {
             dLord.atk = Math.max(1, Math.round(dLord.atk * 0.65));
-            this.addLog("【魔修搶親】魔域" + app.pLink(dLord) + "竟攜眾打上合歡宗宣稱" + app.pLink(w.protagonist) + "是其道侶！幸得道侶" + app.pLink(curPartner) + "挺身力戰將魔修擊退。", {
+            this.addLog("【魔修搶親】魔域" + app.pLink(dLord) + "竟攜眾打上合歡宗宣稱" + app.pLink(protag) + "是其道侶！幸得道侶" + app.pLink(curPartner) + "挺身力戰將魔修擊退。", {
               aboutProtag: true, highlight: "danger", personIds: [0, dLord.id, curPartner.id]
             });
           } else {
             curPartner.atk = Math.max(1, Math.round(curPartner.atk * 0.4));
-            this.addLog("【魔修搶親】魔域" + app.pLink(dLord) + "攜眾打上山門擊傷" + app.pLink(curPartner) + "，將" + app.pLink(w.protagonist) + "強行擄回魔域洞府！", {
+            this.addLog("【魔修搶親】魔域" + app.pLink(dLord) + "攜眾打上山門擊傷" + app.pLink(curPartner) + "，將" + app.pLink(protag) + "強行擄回魔域洞府！", {
               aboutProtag: true, highlight: "danger", personIds: [0, dLord.id, curPartner.id]
             });
             this.triggerImprisonment(dLord);
           }
         }
       } else {
-        // Harem interaction events (if protagonist has consorts) OR paper-crane letter
-        var consorts = (w.protagonist.concubineIds || []).map(function (cid) { return this.getPerson(cid); }.bind(this))
+        // Harem interaction events OR neglected lover visit OR paper-crane letter
+        var consorts = (protag.concubineIds || []).map(function (cid) { return this.getPerson(cid); }.bind(this))
           .filter(function (c) { return c && c.live && !c.fly; });
-        var mainSpouse = w.protagonist.partnerId !== null ? this.getPerson(w.protagonist.partnerId) : null;
+        var mainSpouse = protag.partnerId !== null ? this.getPerson(protag.partnerId) : null;
         if (consorts.length > 0 && ((mainSpouse && mainSpouse.live) || consorts.length >= 2) && Math.random() < 0.45) {
           var pA = (mainSpouse && mainSpouse.live) ? mainSpouse : consorts[0];
           var pB = (mainSpouse && mainSpouse.live) ? pick(consorts) : consorts[1];
-          if (w.protagonist.pregnant) {
-            pA.love = clamp(pA.love + 3, 0, 100);
-            pB.love = clamp(pB.love + 3, 0, 100);
-            w.protagonist.exp = Math.min(this.getMaxExp(w.protagonist), w.protagonist.exp + 200);
-            this.addLog("【後宮護胎】見" + app.pLink(w.protagonist) + "身懷有孕，" + app.pLink(pA) + "與側君" + app.pLink(pB) + "罕見放下醋意聯手輪班熬藥守夜，將你照料得無微不至！", {
+          if (protag.pregnant) {
+            pA.love = clamp(pA.love + 3, 0, 100); pB.love = clamp(pB.love + 3, 0, 100);
+            protag.exp = Math.min(this.getMaxExp(protag), protag.exp + 200);
+            this.addLog("【後宮護胎】見" + app.pLink(protag) + "身懷有孕，" + app.pLink(pA) + "與側君" + app.pLink(pB) + "罕見放下醋意聯手輪班熬藥守夜，將你照料得無微不至！", {
               aboutProtag: true, highlight: "pregnant", personIds: [0, pA.id, pB.id]
             });
-          } else if (Math.random() < 0.45 && w.imprisonedBy === null) {
+          } else if (Math.random() < 0.45 && w.imprisonedBy === null && !this.modalPaused) {
             this.queueModal({
               type: "choices",
               title: "後宮修羅場 · 爭寵暗湧",
@@ -4214,8 +5308,8 @@ window.XianApp = window.XianApp || {};
                     pA.love = clamp(pA.love + 5, 0, 100); pB.love = clamp(pB.love + 5, 0, 100);
                     pA.lust = clamp(pA.lust + 6, 0, 100); pB.lust = clamp(pB.lust + 6, 0, 100);
                     pA.sday = (pA.sday || 0) + 6; pB.sday = (pB.sday || 0) + 6;
-                    w.protagonist.exp = Math.min(Engine.getMaxExp(w.protagonist), w.protagonist.exp + Math.round(Engine.getMaxExp(w.protagonist) * 0.12));
-                    Engine.addLog("【後宮同歡】" + app.pLink(w.protagonist) + "豪氣將" + app.pLink(pA) + "與" + app.pLink(pB) + "一併拉入紅羅帳中共修一夜，三人靈息交織、荒唐卻又默契異常！", {
+                    protag.exp = Math.min(Engine.getMaxExp(protag), protag.exp + Math.round(Engine.getMaxExp(protag) * 0.12));
+                    Engine.addLog("【後宮同歡】" + app.pLink(protag) + "豪氣將" + app.pLink(pA) + "與" + app.pLink(pB) + "一併拉入紅羅帳中共修一夜，三人靈息交織、荒唐卻又默契異常！", {
                       aboutProtag: true, highlight: "pink", personIds: [0, pA.id, pB.id]
                     });
                   }
@@ -4224,9 +5318,8 @@ window.XianApp = window.XianApp || {};
                   label: "先挽住 " + pA.name + " 入室，溫言安撫 " + pB.name + " 明夜再陪",
                   desc: pA.name + "好感 +8 · " + pB.name + "獨佔欲 +8",
                   onPick: function () {
-                    pA.love = clamp(pA.love + 8, 0, 100);
-                    pB.lust = clamp(pB.lust + 8, 0, 100);
-                    Engine.addLog(app.pLink(w.protagonist) + "今夜留宿" + app.pLink(pA) + "身側並溫聲許諾明夜補陪" + app.pLink(pB) + "，" + app.pLink(pA) + "唇角藏不住得意。", {
+                    pA.love = clamp(pA.love + 8, 0, 100); pB.lust = clamp(pB.lust + 8, 0, 100);
+                    Engine.addLog(app.pLink(protag) + "今夜留宿" + app.pLink(pA) + "身側並溫聲許諾明夜補陪" + app.pLink(pB) + "，" + app.pLink(pA) + "唇角藏不住得意。", {
                       aboutProtag: true, highlight: "pink", personIds: [0, pA.id, pB.id]
                     });
                   }
@@ -4235,9 +5328,8 @@ window.XianApp = window.XianApp || {};
                   label: "握住側君 " + pB.name + " 的手偏寵一回",
                   desc: pB.name + "好感 +9 · " + pA.name + "醋意 +10",
                   onPick: function () {
-                    pB.love = clamp(pB.love + 9, 0, 100);
-                    pA.lust = clamp(pA.lust + 10, 0, 100);
-                    Engine.addLog(app.pLink(w.protagonist) + "將側君" + app.pLink(pB) + "接入寢殿溫存，" + app.pLink(pA) + "望著緊閉的殿門眼底翻湧起濃濃醋意。", {
+                    pB.love = clamp(pB.love + 9, 0, 100); pA.lust = clamp(pA.lust + 10, 0, 100);
+                    Engine.addLog(app.pLink(protag) + "將側君" + app.pLink(pB) + "接入寢殿溫存，" + app.pLink(pA) + "望著緊閉的殿門眼底翻湧起濃濃醋意。", {
                       aboutProtag: true, highlight: "pink", personIds: [0, pA.id, pB.id]
                     });
                   }
@@ -4246,21 +5338,20 @@ window.XianApp = window.XianApp || {};
               onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); app.Audio.heart(); }
             });
           } else {
-            this.addLog("【後宮爭寵】" + app.pLink(pA) + "與側君" + app.pLink(pB) + "在靈峰庭院碰面，兩人暗暗較勁各自送上精心烹製的靈膳，令" + app.pLink(w.protagonist) + "左右為難卻又倍感甜蜜。", {
+            this.addLog("【後宮爭寵】" + app.pLink(pA) + "與側君" + app.pLink(pB) + "在靈峰庭院碰面，兩人暗暗較勁各自送上精心烹製的靈膳，令" + app.pLink(protag) + "左右為難卻又倍感甜蜜。", {
               aboutProtag: true, highlight: "pink", personIds: [0, pA.id, pB.id]
             });
           }
           return;
         }
-        // Proactive neglected lover knocks on protagonist's door OR sends paper-crane letter
         var totalDaysNow = this.getTotalDays(w);
         var neglected = this.getStarredPersons().filter(function (x) {
           return x.live && !x.fly && x.love >= 65 && (totalDaysNow - (x.lastContactDay || 0)) >= 45 && !x.specialType;
         });
-        if (neglected.length > 0 && w.imprisonedBy === null && Math.random() < 0.35) {
+        if (neglected.length > 0 && w.imprisonedBy === null && !this.modalPaused && Math.random() < 0.35) {
           var vis = pick(neglected);
           vis.lastContactDay = totalDaysNow;
-          var callV = (vis.nicknameForProtag && vis.nicknameForProtag.trim()) ? vis.nicknameForProtag.trim() : w.protagonist.name;
+          var callV = (vis.nicknameForProtag && vis.nicknameForProtag.trim()) ? vis.nicknameForProtag.trim() : protag.name;
           this.queueModal({
             type: "choices",
             title: "主動登門 · " + vis.name + "的怨念",
@@ -4268,11 +5359,12 @@ window.XianApp = window.XianApp || {};
             choices: [
               {
                 label: "笑著牽他進屋擁入懷中，吻去他眼底委屈",
-                desc: "好感 +8 · 獨佔欲 +5",
+                desc: "好感 +8 · 獨佔欲 +5 · 小住洞府 15 日",
                 onPick: function () {
                   vis.love = clamp(vis.love + 8, 0, 100);
                   vis.lust = clamp(vis.lust + 5, 0, 100);
-                  Engine.addLog("【主動登門】" + app.pLink(vis) + "久未見你主動上門尋人，被" + app.pLink(w.protagonist) + "一記深吻哄得耳根透紅，滿腹幽怨煙消雲散。", {
+                  vis.guestUntilDay = Math.max(vis.guestUntilDay || 0, totalDaysNow + 14);
+                  Engine.addLog("【主動登門】" + app.pLink(vis) + "久未見你主動上門尋人，被" + app.pLink(protag) + "一記深吻哄得耳根透紅並順勢留下小住十五日。", {
                     aboutProtag: true, highlight: "pink", personIds: [0, vis.id]
                   });
                 }
@@ -4282,8 +5374,8 @@ window.XianApp = window.XianApp || {};
                 desc: "好感 +6 · 靈氣微增",
                 onPick: function () {
                   vis.love = clamp(vis.love + 6, 0, 100);
-                  w.protagonist.exp = Math.min(Engine.getMaxExp(w.protagonist), w.protagonist.exp + 240);
-                  Engine.addLog("【月下補陪】" + app.pLink(w.protagonist) + "與登門的" + app.pLink(vis) + "對酌靈釀促膝長談至深夜，情分重歸如初。", {
+                  protag.exp = Math.min(Engine.getMaxExp(protag), protag.exp + 240);
+                  Engine.addLog("【月下補陪】" + app.pLink(protag) + "與登門的" + app.pLink(vis) + "對酌靈釀促膝長談至深夜，情分重歸如初。", {
                     aboutProtag: true, highlight: "pink", personIds: [0, vis.id]
                   });
                 }
@@ -4304,12 +5396,11 @@ window.XianApp = window.XianApp || {};
           });
           return;
         }
-        // Starred NPC sends paper-crane letter to protagonist
         var starred = this.getStarredPersons().filter(function (x) { return x.live && !x.fly && x.love >= 40; });
         if (starred.length > 0) {
           var writer = pick(starred);
           var letters = [
-            "放飛紙鳶傳信給" + app.pLink(w.protagonist) + "，滿紙墨跡皆寫著思念二字",
+            "放飛紙鳶傳信給" + app.pLink(protag) + "，滿紙墨跡皆寫著思念二字",
             "寄來一枚留影珠，裡頭錄著他遊歷時偶見的絕美雲海霞光",
             "托人送來一封書信並夾著一枚壓乾小花，附言說花香能助安眠",
             "寄來幾包親手烤製的靈獸肉乾，叮囑練功時莫要餓著"
@@ -4332,7 +5423,7 @@ window.XianApp = window.XianApp || {};
         visited[a.id] = true;
         visited[b.id] = true;
 
-        // Limit total world population growth gracefully (~150 alive cap)
+        // Limit total world population growth gracefully (~165 alive cap)
         if (Object.keys(w.persons).length > 165) continue;
 
         if (Math.random() < 0.25) {
@@ -4341,6 +5432,8 @@ window.XianApp = window.XianApp || {};
           this.checkCreampiePregnancy(pos.top, pos.bottom, true, false);
         }
       }
+      // Monthly sect-wide relationship pulse so the world visibly evolves every month even if idle
+      this.runAutonomousWorldEvent();
     },
 
     // --- Modal Queue System ---
@@ -4412,6 +5505,9 @@ window.XianApp = window.XianApp || {};
         if (p.nicknameForProtag === undefined) p.nicknameForProtag = "";
         if (p.memoNote === undefined) p.memoNote = "";
         if (p.lastPrenatalMonth === undefined) p.lastPrenatalMonth = -99;
+        if (p.locFami === undefined) p.locFami = p.fami;
+        if (p.guestUntilDay === undefined) p.guestUntilDay = 0;
+        if (p.wantedBounty === undefined) p.wantedBounty = 0;
         if (!p.youthPortraitKey) p.youthPortraitKey = app.pickYouthPortrait ? app.pickYouthPortrait(parsed) : "youth_disciple";
       }
       return parsed;
@@ -4512,6 +5608,7 @@ window.XianApp = window.XianApp || {};
         if (!parsed.bounties || parsed.bounties.length === 0) this.refreshMonthlyBounties();
         this.paused = false;
         this.modalPaused = false;
+        this.uiPaused = false;
         app.Audio.setMusic(parsed.config.music);
         app.Audio.setSfx(parsed.config.sfx);
         this.emit("worldInit", parsed);
@@ -4546,6 +5643,7 @@ window.XianApp = window.XianApp || {};
         if (!parsed.bounties || parsed.bounties.length === 0) this.refreshMonthlyBounties();
         this.paused = false;
         this.modalPaused = false;
+        this.uiPaused = false;
         this.saveToSlot(parsed.activeSlot || 1, true);
         this.emit("worldInit", parsed);
         return true;

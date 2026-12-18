@@ -1562,6 +1562,62 @@ input:focus, select:focus { border-color: var(--gold-bright); }
   color: #fbcfe8;
   border-color: #e07a9a;
 }
+.role-locked-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  border: 1px solid transparent;
+  cursor: default;
+  white-space: nowrap;
+}
+.role-locked-pill.is-top {
+  background: rgba(95, 168, 211, 0.16);
+  color: #90cdf4;
+  border-color: rgba(95, 168, 211, 0.5);
+}
+.role-locked-pill.is-bot {
+  background: rgba(224, 122, 154, 0.16);
+  color: #fbcfe8;
+  border-color: rgba(224, 122, 154, 0.5);
+}
+.role-lock-banner {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: rgba(95, 168, 211, 0.10);
+  border: 1px solid rgba(95, 168, 211, 0.45);
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: #e2e8f0;
+}
+.role-conflict-banner {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: rgba(239, 100, 97, 0.14);
+  border: 1px solid rgba(239, 100, 97, 0.6);
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: #fed7d7;
+}
+.hostile-banner {
+  padding: 8px 11px;
+  border-radius: var(--radius-sm);
+  background: rgba(239, 100, 97, 0.14);
+  border: 1px solid rgba(239, 100, 97, 0.55);
+  font-size: 12px;
+  line-height: 1.6;
+  color: #fed7d7;
+}
+.rel-pill-hostile {
+  background: rgba(239, 100, 97, 0.24);
+  color: #feb2b2;
+  border-color: rgba(239, 100, 97, 0.7);
+}
+.rel-pill-near {
+  background: rgba(104, 211, 145, 0.18);
+  color: #9ae6b4;
+  border-color: rgba(104, 211, 145, 0.55);
+}
 
 /* Secret Realm & Achievement Cards */
 .realm-grid {

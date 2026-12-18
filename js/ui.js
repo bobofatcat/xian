@@ -20,7 +20,7 @@ window.XianApp = window.XianApp || {};
   var isPointerDown = false;
   var currentSheetMode = null; // 'people' | 'person' | 'items' | 'abode' | 'ranking' | 'config' | 'logs' | 'gift' | 'personHistory' | 'memories' | 'memoryDetail' | 'saveSlots'
   var currentSheetArg = null;
-  var peopleState = { tab: "known", sect: "all", role: "all", sort: "level", desc: true, showDead: false, q: "", onlyRearVirgin: false, onlyHasYang: false, onlyCanDual: false };
+  var peopleState = { tab: "known", sect: "all", role: "all", sort: "level", desc: true, showDead: false, q: "", onlyRearVirgin: false, onlyHasYang: false, onlyCanDual: false, onlyHostile: false };
   var itemsTab = "dan";
   var abodeTab = "facility";
   var expeditionTab = "realms";
@@ -343,6 +343,10 @@ window.XianApp = window.XianApp || {};
     var isMajor = (p.levelL === 0 && p.levelS >= 9) || (p.levelL > 0 && p.levelS >= 3);
     btBtn.textContent = p.levelL === 8 && isMajor ? "飛升" : (p.levelL >= 6 && isMajor ? "渡劫" : "突破");
 
+    var yangCost = E.getYangLvupCost ? E.getYangLvupCost(p) : 1;
+    var yLvBtn = $("btn-yang-lvup");
+    if (yLvBtn) yLvBtn.textContent = "+陽氣5% (耗" + yangCost + ")";
+
     // Lifespan & Atk
     var maxAge = E.getMaxAge(p);
     $("hud-age").textContent = p.age + " / " + maxAge + " 歲";
@@ -585,6 +589,15 @@ window.XianApp = window.XianApp || {};
 
   // ================= MODALS: SHEET & INTIMATE & EVENT =================
 
+  // Automatically freeze world clock while ANY overlay/sheet/intimate/choice/lightbox modal is open
+  function syncUiPause() {
+    var sheetOpen = $("modal-sheet") && !$("modal-sheet").classList.contains("hidden");
+    var intOpen = $("modal-intimate") && !$("modal-intimate").classList.contains("hidden");
+    var evOpen = $("modal-event") && !$("modal-event").classList.contains("hidden");
+    var lbOpen = $("modal-lightbox") && !$("modal-lightbox").classList.contains("hidden");
+    E.uiPaused = !!(sheetOpen || intOpen || evOpen || lbOpen);
+  }
+
   function openSheet(title, html, mode, arg) {
     currentSheetMode = mode;
     currentSheetArg = arg;
@@ -592,6 +605,7 @@ window.XianApp = window.XianApp || {};
     $("modal-sheet-body").innerHTML = html;
     $("modal-backdrop").classList.remove("hidden");
     $("modal-sheet").classList.remove("hidden");
+    syncUiPause();
   }
 
   function closeSheet() {
@@ -601,6 +615,7 @@ window.XianApp = window.XianApp || {};
     if ($("modal-intimate").classList.contains("hidden") && $("modal-event").classList.contains("hidden")) {
       $("modal-backdrop").classList.add("hidden");
     }
+    syncUiPause();
   }
 
   function closeIntimateModal() {
@@ -608,10 +623,12 @@ window.XianApp = window.XianApp || {};
     if ($("modal-sheet").classList.contains("hidden") && $("modal-event").classList.contains("hidden")) {
       $("modal-backdrop").classList.add("hidden");
     }
+    syncUiPause();
   }
 
   function closeLightbox() {
     $("modal-lightbox").classList.add("hidden");
+    syncUiPause();
   }
 
   function openLightbox(personId) {
@@ -625,6 +642,7 @@ window.XianApp = window.XianApp || {};
     if (p.pregnant) statusBits.push("有孕 " + Math.min(10, Math.floor(p.pregnant.days / 30) + 1) + "/10月");
     $("lightbox-meta").textContent = statusBits.join(" · ");
     $("modal-lightbox").classList.remove("hidden");
+    syncUiPause();
   }
 
   function closeAllModals() {
@@ -634,6 +652,7 @@ window.XianApp = window.XianApp || {};
     $("modal-lightbox").classList.add("hidden");
     $("modal-backdrop").classList.add("hidden");
     currentSheetMode = null;
+    syncUiPause();
   }
 
   // --- 1. People Directory Modal ---
@@ -655,6 +674,7 @@ window.XianApp = window.XianApp || {};
       if (peopleState.onlyRearVirgin && (!p.rearVirgin || p.age < 16)) return false;
       if (peopleState.onlyHasYang && (p.lostYang || p.age < 16)) return false;
       if (peopleState.onlyCanDual && (!p.live || p.fly || p.age < 16 || p.love < E.getFeelThreshold(p))) return false;
+      if (peopleState.onlyHostile && !((p.enemyIds && p.enemyIds.indexOf(0) !== -1) || p.wantedBounty > 0)) return false;
       if (peopleState.q && p.name.indexOf(peopleState.q) === -1) return false;
       return true;
     });
@@ -702,18 +722,25 @@ window.XianApp = window.XianApp || {};
         '<button type="button" class="filter-chip' + (peopleState.onlyRearVirgin ? " active" : "") + '" data-pchip="onlyRearVirgin">僅看處子（後穴未破）</button>' +
         '<button type="button" class="filter-chip' + (peopleState.onlyHasYang ? " active" : "") + '" data-pchip="onlyHasYang">僅看元陽未失</button>' +
         '<button type="button" class="filter-chip' + (peopleState.onlyCanDual ? " active" : "") + '" data-pchip="onlyCanDual">僅看紅心可雙修</button>' +
+        '<button type="button" class="filter-chip' + (peopleState.onlyHostile ? " active" : "") + '" data-pchip="onlyHostile">僅看仇敵／通緝魔修</button>' +
         '<span class="muted" style="margin-left:auto;align-self:center;">符合條件：' + list.length + " 人</span>" +
       "</div>" +
       '<div class="people-grid">' +
       (list.length === 0 ? '<div class="empty-state">查無符合條件的人物</div>' : list.map(function (p) {
+        var isFoe = (p.enemyIds && p.enemyIds.indexOf(0) !== -1);
+        var isWanted = p.wantedBounty > 0;
+        var atAbode = E.getPersonLocation(p, w) === 0;
         return '<div class="person-row-card" data-open-person="' + p.id + '">' +
           '<img src="' + app.getPortraitSrc(p) + '" style="filter:' + app.getPortraitFilter(p) + '" alt="' + escHtml(p.name) + '" />' +
           '<div style="flex:1;min-width:0;">' +
             '<div class="npc-name-row"><strong>' + escHtml(p.name) + "</strong> " + roleBadgeHtml(p.role) +
               (p.partnerId === 0 ? ' <span class="rel-pill rel-pill-spouse">正室</span>' : "") +
               (p.isConsortOfProtag ? ' <span class="rel-pill rel-pill-consort">側君</span>' : "") +
+              (isWanted ? ' <span class="rel-pill rel-pill-hostile">通緝 ' + p.wantedBounty + '</span>' : "") +
+              (isFoe ? ' <span class="rel-pill rel-pill-hostile">宿敵</span>' : "") +
               (p.pregnant ? ' <span class="rel-pill rel-pill-preg">有孕</span>' : "") +
               (p.rearVirgin && p.age >= 16 ? ' <span class="rel-pill">處子</span>' : "") +
+              (atAbode && p.known ? ' <span class="rel-pill rel-pill-near">身處洞府</span>' : "") +
               (!p.live ? ' <span class="muted">已隕落</span>' : "") +
             "</div>" +
             '<div class="npc-sub">' + escHtml(E.getSectJobText(p)) + " · " + app.getRealmText(p.levelL, p.levelS) + "</div>" +
@@ -771,6 +798,14 @@ window.XianApp = window.XianApp || {};
     var parentsHtml = linkList(p.parents);
     var disciplesHtml = linkList(p.discipleIds);
     var childrenHtml = linkList(p.childrenIds);
+    var enemiesHtml = linkList(p.enemyIds);
+
+    var curLoc = E.getPersonLocation(p, w);
+    var curDaysTotal = E.getTotalDays(w);
+    var guestDaysLeft = (!p.isProtagonist && p.guestUntilDay && p.guestUntilDay >= curDaysTotal) ? (p.guestUntilDay - curDaysTotal + 1) : 0;
+    var locText = E.getLocationName(curLoc) + (guestDaysLeft > 0 ? "（受邀小住餘 " + guestDaysLeft + " 日）" : "");
+    var isFoeOfProtag = !p.isProtagonist && ((p.enemyIds && p.enemyIds.indexOf(0) !== -1) || (w.protagonist.enemyIds && w.protagonist.enemyIds.indexOf(p.id) !== -1));
+    var isWantedDemon = !p.isProtagonist && p.wantedBounty > 0;
 
     var equipHtml = app.EQUIP_SLOTS.map(function (sl) {
       var eq = p.equipped[sl.id];
@@ -801,19 +836,22 @@ window.XianApp = window.XianApp || {};
         var canPropose = p.live && !p.fly && p.age >= 16 && p.partnerId === null && w.protagonist.partnerId === null && p.love >= 85;
         var canConsort = p.live && !p.fly && p.age >= 16 && p.partnerId === null && !p.isConsortOfProtag && p.love >= 75;
         var canMatchmake = p.live && !p.fly && p.age >= 16 && p.partnerId === null && p.parents && p.parents.indexOf(0) !== -1;
+        var canInviteAbode = p.live && !p.fly && p.age >= 16 && curLoc !== 0 && !isFoeOfProtag;
+        var atkLabel = isWantedDemon ? ("誅魔領賞 (" + p.wantedBounty + "靈石)") : (isFoeOfProtag ? "血仇襲擊" : "襲擊奪寶");
         actionsBar = '<div class="profile-section" style="display:flex;flex-wrap:wrap;gap:8px;">' +
           '<button type="button" class="btn ' + (p.starred ? "btn-gold" : "btn-outline") + '" data-toggle-star="' + p.id + '">' + (p.starred ? "已關注（點擊取消）" : "加入關注列表") + "</button>" +
           '<button type="button" class="btn btn-outline" data-open-phistory="' + p.id + '">個人生平履歷</button>' +
           (p.live && !p.fly ? (
             '<button type="button" class="btn btn-outline" data-open-gift="' + p.id + '">送禮</button>' +
             '<button type="button" class="btn btn-outline" data-npc-act="visit" data-nid="' + p.id + '">拜訪</button>' +
+            (canInviteAbode ? '<button type="button" class="btn btn-secondary" data-invite-abode="' + p.id + '">飛鴿邀至洞府小住</button>' : "") +
             (p.age >= 16 ? '<button type="button" class="btn btn-pink" data-npc-act="intimate" data-nid="' + p.id + '">親密雙修 / 多人共修</button>' : "") +
             (p.pregnant ? '<button type="button" class="btn btn-pink" data-npc-act="prenatal" data-nid="' + p.id + '">撫腹安胎</button>' : "") +
             (canPropose ? '<button type="button" class="btn btn-gold" data-propose-npc="' + p.id + '">' + (p.isConsortOfProtag ? "扶正為正室道侶" : "主動求婚結契") + "</button>" : "") +
             (canConsort ? '<button type="button" class="btn btn-secondary" data-bestow-consort="' + p.id + '">冊封側君道伴</button>' : "") +
             (p.isConsortOfProtag ? '<button type="button" class="btn btn-ghost" data-revoke-consort="' + p.id + '">解除側君名分</button>' : "") +
             (canMatchmake ? '<button type="button" class="btn btn-gold" data-open-matchmake="' + p.id + '">為愛子撮合道侶</button>' : "") +
-            '<button type="button" class="btn btn-danger" data-npc-act="attack" data-nid="' + p.id + '">襲擊</button>'
+            '<button type="button" class="btn btn-danger" data-npc-act="attack" data-nid="' + p.id + '">' + atkLabel + "</button>"
           ) : (
             '<button type="button" class="btn btn-gold" data-revive="' + p.id + '">九轉還魂丹復活 (持' + w.dans[12] + ")</button>" +
             '<button type="button" class="btn btn-secondary" data-extend-life="' + p.id + '">仙靈延壽丹 +100年 (持' + w.dans[13] + ")</button>"
@@ -855,16 +893,25 @@ window.XianApp = window.XianApp || {};
       ? '<span class="accent-pink">後穴處男膜完好（處子之身）</span>'
       : '<span class="muted">已破身' + (p.firstRearBreakerName ? '（初夜：' + (p.firstRearBreakerId !== null ? '<span class="p-link" data-pid="' + p.firstRearBreakerId + '">' + escHtml(p.firstRearBreakerName) + "</span>" : escHtml(p.firstRearBreakerName)) + "）" : "") + "</span>";
 
+    var hostileBanner = "";
+    if (isWantedDemon || isFoeOfProtag) {
+      hostileBanner = '<div class="hostile-banner" style="margin-top:8px;">' +
+        (isWantedDemon ? '<strong>【正氣盟通緝魔修 · 賞格 ' + p.wantedBounty + ' 靈石 + 陽氣 +2】</strong>' : "") +
+        (isFoeOfProtag ? '<strong>【血海宿敵】</strong>此人與你結下深仇，襲擊勝出可觸發勝者裁決、奪寶斬殺或廢修放歸！' : "") +
+      "</div>";
+    }
+
     var html =
       '<div class="profile-top">' +
         '<div class="profile-portrait zoomable-portrait" data-lightbox-pid="' + p.id + '" title="點擊放大鑑賞高清立繪"><img src="' + app.getPortraitSrc(p) + '" style="filter:' + app.getPortraitFilter(p) + '" alt="' + escHtml(p.name) + '" /></div>' +
         '<div>' +
           '<div class="name-line" style="font-size:20px;"><strong>' + escHtml(p.name) + "</strong> " + roleBadgeHtml(p.role) + " " + statusText + "</div>" +
           '<div class="sub-line" style="margin-top:4px;">' + escHtml(E.getSectJobText(p)) + " · " + escHtml(E.getCultTypeText(p)) + ' <span class="muted">（點擊頭像可放大鑑賞）</span></div>' +
-          pregHtml +
+          pregHtml + hostileBanner +
           '<div class="profile-stats-grid">' +
             '<div><span class="muted">境界：</span><strong>' + app.getRealmText(p.levelL, p.levelS) + "</strong></div>" +
             '<div><span class="muted">靈根：</span><strong class="accent-jade">' + escHtml(E.getLinggenText(p)) + "</strong></div>" +
+            '<div style="grid-column:1 / -1;"><span class="muted">當前所在：</span><strong class="accent-gold">' + escHtml(locText) + "</strong></div>" +
             '<div><span class="muted">年齡壽元：</span>' + p.age + " / " + maxAge + " 歲</div>" +
             '<div><span class="muted">生辰：</span>' + p.birthMonth + "月" + p.birthDay + "日</div>" +
             '<div><span class="muted">武力：</span>' + app.formatNum(p.atk) + " / " + app.formatNum(maxAtk) + "</div>" +
@@ -886,6 +933,7 @@ window.XianApp = window.XianApp || {};
           '<div><span class="muted">師尊：</span>' + masterHtml + "</div>" +
           '<div><span class="muted">雙親（生父）：</span>' + parentsHtml + "</div>" +
           '<div><span class="muted">座下弟子：</span>' + disciplesHtml + "</div>" +
+          '<div><span class="muted">仇敵宿怨：</span>' + enemiesHtml + "</div>" +
           '<div style="grid-column:1 / -1;"><span class="muted">所育子嗣：</span>' + childrenHtml + "</div>" +
         "</div>" +
       "</div>" +
@@ -1155,13 +1203,11 @@ window.XianApp = window.XianApp || {};
       return;
     }
 
-    // Eligible extra companions for 3P ~ 6P group dual cultivation
-    var extraEligible = (w.imprisonedBy !== null) ? [] : E.getAllPersons().filter(function (x) {
-      if (x.isProtagonist || x.id === npc.id || !x.known || !x.live || x.fly || x.age < 16) return false;
-      var s = app.SECTS[x.fami];
-      if (s && s.skill0Req && w.skills.skill0 < s.skill0Req && !x.specialType) return false;
-      return x.love >= E.getFeelThreshold(x) && x.exp1 >= 15;
-    }).sort(function (a, b) {
+    // Nearby-only eligible extra companions for 3P ~ 6P group dual cultivation
+    var nearbyInfo = (w.imprisonedBy !== null)
+      ? { sceneLoc: E.getPersonLocation(npc, w), sceneLocName: E.getLocationName(E.getPersonLocation(npc, w)), nearby: [], distantCount: 0 }
+      : E.getNearbyIntimatePartners(npc.id);
+    var extraEligible = nearbyInfo.nearby.slice().sort(function (a, b) {
       if (a.partnerId === 0 && b.partnerId !== 0) return -1;
       if (a.isConsortOfProtag && !b.isConsortOfProtag) return -1;
       return b.love - a.love;
@@ -1171,15 +1217,30 @@ window.XianApp = window.XianApp || {};
       partnerIds: [npc.id],
       roleAssign: {} // pid -> 'top' | 'bot'
     };
-    var defPos = E.resolveTopBottom(protag, npc);
-    state.roleAssign[0] = (defPos.top.id === 0) ? "top" : "bot";
-    state.roleAssign[npc.id] = (defPos.top.id === npc.id) ? "top" : "bot";
 
-    function ensureDefaultRole(p) {
-      if (state.roleAssign[p.id]) return;
+    function initMemberRole(p, fallbackTop) {
       if (p.role === "gong") state.roleAssign[p.id] = "top";
       else if (p.role === "shou") state.roleAssign[p.id] = "bot";
-      else state.roleAssign[p.id] = (state.roleAssign[0] === "top") ? "bot" : "top";
+      else if (!state.roleAssign[p.id]) state.roleAssign[p.id] = fallbackTop ? "top" : "bot";
+    }
+
+    var initPairEval = E.evaluatePairRoles(protag, npc, w.imprisonedBy === npc.id);
+    if (initPairEval.forcedTopId === 0) {
+      state.roleAssign[0] = "top"; state.roleAssign[npc.id] = "bot";
+    } else if (initPairEval.forcedTopId === npc.id) {
+      state.roleAssign[0] = "bot"; state.roleAssign[npc.id] = "top";
+    } else if (initPairEval.canSwitch) {
+      state.roleAssign[0] = "top"; state.roleAssign[npc.id] = "bot";
+    } else {
+      initMemberRole(protag, true);
+      initMemberRole(npc, false);
+    }
+
+    function ensureDefaultRole(p) {
+      if (p.role === "gong") { state.roleAssign[p.id] = "top"; return; }
+      if (p.role === "shou") { state.roleAssign[p.id] = "bot"; return; }
+      if (state.roleAssign[p.id]) return;
+      state.roleAssign[p.id] = (state.roleAssign[0] === "top") ? "bot" : "top";
     }
 
     function renderSetupBody() {
@@ -1189,26 +1250,88 @@ window.XianApp = window.XianApp || {};
       var isGroup = totalP >= 3;
       var eff = E.getDualEfficiency(protag, npc, w);
 
+      // Enforce pure gong/shou role locks in multi-partner mode; evaluate strict pair rules in 2P mode
+      var pairEval = E.evaluatePairRoles(protag, npc, w.imprisonedBy === npc.id);
+      if (isGroup) {
+        for (var rm = 0; rm < allMembers.length; rm++) {
+          var mem = allMembers[rm];
+          if (mem.role === "gong") state.roleAssign[mem.id] = "top";
+          else if (mem.role === "shou") state.roleAssign[mem.id] = "bot";
+        }
+      } else {
+        if (pairEval.forcedTopId === 0) {
+          state.roleAssign[0] = "top"; state.roleAssign[npc.id] = "bot";
+        } else if (pairEval.forcedTopId === npc.id) {
+          state.roleAssign[0] = "bot"; state.roleAssign[npc.id] = "top";
+        }
+      }
+
       var topIds = allMembers.filter(function (m) { return state.roleAssign[m.id] === "top"; }).map(function (m) { return m.id; });
       var botIds = allMembers.filter(function (m) { return state.roleAssign[m.id] !== "top"; }).map(function (m) { return m.id; });
+      var canStart = isGroup ? (topIds.length >= 1 && botIds.length >= 1) : pairEval.allowed;
+
+      var roleSection2P = "";
+      if (!isGroup) {
+        if (!pairEval.allowed) {
+          roleSection2P = '<div class="form-group"><div class="role-conflict-banner"><strong>【攻受定位衝突 · 無法直接二人雙修】</strong><br/>' +
+            escHtml(pairEval.reason) + "</div></div>";
+        } else if (!pairEval.canSwitch) {
+          var lockedTop = pairEval.forcedTopId === 0 ? protag : npc;
+          var lockedBot = lockedTop.id === 0 ? npc : protag;
+          var lockedRateTxt = lockedBot.contraceptiveBuff > 0
+            ? "0%（避子茶生效）"
+            : ((lockedTop.fertilityBuff > 0 || lockedBot.fertilityBuff > 0) ? "45%（送子香生效）" : "15%");
+          roleSection2P = '<div class="form-group">' +
+            '<label class="field-label">本次雙修攻受體位（依角色攻受定位自動鎖定）</label>' +
+            '<div class="role-lock-banner">' +
+              '<div><strong style="color:#90cdf4">' + escHtml(lockedTop.name) + '（攻）</strong> × <strong style="color:#fbcfe8">' + escHtml(lockedBot.name) + "（受）</strong></div>" +
+              '<div style="margin-top:4px;">' + escHtml(pairEval.reason) + "</div>" +
+              '<div class="muted" style="margin-top:4px;">內射時由 <strong>' + escHtml(lockedBot.name) + "</strong> 承接，受孕機率 " + lockedRateTxt +
+                (lockedBot.rearVirgin ? " · 將初破後穴處男膜！" : "") + "</div>" +
+            "</div>" +
+          "</div>";
+        } else {
+          roleSection2P = '<div class="form-group">' +
+            '<label class="field-label">本次雙修攻受體位（' + escHtml(pairEval.reason) + "）</label>" +
+            '<div class="role-cards" style="grid-template-columns:1fr 1fr;">' +
+              '<button type="button" class="role-card' + (state.roleAssign[0] === "top" ? " active" : "") + '" id="btn-pos-protag-top">' +
+                '<span class="role-title" style="color:#5FA8D3">' + escHtml(protag.name) + '（攻） × ' + escHtml(npc.name) + '（受）</span>' +
+                '<span class="role-desc">內射時 ' + escHtml(npc.name) + ' 受孕率 ' +
+                  (npc.contraceptiveBuff > 0 ? "0%（避子茶生效）" : ((protag.fertilityBuff > 0 || npc.fertilityBuff > 0) ? "45%（送子香生效）" : "15%")) +
+                  (npc.rearVirgin ? " · 將初破對方後穴處男膜！" : "") + "</span>" +
+              "</button>" +
+              '<button type="button" class="role-card' + (state.roleAssign[0] !== "top" ? " active" : "") + '" id="btn-pos-npc-top">' +
+                '<span class="role-title" style="color:#E07A9A">' + escHtml(npc.name) + '（攻） × ' + escHtml(protag.name) + '（受）</span>' +
+                '<span class="role-desc">內射時 ' + escHtml(protag.name) + ' 受孕率 ' +
+                  (protag.contraceptiveBuff > 0 ? "0%（避子茶生效）" : ((protag.fertilityBuff > 0 || npc.fertilityBuff > 0) ? "45%（送子香生效）" : "15%")) +
+                  (protag.rearVirgin ? " · 將初破你的後穴處男膜！" : "") + "</span>" +
+              "</button>" +
+            "</div>" +
+          "</div>";
+        }
+      }
 
       var pairOrGroupHeader = isGroup
         ? '<div class="stat-card" style="margin-bottom:12px;border-color:var(--rose);">' +
             '<div class="stat-row"><strong class="accent-pink">' + totalP + 'P 多人合歡共修（最高 6P）</strong><span class="accent-gold">攻 ' + topIds.length + ' 人 × 受 ' + botIds.length + ' 人</span></div>' +
-            '<div class="muted" style="margin-top:4px;">點擊下方每位參與者右側按鈕，自由設定今夜為「攻方」或「受方（被內射 15% 受孕）」：</div>' +
+            '<div class="muted" style="margin-top:4px;">純攻／純受依角色本位自動固定；僅「互攻」角色可點擊右側按鈕自由切換攻受：</div>' +
             '<div class="group-role-grid" id="group-role-grid">' +
               allMembers.map(function (m) {
                 var isTop = state.roleAssign[m.id] === "top";
+                var roleCtrl = (m.role === "hu")
+                  ? '<button type="button" class="btn-role-toggle ' + (isTop ? "is-top" : "is-bot") + '" data-toggle-grole="' + m.id + '">互攻：' + (isTop ? "攻" : "受") + "</button>"
+                  : '<span class="role-locked-pill ' + (isTop ? "is-top" : "is-bot") + '">' + (m.role === "gong" ? "主攻 · 固定" : "主受 · 固定") + "</span>";
                 return '<div class="group-role-card">' +
                   '<div style="display:flex;align-items:center;gap:7px;min-width:0;">' +
                     '<img src="' + app.getPortraitSrc(m) + '" alt="" />' +
                     '<div style="min-width:0;"><div style="font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(m.name) + '</div>' +
                     '<div class="muted" style="font-size:10px;">' + (m.rearVirgin ? "處子" : "已破") + (m.pregnant ? " · 有孕" : "") + "</div></div>" +
                   "</div>" +
-                  '<button type="button" class="btn-role-toggle ' + (isTop ? "is-top" : "is-bot") + '" data-toggle-grole="' + m.id + '">' + (isTop ? "攻" : "受") + "</button>" +
+                  roleCtrl +
                 "</div>";
               }).join("") +
             "</div>" +
+            (!canStart ? '<div class="role-conflict-banner" style="margin-top:8px;">多人合歡須同時具備至少 1 位攻方與 1 位受方！請加邀附近互補定位的男修，或將互攻成員切換體位。</div>' : "") +
           "</div>"
         : '<div class="intimate-pair">' +
             '<div class="intimate-avatar-box">' +
@@ -1231,40 +1354,26 @@ window.XianApp = window.XianApp || {};
               (npc.rearVirgin ? '<span class="accent-pink">後穴處男膜完好</span>' : "後穴已破") +
             "</strong></div>" +
           "</div>" +
-          '<div class="form-group">' +
-            '<label class="field-label">本次雙修攻受體位（決定誰為被內射受孕方 · ' +
-              (E.areRolesNaturalPair(protag.role, npc.role) ? "雙方攻受自然契合，效率 +15%" : "可自由擇定主導攻方與承接受方") +
-            "）</label>" +
-            '<div class="role-cards" style="grid-template-columns:1fr 1fr;">' +
-              '<button type="button" class="role-card' + (state.roleAssign[0] === "top" ? " active" : "") + '" id="btn-pos-protag-top">' +
-                '<span class="role-title" style="color:#5FA8D3">' + escHtml(protag.name) + '（攻） × ' + escHtml(npc.name) + '（受）</span>' +
-                '<span class="role-desc">內射時 ' + escHtml(npc.name) + ' 受孕率 ' +
-                  (npc.contraceptiveBuff > 0 ? "0%（避子茶生效）" : ((protag.fertilityBuff > 0 || npc.fertilityBuff > 0) ? "45%（送子香生效）" : "15%")) +
-                  (npc.rearVirgin ? " · 將初破對方後穴處男膜！" : "") + "</span>" +
-              "</button>" +
-              '<button type="button" class="role-card' + (state.roleAssign[0] !== "top" ? " active" : "") + '" id="btn-pos-npc-top">' +
-                '<span class="role-title" style="color:#E07A9A">' + escHtml(npc.name) + '（攻） × ' + escHtml(protag.name) + '（受）</span>' +
-                '<span class="role-desc">內射時 ' + escHtml(protag.name) + ' 受孕率 ' +
-                  (protag.contraceptiveBuff > 0 ? "0%（避子茶生效）" : ((protag.fertilityBuff > 0 || npc.fertilityBuff > 0) ? "45%（送子香生效）" : "15%")) +
-                  (protag.rearVirgin ? " · 將初破你的後穴處男膜！" : "") + "</span>" +
-              "</button>" +
-            "</div>" +
-          "</div>";
+          roleSection2P;
 
-      var inviteHtml = extraEligible.length > 0
-        ? '<div class="form-group">' +
-            '<label class="field-label">邀請同修夥伴（多人合歡 · 當前 ' + totalP + 'P / 最高 6P，最多可再邀 ' + Math.max(0, 6 - totalP) + ' 位紅心男修）</label>' +
-            '<div class="group-invite-list" id="group-invite-list">' +
+      var distantHint = nearbyInfo.distantCount > 0
+        ? '<div class="muted" style="margin-top:6px;">另有 ' + nearbyInfo.distantCount + ' 位紅心男修身在他宗，無法遠距參與；可至其個人資訊頁點選「飛鴿邀至洞府小住」或冊封側君同居靈峰！</div>'
+        : "";
+      var inviteHtml = '<div class="form-group">' +
+        '<label class="field-label">邀請附近同修夥伴 · 場地：' + escHtml(nearbyInfo.sceneLocName) + '（當前 ' + totalP + 'P / 最高 6P，僅限身處附近、同居側君、隨身靈伴或小住洞府之紅心男修）</label>' +
+        (extraEligible.length > 0
+          ? '<div class="group-invite-list" id="group-invite-list">' +
               extraEligible.slice(0, 14).map(function (ex) {
                 var picked = state.partnerIds.indexOf(ex.id) !== -1;
-                var badge = ex.partnerId === 0 ? "正室·" : (ex.isConsortOfProtag ? "側君·" : "");
+                var badge = ex.partnerId === 0 ? "正室·" : (ex.isConsortOfProtag ? "側君·" : (ex.specialType ? "靈伴·" : (ex.guestUntilDay >= E.getTotalDays(w) ? "小住·" : "")));
                 return '<button type="button" class="group-invite-chip' + (picked ? " active" : "") + '" data-invite-pid="' + ex.id + '">' +
                   (picked ? "已選 · " : "+ ") + badge + escHtml(ex.name) + "（" + app.ROLES[ex.role].name + "）" +
                 "</button>";
               }).join("") +
-            "</div>" +
-          "</div>"
-        : "";
+            "</div>"
+          : '<div class="muted">目前「' + escHtml(nearbyInfo.sceneLocName) + '」附近暫無其他紅心可雙修男修。</div>') +
+        distantHint +
+      "</div>";
 
       var venueHtml = '<div class="form-group">' +
         '<label class="field-label">雙修場地景致</label>' +
@@ -1300,14 +1409,14 @@ window.XianApp = window.XianApp || {};
           "</div>" +
         "</div>" +
         '<div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;">' +
-          (!isGroup ? '<button type="button" id="btn-do-continuous-dual" class="btn btn-outline">設為長期一起修煉</button>' : "") +
-          '<button type="button" id="btn-do-immediate-dual" class="btn btn-pink">' + (isGroup ? ("立即展開 " + totalP + "P 帳中合歡") : "立即帳中親密溫存") + "</button>" +
+          (!isGroup ? '<button type="button" id="btn-do-continuous-dual" class="btn btn-outline"' + (!canStart ? " disabled" : "") + '>設為長期一起修煉</button>' : "") +
+          '<button type="button" id="btn-do-immediate-dual" class="btn btn-pink"' + (!canStart ? " disabled" : "") + '>' + (isGroup ? ("立即展開 " + totalP + "P 帳中合歡") : "立即帳中親密溫存") + "</button>" +
         "</div>";
 
       $("modal-intimate-title").textContent = isGroup ? (totalP + "P 多人合歡共修設定") : ("親密雙修 · " + npc.name);
       $("modal-intimate-body").innerHTML = html;
 
-      // Bind interactive setup handlers
+      // Bind interactive setup handlers (only switchable pairs / hu members can toggle!)
       if ($("btn-pos-protag-top")) {
         $("btn-pos-protag-top").addEventListener("click", function () {
           state.roleAssign[0] = "top"; state.roleAssign[npc.id] = "bot";
@@ -1325,6 +1434,8 @@ window.XianApp = window.XianApp || {};
           var btn = ev.target.closest("[data-toggle-grole]");
           if (!btn) return;
           var pid = parseInt(btn.getAttribute("data-toggle-grole"), 10);
+          var memObj = E.getPerson(pid);
+          if (!memObj || memObj.role !== "hu") return;
           state.roleAssign[pid] = (state.roleAssign[pid] === "top") ? "bot" : "top";
           renderSetupBody();
         });
@@ -1404,6 +1515,7 @@ window.XianApp = window.XianApp || {};
 
     $("modal-backdrop").classList.remove("hidden");
     $("modal-intimate").classList.remove("hidden");
+    syncUiPause();
     renderSetupBody();
   }
 
@@ -2055,6 +2167,7 @@ window.XianApp = window.XianApp || {};
     $("modal-event-footer").innerHTML = footerHtml;
     $("modal-backdrop").classList.remove("hidden");
     $("modal-event").classList.remove("hidden");
+    syncUiPause();
 
     if ($("ev-btn-yes")) $("ev-btn-yes").addEventListener("click", function () { E.resolveCurrentModal("yes"); });
     if ($("ev-btn-no")) $("ev-btn-no").addEventListener("click", function () { E.resolveCurrentModal("no"); });
@@ -2568,6 +2681,16 @@ window.XianApp = window.XianApp || {};
 
       var lCat = ev.target.closest("[data-lcat]");
       if (lCat) { logSearchState.cat = lCat.getAttribute("data-lcat"); openAllLogsModal(); return; }
+
+      // 7. v6 Delegated Control: Invite known NPC to stay at Protagonist's Cave Abode
+      var invAbode = ev.target.closest("[data-invite-abode]");
+      if (invAbode) {
+        var invPid = parseInt(invAbode.getAttribute("data-invite-abode"), 10);
+        if (E.inviteToAbode(invPid) && currentSheetMode === "person") {
+          openPersonModal(invPid);
+        }
+        return;
+      }
     });
 
     // Delegated inputs inside People / Expedition / Logs modals
@@ -2601,6 +2724,7 @@ window.XianApp = window.XianApp || {};
       } else if (type === "openIntimateStory" && payload && payload.scene) {
         $("modal-backdrop").classList.remove("hidden");
         $("modal-intimate").classList.remove("hidden");
+        syncUiPause();
         renderIntimateStoryResult(payload.partnerId, payload.scene);
       } else if (type === "modalQueue") {
         showEventModal(payload);
@@ -2608,6 +2732,10 @@ window.XianApp = window.XianApp || {};
         $("modal-event").classList.add("hidden");
         if ($("modal-sheet").classList.contains("hidden") && $("modal-intimate").classList.contains("hidden")) {
           $("modal-backdrop").classList.add("hidden");
+        }
+        syncUiPause();
+        if (currentSheetMode === "person" && currentSheetArg !== null) {
+          openPersonModal(currentSheetArg);
         }
       }
     });
