@@ -749,6 +749,15 @@ window.XianApp = window.XianApp || {};
         worldEra: "normal",
         usedPools: { scene: [], mood: [], rescue: [] },
         lastBanquetMonth: -99,
+        lastStipendMonth: -99,
+        lastLectureQuarter: -99,
+        lastDecreeYear: -99,
+        lastIntroQuarter: -99,
+        sectDiplomacy: [
+          { id: "dip_init_1", sectA: 1, sectB: 4, type: "alliance", title: "凌霄宗與萬劍山締結正道伐魔同盟", sinceYear: 1 },
+          { id: "dip_init_2", sectA: 2, sectB: 8, type: "trade",    title: "藥王谷與修仙世家共築百草靈商之路", sinceYear: 1 },
+          { id: "dip_init_3", sectA: 4, sectB: 20,type: "conflict", title: "萬劍山與魔域在斷魂嶺爆發邊境劍火", sinceYear: 1 }
+        ],
         bounties: [],
         stats: {
           dualCount: 0,
@@ -1154,7 +1163,10 @@ window.XianApp = window.XianApp || {};
         this.rollAnnualWorldEra();
       }
 
-      // Scheduled World Events: Sect Tournament (every 3 years, M6 D15) & Grand Auction (every 2 years, M11 D15)
+      // Scheduled World Events: Sect Festivals (M4 & M10 D15), Sect Tournament (every 3 years, M6 D15), Grand Auction (every 2 years, M11 D15)
+      if ((w.month === 4 || w.month === 10) && w.day === 15 && w.imprisonedBy === null && !this.isPostpartum(protag)) {
+        this.triggerSectFestival();
+      }
       if (w.month === 6 && w.day === 15 && w.year % 3 === 0 && w.imprisonedBy === null) {
         this.triggerSectTournament();
       }
@@ -3319,26 +3331,40 @@ window.XianApp = window.XianApp || {};
       var curDay = this.getTotalDays(w);
       var evIdx = forceEventIdx;
       if (typeof evIdx !== "number") {
-        // Weighted selection across 18 distinct journey events
+        // Weighted selection across 32 distinct xianxia journey events
         var weights = [
-          18, // 0: Meet new cultivator (realm-tiered)
+          16, // 0: Meet new cultivator (realm-tiered)
           3,  // 1: Spirit Egg / ancient spirit spring
-          7,  // 2: Mining natal sword ore
-          7,  // 3: Rare herb gathering
-          7,  // 4: Ancient pill cache / town artifact bargain
-          7,  // 5: Love-Poison Rescue (random top/bottom)
-          4,  // 6: Orphan disciple rescue
+          6,  // 2: Mining natal sword ore
+          6,  // 3: Rare herb gathering
+          6,  // 4: Ancient pill cache / town artifact bargain
+          6,  // 5: Self-sacrifice rescue (multi-cause, 50/50 random top/bottom)
+          3,  // 6: Orphan disciple rescue
           3,  // 7: Baby yao beast repayment
-          6,  // 8: Ancient Ruin 3-Door Riddle (choices)
-          6,  // 9: Secret Realm Treasure Dispute (choices)
-          5,  // 10: Black-Market Peddler (choices)
-          5,  // 11: Teahouse Cultivation Gossip
-          5,  // 12: Hidden Wild Hot Spring (may bump into known NPC)
-          5,  // 13: Demon/Bandit Ambush (choices)
-          4,  // 14: Heart-Mirror Ancient Stele Trial (choices)
-          5,  // 15: Coincidental Stroll with Known Acquaintance
+          5,  // 8: Ancient Ruin 3-Door Riddle (choices)
+          5,  // 9: Secret Realm Treasure Dispute (choices)
+          4,  // 10: Black-Market Peddler (choices)
+          4,  // 11: Teahouse Cultivation Gossip
+          4,  // 12: Hidden Wild Hot Spring
+          4,  // 13: Demon/Bandit Ambush (choices)
+          3,  // 14: Heart-Mirror Ancient Stele Trial (choices)
+          4,  // 15: Coincidental Stroll with Known Acquaintance
           4,  // 16: Sect Elder Dao Lecture
-          5   // 17: Wanted Demon / Enemy Trail Discovery (choices -> Ambush!)
+          4,  // 17: Wanted Demon / Enemy Trail Discovery (choices -> Ambush!)
+          5,  // 18: Yao Market Raw-Stone Gambling (choices)
+          4,  // 19: Mortal Lantern Festival Incognito Bigshot (choices)
+          4,  // 20: Framed Wanted Fugitive Plea (choices)
+          4,  // 21: Ancient Sword-Immortal Spirit Remnant (choices)
+          4,  // 22: Meteor Star-Iron Scramble (choices)
+          4,  // 23: Two-Sect Spirit Mine Clash (choices -> boost sect affinity!)
+          4,  // 24: Broken Ancient Teleporter Array (choices)
+          4,  // 25: Cloud River Boat Poetry & Qin Gathering (choices)
+          3,  // 26: Mirror of Past Lives (deepens fated romance)
+          4,  // 27: Primordial Spirit-Beast Hidden Valley (choices)
+          4,  // 28: Ancient Dao Altar Philosophical Riddle (choices)
+          4,  // 29: Reversed Heroic Rescue (beloved swoops in to save protagonist!)
+          4,  // 30: Aerial Spirit-Ship Tea Gathering & Diplomacy Rumors
+          4   // 31: Forgotten Ancient Mist Herb Terrace
         ];
         var totalW = 0;
         for (var wi = 0; wi < weights.length; wi++) totalW += weights[wi];
@@ -3857,55 +3883,556 @@ window.XianApp = window.XianApp || {};
       }
 
       // Event 17: Discover Wanted Demon or Existing Enemy Hideout (Bridges Journey -> Combat!)
-      var targets = this.getAllPersons().filter(function (x) {
-        return !x.isProtagonist && x.live && !x.fly && (x.wantedBounty > 0 || x.enemyIds.indexOf(0) !== -1);
-      });
-      if (targets.length === 0) {
-        // Pick an evil demon cultivator and place a bounty on them!
-        var demons = this.getAllPersons().filter(function (x) { return !x.isProtagonist && x.live && !x.fly && x.fami === 20; });
-        if (demons.length > 0) {
-          var newW = pick(demons);
-          newW.wantedBounty = 500 * (newW.levelL + 1);
-          targets.push(newW);
-        }
-      }
-      if (targets.length > 0) {
-        var foe = pick(targets);
-        foe.known = true;
-        var bountyInfo = foe.wantedBounty > 0 ? ("正氣盟通緝賞格：" + foe.wantedBounty + " 靈石 + 陽氣 +2") : "宿敵狹路相逢";
-        this.queueModal({
-          type: "choices",
-          title: "追蹤線索 · 鎖定強敵行蹤",
-          body: "你在荒山洞窟外發現了「" + foe.name + "」（" + this.getSectJobText(foe) + " · " + app.getRealmText(foe.levelL, foe.levelS) + " · 武力 " + app.formatNum(foe.atk) + "）的落腳處！\n" + bountyInfo + "（你當前武力：" + app.formatNum(protag.atk) + "）",
-          choices: [
-            {
-              label: "趁其不備立即現身突襲！",
-              desc: "立即展開決鬥，勝者可處決奪寶、領取懸賞或強壓索歡",
-              onPick: function () {
-                Engine.attackNpc(foe.id);
-              }
-            },
-            {
-              label: "暗中標記其洞府座標，日後再伺機襲擊",
-              desc: "已掌握對方行蹤（加入已結識名錄），可隨時於人物頁發動襲擊",
-              onPick: function () {
-                Engine.addLog("【鎖定行蹤】" + pn + "探明" + app.pLink(foe) + "藏身之所後按兵不動，記下行蹤留待實力完備時再行襲擊。", {
-                  aboutProtag: true, personIds: [0, foe.id]
-                });
-              }
-            }
-          ],
-          onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); }
+      if (evIdx === 17) {
+        var targets = this.getAllPersons().filter(function (x) {
+          return !x.isProtagonist && x.live && !x.fly && (x.wantedBounty > 0 || x.enemyIds.indexOf(0) !== -1);
         });
+        if (targets.length === 0) {
+          var demons = this.getAllPersons().filter(function (x) { return !x.isProtagonist && x.live && !x.fly && x.fami === 20; });
+          if (demons.length > 0) {
+            var newW = pick(demons);
+            newW.wantedBounty = 500 * (newW.levelL + 1);
+            targets.push(newW);
+          }
+        }
+        if (targets.length > 0) {
+          var foe = pick(targets);
+          foe.known = true;
+          var bountyInfo = foe.wantedBounty > 0 ? ("正氣盟通緝賞格：" + foe.wantedBounty + " 靈石 + 陽氣 +2") : "宿敵狹路相逢";
+          this.queueModal({
+            type: "choices",
+            title: "追蹤線索 · 鎖定強敵行蹤",
+            body: "你在荒山洞窟外發現了「" + foe.name + "」（" + this.getSectJobText(foe) + " · " + app.getRealmText(foe.levelL, foe.levelS) + " · 武力 " + app.formatNum(foe.atk) + "）的落腳處！\n" + bountyInfo + "（你當前武力：" + app.formatNum(protag.atk) + "）",
+            choices: [
+              {
+                label: "趁其不備立即現身突襲！",
+                desc: "立即展開決鬥，勝者可處決奪寶、領取懸賞或強壓索歡",
+                onPick: function () { Engine.attackNpc(foe.id); }
+              },
+              {
+                label: "暗中標記其洞府座標，日後再伺機襲擊",
+                desc: "已掌握對方行蹤（加入已結識名錄），可隨時於人物頁發動襲擊",
+                onPick: function () {
+                  Engine.addLog("【鎖定行蹤】" + pn + "探明" + app.pLink(foe) + "藏身之所後按兵不動，記下行蹤留待實力完備時再行襲擊。", {
+                    aboutProtag: true, personIds: [0, foe.id]
+                  });
+                }
+              }
+            ],
+            onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); }
+          });
+          return 17;
+        }
+        protag.lvupBonus += 4;
+        this.addLog(pn + "行萬里路觀遍山河雲海，心境大為開闊，突破機率上升 4%！", { aboutProtag: true, highlight: "gold", personIds: [0] });
         return 17;
       }
 
-      // Final graceful fallback
-      protag.lvupBonus += 4;
-      this.addLog(pn + "行萬里路觀遍山河雲海，心境大為開闊，突破機率上升 4%！", {
+      // Event 18: Yao Market Raw-Stone Gambling (賭石切原石)
+      if (evIdx === 18) {
+        this.queueModal({
+          type: "choices",
+          title: "妖市奇攤 · 靈礦賭石",
+          body: "幽暗妖市石坊前擺著三塊靈氣隱隱浮動的未切原石，老攤主笑言「一刀窮一刀富，仙緣自辨」（你目前持有：" + app.formatNum(w.money) + " 靈石）：",
+          choices: [
+            {
+              label: "買下「青皮靈石原礦」（120 靈石）",
+              desc: "穩健小博：高機率切出鑄劍靈材或靈草",
+              onPick: function () {
+                if (w.money < 120) { Engine.emit("toast", "靈石不足！"); return; }
+                w.money -= 120;
+                if (Math.random() < 0.72) {
+                  var oi = randInt(0, 7); w.ores[oi]++;
+                  Engine.addLog("【賭石出寶】" + pn + "切開青皮原礦，內裡赫然藏著一塊晶瑩「" + app.ORES[oi].name + "」！", { aboutProtag: true, highlight: "gold", personIds: [0] });
+                  Engine.checkForgeNatalSword();
+                } else {
+                  Engine.addLog("【賭石切垮】" + pn + "切開原礦只見尋常頑石，笑著拍去塵土離去。", { aboutProtag: true, personIds: [0] });
+                }
+              }
+            },
+            {
+              label: "豪賭「玄紋古玉原石」（420 靈石）",
+              desc: "有機會切出高階法寶、洗髓丹或巨額靈石！",
+              onPick: function () {
+                if (w.money < 420) { Engine.emit("toast", "靈石不足！"); return; }
+                w.money -= 420;
+                var rr = Math.random();
+                if (rr < 0.48) {
+                  var eq = app.createRandomEquipment(clamp(protag.levelL + 2, 3, 7)); w.equips.push(eq);
+                  Engine.addLog("【賭石暴漲】玄紋原石一刀下去金光沖天，" + pn + "竟切出上古" + app.EQUIP_GRADES[eq.grade].name + "法寶「" + eq.name + "」！", { aboutProtag: true, highlight: "gold", personIds: [0] });
+                } else if (rr < 0.78) {
+                  w.dans[10]++; w.money += 680;
+                  Engine.addLog("【賭石出珍】" + pn + "自古玉石心中開出玉瓶一枚（洗髓丹 ×1）並售出碎玉回籠 680 靈石！", { aboutProtag: true, highlight: "gold", personIds: [0] });
+                } else {
+                  Engine.addLog("【賭石失利】這塊玄紋原石外秀中空，" + pn + "權當買個樂趣瀟灑離場。", { aboutProtag: true, personIds: [0] });
+                }
+              }
+            },
+            {
+              label: "僅駐足觀摩辨石手法，不動錢袋",
+              desc: "增長眼力 · 靈氣小幅精進",
+              onPick: function () {
+                protag.exp = Math.min(Engine.getMaxExp(protag), protag.exp + Math.round(Engine.getMaxExp(protag) * 0.05));
+                Engine.addLog(pn + "在妖市石坊旁觀辨靈切石半日，心神頗為愉悅。", { aboutProtag: true, personIds: [0] });
+              }
+            }
+          ],
+          onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); app.Audio.click(); }
+        });
+        return 18;
+      }
+
+      // Event 19: Mortal Lantern Festival Incognito Bigshot
+      if (evIdx === 19) {
+        var bigshot = this.pickEncounterCandidate(w, [1, 4, 5, 6, 8], true);
+        if (bigshot) {
+          this.queueModal({
+            type: "choices",
+            title: "紅塵燈會 · 微服奇遇",
+            body: "凡間古鎮元宵花燈如海，你在河畔茶攤偶遇一名收斂氣息、氣度清貴如仙的男子「" + bigshot.name + "」（實為" + this.getSectJobText(bigshot) + " · " + app.ROLES[bigshot.role].name + "），他正負手望著滿河祈福蓮燈出神。",
+            choices: [
+              {
+                label: "笑遞一盞祈福花燈，與之對詩論紅塵",
+                desc: "結識大能 · 好感 +20 · 清譽 +5",
+                onPick: function () {
+                  bigshot.known = true; bigshot.love = clamp(bigshot.love + 20, 0, 100); bigshot.lastContactDay = curDay;
+                  Engine.addReputation("righteous", 5);
+                  Engine.addLog("【紅塵結緣】" + pn + "於凡間元宵燈會與微服歷練的" + app.pLink(bigshot) + "共放河燈對詩暢談，令其大為傾心（好感 +20）！", { aboutProtag: true, highlight: "pink", personIds: [0, bigshot.id] });
+                }
+              },
+              {
+                label: "邀他入酒樓共飲桂花釀看煙火",
+                desc: "結識大能 · 好感 +16 · 艷名 +4 · 靈氣精進",
+                onPick: function () {
+                  bigshot.known = true; bigshot.love = clamp(bigshot.love + 16, 0, 100); bigshot.lust = clamp(bigshot.lust + 6, 0, 100); bigshot.lastContactDay = curDay;
+                  protag.exp = Math.min(Engine.getMaxExp(protag), protag.exp + Math.round(Engine.getMaxExp(protag) * 0.08));
+                  Engine.addReputation("allure", 4);
+                  Engine.addLog("【微服同醉】" + pn + "與微服出遊的" + app.pLink(bigshot) + "共賞煙火微醺而談，兩人心防大開（好感 +16）！", { aboutProtag: true, highlight: "pink", personIds: [0, bigshot.id] });
+                }
+              },
+              {
+                label: "靜立身側共觀河燈不破其身分",
+                desc: "結識大能 · 好感 +14 · 突破率 +4%",
+                onPick: function () {
+                  bigshot.known = true; bigshot.love = clamp(bigshot.love + 14, 0, 100); bigshot.lastContactDay = curDay;
+                  protag.lvupBonus += 4;
+                  Engine.addLog("【心照不宣】" + pn + "未點破" + app.pLink(bigshot) + "身分只靜伴觀燈，臨別獲其指點一句道訣（好感 +14、突破 +4%）！", { aboutProtag: true, highlight: "gold", personIds: [0, bigshot.id] });
+                }
+              }
+            ],
+            onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); app.Audio.chime(); }
+          });
+          return 19;
+        }
+        evIdx = 30;
+      }
+
+      // Event 20: Framed Wanted Fugitive Plea
+      if (evIdx === 20) {
+        var fug = this.pickEncounterCandidate(w, [1, 3, 4, 5, 8, 20], false);
+        if (fug) {
+          var fakeBounty = 380 * (protag.levelL + 1);
+          this.queueModal({
+            type: "choices",
+            title: "雨夜破廟 · 冤案逃修",
+            body: "驟雨之中，身負輕傷的" + this.getSectJobText(fug) + "「" + fug.name + "」（" + app.ROLES[fug.role].name + "）闖入破廟，神色焦急地向你證實自己乃遭奸人構陷而背上 " + fakeBounty + " 靈石通緝令，懇請你幫他藏身避過追兵！",
+            choices: [
+              {
+                label: "仗義庇護，帶回自己合歡宗洞府小住避禍 20 日",
+                desc: "結識對方 · 好感 +25 · 直接小住洞府 20 日 · 清譽 +6",
+                onPick: function () {
+                  fug.known = true; fug.wantedBounty = 0; fug.love = clamp(fug.love + 25, 0, 100);
+                  fug.guestUntilDay = curDay + 19; fug.lastContactDay = curDay;
+                  Engine.addReputation("righteous", 6);
+                  Engine.addLog("【雪中送炭】" + pn + "查明冤情後毅然庇護" + app.pLink(fug) + "並帶回洞府小住二十日避禍，對方感激涕零（好感 +25）！", { aboutProtag: true, highlight: "pink", personIds: [0, fug.id] });
+                }
+              },
+              {
+                label: "贈與易容符與 80 靈石助其遠遁",
+                desc: "結識對方 · 好感 +15 · 消耗 80 靈石",
+                onPick: function () {
+                  w.money = Math.max(0, w.money - 80);
+                  fug.known = true; fug.love = clamp(fug.love + 15, 0, 100); fug.lastContactDay = curDay;
+                  Engine.addLog(pn + "暗中塞給" + app.pLink(fug) + "盤纏與易容符助其甩開追兵，對方銘記恩情（好感 +15）。", { aboutProtag: true, personIds: [0, fug.id] });
+                }
+              },
+              {
+                label: "冷眼將其縛交執法堂領取賞金",
+                desc: "獲得 " + fakeBounty + " 靈石 · 魔威 +8 · 雙方結仇",
+                onPick: function () {
+                  w.money += fakeBounty; fug.known = true; Engine.addMutualEnemy(protag, fug);
+                  Engine.addReputation("demonic", 8);
+                  Engine.addLog("【無情領賞】" + pn + "將逃修" + app.pLink(fug) + "押交領賞 " + fakeBounty + " 靈石，" + app.pLink(fug) + "恨意入骨發誓來日必報！", { aboutProtag: true, highlight: "danger", personIds: [0, fug.id] });
+                }
+              }
+            ],
+            onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); app.Audio.click(); }
+          });
+          return 20;
+        }
+        evIdx = 31;
+      }
+
+      // Event 21: Ancient Sword-Immortal Spirit Remnant
+      if (evIdx === 21) {
+        this.queueModal({
+          type: "choices",
+          title: "古劍殘碑 · 劍仙遺澤",
+          body: "斷崖松林裡插著半截靈光未滅的上古仙劍，一縷劍仙殘魂浮現半空，含笑賜你一場機緣，你選擇：",
+          choices: [
+            {
+              label: "靜心參悟仙劍殘留劍意",
+              desc: "突破機率 +6% · 靈氣大幅提升",
+              onPick: function () {
+                protag.lvupBonus += 6;
+                var eg = Math.round(Engine.getMaxExp(protag) * 0.12);
+                protag.exp = Math.min(Engine.getMaxExp(protag), protag.exp + eg);
+                Engine.addLog("【劍仙遺澤】" + pn + "參悟古碑殘留劍意，靈台劍氣長鳴，突破率 +6%、靈氣 +" + app.formatNum(eg) + "！", { aboutProtag: true, highlight: "gold", personIds: [0] });
+              }
+            },
+            {
+              label: "採集劍台周圍蘊育的稀缺鑄劍靈材",
+              desc: "優先獲得尚未齊備的本命劍靈材 ×1",
+              onPick: function () {
+                var miss = []; for (var o = 0; o < 8; o++) if (w.ores[o] === 0) miss.push(o);
+                var pickO = miss.length ? pick(miss) : randInt(0, 7);
+                w.ores[pickO]++;
+                Engine.addLog("【劍台採鐵】" + pn + "自古劍台下挖出稀珍鑄劍靈材「" + app.ORES[pickO].name + "」一份！", { aboutProtag: true, highlight: "gold", personIds: [0] });
+                Engine.checkForgeNatalSword();
+              }
+            },
+            {
+              label: "焚香超度劍仙殘魂歸入輪迴",
+              desc: "正道清譽 +10 · 獲贈當境突破靈丹 ×1",
+              onPick: function () {
+                var d = clamp(protag.levelL + 1, 1, 9); w.dans[d]++;
+                Engine.addReputation("righteous", 10);
+                Engine.addLog("【超度殘魂】" + pn + "恭敬超度劍仙殘魂，殘魂微笑化光而去，留下一枚「" + app.DANS[d].name + "」（清譽 +10）！", { aboutProtag: true, highlight: "gold", personIds: [0] });
+              }
+            }
+          ],
+          onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); app.Audio.chime(); }
+        });
+        return 21;
+      }
+
+      // Event 22: Meteor Star-Iron Scramble
+      if (evIdx === 22) {
+        var ally = pick(this.getAllPersons().filter(function (x) { return !x.isProtagonist && x.live && !x.fly && x.known && x.age >= 16 && (x.enemyIds || []).indexOf(0) === -1; }));
+        var choices22 = [
+          {
+            label: "孤身御劍衝鋒硬搶天外星鐵",
+            desc: "獲得稀缺鑄劍靈材與高階法寶（略耗武力）",
+            onPick: function () {
+              var oi = randInt(4, 7); w.ores[oi]++;
+              var eq = app.createRandomEquipment(clamp(protag.levelL + 1, 2, 7)); w.equips.push(eq);
+              protag.atk = Math.max(1, Math.round(protag.atk * 0.88));
+              Engine.addLog("【隕星奪寶】" + pn + "於眾修混戰中強奪天外靈材「" + app.ORES[oi].name + "」與法寶「" + eq.name + "」！", { aboutProtag: true, highlight: "gold", personIds: [0] });
+              Engine.checkForgeNatalSword();
+            }
+          },
+          {
+            label: "退守外圍順手撿拾墜落靈石與星屑靈草",
+            desc: "零損傷 · 穩獲靈石與靈草",
+            onPick: function () {
+              var g = 220 * (protag.levelL + 1); w.money += g;
+              var h = clamp(protag.levelL + 1, 0, 7); w.herbs[h]++;
+              Engine.addLog("【星隕拾遺】" + pn + "避開鋒芒於隕坑外圍拾得 " + g + " 靈石與「" + app.HERBS[h].name + "」。", { aboutProtag: true, personIds: [0] });
+            }
+          }
+        ];
+        if (ally) {
+          choices22.unshift({
+            label: "傳訊邀熟人「" + ally.name + "」聯手包抄奪寶",
+            desc: "無損奪得靈材與法寶 · 與 " + ally.name + " 好感 +10！",
+            onPick: function () {
+              var oi = randInt(4, 7); w.ores[oi]++;
+              var eq = app.createRandomEquipment(clamp(protag.levelL + 1, 2, 7)); w.equips.push(eq);
+              ally.love = clamp(ally.love + 10, 0, 100); ally.lastContactDay = curDay;
+              Engine.addLog("【攜手奪星】" + pn + "與" + app.pLink(ally) + "並肩合擊奪得天外「" + app.ORES[oi].name + "」與法寶「" + eq.name + "」，默契大增（好感 +10）！", { aboutProtag: true, highlight: "pink", personIds: [0, ally.id] });
+              Engine.checkForgeNatalSword();
+            }
+          });
+        }
+        this.queueModal({
+          type: "choices",
+          title: "天降異象 · 隕星搶寶",
+          body: "一道絢爛流火撕裂長空墜入荒原，內蘊天外星鐵與古寶靈光，四方修士正紛紛御劍蜂擁而至！",
+          choices: choices22,
+          onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); app.Audio.chime(); }
+        });
+        return 22;
+      }
+
+      // Event 23: Two-Sect Spirit Mine Clash (Directly boosts chosen sect's affinity!)
+      if (evIdx === 23) {
+        var sPool = [1, 2, 3, 4, 5, 6, 7, 8, 20].sort(function () { return Math.random() - 0.5; });
+        var sA = sPool[0], sB = sPool[1];
+        function helpSect(sid) {
+          var divGold = 260 * (protag.levelL + 1);
+          w.money += divGold;
+          var members = Engine.getAllPersons().filter(function (x) { return !x.isProtagonist && x.live && !x.fly && x.fami === sid; });
+          var knownM = members.filter(function (x) { return x.known; });
+          for (var i = 0; i < knownM.length; i++) knownM[i].love = clamp(knownM[i].love + 8, 0, 100);
+          var newM = members.find(function (x) { return !x.known; });
+          if (newM) { newM.known = true; newM.love = clamp(newM.love + 20, 0, 100); }
+          Engine.addLog("【靈礦援手】" + pn + "出手協助「" + app.SECTS[sid].name + "」奪下上品靈石礦脈，獲贈分紅 " + divGold + " 靈石，該宗已結識同道全體好感 +8" + (newM ? "，並結識領隊" + app.pLink(newM) : "") + "！", {
+            aboutProtag: true, highlight: "gold", personIds: newM ? [0, newM.id] : [0]
+          });
+        }
+        this.queueModal({
+          type: "choices",
+          title: "靈礦之爭 · 仙門角力",
+          body: "群山交界處新現一座上品靈石礦脈，「" + app.SECTS[sA].name + "」與「" + app.SECTS[sB].name + "」的弟子正在礦口劍拔弩張，雙方皆向途經的你遞出橄欖枝：",
+          choices: [
+            { label: "出手相助「" + app.SECTS[sA].name + "」奪礦", desc: "大幅提升" + app.SECTS[sA].name + "交好度 · 結識該宗領隊 · 獲靈石分紅", onPick: function () { helpSect(sA); } },
+            { label: "出手相助「" + app.SECTS[sB].name + "」奪礦", desc: "大幅提升" + app.SECTS[sB].name + "交好度 · 結識該宗領隊 · 獲靈石分紅", onPick: function () { helpSect(sB); } },
+            { label: "兩不相幫，趁機於側脈採些散落靈石離去", desc: "穩獲靈石，不沾宗門紛爭", onPick: function () { var g = 160 * (protag.levelL + 1); w.money += g; Engine.addLog(pn + "保持中立，於礦脈外緣順手採得 " + g + " 靈石後從容離去。", { aboutProtag: true, personIds: [0] }); } }
+          ],
+          onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); app.Audio.chime(); }
+        });
+        return 23;
+      }
+
+      // Event 24: Broken Ancient Teleporter Array
+      if (evIdx === 24) {
+        this.queueModal({
+          type: "choices",
+          title: "荒原古陣 · 殘破傳送陣",
+          body: "你在廢棄古殿深處發現一座靈紋斑駁的上古傳送陣，陣眼仍閃爍著微弱空間波動，你決定：",
+          choices: [
+            {
+              label: "注入靈力冒險啟動傳送陣！",
+              desc: "70% 闖入無主仙府奪得法寶與靈丹；30% 遭空間亂流輕傷",
+              onPick: function () {
+                if (Math.random() < 0.72) {
+                  var eq = app.createRandomEquipment(clamp(protag.levelL + 2, 2, 7)); w.equips.push(eq);
+                  var d = clamp(protag.levelL + 1, 1, 9); w.dans[d]++;
+                  Engine.addLog("【仙府奇遇】古陣光華一閃將" + pn + "送入無主上古洞府，順利帶出" + app.EQUIP_GRADES[eq.grade].name + "法寶「" + eq.name + "」與「" + app.DANS[d].name + "」！", { aboutProtag: true, highlight: "gold", personIds: [0] });
+                } else {
+                  protag.atk = Math.max(1, Math.round(protag.atk * 0.80));
+                  Engine.addLog("【空間亂流】殘陣中途靈光一抖，" + pn + "被空間餘波震傷後跌落山谷，幸未傷及根本。", { aboutProtag: true, highlight: "danger", personIds: [0] });
+                }
+              }
+            },
+            {
+              label: "靜心臨摹並修補殘缺陣紋",
+              desc: "突破率 +4% · 靈氣提升 · 星機閣同道好感上升",
+              onPick: function () {
+                protag.lvupBonus += 4;
+                protag.exp = Math.min(Engine.getMaxExp(protag), protag.exp + Math.round(Engine.getMaxExp(protag) * 0.09));
+                var xjs = Engine.getAllPersons().filter(function (x) { return !x.isProtagonist && x.live && x.known && x.fami === 5; });
+                for (var i = 0; i < xjs.length; i++) xjs[i].love = clamp(xjs[i].love + 6, 0, 100);
+                Engine.addLog("【參詳古陣】" + pn + "修補古陣陣紋頗有所悟，突破率 +4%，並將陣圖抄本寄予星機閣同道大獲讚賞！", { aboutProtag: true, highlight: "gold", personIds: [0] });
+              }
+            }
+          ],
+          onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); app.Audio.click(); }
+        });
+        return 24;
+      }
+
+      // Event 25: Cloud River Boat Poetry & Qin Gathering
+      if (evIdx === 25) {
+        this.queueModal({
+          type: "choices",
+          title: "雲江畫舫 · 琴詩雅集",
+          body: "雲江之上百艘花船點亮琉璃燈，妙音門與世家俊傑正舉辦風雅琴詩盛會，江面歌聲笑語不絕於耳：",
+          choices: [
+            {
+              label: "登船撫琴一曲驚艷滿座",
+              desc: "艷名 +8 · 結識傾心風雅男修（好感 +18）",
+              onPick: function () {
+                Engine.addReputation("allure", 8);
+                var cand = Engine.pickEncounterCandidate(w, [3, 8, 0], false);
+                if (cand) {
+                  cand.known = true; cand.love = clamp(cand.love + 18, 0, 100); cand.lastContactDay = curDay;
+                  Engine.addLog("【一曲傾城】" + pn + "於雲江畫舫撫琴驚艷全場，引得" + app.pLink(cand) + "（" + Engine.getSectJobText(cand) + "）主動獻茶結交（好感 +18、艷名 +8）！", { aboutProtag: true, highlight: "pink", personIds: [0, cand.id] });
+                } else {
+                  w.money += 300;
+                  Engine.addLog("【一曲傾城】" + pn + "於雲江畫舫一曲贏得滿堂彩與 300 靈石賞花紅（艷名 +8）。", { aboutProtag: true, highlight: "pink", personIds: [0] });
+                }
+              }
+            },
+            {
+              label: "即興題詩奪下今宵詩魁彩頭",
+              desc: "獲得 360 靈石 + 靈丹 ×1 · 清譽 +5",
+              onPick: function () {
+                var prize = 360 * (protag.levelL + 1); w.money += prize;
+                w.dans[15]++;
+                Engine.addReputation("righteous", 5);
+                Engine.addLog("【畫舫奪魁】" + pn + "落筆成詩摘得雲江雅集頭籌，贏得 " + prize + " 靈石與「送子靈香」一盒！", { aboutProtag: true, highlight: "gold", personIds: [0] });
+              }
+            },
+            {
+              label: "臨水獨酌感悟江風明月",
+              desc: "靈氣精進 · 突破率 +3%",
+              onPick: function () {
+                protag.lvupBonus += 3;
+                protag.exp = Math.min(Engine.getMaxExp(protag), protag.exp + Math.round(Engine.getMaxExp(protag) * 0.08));
+                Engine.addLog(pn + "在畫舫船頭靜對江月小酌，道心通明（突破 +3%）。", { aboutProtag: true, personIds: [0] });
+              }
+            }
+          ],
+          onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); app.Audio.chime(); }
+        });
+        return 25;
+      }
+
+      // Event 26: Mirror of Past Lives (前世鏡窺宿世因緣)
+      if (evIdx === 26) {
+        var fatedPool = this.getAllPersons().filter(function (x) { return !x.isProtagonist && x.live && !x.fly && x.known && x.age >= 16 && x.love >= 30; });
+        var fated = fatedPool.length ? pick(fatedPool) : this.pickEncounterCandidate(w, null, false);
+        if (fated) {
+          fated.known = true;
+          fated.love = clamp(fated.love + 12, 0, 100);
+          fated.lust = clamp(fated.lust + 8, 0, 100);
+          fated.lastContactDay = curDay;
+          this.addLog("【前世鏡 · 宿世因緣】" + pn + "在古寺廢墟拾得一面殘破「前世鏡」，鏡光流轉間竟映出你與" + app.pLink(fated) + "前世紅線相牽、並肩共度風雪的模糊剪影，冥冥之中彼此情絲驟然加深（好感 +12、獨佔欲 +8）！", {
+            aboutProtag: true, highlight: "pink", personIds: [0, fated.id]
+          });
+          this.addMemory({
+            type: "illusion",
+            title: "前世鏡緣 · " + protag.name + " × " + fated.name,
+            subtitle: "三生石畔，宿世紅線再現",
+            paragraphs: ["殘破古鏡忽然映出一抹如夢似幻的宿世光影——漫天大雪的古廊下，" + fated.name + "曾將自己的披風緊緊裹在你肩頭，眼底盛滿了跨越輪迴亦不曾褪色的深情。鏡面隨即化作點點星塵消散，唯留心頭一股莫名溫熱的悸動久久未息。"],
+            results: [fated.name + " 好感 +12 · 獨佔欲 +8"],
+            personIds: [0, fated.id]
+          });
+          app.Audio.chime();
+        }
+        return 26;
+      }
+
+      // Event 27: Primordial Spirit-Beast Hidden Valley
+      if (evIdx === 27) {
+        this.queueModal({
+          type: "choices",
+          title: "秘谷深潭 · 受傷太古靈獸",
+          body: "山霧散開，一頭通體雪白的太古靈鹿正倒在潭邊喘息，不遠處亦有一名十萬大山妖修聞聲趕來戒備望著你：",
+          choices: [
+            {
+              label: "取出靈藥溫柔為靈鹿療傷",
+              desc: "獲贈萬年靈乳（靈氣暴漲 · 加速靈蛋孵化 · 十萬大山交好）",
+              onPick: function () {
+                var eg = Math.round(Engine.getMaxExp(protag) * 0.14);
+                protag.exp = Math.min(Engine.getMaxExp(protag), protag.exp + eg);
+                if (w.egg.owned && w.egg.petId === null) w.egg.exp = Math.min(w.egg.expMax, w.egg.exp + 2600);
+                var yaos = Engine.getAllPersons().filter(function (x) { return !x.isProtagonist && x.live && x.known && x.fami === 7; });
+                for (var i = 0; i < yaos.length; i++) yaos[i].love = clamp(yaos[i].love + 6, 0, 100);
+                Engine.addLog("【靈獸贈乳】" + pn + "細心救治受傷靈鹿，靈鹿歡鳴引你飲下潭心萬年靈乳，靈氣 +" + app.formatNum(eg) + "（靈蛋溫養亦大進）！", { aboutProtag: true, highlight: "gold", personIds: [0] });
+              }
+            },
+            {
+              label: "主動退後示好，與趕來護獸的妖修結交",
+              desc: "結識十萬大山妖修（好感 +18）並獲贈高階靈草",
+              onPick: function () {
+                var yao = Engine.pickEncounterCandidate(w, [7], false);
+                var h = clamp(protag.levelL + 1, 0, 7); w.herbs[h]++;
+                if (yao) {
+                  yao.known = true; yao.love = clamp(yao.love + 18, 0, 100); yao.lastContactDay = curDay;
+                  Engine.addLog("【萬山結緣】" + pn + "主動收斂靈壓示好，與十萬大山" + app.pLink(yao) + "一同安撫靈獸並結為好友（好感 +18、獲「" + app.HERBS[h].name + "」）！", { aboutProtag: true, highlight: "pink", personIds: [0, yao.id] });
+                } else {
+                  Engine.addLog(pn + "在秘谷與妖修友好告別，獲贈一株「" + app.HERBS[h].name + "」。", { aboutProtag: true, personIds: [0] });
+                }
+              }
+            }
+          ],
+          onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); app.Audio.chime(); }
+        });
+        return 27;
+      }
+
+      // Event 28: Ancient Dao Altar Philosophical Riddle
+      if (evIdx === 28) {
+        var rid = pick(app.DAO_RIDDLES || []);
+        if (rid) {
+          this.queueModal({
+            type: "choices",
+            title: "太古道壇 · 問心辯經",
+            body: rid.q,
+            choices: rid.opts.map(function (o) {
+              return {
+                label: o.label,
+                desc: "突破機率 +" + o.lvup + "% · 靈氣提升 · 聲望增長",
+                onPick: function () {
+                  protag.lvupBonus += o.lvup;
+                  var eg = Math.round(Engine.getMaxExp(protag) * 0.11);
+                  protag.exp = Math.min(Engine.getMaxExp(protag), protag.exp + eg);
+                  Engine.addReputation(o.rep, 6);
+                  Engine.addLog("【道壇問心】" + pn + "於古壇道出心中真意——" + o.note + "（突破 +" + o.lvup + "%、靈氣 +" + app.formatNum(eg) + "）", { aboutProtag: true, highlight: "gold", personIds: [0] });
+                }
+              };
+            }),
+            onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); app.Audio.chime(); }
+          });
+          return 28;
+        }
+        return 28;
+      }
+
+      // Event 29: Reversed Heroic Rescue (飛劍救主!)
+      if (evIdx === 29) {
+        var heroes = this.getAllPersons().filter(function (x) {
+          return !x.isProtagonist && x.live && !x.fly && x.known && x.age >= 16 && x.love >= 50 && (x.enemyIds || []).indexOf(0) === -1;
+        }).sort(function (a, b) { return (b.atk + b.love * 50) - (a.atk + a.love * 50); });
+        if (heroes.length > 0) {
+          var hero = heroes[0];
+          hero.love = clamp(hero.love + 12, 0, 100);
+          hero.lust = clamp(hero.lust + 8, 0, 100);
+          hero.lastContactDay = curDay;
+          var lootG = 220 * (protag.levelL + 1);
+          w.money += lootG;
+          this.addLog("【飛劍救主】" + pn + "在險地突遭數名邪修與異獸合圍陷入死局，千鈞一髮之際一道驚鴻劍光破空而至——" + app.pLink(hero) + "踏劍從天而降將你一把護入懷中，反手斬退強敵並替你檢視傷勢，眼底滿是後怕與深情（好感 +12、獨佔欲 +8、繳獲 " + lootG + " 靈石）！", {
+            aboutProtag: true, highlight: "pink", personIds: [0, hero.id]
+          });
+          this.addMemory({
+            type: "milestone",
+            title: "飛劍救主 · " + hero.name + "破空護駕",
+            subtitle: "危難見真情，生死相護",
+            paragraphs: ["山谷殺氣四合、退路盡斷的瞬間，" + hero.name + "竟不顧靈力損耗千里禦劍趕至，一擊震飛所有圍敵。塵埃落定後他死死扣住你的肩頭確認你毫髮無損，微顫的指尖與壓抑不住的緊張目光令你心頭一熱。"],
+            results: [hero.name + " 好感 +12 · 獨佔欲 +8", "繳獲戰利品 +" + lootG + " 靈石"],
+            personIds: [0, hero.id]
+          });
+          app.Audio.heart();
+        } else {
+          protag.lvupBonus += 4;
+          protag.atk = Math.max(1, Math.round(protag.atk * 0.90));
+          this.addLog("【絕境破圍】" + pn + "在幽谷遭邪獸圍攻，憑藉凌厲身法與劍意孤身殺出重圍，實戰突破率 +4%！", { aboutProtag: true, highlight: "gold", personIds: [0] });
+        }
+        return 29;
+      }
+
+      // Event 30: Aerial Spirit-Ship Tea Gathering & Diplomacy Rumors
+      if (evIdx === 30) {
+        var shipPeer = this.pickEncounterCandidate(w, null, false);
+        var dipTxt = (w.sectDiplomacy && w.sectDiplomacy.length) ? ("席間眾修熱議「" + pick(w.sectDiplomacy).title + "」之局勢") : "眾修暢談天下十宗軼事";
+        if (shipPeer) {
+          shipPeer.known = true; shipPeer.love = clamp(shipPeer.love + 12, 0, 100); shipPeer.lastContactDay = curDay;
+          this.addLog("【雲海靈舟】" + pn + "搭乘跨州靈舟遠遊，" + dipTxt + "，並於甲板品茗時與" + app.pLink(shipPeer) + "（" + this.getSectJobText(shipPeer) + "）相談甚歡結為好友（好感 +12）！", {
+            aboutProtag: true, highlight: "pink", personIds: [0, shipPeer.id]
+          });
+        } else {
+          protag.exp = Math.min(this.getMaxExp(protag), protag.exp + Math.round(this.getMaxExp(protag) * 0.08));
+          this.addLog("【雲海靈舟】" + pn + "乘舟觀雲海日出，" + dipTxt + "，胸襟開闊靈氣精進。", { aboutProtag: true, personIds: [0] });
+        }
+        return 30;
+      }
+
+      // Event 31: Forgotten Ancient Mist Herb Terrace
+      var hTop = clamp(protag.levelL + 1, 1, 7);
+      var hQty2 = randInt(2, 3);
+      w.herbs[hTop] = (w.herbs[hTop] || 0) + hQty2;
+      var bonusDanMsg = "";
+      if (Math.random() < 0.45) {
+        var bd = Math.random() < 0.5 ? 10 : 14;
+        w.dans[bd]++;
+        bonusDanMsg = "，並於石龕拾得「" + app.DANS[bd].name + "」一枚";
+      }
+      this.addLog("【古藥圃遺跡】" + pn + "破開山谷殘陣誤入上古廢棄藥圃，採獲「" + app.HERBS[hTop].name + "」×" + hQty2 + bonusDanMsg + "！", {
         aboutProtag: true, highlight: "gold", personIds: [0]
       });
-      return 17;
+      return 31;
     },
 
     // Multi-Cause Self-Sacrifice Rescue Event with non-repeating scenarios, 50/50 random Top/Bottom & full intimate scene modal
@@ -4169,6 +4696,11 @@ window.XianApp = window.XianApp || {};
       if (npc.love >= 82 && !npc.partnerId && !protag.partnerId && Math.random() < 0.25) {
         this.triggerProposal(npc);
       }
+
+      // Acquaintance spontaneously introduces a fellow sect member (~30% chance when love >= 75)
+      if (npc.love >= 75 && Math.random() < 0.30) {
+        this.triggerAcquaintanceIntro(npc);
+      }
     },
 
     completeTeaching: function (disc) {
@@ -4259,6 +4791,11 @@ window.XianApp = window.XianApp || {};
       // Interactive date branch on visit (~25% chance when love >= 35)
       if (npc.love >= 35 && Math.random() < 0.25 && app.getInteractiveDateEvent) {
         this.triggerInteractiveDate(npc);
+      }
+
+      // Acquaintance Introduces Fellow Sect Member (~35% chance when love >= 75!)
+      if (npc.love >= 75 && Math.random() < 0.35) {
+        this.triggerAcquaintanceIntro(npc);
       }
 
       // Shuraba drama: bump into another starred lover!
@@ -5118,6 +5655,33 @@ window.XianApp = window.XianApp || {};
               this.addLog(app.pLink(p) + "引動仙界金光，成功飛升上界！", {
                 aboutProtag: p.starred || p.partnerId === 0, highlight: "gold", personIds: [p.id]
               });
+              // Ascended master leaves behind a blessing legacy for close acquaintances / master / disciples
+              var isCloseAsc = p.love >= 60 || p.masterId === 0 ||
+                (p.discipleIds && p.discipleIds.indexOf(0) !== -1) ||
+                p.partnerId === 0 || p.isConsortOfProtag ||
+                (p.parents && p.parents.indexOf(0) !== -1);
+              if (isCloseAsc) {
+                var legGold = 1200;
+                var legEq = app.createRandomEquipment(clamp(w.protagonist.levelL + 2, 4, 7));
+                w.money += legGold;
+                w.equips.push(legEq);
+                w.protagonist.lvupBonus += 8;
+                this.addLog(
+                  "【大能飛升遺澤】" + app.pLink(p) + "羽化飛升前感念與" + app.pLink(w.protagonist) +
+                  "塵世深情，隔空傳下飛升仙光與隨身遺寶：獲得 " + legGold + " 靈石、" +
+                  app.EQUIP_GRADES[legEq.grade].name + "法寶「" + legEq.name + "」且突破率 +8%！",
+                  { aboutProtag: true, highlight: "gold", personIds: [0, p.id] }
+                );
+                this.addMemory({
+                  type: "milestone",
+                  title: "飛升遺澤 · " + p.name + "羽化賜福",
+                  subtitle: "仙凡雖隔，舊情長存",
+                  paragraphs: ["九霄仙門大開，接引金光漫天垂落。" + p.name + "踏雲回首望了你最後一眼，袖袍輕拂將一道凝鍊畢生感悟的仙光與隨身法寶「" + legEq.name + "」留贈予你，期許來日上界重逢。"],
+                  results: ["靈石 +" + legGold, "獲贈法寶「" + legEq.name + "」", "突破機率 +8%"],
+                  personIds: [0, p.id]
+                });
+                app.Audio.chime();
+              }
               this.handleSectSuccession(p);
             }
           }
@@ -5503,6 +6067,590 @@ window.XianApp = window.XianApp || {};
       });
     },
 
+    // --- 10-Sect Exclusive Festivals, Inter-Sect Diplomacy, Acquaintance Intros, Sect Authority & Heir Adventures ---
+
+    triggerSectFestival: function (forceSectId) {
+      var w = this.world;
+      var protag = w.protagonist;
+      if (!w || !protag || !protag.live || protag.fly) return null;
+
+      var fid = (forceSectId !== undefined && forceSectId !== null) ? forceSectId : null;
+      if (fid === null) {
+        var eligible = [0];
+        for (var si = 0; si < app.SECT_LIST.length; si++) {
+          var sId = app.SECT_LIST[si];
+          if (sId !== 0 && this.getSectAffinity(sId, w).tier >= 1) {
+            eligible.push(sId);
+          }
+        }
+        fid = pick(eligible);
+      }
+
+      var fest = app.SECT_FESTIVALS && app.SECT_FESTIVALS[fid];
+      if (!fest) return null;
+      var sectName = app.SECTS[fid] ? app.SECTS[fid].name : "仙門";
+      var pn = app.pLink(protag);
+      var curDay = this.getTotalDays(w);
+
+      this.queueModal({
+        type: "choices",
+        title: "宗門盛會 · " + fest.name,
+        body: "時逢良辰，你收到來自「" + sectName + "」的燙金請柬！\n" + fest.desc + "\n你決定如何參與這場難得的仙門盛會：",
+        choices: [
+          {
+            label: "登台參與盛會核心試煉奪魁（" + fest.rewardTag + "）",
+            desc: "贏取該宗專屬奇珍獎賞 · 本宗熟人好感 +6 · 收錄記憶冊",
+            onPick: function () {
+              var resLines = [];
+              var tier = protag.levelL;
+              if (fest.rewardType === "allure") {
+                var gA = 250 * (tier + 1);
+                w.money += gA; w.dans[15]++; protag.lvupBonus += 4;
+                Engine.addReputation("allure", 10);
+                resLines.push("靈石 +" + gA + "、送子靈香 ×1、突破 +4%、艷名 +10");
+              } else if (fest.rewardType === "exp") {
+                var eg = Math.round(Engine.getMaxExp(protag) * 0.18);
+                protag.exp = Math.min(Engine.getMaxExp(protag), protag.exp + eg);
+                protag.lvupBonus += 6;
+                Engine.addReputation("righteous", 6);
+                resLines.push("靈氣 +" + app.formatNum(eg) + "、突破 +6%、清譽 +6");
+              } else if (fest.rewardType === "alchemy") {
+                var hI = clamp(tier + 1, 0, 7);
+                var dI = clamp(tier + 1, 1, 9);
+                w.herbs[hI] = (w.herbs[hI] || 0) + 2;
+                w.dans[dI]++;
+                resLines.push("獲「" + app.HERBS[hI].name + "」×2 與「" + app.DANS[dI].name + "」×1");
+              } else if (fest.rewardType === "social") {
+                var gS = 220 * (tier + 1);
+                w.money += gS;
+                Engine.addReputation("allure", 6);
+                var introSoc = Engine.pickEncounterCandidate(w, [fid, 8, 0], false);
+                if (introSoc) {
+                  introSoc.known = true; introSoc.love = clamp(introSoc.love + 20, 0, 100); introSoc.lastContactDay = curDay;
+                  resLines.push("結識風雅知音 " + introSoc.name + "（好感 +20）· 靈石 +" + gS);
+                } else {
+                  resLines.push("靈石 +" + gS + " · 艷名 +6");
+                }
+              } else if (fest.rewardType === "sword") {
+                var missO = [];
+                for (var oi = 0; oi < 8; oi++) { if (w.ores[oi] === 0) missO.push(oi); }
+                var pickO = missO.length ? pick(missO) : randInt(0, 7);
+                w.ores[pickO]++; protag.lvupBonus += 5;
+                Engine.addReputation("righteous", 6);
+                Engine.checkForgeNatalSword();
+                resLines.push("獲鑄劍靈材「" + app.ORES[pickO].name + "」· 突破 +5%");
+              } else if (fest.rewardType === "star") {
+                w.dans[11] += 2; protag.lvupBonus += 6;
+                resLines.push("獲「辟雷符」×2 · 突破 +6%");
+              } else if (fest.rewardType === "buddha") {
+                protag.fuBonus += 10; protag.lvupBonus += 4;
+                Engine.addReputation("righteous", 10);
+                resLines.push("渡劫死亡率永久降低 -10% · 突破 +4% · 清譽 +10");
+              } else if (fest.rewardType === "yao") {
+                var hY = clamp(tier + 1, 0, 7);
+                w.herbs[hY] = (w.herbs[hY] || 0) + 2;
+                if (w.egg.owned && w.egg.petId === null) w.egg.exp = Math.min(w.egg.expMax, w.egg.exp + 3000);
+                resLines.push("獲「" + app.HERBS[hY].name + "」×2（若有靈蛋則孵化進度大增）");
+              } else if (fest.rewardType === "wealth") {
+                var gW = 520 * (tier + 1);
+                var eqW = app.createRandomEquipment(clamp(tier + 1, 2, 7));
+                w.money += gW; w.equips.push(eqW);
+                resLines.push("靈石 +" + gW + " · " + app.EQUIP_GRADES[eqW.grade].name + "法寶「" + eqW.name + "」");
+              } else {
+                var eqD = app.createRandomEquipment(clamp(tier + 1, 2, 7));
+                w.yang += 2; w.equips.push(eqD);
+                Engine.addReputation("demonic", 10);
+                resLines.push("陽氣 +2 · " + app.EQUIP_GRADES[eqD.grade].name + "法寶「" + eqD.name + "」· 魔威 +10");
+              }
+              var friends = Engine.getAllPersons().filter(function (x) { return !x.isProtagonist && x.live && !x.fly && x.known && x.fami === fid; });
+              for (var fi = 0; fi < friends.length; fi++) friends[fi].love = clamp(friends[fi].love + 6, 0, 100);
+              Engine.addLog("【宗門盛會奪魁 · " + fest.name + "】" + pn + "於盛會試煉技驚四座：" + resLines.join("；") + "，並令" + sectName + "熟人好感皆增！", {
+                aboutProtag: true, highlight: "gold", personIds: [0]
+              });
+              Engine.addMemory({
+                type: "milestone",
+                title: "盛會風華 · " + fest.name,
+                subtitle: "受邀共赴" + sectName + "盛典並摘得魁首",
+                paragraphs: [fest.desc + "你於席間展現不凡氣度與深厚根基，贏得滿堂喝采與" + sectName + "諸多同道的青睞敬重。"],
+                results: resLines,
+                personIds: [0]
+              });
+            }
+          },
+          {
+            label: "藉盛會與熟人敘舊並結交該宗新友",
+            desc: "熟人好感 +8 · 順勢結識 1 位尚未謀面的該宗修士（好感 +18）",
+            onPick: function () {
+              var knownF = Engine.getAllPersons().filter(function (x) { return !x.isProtagonist && x.live && !x.fly && x.known && x.fami === fid; });
+              for (var ki = 0; ki < Math.min(2, knownF.length); ki++) knownF[ki].love = clamp(knownF[ki].love + 8, 0, 100);
+              var newcomer = Engine.pickEncounterCandidate(w, [fid], false);
+              if (newcomer) {
+                newcomer.known = true;
+                newcomer.love = clamp(newcomer.love + 18, 0, 100);
+                newcomer.lastContactDay = curDay;
+                Engine.addLog("【盛會結緣 · " + fest.name + "】" + pn + "於宴席間與" + sectName + "故交敘舊，並順利結識了" + app.pLink(newcomer) + "（" + Engine.getSectJobText(newcomer) + "，好感 +18）！", {
+                  aboutProtag: true, highlight: "pink", personIds: [0, newcomer.id]
+                });
+              } else {
+                var extraM = 200 * (protag.levelL + 1);
+                w.money += extraM;
+                Engine.addLog("【盛會敘舊 · " + fest.name + "】" + pn + "與" + sectName + "諸多好友把酒言歡（熟人好感 +8），並獲贈 " + extraM + " 靈石謝禮。", {
+                  aboutProtag: true, highlight: "pink", personIds: [0]
+                });
+              }
+            }
+          },
+          {
+            label: "靜坐觀禮並領取盛會伴手禮",
+            desc: "安穩收穫靈石、靈氣與突破率 +3%",
+            onPick: function () {
+              var gGift = 180 * (protag.levelL + 1);
+              var eg2 = Math.round(Engine.getMaxExp(protag) * 0.08);
+              w.money += gGift;
+              protag.exp = Math.min(Engine.getMaxExp(protag), protag.exp + eg2);
+              protag.lvupBonus += 3;
+              Engine.addLog("【觀禮盛會 · " + fest.name + "】" + pn + "靜心觀禮感悟頗豐，收下伴手禮 " + gGift + " 靈石，靈氣 +" + app.formatNum(eg2) + "、突破率 +3%。", {
+                aboutProtag: true, personIds: [0]
+              });
+            }
+          }
+        ],
+        onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); app.Audio.chime(); Engine.emit("tick", w); }
+      });
+      return fest;
+    },
+
+    evolveSectDiplomacy: function () {
+      var w = this.world;
+      if (!w) return null;
+      if (!w.sectDiplomacy) w.sectDiplomacy = [];
+      var sA = pick(app.SECT_LIST);
+      var others = app.SECT_LIST.filter(function (id) { return id !== sA; });
+      var sB = pick(others);
+      var nameA = app.SECTS[sA].name;
+      var nameB = app.SECTS[sB].name;
+
+      var hasDemon = (sA === 20 || sB === 20);
+      var roll = Math.random();
+      var type = hasDemon
+        ? (roll < 0.65 ? "conflict" : (roll < 0.85 ? "trade" : "alliance"))
+        : (roll < 0.45 ? "alliance" : (roll < 0.80 ? "trade" : "conflict"));
+
+      var title = "";
+      if (type === "alliance") {
+        title = pick([
+          nameA + "與" + nameB + "正式締結護道同盟，互通秘境情報",
+          nameA + "與" + nameB + "簽訂聯防盟約，互派長老駐峰交流"
+        ]);
+      } else if (type === "trade") {
+        title = pick([
+          nameA + "與" + nameB + "簽立靈脈商約，共開坊市貨路",
+          nameA + "與" + nameB + "達成丹藥靈材互市協議，往來繁盛"
+        ]);
+      } else {
+        title = pick([
+          nameA + "與" + nameB + "因古靈礦歸屬生隙，邊境劍拔弩張",
+          nameA + "與" + nameB + "於山脈交界摩擦升級，雙方長老對峙"
+        ]);
+      }
+
+      // Replace any older entry between the same pair so diplomacy stays crisp and readable
+      w.sectDiplomacy = w.sectDiplomacy.filter(function (d) {
+        return !((d.sectA === sA && d.sectB === sB) || (d.sectA === sB && d.sectB === sA));
+      });
+      var entry = {
+        id: "dip_" + w.year + "_" + w.month + "_" + sA + "_" + sB,
+        sectA: sA,
+        sectB: sB,
+        type: type,
+        title: title,
+        sinceYear: w.year
+      };
+      w.sectDiplomacy.unshift(entry);
+      if (w.sectDiplomacy.length > 6) w.sectDiplomacy.length = 6;
+
+      this.addLog("【仙門外交】" + title + "。", {
+        aboutProtag: (sA === 0 || sB === 0),
+        highlight: type === "conflict" ? "danger" : "gold",
+        personIds: []
+      });
+      return entry;
+    },
+
+    findIntroCandidate: function (npc) {
+      var w = this.world;
+      var protag = w.protagonist;
+      if (!npc) return null;
+
+      // Priority 1: Direct master, disciples, or Dao partner of this NPC
+      var directIds = [];
+      if (npc.masterId && npc.masterId !== 0) directIds.push(npc.masterId);
+      if (npc.partnerId && npc.partnerId !== 0) directIds.push(npc.partnerId);
+      if (npc.discipleIds && npc.discipleIds.length) {
+        for (var i = 0; i < npc.discipleIds.length; i++) directIds.push(npc.discipleIds[i]);
+      }
+      for (var d = 0; d < directIds.length; d++) {
+        var dp = this.getPerson(directIds[d]);
+        if (dp && !dp.isProtagonist && dp.live && !dp.fly && !dp.known && !dp.specialType && dp.age >= 16) {
+          var rel = (dp.id === npc.masterId) ? "恩師" : (dp.id === npc.partnerId ? "道侶" : "座下親傳");
+          return { person: dp, relLabel: rel };
+        }
+      }
+
+      // Priority 2: Unknown living adult same-sect fellow members
+      var sameSect = this.getAllPersons().filter(function (x) {
+        return !x.isProtagonist && x.id !== npc.id && x.live && !x.fly && !x.known &&
+          !x.specialType && x.age >= 16 && x.fami === npc.fami;
+      });
+      if (sameSect.length === 0) return null;
+      var nearRealm = sameSect.filter(function (x) { return x.levelL <= protag.levelL + 3; });
+      var chosen = nearRealm.length ? pick(nearRealm) : pick(sameSect);
+      return { person: chosen, relLabel: "同門師友" };
+    },
+
+    triggerAcquaintanceIntro: function (npc) {
+      var w = this.world;
+      var protag = w.protagonist;
+      if (!npc || !npc.live || npc.fly || npc.specialType) return null;
+      var found = this.findIntroCandidate(npc);
+      if (!found || !found.person) return null;
+
+      var cand = found.person;
+      var initLove = randInt(15, 26);
+      cand.known = true;
+      cand.love = clamp((cand.love || 0) + initLove, 0, 100);
+      cand.lastContactDay = this.getTotalDays(w);
+
+      this.addLog(
+        "【摯友引薦】" + app.pLink(npc) + "見與" + app.pLink(protag) + "相交莫逆，主動將其" + found.relLabel +
+        app.pLink(cand) + "（" + this.getSectJobText(cand) + "）引薦予你結識（初始好感 +" + initLove + "）！",
+        { aboutProtag: true, highlight: "pink", personIds: [0, npc.id, cand.id] }
+      );
+      return cand;
+    },
+
+    requestSectIntro: function (npcId) {
+      var w = this.world;
+      var npc = this.getPerson(npcId);
+      if (!npc || !npc.known || !npc.live || npc.fly || npc.specialType) return null;
+      if ((npc.enemyIds && npc.enemyIds.indexOf(0) !== -1) || npc.love < 75) {
+        this.emit("toast", "需與對方好感達 75 以上且非仇敵，方可請其引薦同門人脈！");
+        return null;
+      }
+      var curQ = w.year * 4 + Math.floor((w.month - 1) / 3);
+      if (w.lastIntroQuarter === curQ) {
+        this.emit("toast", "本季已請摯友引薦過同門人脈，待下季再托人牽線吧！");
+        return null;
+      }
+      var newcomer = this.triggerAcquaintanceIntro(npc);
+      if (!newcomer) {
+        this.emit("toast", npc.name + " 所在宗門的在世同門你已全數結識，無需再勞煩引薦！");
+        return null;
+      }
+      w.lastIntroQuarter = curQ;
+      app.Audio.chime();
+      this.emit("toast", "經 " + npc.name + " 熱心牽線，你順利結識了「" + newcomer.name + "」（" + this.getSectJobText(newcomer) + "）！");
+      this.emit("tick", w);
+      return newcomer;
+    },
+
+    // --- Protagonist Hehuan Sect Hall Authority (Stipend, Lecture, Sect Leader Decrees) ---
+
+    claimSectStipend: function () {
+      var w = this.world;
+      var protag = w.protagonist;
+      if (!w || !protag || !protag.live) return false;
+      var curM = w.year * 12 + w.month;
+      if (w.lastStipendMonth === curM) {
+        this.emit("toast", "本月合歡宗俸祿已領取，待下月初再來宗門大殿領取。");
+        return false;
+      }
+      w.lastStipendMonth = curM;
+      var rewardTxt = "";
+      if (protag.job >= 3) {
+        var dIdx = clamp(protag.levelL + 1, 1, 9);
+        w.money += 1200;
+        w.dans[dIdx]++;
+        w.yang += 1;
+        rewardTxt = "宗主供奉 1200 靈石、「" + app.DANS[dIdx].name + "」×1、純粹陽氣 +1";
+      } else if (protag.job >= 1) {
+        var hIdx = clamp(protag.levelL, 0, 7);
+        w.money += 450;
+        w.herbs[hIdx]++;
+        w.dans[0]++;
+        rewardTxt = "長老俸祿 450 靈石、「" + app.HERBS[hIdx].name + "」×1、「還春丹」×1";
+      } else {
+        w.money += 120;
+        rewardTxt = "內門弟子月俸 120 靈石";
+      }
+      this.addLog("【宗門俸祿】" + app.pLink(protag) + "前往合歡宗大殿領取本月" + rewardTxt + "。", {
+        aboutProtag: true, highlight: "gold", personIds: [0]
+      });
+      app.Audio.chime();
+      this.emit("toast", "已領取" + rewardTxt + "！");
+      this.emit("tick", w);
+      return true;
+    },
+
+    holdSectLecture: function () {
+      var w = this.world;
+      var protag = w.protagonist;
+      if (!w || !protag || !protag.live) return false;
+      if (protag.job < 1) {
+        this.emit("toast", "需突破至金丹期晉升「合歡宗長老」以上方可在宗門大殿開壇講道！");
+        return false;
+      }
+      var curQ = w.year * 4 + Math.floor((w.month - 1) / 3);
+      if (w.lastLectureQuarter === curQ) {
+        this.emit("toast", "本季已在合歡宗大殿開壇講道一次，請待下季再聚眾演法。");
+        return false;
+      }
+      w.lastLectureQuarter = curQ;
+      var attendees = this.getAllPersons().filter(function (x) {
+        return !x.isProtagonist && x.live && !x.fly && x.fami === 0;
+      });
+      for (var i = 0; i < attendees.length; i++) {
+        var a = attendees[i];
+        a.love = clamp(a.love + 6, 0, 100);
+        a.exp = Math.min(this.getMaxExp(a), a.exp + Math.round(this.getMaxExp(a) * 0.08));
+      }
+      var selfExp = Math.round(this.getMaxExp(protag) * 0.10);
+      protag.exp = Math.min(this.getMaxExp(protag), protag.exp + selfExp);
+      protag.lvupBonus += 2;
+      this.addReputation("righteous", 6);
+      this.addReputation("allure", 6);
+      this.addLog("【合歡宗開壇講道】" + app.pLink(protag) + "以" + this.getSectJobText(protag) + "之尊登壇闡述雙修與大道玄機，座下 " + attendees.length + " 位同門好感 +6、修為大進，自身亦得靈氣 +" + app.formatNum(selfExp) + "、突破率 +2%！", {
+        aboutProtag: true, highlight: "gold", personIds: [0]
+      });
+      app.Audio.chime();
+      this.emit("toast", "開壇講道圓滿成功！合歡宗全員好感 +6，自身靈氣與聲望大增！");
+      this.emit("tick", w);
+      return true;
+    },
+
+    issueSectDecree: function (kind, targetSectId) {
+      var w = this.world;
+      var protag = w.protagonist;
+      if (!w || !protag || !protag.live) return false;
+      if (protag.job < 3) {
+        this.emit("toast", "需突破至分神期登臨「合歡宗宗主」大位方可頒布宗主政令！");
+        return false;
+      }
+      if (w.lastDecreeYear === w.year) {
+        this.emit("toast", "今年已頒布過一次宗主政令，請待來年再號令仙門。");
+        return false;
+      }
+      if (!w.sectDiplomacy) w.sectDiplomacy = [];
+
+      if (kind === "alliance") {
+        var fid = parseInt(targetSectId, 10);
+        if (!fid || fid === 0 || !app.SECTS[fid]) {
+          this.emit("toast", "請選擇欲締結盟約之其他宗門！");
+          return false;
+        }
+        var sName = app.SECTS[fid].name;
+        w.lastDecreeYear = w.year;
+        w.sectDiplomacy = w.sectDiplomacy.filter(function (d) {
+          return !((d.sectA === 0 && d.sectB === fid) || (d.sectA === fid && d.sectB === 0));
+        });
+        w.sectDiplomacy.unshift({
+          id: "dip_decree_ally_" + w.year + "_" + fid,
+          sectA: 0, sectB: fid, type: "alliance",
+          title: "合歡宗主親簽玉簡，與" + sName + "正式締結仙門盟約",
+          sinceYear: w.year
+        });
+        if (w.sectDiplomacy.length > 6) w.sectDiplomacy.length = 6;
+        var members = this.getAllPersons().filter(function (x) { return !x.isProtagonist && x.live && !x.fly && x.fami === fid; });
+        var boosted = 0;
+        for (var i = 0; i < members.length; i++) {
+          if (members[i].known) {
+            members[i].love = clamp(members[i].love + 10, 0, 100);
+            boosted++;
+          }
+        }
+        var envoy = this.pickEncounterCandidate(w, [fid], false);
+        var envoyTxt = "";
+        if (envoy) {
+          envoy.known = true;
+          envoy.love = clamp(envoy.love + 20, 0, 100);
+          envoyTxt = "，並順勢結識特使" + app.pLink(envoy);
+        }
+        this.addReputation("righteous", 12);
+        this.addLog("【宗主政令 · 仙門結盟】" + app.pLink(protag) + "以合歡宗主身份致書" + sName + "締結正式盟約，該宗 " + boosted + " 位已結識同道好感 +10" + envoyTxt + "（正道清譽 +12）！", {
+          aboutProtag: true, highlight: "gold", personIds: envoy ? [0, envoy.id] : [0]
+        });
+        this.addMemory({
+          type: "milestone",
+          title: "宗主盟約 · 合歡宗 × " + sName,
+          subtitle: "一紙宗主政令，改寫仙門格局",
+          paragraphs: ["你端坐合歡宗大殿親蓋宗主大印，派遣金羽靈鶴向" + sName + "送去盟書。不日對方回禮應允，兩宗自此互通靈脈秘境，十方修真界皆矚目於你。"],
+          results: ["寫入仙門外交局勢：合歡宗 × " + sName + " 同盟", sName + " 熟人好感 +10 · 正道清譽 +12"],
+          personIds: [0]
+        });
+        app.Audio.chime();
+        this.emit("toast", "政令生效！已與「" + sName + "」正式締結仙門盟約！");
+        this.emit("tick", w);
+        return true;
+      }
+
+      if (kind === "crusade") {
+        w.lastDecreeYear = w.year;
+        w.sectDiplomacy = w.sectDiplomacy.filter(function (d) {
+          return !((d.sectA === 0 && d.sectB === 20) || (d.sectA === 20 && d.sectB === 0));
+        });
+        w.sectDiplomacy.unshift({
+          id: "dip_decree_crusade_" + w.year,
+          sectA: 0, sectB: 20, type: "conflict",
+          title: "合歡宗主號召正道向魔域頒布聯合討伐令",
+          sinceYear: w.year
+        });
+        if (w.sectDiplomacy.length > 6) w.sectDiplomacy.length = 6;
+        var demons = this.getAllPersons().filter(function (x) { return !x.isProtagonist && x.live && !x.fly && x.fami === 20; });
+        var revealed = 0;
+        for (var j = 0; j < demons.length; j++) {
+          var dm = demons[j];
+          dm.wantedBounty = dm.wantedBounty > 0 ? Math.round(dm.wantedBounty * 1.5) : (500 * (dm.levelL + 1));
+          if (!dm.known && revealed < 2) {
+            dm.known = true;
+            revealed++;
+          }
+        }
+        this.addReputation("righteous", 12);
+        this.addLog("【宗主政令 · 聯合討伐】" + app.pLink(protag) + "高舉合歡宗主令牌號召正道討伐魔域！天下魔修通緝賞格飆升 50%，並探明 " + revealed + " 名魔修藏身蹤跡（正道清譽 +12）！", {
+          aboutProtag: true, highlight: "danger", personIds: [0]
+        });
+        app.Audio.chime();
+        this.emit("toast", "聯合討伐令已頒布！魔修通緝賞格大幅提升並暴露多名魔修行蹤！");
+        this.emit("tick", w);
+        return true;
+      }
+      return false;
+    },
+
+    // --- Independent Cultivation Adventures of Protagonist's Children & Grandchildren ---
+
+    runFamilyHeirEvents: function (forceKind) {
+      var w = this.world;
+      var protag = w.protagonist;
+      if (!w || !protag || !protag.live || protag.fly) return null;
+
+      var childIds = protag.childrenIds || [];
+      var heirEntries = [];
+      for (var i = 0; i < childIds.length; i++) {
+        var c = this.getPerson(childIds[i]);
+        if (c && c.live && !c.fly) {
+          if (c.age >= 10) heirEntries.push({ person: c, relLabel: "愛子" });
+          var gIds = c.childrenIds || [];
+          for (var g = 0; g < gIds.length; g++) {
+            var gc = this.getPerson(gIds[g]);
+            if (gc && gc.live && !gc.fly && gc.age >= 10) {
+              heirEntries.push({ person: gc, relLabel: "愛孫" });
+            }
+          }
+        }
+      }
+      if (heirEntries.length === 0) return null;
+
+      var picked = pick(heirEntries);
+      var heir = picked.person;
+      var relLabel = picked.relLabel;
+      var kind = forceKind || (Math.random() < 0.40 ? "gift" : (Math.random() < 0.65 ? "bully" : "fame"));
+
+      if (kind === "bully") {
+        var bullyPool = this.getAllPersons().filter(function (x) {
+          return !x.isProtagonist && x.id !== heir.id && x.live && !x.fly && x.age >= 18 &&
+            !x.specialType && x.partnerId !== 0 && !x.isConsortOfProtag && x.partnerId !== heir.id &&
+            (!x.parents || x.parents.indexOf(0) === -1);
+        });
+        if (bullyPool.length > 0 && (forceKind === "bully" || (!this.modalPaused && w.imprisonedBy === null))) {
+          var bully = pick(bullyPool);
+          this.queueModal({
+            type: "choices",
+            title: relLabel + "受委屈 · 請父做主",
+            body: relLabel + "「" + heir.name + "」（" + heir.age + "歲 · " + this.getSectJobText(heir) + "）飛鴿傳書訴苦：在外歷練時遭" + this.getSectJobText(bully) + "「" + bully.name + "」仗勢欺壓並奪去剛採的靈草，含淚向你請示該如何是好！",
+            choices: [
+              {
+                label: "親自御劍上門護短撐腰，替孩子討回公道！",
+                desc: "重創欺凌者並結仇 · " + relLabel + "好感 +15、突破 +6% · 魔威 +4",
+                onPick: function () {
+                  bully.known = true;
+                  bully.atk = Math.max(1, Math.round(bully.atk * 0.45));
+                  Engine.addMutualEnemy(protag, bully);
+                  heir.love = clamp(heir.love + 15, 0, 100);
+                  heir.lvupBonus += 6;
+                  Engine.addReputation("demonic", 4);
+                  Engine.addLog("【護短撐腰】" + app.pLink(protag) + "聞訊親自殺上門重創" + app.pLink(bully) + "並逼其奉還靈草，" + relLabel + app.pLink(heir) + "感動萬分（好感 +15、突破 +6%）！", {
+                    aboutProtag: true, highlight: "pink", personIds: [0, heir.id, bully.id]
+                  });
+                }
+              },
+              {
+                label: "賜予心法訣竅與靈石，勉勵孩子自立反擊",
+                desc: relLabel + "靈氣暴漲、突破 +10%、好感 +10",
+                onPick: function () {
+                  var hMax = Engine.getMaxExp(heir);
+                  heir.exp = Math.min(hMax, heir.exp + Math.round(hMax * 0.25));
+                  heir.lvupBonus += 10;
+                  heir.love = clamp(heir.love + 10, 0, 100);
+                  Engine.addLog("【慈父勉勵】" + app.pLink(protag) + "親筆回信指點破敵心法，" + relLabel + app.pLink(heir) + "發憤苦修突破在望（靈氣大增、突破 +10%、好感 +10）！", {
+                    aboutProtag: true, highlight: "gold", personIds: [0, heir.id]
+                  });
+                }
+              },
+              {
+                label: "致信對方長輩以德調解、化干戈為玉帛",
+                desc: "正道清譽 +8 · " + relLabel + "好感 +5",
+                onPick: function () {
+                  Engine.addReputation("righteous", 8);
+                  heir.love = clamp(heir.love + 5, 0, 100);
+                  Engine.addLog("【以德化怨】" + app.pLink(protag) + "修書與" + app.pLink(bully) + "宗門長老講明原委妥善調解，贏得修真界讚譽（清譽 +8、" + relLabel + "好感 +5）。", {
+                    aboutProtag: true, highlight: "gold", personIds: [0, heir.id, bully.id]
+                  });
+                }
+              }
+            ],
+            onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); app.Audio.chime(); Engine.emit("tick", w); }
+          });
+          return { kind: "bully", heirId: heir.id, bullyId: bully.id };
+        }
+        kind = "fame";
+      }
+
+      if (kind === "gift") {
+        var gMoney = 160 * (heir.levelL + 1);
+        w.money += gMoney;
+        var extraGiftTxt = "";
+        var missOres = [];
+        for (var oi = 0; oi < 8; oi++) { if (w.ores[oi] === 0) missOres.push(oi); }
+        if (missOres.length > 0 && Math.random() < 0.35) {
+          var mo = pick(missOres);
+          w.ores[mo]++;
+          extraGiftTxt = "與稀缺靈材「" + app.ORES[mo].name + "」";
+          this.checkForgeNatalSword();
+        } else {
+          var hIdx = clamp(heir.levelL, 0, 7);
+          w.herbs[hIdx]++;
+          extraGiftTxt = "與靈草「" + app.HERBS[hIdx].name + "」";
+        }
+        heir.love = clamp(heir.love + 5, 0, 100);
+        this.addLog("【" + relLabel + "孝親獻寶】" + relLabel + app.pLink(heir) + "在外遊歷有所斬獲，特遣靈鶴寄回 " + gMoney + " 靈石" + extraGiftTxt + "孝敬雙親（好感 +5）！", {
+          aboutProtag: true, highlight: "gold", personIds: [0, heir.id]
+        });
+        return { kind: "gift", heirId: heir.id };
+      }
+
+      // Default: "fame" (子嗣揚名修真界)
+      var hMax2 = this.getMaxExp(heir);
+      heir.exp = Math.min(hMax2, heir.exp + Math.round(hMax2 * 0.22));
+      heir.lvupBonus += 8;
+      this.addReputation("righteous", 4);
+      var hSectName = app.SECTS[heir.fami] ? app.SECTS[heir.fami].name : "宗門";
+      this.addLog("【" + relLabel + "揚名】" + relLabel + app.pLink(heir) + "在" + hSectName + "會武小比中一舉奪魁，十方同道皆讚「虎父無犬子」（" + relLabel + "突破 +8%、正道清譽 +4）！", {
+        aboutProtag: true, highlight: "gold", personIds: [0, heir.id]
+      });
+      return { kind: "fame", heirId: heir.id };
+    },
+
     // --- Autonomous World Simulation (Living All-Male Xianxia World) ---
 
     handleSectSuccession: function (departed) {
@@ -5538,7 +6686,7 @@ window.XianApp = window.XianApp || {};
       }
     },
 
-    runAutonomousWorldEvent: function () {
+    runAutonomousWorldEvent: function (forceSubType) {
       var w = this.world;
       var protag = w.protagonist;
       var alive = [];
@@ -5547,17 +6695,110 @@ window.XianApp = window.XianApp || {};
         var p = w.persons[k];
         if (p.live && !p.fly) alive.push(p);
       }
-      if (alive.length < 4) return;
+      if (alive.length < 4) return null;
       var a = pick(alive);
-      var b = pick(alive);
-      if (a.id === b.id) return;
+      var bPool = alive.filter(function (x) { return x.id !== a.id; });
+      if (bPool.length === 0) return null;
+      var b = pick(bPool);
 
       var an = app.pLink(a);
       var bn = app.pLink(b);
       var r = Math.random();
 
+      // New v8 Autonomous Storyline A: Devoted Partner Seeks Rare Herb (情深尋藥)
+      if (forceSubType === "seek_herb" || (!forceSubType && r < 0.055)) {
+        var couples = alive.filter(function (x) { return x.partnerId !== null && x.partnerId !== 0; });
+        if (couples.length > 0) {
+          var dev = pick(couples);
+          var mate = this.getPerson(dev.partnerId);
+          if (mate && mate.live && !mate.fly) {
+            mate.atk = this.getMaxAtk(mate, w);
+            mate.lvupBonus += 6;
+            dev.atk = Math.max(1, Math.round(dev.atk * 0.88));
+            this.addLog("【情深尋藥】" + app.pLink(dev) + "冒險獨闖萬丈絕壁替道侶" + app.pLink(mate) + "採得一株續命雪蓮，令" + app.pLink(mate) + "元氣盡復、突破率 +6%！", {
+              aboutProtag: dev.starred || mate.starred, highlight: (dev.starred || mate.starred) ? "pink" : null, personIds: [dev.id, mate.id]
+            });
+            return "seek_herb";
+          }
+        }
+      }
+
+      // New v8 Autonomous Storyline B: Sect Defection (叛宗改投)
+      if (forceSubType === "defect_sect" || (!forceSubType && r >= 0.055 && r < 0.09)) {
+        var defectors = alive.filter(function (x) {
+          return x.job === 0 && x.fami !== 0 && !x.specialType && x.partnerId !== 0 && !x.isConsortOfProtag && x.age >= 18;
+        });
+        if (defectors.length > 0) {
+          var df = pick(defectors);
+          var oldSect = app.SECTS[df.fami] ? app.SECTS[df.fami].name : "原宗";
+          var otherSects = app.SECT_LIST.filter(function (sid) { return sid !== df.fami && sid !== 0; });
+          var newFami = pick(otherSects);
+          df.fami = newFami;
+          df.locFami = newFami;
+          df.portraitKey = app.pickNpcPortrait(newFami, null, df.age, w).key;
+          if (newFami === 20 && df.tags.indexOf(15) === -1) df.tags.push(15);
+          this.addLog("【叛宗改投】" + app.pLink(df) + "因與" + oldSect + "理念不合，毅然脫離原門派改投「" + app.SECTS[newFami].name + "」另謀仙道！", {
+            aboutProtag: df.starred, highlight: df.starred ? "danger" : null, personIds: [df.id]
+          });
+          return "defect_sect";
+        }
+      }
+
+      // New v8 Autonomous Storyline C: Ancient Artifact Recognition / Self-Created Art (古寶認主)
+      if (forceSubType === "artifact_bond" || (!forceSubType && r >= 0.09 && r < 0.13)) {
+        var luckier = pick(alive.filter(function (x) { return x.age >= 16; }) || alive);
+        if (luckier) {
+          var eqFound = app.createRandomEquipment(clamp(luckier.levelL + 2, 2, 7));
+          luckier.equipped[eqFound.slot] = eqFound;
+          luckier.lvupBonus += 10;
+          luckier.atk = this.getMaxAtk(luckier, w);
+          this.addLog("【古寶認主】" + app.pLink(luckier) + "在荒古劍塚觸動禁制，竟獲" + app.EQUIP_GRADES[eqFound.grade].name + "法寶「" + eqFound.name + "」主動認主並悟得自創絕學（武力大漲、突破率 +10%）！", {
+            aboutProtag: luckier.starred, highlight: luckier.starred ? "gold" : null, personIds: [luckier.id]
+          });
+          return "artifact_bond";
+        }
+      }
+
+      // New v8 Autonomous Storyline D: Righteous Cultivators Squad Demon Crusade (群修除魔)
+      if (forceSubType === "demon_crusade" || (!forceSubType && r >= 0.13 && r < 0.17)) {
+        var rHeroes = alive.filter(function (x) { return (x.fami === 1 || x.fami === 4 || x.fami === 6) && x.age >= 18; });
+        var demons = alive.filter(function (x) { return x.fami === 20 && x.age >= 18; });
+        if (rHeroes.length >= 2 && demons.length > 0) {
+          var h1 = pick(rHeroes);
+          var h2 = pick(rHeroes.filter(function (x) { return x.id !== h1.id; }));
+          var targetD = pick(demons);
+          targetD.atk = Math.max(1, Math.round(targetD.atk * 0.45));
+          h1.lvupBonus += 5; h2.lvupBonus += 5;
+          this.addMutualEnemy(h1, targetD);
+          this.addLog("【群修除魔】正道" + app.pLink(h1) + "與" + app.pLink(h2) + "聯手設陣伏擊魔域" + app.pLink(targetD) + "，將魔修重創逼退，二人聲威大震（突破 +5%）！", {
+            aboutProtag: h1.starred || h2.starred || targetD.starred, personIds: [h1.id, h2.id, targetD.id]
+          });
+          return "demon_crusade";
+        }
+      }
+
+      // New v8 Autonomous Storyline E: Love Triangle Duel (雙雄爭愛)
+      if (forceSubType === "love_triangle" || (!forceSubType && r >= 0.17 && r < 0.21)) {
+        var adults3 = alive.filter(function (x) { return x.age >= 18 && !x.specialType; });
+        if (adults3.length >= 3) {
+          var muse = pick(adults3);
+          var suitors = adults3.filter(function (x) { return x.id !== muse.id && x.partnerId !== muse.id; });
+          if (suitors.length >= 2) {
+            var s1 = pick(suitors);
+            var s2 = pick(suitors.filter(function (x) { return x.id !== s1.id; }));
+            this.addMutualEnemy(s1, s2);
+            s1.atk = Math.max(1, Math.round(s1.atk * 0.85));
+            s2.atk = Math.max(1, Math.round(s2.atk * 0.85));
+            this.addLog("【雙雄爭愛】" + app.pLink(s1) + "與" + app.pLink(s2) + "皆傾慕於" + app.pLink(muse) + "，竟在山腳酒肆醋火中燒拔劍比試，雙雙掛彩結下情敵宿怨！", {
+              aboutProtag: muse.starred || s1.starred || s2.starred, highlight: muse.starred ? "pink" : null, personIds: [muse.id, s1.id, s2.id]
+            });
+            return "love_triangle";
+          }
+        }
+      }
+
       // 1. Autonomous NPC Master-Disciple Apprenticeship (名師收徒)
-      if (r < 0.11) {
+      if (r < 0.29) {
         var masters = alive.filter(function (x) { return x.levelL >= 2 && (x.discipleIds || []).length < 3 && !x.specialType; });
         if (masters.length > 0) {
           var mst = pick(masters);
@@ -5579,7 +6820,7 @@ window.XianApp = window.XianApp || {};
       }
 
       // 2. Autonomous NPC x NPC Dao-Partner Marriage (佳偶天成)
-      if (r < 0.21) {
+      if (r < 0.37) {
         var singles = alive.filter(function (x) { return x.partnerId === null && !x.isConsortOfProtag && x.age >= 18 && x.fami !== 6 && !x.specialType; });
         if (singles.length >= 2) {
           var p1 = pick(singles);
@@ -5601,7 +6842,7 @@ window.XianApp = window.XianApp || {};
       }
 
       // 3. Autonomous NPC Dao-Partner Divorce / Breakup (道侶決裂)
-      if (r < 0.27) {
+      if (r < 0.42) {
         var married = alive.filter(function (x) { return x.partnerId !== null && x.partnerId !== 0; });
         if (married.length > 0) {
           var spA = pick(married);
@@ -5620,7 +6861,7 @@ window.XianApp = window.XianApp || {};
       }
 
       // 4. Autonomous NPC Treasure Clash & New Enmity (秘境結仇)
-      if (r < 0.37) {
+      if (r < 0.49) {
         if (a.partnerId !== b.id && a.masterId !== b.id && b.masterId !== a.id && (a.enemyIds || []).indexOf(b.id) === -1) {
           this.addMutualEnemy(a, b);
           a.atk = Math.max(1, Math.round(a.atk * 0.84));
@@ -5633,7 +6874,7 @@ window.XianApp = window.XianApp || {};
       }
 
       // 5. Autonomous NPC Blood-Feud Duel (宿敵死鬥)
-      if (r < 0.46) {
+      if (r < 0.56) {
         var feudists = alive.filter(function (x) {
           return x.enemyIds && x.enemyIds.some(function (eid) { var e = this.getPerson(eid); return e && !e.isProtagonist && e.live && !e.fly; }.bind(this));
         }.bind(this));
@@ -5672,7 +6913,7 @@ window.XianApp = window.XianApp || {};
       }
 
       // 6. Autonomous Sect Promotion to Elder (宗門晉升)
-      if (r < 0.52) {
+      if (r < 0.61) {
         var promCands = alive.filter(function (x) { return x.job === 0 && x.levelL >= 3 && !x.specialType; });
         if (promCands.length > 0) {
           var pm = pick(promCands);
@@ -5685,7 +6926,7 @@ window.XianApp = window.XianApp || {};
       }
 
       // 7. Classic World Flavor (Epiphany / Awakening / Broken Engagement / Old Pendant / Fall to Demon + Bounty)
-      if (r < 0.65) {
+      if (r < 0.71) {
         var sub = Math.random();
         if (sub < 0.25) {
           a.lvupBonus += 8;
@@ -5732,7 +6973,7 @@ window.XianApp = window.XianApp || {};
       }
 
       // 8. Enemy Retaliation Ambush OR Weak Enemy Surrender Tribute (Protected during Late Pregnancy & Postpartum Rest!)
-      if (r < 0.76 && w.imprisonedBy === null && !this.modalPaused) {
+      if (r < 0.79 && w.imprisonedBy === null && !this.modalPaused) {
         var protagFoes = alive.filter(function (x) {
           return (x.enemyIds && x.enemyIds.indexOf(0) !== -1) || (protag.enemyIds && protag.enemyIds.indexOf(x.id) !== -1);
         });
@@ -5838,7 +7079,7 @@ window.XianApp = window.XianApp || {};
       }
 
       // 9. Proactive Friendly NPC Actions toward Protagonist (Even if Player Does Nothing!)
-      if (r < 0.87) {
+      if (r < 0.88) {
         var curDayNow = this.getTotalDays(w);
         var admirers = alive.filter(function (x) {
           return x.known && x.age >= 16 && x.love >= 35 && (x.enemyIds || []).indexOf(0) === -1 && !x.specialType;
@@ -6083,6 +7324,32 @@ window.XianApp = window.XianApp || {};
           this.checkCreampiePregnancy(pos.top, pos.bottom, true, false);
         }
       }
+      // Dynamic monthly NPC roaming across the 10 sects
+      var curDayM = this.getTotalDays(w);
+      var roamPool = [];
+      for (var rk in w.persons) {
+        if (!Object.prototype.hasOwnProperty.call(w.persons, rk)) continue;
+        var rp = w.persons[rk];
+        if (!rp.live || rp.fly || rp.age < 16 || rp.specialType || rp.partnerId === 0 || rp.isConsortOfProtag) continue;
+        if (rp.guestUntilDay && rp.guestUntilDay >= curDayM) continue;
+        roamPool.push(rp);
+      }
+      var roamCount = Math.min(roamPool.length, randInt(6, 10));
+      for (var ri = 0; ri < roamCount; ri++) {
+        var rNpc = pick(roamPool);
+        rNpc.locFami = Math.random() < 0.5 ? pick(app.SECT_LIST) : rNpc.fami;
+      }
+
+      // Monthly inter-sect diplomacy shifts (~35% chance)
+      if (Math.random() < 0.35) {
+        this.evolveSectDiplomacy();
+      }
+
+      // Monthly family heir independent life events (~45% chance)
+      if (Math.random() < 0.45) {
+        this.runFamilyHeirEvents();
+      }
+
       // Monthly sect-wide relationship pulse so the world visibly evolves every month even if idle
       this.runAutonomousWorldEvent();
     },
@@ -6137,6 +7404,17 @@ window.XianApp = window.XianApp || {};
       if (!parsed.worldEra) parsed.worldEra = "normal";
       if (!parsed.usedPools) parsed.usedPools = { scene: [], mood: [], rescue: [] };
       if (parsed.lastBanquetMonth === undefined) parsed.lastBanquetMonth = -99;
+      if (parsed.lastStipendMonth === undefined) parsed.lastStipendMonth = -99;
+      if (parsed.lastLectureQuarter === undefined) parsed.lastLectureQuarter = -99;
+      if (parsed.lastDecreeYear === undefined) parsed.lastDecreeYear = -99;
+      if (parsed.lastIntroQuarter === undefined) parsed.lastIntroQuarter = -99;
+      if (!parsed.sectDiplomacy || !parsed.sectDiplomacy.length) {
+        parsed.sectDiplomacy = [
+          { id: "dip_init_1", sectA: 1, sectB: 4, type: "alliance", title: "凌霄宗與萬劍山締結正道伐魔同盟", sinceYear: 1 },
+          { id: "dip_init_2", sectA: 2, sectB: 8, type: "trade",    title: "藥王谷與修仙世家共築百草靈商之路", sinceYear: 1 },
+          { id: "dip_init_3", sectA: 4, sectB: 20,type: "conflict", title: "萬劍山與魔域在斷魂嶺爆發邊境劍火", sinceYear: 1 }
+        ];
+      }
       if (!parsed.stats) parsed.stats = { dualCount: 0, groupCount: 0, maxGroupSize: 0, expeditionCount: 0, bountyCount: 0, twinsCount: 0, matchmakeCount: 0 };
       if (!parsed.achievements) parsed.achievements = {};
       if (!parsed.config) parsed.config = { speed: 1, autoSaveYears: 5, filterLogs: false, autoSelect: false, maxStarred: 10, intimateLength: "long", storyFontSize: "md", lastVenue: "auto", lastStyle: "tender", petals: true, music: true, sfx: true };

@@ -504,6 +504,48 @@ window.XianApp = window.XianApp || {};
     demon_tide:     { id: "demon_tide",     name: "魔潮湧動之年", color: "#FC8181", desc: "魔域異動頻頻，通緝魔修賞格翻倍，正道除魔名望大增！" }
   };
 
+  // 10-Sect Exclusive Grand Festivals (unlocked when sect affinity tier >= 1, or Hehuan default)
+  app.SECT_FESTIVALS = {
+    0:  { id: 0,  name: "合歡宗 · 月下百花夜宴",   desc: "漫山桃花燈火璀璨，合歡宗廣邀群修共賞夜櫻、交流雙修心法與情緣雅趣。",       rewardTag: "艷名與好感大增",   rewardType: "allure" },
+    1:  { id: 1,  name: "凌霄宗 · 正道問心法會",   desc: "凌霄主峰鐘鳴九響，掌門與諸峰長老登壇演道，闡述天人合一與破境心法。",       rewardTag: "靈氣與突破率",     rewardType: "exp" },
+    2:  { id: 2,  name: "藥王谷 · 百草煉丹大比",   desc: "藥香瀰漫十里山谷，丹修齊聚開爐比拼火候，勝出者可獲珍稀靈草與丹藥。",       rewardTag: "高階靈草與丹藥",   rewardType: "alchemy" },
+    3:  { id: 3,  name: "妙音門 · 霓裳琴笛雅會",   desc: "月夜清溪舟楫相連，琴音笛韻交織繞梁，最易結交各派風雅名士與知音。",         rewardTag: "結緣與好感大增",   rewardType: "social" },
+    4:  { id: 4,  name: "萬劍山 · 劍塚開鋒問劍",   desc: "萬柄古劍齊鳴震徹雲霄，劍修登台試劍悟道，並有機會尋得稀世鑄劍靈材。",       rewardTag: "鑄劍靈材與頓悟",   rewardType: "sword" },
+    5:  { id: 5,  name: "星機閣 · 周天星盤大典",   desc: "穹頂星陣流轉推演天機，參與觀星者可得辟雷護符與命理啟示。",                 rewardTag: "辟雷符與突破率",   rewardType: "star" },
+    6:  { id: 6,  name: "大自在殿 · 白蓮論禪會",   desc: "古剎白蓮盛放、檀香清遠，與高僧佛子對坐論禪可穩固道心、減輕天劫兇險。",     rewardTag: "渡劫護心與清譽",   rewardType: "buddha" },
+    7:  { id: 7,  name: "十萬大山 · 萬妖靈山祭",   desc: "萬妖群聚靈潭慶賀化形盛典，靈果佳釀堆山，攜靈蛋或妖修摯友同赴收穫尤豐。",   rewardTag: "靈蛋與高階靈草",   rewardType: "yao" },
+    8:  { id: 8,  name: "修仙世家 · 百寶家宴拍賣", desc: "修真望族豪擲千金擺下流水仙宴，私藏秘寶低價流通，賓客皆滿載而歸。",         rewardTag: "靈石與高階法寶",   rewardType: "wealth" },
+    20: { id: 20, name: "魔域 · 幽冥血海演武",     desc: "血海赤焰衝天，魔域群雄以武論尊，敢登台亮劍者將奪得戰利仙寶與魔威。",       rewardTag: "高階法寶與陽氣",   rewardType: "demon" }
+  };
+
+  // Interactive Dao-Heart philosophical riddles for ancient altar journey encounters
+  app.DAO_RIDDLES = [
+    {
+      q: "古壇金紋浮現問道之題：「紅塵七情與無上大道，孰重孰輕？」",
+      opts: [
+        { label: "情道本一體，以真情煉心方能見天地本真", lvup: 7, rep: "allure",   note: "古碑綻放暖光，讚你契合有情大道！" },
+        { label: "道心如磐石，萬念歸一而不為外物所動",   lvup: 6, rep: "righteous",note: "清冽仙音迴盪，道台賜下澄明靈氣！" },
+        { label: "強者即天道，順心而為不拘世俗規條",     lvup: 5, rep: "demonic",  note: "古陣轟鳴共振，體內真元澎湃激盪！" }
+      ]
+    },
+    {
+      q: "石壁刻字問心：「若遇絕境天劫將臨，修士最當憑恃何物？」",
+      opts: [
+        { label: "憑平日千錘百鍊之根基與不屈劍骨",       lvup: 7, rep: "righteous",note: "石壁劍紋亮起，助你淬鍊根基！" },
+        { label: "憑生死相託之摯愛道侶並肩護法",         lvup: 6, rep: "allure",   note: "靈光照徹丹田，情絲化作護心蓮華！" },
+        { label: "憑萬全籌謀、秘寶靈丹與果斷決心",       lvup: 5, rep: "demonic",  note: "陣眼吐出精純靈流，修為穩步精進！" }
+      ]
+    },
+    {
+      q: "青蓮玉座傳來悠遠神念：「修仙千載，所求長生究竟為何？」",
+      opts: [
+        { label: "求與心愛之人長相廝守、共看山河萬年",   lvup: 7, rep: "allure",   note: "玉座蓮花盛放，賜福情緣與破境機緣！" },
+        { label: "求護佑蒼生仙門、名垂修真青史",         lvup: 6, rep: "righteous",note: "清正靈輝灌頂，道心圓融無瑕！" },
+        { label: "求超脫輪迴樊籠、登臨絕頂逍遙自在",     lvup: 6, rep: "demonic",  note: "罡風捲起靈潮，突破瓶頸隱隱鬆動！" }
+      ]
+    }
+  ];
+
   // Format large numbers cleanly
   app.formatNum = function (n) {
     if (n === undefined || n === null || isNaN(n)) return "0";

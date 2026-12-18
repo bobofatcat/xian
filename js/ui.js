@@ -891,6 +891,7 @@ window.XianApp = window.XianApp || {};
         var canMatchmake = p.live && !p.fly && p.age >= 16 && p.partnerId === null && p.parents && p.parents.indexOf(0) !== -1;
         var canInviteAbode = p.live && !p.fly && p.age >= 16 && curLoc !== 0 && !isFoeOfProtag;
         var canSpar = p.live && !p.fly && p.age >= 16 && !isFoeOfProtag;
+        var canReqIntro = p.live && !p.fly && p.age >= 16 && !p.specialType && !isFoeOfProtag && p.love >= 75;
         var canRecruit = p.live && !p.fly && w.protagonist.levelL >= 1 && (w.protagonist.discipleIds || []).length < 4 &&
           p.masterId === null && p.levelL < w.protagonist.levelL && p.partnerId !== 0 && !p.isConsortOfProtag &&
           !p.specialType && (!p.parents || p.parents.indexOf(0) === -1) && !isFoeOfProtag && p.love >= 40;
@@ -902,6 +903,7 @@ window.XianApp = window.XianApp || {};
             '<button type="button" class="btn btn-outline" data-open-gift="' + p.id + '">送禮</button>' +
             '<button type="button" class="btn btn-outline" data-npc-act="visit" data-nid="' + p.id + '">拜訪</button>' +
             (canSpar ? '<button type="button" class="btn btn-outline" data-npc-act="spar" data-nid="' + p.id + '">友好切磋</button>' : "") +
+            (canReqIntro ? '<button type="button" class="btn btn-secondary" data-req-intro="' + p.id + '">請他引薦同門</button>' : "") +
             (canInviteAbode ? '<button type="button" class="btn btn-secondary" data-invite-abode="' + p.id + '">飛鴿邀至洞府小住</button>' : "") +
             (canRecruit ? '<button type="button" class="btn btn-gold" data-recruit-disciple="' + p.id + '">收為親傳弟子</button>' : "") +
             (p.age >= 16 ? '<button type="button" class="btn btn-pink" data-npc-act="intimate" data-nid="' + p.id + '">親密雙修 / 多人共修</button>' : "") +
@@ -1262,7 +1264,18 @@ window.XianApp = window.XianApp || {};
           }
         }
       }
+      var dipList = (E.world && E.world.sectDiplomacy) ? E.world.sectDiplomacy : [];
+      var dipHtml = dipList.length
+        ? dipList.map(function (d) {
+            var badgeCls = d.type === "alliance" ? "rel-pill rel-pill-near" : (d.type === "conflict" ? "rel-pill rel-pill-hostile" : "rel-pill");
+            var badgeTxt = d.type === "alliance" ? "仙門同盟" : (d.type === "conflict" ? "邊境交鋒" : "靈脈商約");
+            return '<div><span class="' + badgeCls + '">' + badgeTxt + '</span> ' + escHtml(d.title) + ' <span class="muted">（第 ' + (d.sinceYear || 1) + " 年起）</span></div>";
+          }).join("")
+        : '<div class="muted">目前十宗平靜無波。</div>';
       rowsHtml =
+        '<div class="world-net-section"><h4>仙門合縱連橫外交局勢（' + dipList.length + ' 項）</h4>' +
+          '<div class="world-net-list">' + dipHtml + "</div>" +
+        "</div>" +
         '<div class="world-net-section"><h4>正氣盟通緝魔修賞格榜（' + wanted.length + ' 人）</h4>' +
           (wanted.length ? '<div class="people-grid">' + wanted.slice(0, 12).map(function (d) { return renderRankCard("賞格 " + d.wantedBounty + " 靈石", d); }).join("") + "</div>" : '<div class="muted">目前天下暫無通緝魔修。</div>') +
         "</div>" +
@@ -1877,6 +1890,7 @@ window.XianApp = window.XianApp || {};
         '<button type="button" class="tab-btn' + (abodeTab === "alchemy" ? " active" : "") + '" data-atab="alchemy">丹爐自主煉丹</button>' +
         '<button type="button" class="tab-btn' + (abodeTab === "forge" ? " active" : "") + '" data-atab="forge">靈材鑄器工坊</button>' +
         '<button type="button" class="tab-btn' + (abodeTab === "guests" ? " active" : "") + '" data-atab="guests">靈峰居客廳 (' + residentsAll.length + ')</button>' +
+        '<button type="button" class="tab-btn' + (abodeTab === "sectHall" ? " active" : "") + '" data-atab="sectHall">宗門大殿</button>' +
       "</div>";
 
     var body = "";
@@ -2008,9 +2022,65 @@ window.XianApp = window.XianApp || {};
               return '<button type="button" class="group-invite-chip" data-invite-abode="' + dl.id + '">邀 ' + escHtml(dl.name) + "（" + escHtml(E.getLocationName(E.getPersonLocation(dl, w))) + " · " + app.ROLES[dl.role].name + "）</button>";
             }).join("") + "</div>") +
         "</div>";
+    } else if (abodeTab === "sectHall") {
+      var protagH = w.protagonist;
+      var curMonthH = w.year * 12 + w.month;
+      var curQuarterH = w.year * 4 + Math.floor((w.month - 1) / 3);
+      var canStipend = w.lastStipendMonth !== curMonthH;
+      var isElder = protagH.job >= 1;
+      var canLecture = isElder && w.lastLectureQuarter !== curQuarterH;
+      var isLeader = protagH.job >= 3;
+      var canDecree = isLeader && w.lastDecreeYear !== w.year;
+      var stipendDesc = isLeader
+        ? "宗主供奉：1200 靈石 ＋ 本境破境丹 ×1 ＋ 純粹陽氣 +1"
+        : (isElder ? "長老俸祿：450 靈石 ＋ 本境靈草 ×1 ＋ 還春丹 ×1" : "內門弟子月俸：120 靈石");
+      var decreeOpts = app.SECT_LIST.filter(function (fid) { return fid !== 0; }).map(function (fid) {
+        return '<option value="' + fid + '">' + escHtml(app.SECTS[fid].name) + "（" + escHtml(app.SECTS[fid].type) + "）</option>";
+      }).join("");
+
+      body = '<div class="stat-card" style="margin-bottom:12px;">' +
+          '<div class="stat-row"><span>當前合歡宗職銜</span><strong class="accent-gold">' + escHtml(E.getSectJobText(protagH)) + "</strong></div>" +
+          '<div class="muted" style="margin-top:4px;">晉升路徑：築基以前為弟子 → 突破金丹期晉升「合歡宗長老」解鎖開壇講道 → 突破分神期登臨「合歡宗宗主」執掌全宗政令！</div>' +
+        "</div>" +
+        '<div class="abode-grid">' +
+          '<div class="abode-card">' +
+            '<div>' +
+              '<div class="stat-row"><strong class="accent-gold">每月宗門俸祿</strong><span class="abode-lv-badge">每月一次</span></div>' +
+              '<div class="item-card-desc" style="margin-top:6px;">依職銜按月於合歡宗大殿支領供奉資源。</div>' +
+              '<div style="margin-top:8px;font-size:12.5px;color:var(--gold-bright);">' + stipendDesc + "</div>" +
+            "</div>" +
+            '<div class="item-card-actions">' +
+              '<button type="button" id="btn-claim-stipend" class="btn btn-gold btn-sm"' + (!canStipend ? " disabled" : "") + '>' + (canStipend ? "領取本月俸祿" : "本月已領取") + "</button>" +
+            "</div>" +
+          "</div>" +
+
+          '<div class="abode-card">' +
+            '<div>' +
+              '<div class="stat-row"><strong class="accent-jade">大殿開壇講道</strong><span class="abode-lv-badge">長老以上 · 每季一次</span></div>' +
+              '<div class="item-card-desc" style="margin-top:6px;">登壇講授合歡大道：合歡宗全體在世同門好感 +6 並精進修為，主角獲靈氣 +10%、突破 +2%、清譽 +6、艷名 +6。</div>' +
+              (!isElder ? '<div class="muted" style="margin-top:6px;">尚未解鎖（需晉升金丹期長老以上）</div>' : "") +
+            "</div>" +
+            '<div class="item-card-actions">' +
+              '<button type="button" id="btn-hold-lecture" class="btn btn-gold btn-sm"' + (!canLecture ? " disabled" : "") + '>' + (!isElder ? "需長老職銜" : (canLecture ? "開壇講道演法" : "本季已講道")) + "</button>" +
+            "</div>" +
+          "</div>" +
+
+          '<div class="abode-card">' +
+            '<div>' +
+              '<div class="stat-row"><strong class="accent-pink">宗主外交政令</strong><span class="abode-lv-badge">宗主專屬 · 每年一次</span></div>' +
+              '<div class="item-card-desc" style="margin-top:6px;">號令合歡宗與他宗締結正式仙門盟約（該宗全員好感 +10 並引薦特使），或號召正道向魔域頒布聯合討伐令（魔修賞格 +50% 並暴露行蹤）。</div>' +
+              '<div style="margin-top:8px;"><select id="sel-decree-sect" style="width:100%;">' + decreeOpts + "</select></div>" +
+              (!isLeader ? '<div class="muted" style="margin-top:6px;">尚未解鎖（需突破分神期登臨宗主）</div>' : "") +
+            "</div>" +
+            '<div class="item-card-actions" style="display:flex;gap:6px;flex-wrap:wrap;">' +
+              '<button type="button" id="btn-decree-ally" class="btn btn-gold btn-sm"' + (!canDecree ? " disabled" : "") + '>締結仙門盟約</button>' +
+              '<button type="button" id="btn-decree-crusade" class="btn btn-danger btn-sm"' + (!canDecree ? " disabled" : "") + '>頒布魔域討伐令</button>' +
+            "</div>" +
+          "</div>" +
+        "</div>";
     }
 
-    openSheet("個人洞府 · 靈脈仙田與居客廳", tabs + body, "abode");
+    openSheet("個人洞府與宗門大殿", tabs + body, "abode");
   }
 
   // --- 7. Romance Memory Album, Xianxia Achievements & TXT Export ---
@@ -2977,6 +3047,37 @@ window.XianApp = window.XianApp || {};
         var cu = cUni.getAttribute("data-child-uniform").split(":");
         E.updateChildPortrait(parseInt(cu[0], 10), null, cu[1] === "1");
         openPersonModal(parseInt(cu[0], 10));
+        return;
+      }
+
+      // 8. v8 Delegated Controls: Acquaintance Sect Intro & Sect Hall Authority
+      var reqIntro = ev.target.closest("[data-req-intro]");
+      if (reqIntro) {
+        var introPid = parseInt(reqIntro.getAttribute("data-req-intro"), 10);
+        E.requestSectIntro(introPid);
+        if (currentSheetMode === "person") openPersonModal(introPid);
+        return;
+      }
+
+      if (ev.target.id === "btn-claim-stipend") {
+        if (E.claimSectStipend()) openAbodeModal();
+        return;
+      }
+
+      if (ev.target.id === "btn-hold-lecture") {
+        if (E.holdSectLecture()) openAbodeModal();
+        return;
+      }
+
+      if (ev.target.id === "btn-decree-ally") {
+        var decSel = $("sel-decree-sect");
+        var targetSid = decSel ? parseInt(decSel.value, 10) : 1;
+        if (E.issueSectDecree("alliance", targetSid)) openAbodeModal();
+        return;
+      }
+
+      if (ev.target.id === "btn-decree-crusade") {
+        if (E.issueSectDecree("crusade")) openAbodeModal();
         return;
       }
     });
