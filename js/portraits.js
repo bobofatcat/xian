@@ -37,7 +37,7 @@ window.XianApp = window.XianApp || {};
     "藥香溫君", "玄鳳貴裔", "翠笛風流", "星紋少君", "青龍玉裔"
   ];
 
-  // Protagonist portraits: 5 exclusive protagonist portraits FIRST + 17 Hehuan sect faces
+  // Start-screen protagonist portraits: ONLY the 5 exclusive peerless male beauty portraits (no sect NPC faces)
   app.PROTAG_PORTRAITS = [];
   for (var pe = 1; pe <= app.PROTAG_EXCLUSIVE_COUNT; pe++) {
     app.PROTAG_PORTRAITS.push({
@@ -47,14 +47,32 @@ window.XianApp = window.XianApp || {};
       exclusive: true
     });
   }
-  for (var i = 1; i <= app.SECT_PORTRAIT_COUNT; i++) {
-    app.PROTAG_PORTRAITS.push({
-      id: "sect_0_" + i,
-      name: PROTAG_SECT_LABELS[i - 1] || ("容貌" + i),
-      src: "assets/portraits/sect_0_" + i + ".jpg",
-      exclusive: false
-    });
-  }
+
+  // 6 Ancient Chinese Ink-Wash Atmospheric Scene Banners (Intimate Story / Secret Realms / Immortal Court)
+  app.SCENE_BANNERS = {
+    boudoir:   { id: "boudoir",   name: "紅紗洞房", src: "assets/scenes/scene_boudoir.jpg" },
+    hotspring: { id: "hotspring", name: "半山靈泉", src: "assets/scenes/scene_hotspring.jpg" },
+    bamboo:    { id: "bamboo",    name: "雪夜竹林", src: "assets/scenes/scene_bamboo.jpg" },
+    boat:      { id: "boat",      name: "雲江畫舫", src: "assets/scenes/scene_boat.jpg" },
+    demon:     { id: "demon",     name: "魔域血殿", src: "assets/scenes/scene_demon.jpg" },
+    immortal:  { id: "immortal",  name: "九霄仙宮", src: "assets/scenes/scene_immortal.jpg" }
+  };
+
+  app.pickSceneBanner = function (venue, opts) {
+    opts = opts || {};
+    var v = venue || "auto";
+    if (opts.inImmortalRealm || v === "immortal" || v === "star_tower") return app.SCENE_BANNERS.immortal;
+    if (opts.contextTag === "cauldron_extract" || opts.contextTag === "forced_sacrifice" || opts.isImprisoned || v === "demon_palace" || v === "demon") return app.SCENE_BANNERS.demon;
+    if (v === "hot_spring" || v === "hotspring") return app.SCENE_BANNERS.hotspring;
+    if (v === "bamboo_snow" || v === "bamboo" || v === "temple") return app.SCENE_BANNERS.bamboo;
+    if (v === "river_boat" || v === "boat" || v === "flower_boat") return app.SCENE_BANNERS.boat;
+    if (v === "wedding_bed" || v === "boudoir") return app.SCENE_BANNERS.boudoir;
+    if (opts.fami === 20) return app.SCENE_BANNERS.demon;
+    if (opts.fami === 3 || opts.fami === 8) return app.SCENE_BANNERS.boat;
+    if (opts.fami === 4 || opts.fami === 6 || opts.fami === 1) return app.SCENE_BANNERS.bamboo;
+    if (opts.fami === 2 || opts.fami === 7) return app.SCENE_BANNERS.hotspring;
+    return app.SCENE_BANNERS.boudoir;
+  };
 
   // 10 Exclusive Protagonist's Grown Child Portraits (Age 15+)
   app.PROTAG_CHILD_PORTRAITS = [];
@@ -212,6 +230,7 @@ window.XianApp = window.XianApp || {};
 
   app.getPortraitSrc = function (person) {
     if (!person) return app.PORTRAIT_MAP.protag_1;
+    if (person.customPortrait && typeof person.customPortrait === "string") return person.customPortrait;
     if (person.specialType === "sword") return app.PORTRAIT_MAP.spirit_sword;
     if (person.specialType === "dragon") return app.PORTRAIT_MAP.spirit_dragon;
     if (person.specialType === "phoenix") return app.PORTRAIT_MAP.spirit_phoenix;

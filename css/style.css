@@ -2551,6 +2551,84 @@ input:focus, select:focus { border-color: var(--gold-bright); }
   flex-shrink: 0;
 }
 
+/* v17 UI Additions: Ancient Scene Banners, Auto-Steward, Tutoring, Synergy Pill & Local Custom Portrait */
+.scene-banner-box {
+  position: relative;
+  width: 100%;
+  height: 168px;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  margin-bottom: 10px;
+  border: 1px solid var(--border-gold);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+}
+.scene-banner-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.scene-banner-box::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(10, 14, 21, 0.08) 0%, rgba(10, 14, 21, 0.25) 55%, rgba(10, 14, 21, 0.88) 100%);
+  pointer-events: none;
+}
+.scene-banner-caption {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 8px;
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #f6df87;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+}
+.steward-bar {
+  margin-top: 12px;
+  padding: 11px 13px;
+  border-radius: var(--radius-md);
+  background: rgba(15, 22, 32, 0.78);
+  border: 1px solid var(--border-gold);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tutor-section {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: rgba(104, 211, 145, 0.09);
+  border: 1px solid rgba(104, 211, 145, 0.42);
+}
+.tutor-section h4 {
+  font-family: var(--font-serif);
+  color: #9ae6b4;
+  font-size: 13.5px;
+  margin-bottom: 7px;
+}
+.synergy-pill {
+  margin-top: 5px;
+  padding: 6px 9px;
+  border-radius: var(--radius-sm);
+  background: rgba(246, 223, 135, 0.10);
+  border: 1px solid rgba(246, 223, 135, 0.42);
+  font-size: 12px;
+  color: #f6df87;
+}
+.custom-portrait-bar {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
 /* v16 UI Additions: Destiny Modes, Star-Web Toolbar, Memory Search/Stars, Steal Bar & Secret Cabinet */
 .destiny-grid {
   display: grid;
