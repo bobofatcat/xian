@@ -2494,6 +2494,63 @@ input:focus, select:focus { border-color: var(--gold-bright); }
   background: rgba(224, 122, 154, 0.10);
 }
 
+/* v15 Heart Demon & Wanted Strip, Master Panel, Custom Sect Grid & Immortal Factions */
+.demon-wanted-row {
+  display: flex;
+  gap: 10px;
+  margin-top: 3px;
+  font-size: 11px;
+  color: var(--text-sub);
+}
+.demon-wanted-row strong { color: var(--text-main); }
+.demon-wanted-row strong.warn-high { color: #fc8181; }
+.master-action-bar {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, rgba(216, 179, 114, 0.14), rgba(20, 25, 38, 0.85));
+  border: 1px solid var(--border-gold);
+}
+.master-action-bar h4 {
+  font-family: var(--font-serif);
+  color: var(--gold-bright);
+  font-size: 13.5px;
+  margin-bottom: 8px;
+}
+.immortal-faction-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.immortal-faction-card {
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.immortal-faction-card.active {
+  border-color: var(--gold-bright);
+  box-shadow: 0 0 0 1px rgba(246, 223, 135, 0.35);
+  background: rgba(216, 179, 114, 0.10);
+}
+.immortal-faction-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.immortal-faction-head img {
+  width: 54px;
+  height: 54px;
+  border-radius: 8px;
+  object-fit: cover;
+  border: 1px solid var(--border-gold);
+  flex-shrink: 0;
+}
+
 /* Responsive Layout for Narrower Viewports / Mobile Tab Mode */
 @media (max-width: 1080px) {
   html, body { overflow: hidden; max-width: 100vw; }
@@ -2507,7 +2564,7 @@ input:focus, select:focus { border-color: var(--gold-bright); }
   .sys-nav { flex-wrap: wrap; gap: 4px; }
   .main-grid {
     grid-template-columns: minmax(0, 1fr);
-    padding: 8px 8px 58px;
+    padding: 8px 8px 60px;
     min-height: 0;
   }
   .starred-list { grid-template-columns: minmax(0, 1fr); padding: 8px; }
@@ -2517,12 +2574,12 @@ input:focus, select:focus { border-color: var(--gold-bright); }
   .panel.mobile-active { display: flex; }
   .mobile-tabs {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(5, 1fr);
     position: fixed;
     left: 0;
     right: 0;
     bottom: 0;
-    height: 50px;
+    height: 52px;
     z-index: 30;
     background: rgba(14, 18, 27, 0.98);
     border-top: 1px solid var(--border-gold);
@@ -2531,9 +2588,10 @@ input:focus, select:focus { border-color: var(--gold-bright); }
     border: none;
     background: transparent;
     color: var(--text-sub);
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 600;
     cursor: pointer;
+    padding: 4px 2px;
   }
   .mob-tab.active {
     color: var(--gold-bright);
@@ -2543,4 +2601,32 @@ input:focus, select:focus { border-color: var(--gold-bright); }
   .start-grid { grid-template-columns: 1fr; }
   .role-cards { grid-template-columns: 1fr; }
   .profile-top { grid-template-columns: 1fr; }
+  .toast-container { bottom: 64px; }
+}
+
+/* Dedicated Phone Portrait Breakpoint (< 640px) */
+@media (max-width: 640px) {
+  .topbar { padding: 5px 6px; gap: 4px; }
+  .sys-nav {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 2px;
+    max-width: 100%;
+  }
+  .btn-nav { flex-shrink: 0; padding: 5px 9px; font-size: 11.5px; }
+  .resource-chip { padding: 3px 7px; font-size: 11.5px; }
+  .modal-dialog {
+    width: 96vw !important;
+    max-width: 96vw !important;
+    max-height: 88vh !important;
+  }
+  .modal-body { padding: 12px 10px; }
+  .abode-grid, .item-grid, .realm-grid, .tower-grid, .people-grid, .immortal-grid, .immortal-faction-grid, .cauldron-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .filter-toolbar { flex-direction: column; align-items: stretch; }
+  .filter-toolbar select, .filter-toolbar input { width: 100% !important; max-width: 100% !important; }
+  .self-actions-grid { grid-template-columns: repeat(2, 1fr); }
+  .mob-tab { font-size: 11.5px; }
 }

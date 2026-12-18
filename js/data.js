@@ -1165,7 +1165,7 @@ window.XianApp = window.XianApp || {};
     {
       id: "bless_clan",
       name: "降仙光庇佑下界",
-      desc: "撥開九重雲霧向下界灑落太虛仙輝，庇佑仍在凡塵的親生子孫與合歡宗同門修為與突破率大增，仙功 +150。",
+      desc: "撥開九重雲霧向下界灑落太虛仙輝，庇佑仍在凡塵的親生子孫與宗門同門修為與突破率大增，仙功 +150。",
       merit: 150
     },
     {
@@ -1173,6 +1173,63 @@ window.XianApp = window.XianApp || {};
       name: "參悟金仙大道",
       desc: "於無垠太虛星海靜坐參悟上界法則，淬鍊不朽仙軀與武力底蘊，仙功 +180。",
       merit: 180
+    },
+    {
+      id: "faction_court",
+      name: "仙庭派系角力",
+      desc: "介入玉霄天庭、紫微星宮與赤霄劍域三方仙庭議政，拉攏勢力或強硬博弈（有真實失利扣仙功與負傷風險）。",
+      merit: 220
+    },
+    {
+      id: "celestial_tribulation",
+      name: "渡仙魔大劫",
+      desc: "主動引動上界仙魔重劫鍛骨鑄仙格！渡過可大漲仙功與武力上限，失敗將受重創並損失仙功。",
+      merit: 320
+    },
+    {
+      id: "reunion_feast",
+      name: "飛升重逢大典",
+      desc: "為已召引飛升上界的摯愛與愛子舉辦仙宮重逢盛典，大幅增進情緣默契並永久銘記仙冊。",
+      merit: 160
+    }
+  ];
+
+  // Upper-Realm Immortal Court Factions (featured with the 4 Immortal Sovereign portraits)
+  app.IMMORTAL_FACTIONS = [
+    { id: "yuxiao",  name: "玉霄天庭", leaderTitle: "玉霄仙君", portrait: "immortal_1", accent: "#F6DF87", desc: "執掌上界天規與靈脈分封的正統天宮勢力。" },
+    { id: "ziwei",   name: "紫微星宮", leaderTitle: "紫微星君", portrait: "immortal_2", accent: "#B794F4", desc: "推演諸天星軌與因果命數的清貴星仙大派。" },
+    { id: "chixiao", name: "赤霄劍域", leaderTitle: "赤霄劍仙", portrait: "immortal_3", accent: "#FC8181", desc: "以殺證道、鎮守仙魔邊境的強橫劍仙聖地。" },
+    { id: "qinglian",name: "青蓮仙境", leaderTitle: "青蓮帝君", portrait: "immortal_4", accent: "#68D391", desc: "掌管不死仙丹與生機靈泉的溫潤醫仙仙域。" }
+  ];
+
+  // Mortal Avatar descent reunion events (when protagonist sends a mortal clone back to Kyushu)
+  app.IMMORTAL_AVATAR_EVENTS = [
+    {
+      id: "avatar_lover_tea",
+      title: "凡塵分身 · 故園桃花重逢",
+      body: "你凝聚一縷太虛仙識降臨下界舊居洞府，昔日未及同飛的「{TARGET}」正守在開滿桃花的石桌前擦拭你當年留下的玉佩。察覺熟悉的靈息歸來，他紅了眼眶一把撲進你分身懷中。",
+      choices: [
+        { label: "渡入一縷仙源替他洗經伐髓，許諾早日接引飛升", desc: "對方靈氣與突破率暴增 · 好感 +15 · 仙功 +100", love: 15, targetLvup: 18, merit: 100, reply: "仙輝流轉間，{TARGET}的瓶頸豁然鬆動，望著你的眼神滿是重燃的期盼與眷戀。" },
+        { label: "留宿一夜溫存相伴，留下隨身仙寶護其周全", desc: "對方武力大漲 · 好感 +12 · 獨佔欲 +8 · 仙功 +80", love: 12, lust: 8, targetAtkPct: 20, merit: 80, reply: "月色如水，縱然只是凡塵分身，這一夜相擁仍教{TARGET}珍藏至飛升重逢之日。" }
+      ]
+    },
+    {
+      id: "avatar_child_guard",
+      title: "凡塵分身 · 暗護後輩破局",
+      body: "你的凡塵分身巡遊九州時，正巧遇見後輩親人「{TARGET}」遭下界宵小合圍逼宮！對方氣焰囂張，殊不知九天仙君的化身正冷眼立於雲端。",
+      choices: [
+        { label: "顯化一縷仙君威壓震懾全場，為親人立威", desc: "宵小潰逃 · {TARGET}突破率 +12% · 仙功 +110", love: 12, targetLvup: 12, merit: 110, reply: "一指劍光橫掃百里，下界群修駭然俯首，從此無人再敢輕慢你的血脈後人。" },
+        { label: "暗中傳音指點破陣之法，讓親人親手反殺歷練", desc: "{TARGET}武力 +18% · 好感 +10 · 仙功 +130", love: 10, targetAtkPct: 18, merit: 130, reply: "{TARGET}依你指點一招破敵，抬頭望向散去雲霧中的熟悉背影，心頭湧起無盡自豪。" }
+      ]
+    },
+    {
+      id: "avatar_sect_lecture",
+      title: "凡塵分身 · 宗門祖師顯聖傳道",
+      body: "凡塵分身降臨山門主殿，門下無數弟子激動跪迎仙君法旨。你端坐雲台之上，可擇一仙法賜福下界道統：",
+      choices: [
+        { label: "灑落太虛靈雨潤澤山門靈脈", desc: "宗門全員靈氣精進 · 仙功 +120 · 下界靈石 +1200", money: 1200, merit: 120, reply: "九天靈雨滋養群峰三日，山門百花齊放、無數門人當場破境！" },
+        { label: "與舊日摯友於竹亭對弈品茗敘舊", desc: "{TARGET}好感 +14 · 仙功 +95", love: 14, merit: 95, reply: "一局未終，滿座茶香猶存，縱隔仙凡兩界，舊日情誼分毫不減。" }
+      ]
     }
   ];
 
@@ -1217,6 +1274,46 @@ window.XianApp = window.XianApp || {};
         { label: "安撫二人抽籤決定單雙日排期，明訂洞府規矩", desc: "後宮和睦 +11 · 雙方好感 +5 · 獨佔欲微降", harmony: 11, loveA: 5, lustA: -3, loveB: 5, lustB: -3, reply: "公允分明的排期令兩人再無話可說，反而覺得你治府有方，各自乖乖領命回房準備。" },
         { label: "暗中傳音點名{A}獨留今夜，令{B}先行退下", desc: "後宮和睦 -12 · {A}好感 +10 · {B}好感 -6 / 獨佔欲 +14", harmony: -12, loveA: 10, lustA: 6, loveB: -6, lustB: 14, reply: "{A}喜形於色反手落下靜室禁制；{B}站在月色石階下久久未離，偏執醋意悄然滋長。" }
       ]
+    },
+    {
+      id: "ledger_audit",
+      title: "後宮風波 · 庫房禮單查帳",
+      body: "掌理洞府日常事務的{A}無意間翻出靈石禮單，發現你上月暗中替{B}購置了數枚稀世靈丹與玉佩，當晚便拿著帳冊倚在門口似笑非笑地望著你，一旁的{B}亦神色緊繃。",
+      choices: [
+        { label: "大方取出早已備好的雙倍珍禮補贈{A}，笑言人人有份", desc: "花費 220 靈石 · 後宮和睦 +15 · 雙方好感 +7", costMoney: 220, harmony: 15, loveA: 7, lustA: 2, loveB: 7, lustB: 2, reply: "見你早已備妥同等厚禮，{A}眉間寒霜瞬間化作無奈笑意，輕輕點了點你額頭不再計較。" },
+        { label: "護著{B}解釋他近日突破急需靈丹，請{A}多體恤大局", desc: "後宮和睦 -8 · {B}好感 +10 · {A}好感 -4 / 獨佔欲 +10", harmony: -8, loveA: -4, lustA: 10, loveB: 10, lustB: 4, reply: "{B}眼眶微熱暗自感動；{A}冷笑合上帳冊，口中應承心裡卻將這筆醋帳記了下來。" },
+        { label: "索性將洞府靈石鑰匙交由兩人共同掌管以示坦蕩", desc: "後宮和睦 +12 · 雙方好感 +5 · 清譽 +3", harmony: 12, loveA: 5, lustA: -2, loveB: 5, lustB: -2, righteous: 3, reply: "透明分明的做法令二人皆感備受尊重，反倒結成同盟一同替你打理府中開支。" }
+      ]
+    },
+    {
+      id: "public_claim",
+      title: "群修盛宴 · 身側主位之爭",
+      body: "宗門雅宴高朋滿座，你甫一入席，{A}與{B}便一左一右同時替你斟滿仙釀，兩人衣袖在桌案下暗自較勁，連對座他派修士都瞧出了幾分曖昧火花。",
+      choices: [
+        { label: "神色自若地左手挽{A}、右手替{B}夾菜，盡顯從容風華", desc: "後宮和睦 +13 · 艷名 +6 · 雙方好感 +6", harmony: 13, loveA: 6, lustA: 3, loveB: 6, lustB: 3, allure: 6, reply: "你坦蕩又溫柔的應對引來滿堂喝采，兩位佳侶亦覺顏面有光、默契相視一笑。" },
+        { label: "公開舉杯敬{A}為今夜主賓，讓眾修見證其地位", desc: "後宮和睦 -9 · {A}好感 +11 · {B}好感 -5 / 獨佔欲 +12", harmony: -9, loveA: 11, lustA: 4, loveB: -5, lustB: 12, reply: "{A}意氣風發地執杯與你交飲；{B}垂眸飲盡苦酒，指尖將玉杯捏得微微發白。" },
+        { label: "藉口不勝酒力，拉著二人提前離席回洞府獨處", desc: "後宮和睦 +10 · 雙方獨佔欲 +6 · 默契 +6", harmony: 10, loveA: 5, lustA: 6, loveB: 5, lustB: 6, sday: 6, reply: "遠離喧囂人群回到靜謐靈峰，兩人這才卸下心防與你在涼亭下把酒歡談。" }
+      ]
+    },
+    {
+      id: "night_intrusion",
+      title: "紅帳驚夢 · 醋海失控對峙",
+      body: "深夜你正與{A}在寢室低語溫存，窗外靈陣忽被一陣凌厲氣息衝開——醋意積鬱已久的{B}竟夜闖寢閣，雙眸赤紅地盯著床畔二人，嗓音微啞質問你究竟把誓言置於何處！",
+      choices: [
+        { label: "起身將失控的{B}擁入懷中柔聲安撫，並讓{A}一同解開誤會", desc: "後宮和睦 +12 · 雙方好感 +6 · 心魔 -6", harmony: 12, loveA: 6, lustA: 3, loveB: 7, lustB: -4, heartDemon: -6, reply: "在你溫熱擁抱與耐心寬慰下，{B}緊繃的肩背終於軟化下來，與{A}各退一步握手言和。" },
+        { label: "冷聲斥責{B}夜闖無禮，強勢維護今夜規矩", desc: "後宮和睦 -14 · {A}好感 +8 · {B}好感 -10 / 獨佔欲 +16（易生後宮失和！）", harmony: -14, loveA: 8, lustA: 5, loveB: -10, lustB: 16, heartDemon: 5, reply: "{B}臉色慘白轉身掠入夜色，此後數日洞府內氣氛凝重如冰，隱患暗生。" },
+        { label: "索性反鎖雕門，笑著要兩人今夜用雙修比個高下", desc: "後宮和睦 +14 · 雙方獨佔欲 +9 · 默契 +8 · 靈氣 +360", harmony: 14, loveA: 6, lustA: 9, loveB: 6, lustB: 9, sday: 8, exp: 360, reply: "原本劍拔弩張的醋意在滿室旖旎中盡數化為纏綿熱火，荒唐一夜後二人反倒格外融洽。" }
+      ]
+    },
+    {
+      id: "alchemy_favor",
+      title: "丹室暗爭 · 護脈靈膳爭寵",
+      body: "見你近日修煉勞頓，{A}熬了一盅清火玉蓮羹，{B}則煉了一瓶固元凝神丹，兩人同時送入書閣並緊盯你會先嚐誰的心意。",
+      choices: [
+        { label: "先喝玉蓮羹再服凝神丹，認真點評兩味缺一不可", desc: "後宮和睦 +13 · 靈氣 +300 · 雙方好感 +6", harmony: 13, loveA: 6, lustA: 2, loveB: 6, lustB: 2, exp: 300, reply: "見你吃得香甜又條理分明地誇讚二人手藝，{A}與{B}甚至開始互相交流起藥膳配方。" },
+        { label: "只笑納{B}的凝神丹並邀他留下親自替你護法", desc: "後宮和睦 -8 · {B}好感 +9 · {A}好感 -4 / 獨佔欲 +11", harmony: -8, loveA: -4, lustA: 11, loveB: 9, lustB: 4, reply: "{B}眼底亮起驚喜神采；{A}默默端走漸涼的靈羹，背影透著壓抑的孤寂與不甘。" },
+        { label: "將靈膳與丹藥分一半回餵二人，共享片刻清閒", desc: "後宮和睦 +14 · 雙方好感 +7 · 獨佔欲 +4", harmony: 14, loveA: 7, lustA: 4, loveB: 7, lustB: 4, reply: "三人圍坐一案互相投餵打趣，原先緊繃的爭寵頓時化作滿室暖融溫情。" }
+      ]
     }
   ];
 
@@ -1251,16 +1348,69 @@ window.XianApp = window.XianApp || {};
         { label: "賜予靈脈秘卷 · 勉勵其潛心大道早日破境", desc: "孩子修為大幅精進 · 賦予詞條「氣運之子」· 收錄記憶冊", tagId: 4, lvup: 12, expBonus: 0.65, love: 12, note: "十五歲及冠禮上獲傳秘卷頓悟大道，氣運加身前途無量！" },
         { label: "溫柔祝福情緣 · 願其此生覓得良人逍遙自在", desc: "賦予詞條「專情」· 雙方好感全滿向陽 · 艷名 +8 · 收錄記憶冊", tagId: 9, lvup: 8, allure: 8, love: 15, note: "十五歲及冠禮上承襲合歡風雅氣度，既重真情亦守本心！" }
       ]
+    },
+    22: {
+      stageName: "二十二歲自立論道",
+      title: "愛子二十二歲 · 獨當一面論道夜",
+      body: "曾經依偎在膝下的「{CHILD}」如今已年滿二十二，修為日漸精純、眉目英挺成熟。這夜他提著一壺自釀靈酒來到你的竹亭，鄭重向你稟告自己日後的人生志向：",
+      choices: [
+        { label: "勉勵他遠遊九州闖蕩名號，不必拘泥於羽翼之下", desc: "孩子突破率 +12% · 武力底蘊提升 · 獲得靈石 +500 · 親子好感 +10", lvup: 12, expBonus: 0.55, money: 500, love: 10, note: "二十二歲拜別雙親仗劍遠遊，誓要在修真界闖出屬於自己的赫赫威名！" },
+        { label: "邀他留駐山門共扛家業，日後作為仙族支柱", desc: "孩子好感 +15 · 清譽 +10 · 贈玄階靈寶 ×1", equipGrade: 4, lvup: 8, righteous: 10, love: 15, note: "二十二歲許諾永守家族靈峰，與雙親並肩庇護仙門百年香火！" },
+        { label: "與他徹夜切磋印證大道，平等論劍忘年交心", desc: "雙方突破率 +6% · 孩子修為大進 · 親子好感 +12", lvup: 10, protagLvup: 6, expBonus: 0.50, love: 12, note: "二十二歲與雙親月下論道徹夜，青出於藍而道心益堅！" }
+      ]
     }
   };
 
-  // Portrait Gallery Collection Milestones (out of 205 total portraits)
+  // Independent Adult-Child Life Events (triggered dynamically for protagonist's grown children age >= 16)
+  app.CHILD_INDEPENDENT_EVENTS = [
+    {
+      id: "child_ambush_sos",
+      title: "愛子急訊 · 歷練遭圍求援",
+      body: "傳訊玉符驟然亮起紅光！你在外歷練的愛子「{CHILD}」在蒼梧山谷偶得靈藥，反遭他派惡修合圍堵截、已受輕傷，正向你發來緊急求援訊號！",
+      choices: [
+        { label: "立刻御劍親赴山谷救子，霸道斬殺圍攻惡修", desc: "檢定武力（勝則大獲戰利品與愛子敬愛 +14；敗則雙雙負傷損靈石！）", mode: "combat" },
+        { label: "急擲 300 靈石託付當地散修前輩出面解圍", desc: "花費 300 靈石 · 愛子平安脫險 · 好感 +8", mode: "pay", costMoney: 300, love: 8 },
+        { label: "傳音鼓勵他燃燒秘符自行破陣歷練", desc: "愛子負傷但激發潛能（60% 破繭突破 +10% / 40% 重傷心寒 -10 好感）", mode: "tough" }
+      ]
+    },
+    {
+      id: "child_ideal_clash",
+      title: "親子論爭 · 道途立場分歧",
+      body: "已獨當一面的愛子「{CHILD}」近來在宗門處事上與你意見相左，認為你過於縱情紅塵或手段太過凌厲，今日罕見紅著眼眶與你在書閣據理力爭。",
+      choices: [
+        { label: "放下長輩身段耐心傾聽，與他坦誠談心化解隔閡", desc: "親子好感 +12 · 雙方突破 +4% · 心魔 -5", mode: "peace", love: 12, lvup: 4, heartDemon: -5 },
+        { label: "直言修仙界弱肉強食，以實戰切磋令他明白世道艱險", desc: "愛子武力與突破率 +8% · 親子好感 -4（暗生敬畏）", mode: "spar", love: -4, childLvup: 8 },
+        { label: "溫聲表示兒孫自有兒孫福，放手讓他走出自己的大道", desc: "親子好感 +10 · 愛子修為大漲 · 清譽 +6", mode: "free", love: 10, righteous: 6 }
+      ]
+    },
+    {
+      id: "child_spoils_tribute",
+      title: "愛子孝心 · 秘境凱旋獻寶",
+      body: "愛子「{CHILD}」在九州青年論道會中一路過關斬將奪得佳績，凱旋歸府後第一時間雙手奉上贏得的稀世靈石與秘藏法寶，滿眼驕傲地望著你求表揚！",
+      choices: [
+        { label: "笑著拍他肩頭收下孝心，大擺家宴替他慶功", desc: "獲得靈石 +650 與法寶 ×1 · 愛子好感 +12 · 清譽 +6", mode: "accept", money: 650, love: 12, righteous: 6 },
+        { label: "將法寶退還給他防身，並再加贈靈丹勉勵精進", desc: "愛子突破率 +12% · 修為暴漲 · 親子好感 +16", mode: "return", childLvup: 12, love: 16 }
+      ]
+    },
+    {
+      id: "child_sweetheart_intro",
+      title: "愛子情竇 · 領心上人拜見",
+      body: "年少慕艾的愛子「{CHILD}」紅著耳根領回一位氣度不凡的同輩年輕男修「{GUEST}」，拘謹卻堅定地向你稟明兩人傾心相許、懇請你首肯這門仙緣。",
+      choices: [
+        { label: "欣然賜下祝福紅封，撮合這對少年佳偶", desc: "花費 200 靈石 · 愛子與對方結為道侶 · 好感 +14 · 後宮和睦 +5", mode: "bless", costMoney: 200, love: 14 },
+        { label: "考校對方一番人品與修為再作定奪", desc: "結識 {GUEST} · 好感 +8 · 清譽 +4", mode: "test", love: 8, righteous: 4 },
+        { label: "嚴詞叮囑修行未成切莫沉溺兒女私情", desc: "愛子專注苦修突破 +8% · 但親子好感 -10", mode: "strict", love: -10, childLvup: 8 }
+      ]
+    }
+  ];
+
+  // Portrait Gallery Collection Milestones (out of 232 total portraits)
   app.GALLERY_MILESTONES = [
     { id: "gal_20",  need: 20,  name: "初覽群芳",   rewardText: "靈石 +400",          money: 400,  yang: 0 },
     { id: "gal_50",  need: 50,  name: "九州識俊",   rewardText: "靈石 +900 · 陽氣 +2", money: 900,  yang: 2 },
     { id: "gal_100", need: 100, name: "紅塵百美圖", rewardText: "靈石 +2000 · 陽氣 +4",money: 2000, yang: 4 },
     { id: "gal_150", need: 150, name: "十宗盡覽",   rewardText: "靈石 +4000 · 陽氣 +6",money: 4000, yang: 6 },
-    { id: "gal_205", need: 217, name: "全圖鑑仙主", rewardText: "靈石 +9999 · 陽氣 +12",money: 9999, yang: 12 }
+    { id: "gal_205", need: 232, name: "全圖鑑仙主", rewardText: "靈石 +9999 · 陽氣 +12",money: 9999, yang: 12 }
   ];
 
   // Exclusive Origin Fate Questlines (all 18 origins receive tailored turning-point arcs with real failure stakes)
@@ -1320,6 +1470,94 @@ window.XianApp = window.XianApp || {};
       failText: "前世修為尚未恢復，你遭古敵重創暗傷 18 日且遺失 20% 靈石！",
       yieldText: "你以星陣秘語點破天機，贈予 350 靈石化解前世舊怨。",
       winMoney: 1200, winLvup: 10, winEquip: 5, yieldMoney: 350, riskCauldron: false
+    },
+    hehuan_heir: {
+      title: "宿命支線 · 合歡少主嫡脈之爭",
+      body: "合歡宗內覬覦少主秘傳已久的同輩強敵「{FOE}」串通外峰長老向你發起宗門嫡脈奪位戰，揚言要當眾剝奪你的秘傳玉令與靈峰份例！",
+      winText: "你以精絕合歡秘法力挫群議，穩坐秘傳少主之位並獲長老團加賜重寶與艷名（靈石 +950、艷名 +18、突破 +8%）！",
+      failText: "對手早有佈陣暗算，你落敗吐血添暗傷 16 日且遭克扣 20% 靈石，在峰內顏面盡失！",
+      yieldText: "你主動分讓外峰三成靈脈利益並奉上 350 靈石安撫元老，暫保平安無事。",
+      winMoney: 950, winLvup: 8, winAllure: 18, winEquip: 4, yieldMoney: 350, riskCauldron: false
+    },
+    pure_vessel: {
+      title: "宿命支線 · 玄陰靈胎遭魔修圍獵",
+      body: "你身負百年難遇「玄陰靈胎」的秘密竟遭走漏！垂涎已久的魔道強者「{FOE}」在山外布下鎖靈紅霧大陣截殺於你，獰笑宣稱要將你生擒回洞府作絕品爐鼎！",
+      winText: "你反以玄陰靈息引動紅霧反噬，重創{FOE}並反奪其千年採陽寶瓶（靈石 +1100、陽氣 +3、突破 +8%）！",
+      failText: "鎖靈大陣壓得你真元滯澀，終究力竭不敵——竟遭{FOE}生擒押回暗室淪為爐鼎！",
+      yieldText: "你咬牙引爆護體玉符並棄置 480 靈石擾亂陣腳，趁隙負傷脫逃（暗傷 10 日）。",
+      winMoney: 1100, winLvup: 8, winYang: 3, yieldMoney: 480, riskCauldron: true
+    },
+    sword_orphan: {
+      title: "宿命支線 · 奪回先祖斷劍問道",
+      body: "當年趁你劍道望族中落奪走鎮族名劍的強敵「{FOE}」現身古劍墟！他撫劍嘲諷你族劍脈已絕，若想取回祖傳靈劍便須與他於孤峰決一死戰！",
+      winText: "你劍氣化龍震飛敵兵，親手奪回望族鎮脈名劍並激發天生劍骨潛能（靈石 +900、高階神兵 ×1、清譽 +20、突破 +9%）！",
+      failText: "對方劍勢老辣無比，你虎口崩裂重傷敗退，添暗傷 18 日且遺失 20% 靈石！",
+      yieldText: "你冷眼記下劍招破綻，暫付 300 靈石贖回族譜殘頁待來日再報。",
+      winMoney: 900, winLvup: 9, winRighteous: 20, winEquip: 5, yieldMoney: 300, riskCauldron: false
+    },
+    noble_scion: {
+      title: "宿命支線 · 仙商望族家主暗戰",
+      body: "你出身的修真望族突發財權內鬥！勾結外敵的旁支強者「{FOE}」試圖凍結你的靈石供給並奪取商隊秘鑰，親自帶人截道逼你簽署放棄繼承文書！",
+      winText: "你雷霆鎮壓叛逆並清點家族密庫，獨掌九州商路紅利（靈石 +1600、玄階法寶 ×1、清譽 +14）！",
+      failText: "旁支暗衛突施冷箭，你負傷突圍添暗傷 15 日，隨身 28% 靈石遭劫掠！",
+      yieldText: "你爽快讓出兩成外埠商號並拿出 450 靈石打點族老，換得今後清淨修行。",
+      winMoney: 1600, winLvup: 6, winRighteous: 14, winEquip: 4, yieldMoney: 450, riskCauldron: false
+    },
+    yao_bloodline: {
+      title: "宿命支線 · 太古妖庭血脈認祖考驗",
+      body: "體內神獸血脈引來十萬大山古妖強者「{FOE}」登門試探！他揚言身具太古血裔卻寄居人族仙門乃辱沒祖靈，要以妖王秘陣考驗你是否配得上神獸血脈！",
+      winText: "你激發荒古妖威硬撼妖陣反壓{FOE}，贏得妖庭尊崇並獲賜上古淬體靈材（靈石 +950、器魂石 +6、突破 +9%）！",
+      failText: "妖陣煞壓過猛令你血氣翻湧重傷，添經脈暗傷 17 日且修為震盪！",
+      yieldText: "你獻出 320 靈石的靈果佳釀以禮相待，雙方握手言和各自罷手。",
+      winMoney: 950, winLvup: 9, winDust: 6, yieldMoney: 320, riskCauldron: false
+    },
+    yaowang_disciple: {
+      title: "宿命支線 · 藥鄉古方盜丹追兇",
+      body: "昔日偷走你師父半卷絕世丹方並嫁禍於你的叛門惡修「{FOE}」在坊市重現！他手裡正拿著那卷古方準備高價拍賣，被你當場撞破！",
+      winText: "你以毒攻毒破去敵陣擒下叛修，奪回完整古丹方與滿袋稀世靈藥（靈石 +820、器魂石 +4、清譽 +16、突破 +7%）！",
+      failText: "對方撒出劇毒煙瘴反將你重創，添暗傷 16 日且隨身 20% 靈石遭竊！",
+      yieldText: "你出資 280 靈石在黑市悄悄買回抄本，雖未手刃仇人卻保住師門心血。",
+      winMoney: 820, winLvup: 7, winRighteous: 16, winDust: 4, yieldMoney: 280, riskCauldron: false
+    },
+    rogue_lucky: {
+      title: "宿命支線 · 雲夢黑市藏寶圖血戰",
+      body: "早年你作散修時低價撿漏的殘破地圖竟拼出真跡，引得黑市大盜「{FOE}」率眾攔路搶圖，放話要麼留下藏寶圖與人、要麼今日喋血山林！",
+      winText: "你憑多年江湖陰招反設陷阱擊潰黑市盜魁，獨吞古修密庫靈石法寶（靈石 +1150、玄階法寶 ×1、突破 +7%）！",
+      failText: "黑市群盜暗器齊發，你浴血遁走添暗傷 16 日且損失 25% 靈石！",
+      yieldText: "你機智丟出一張假圖加 300 靈石脫身，保住性命再圖後計。",
+      winMoney: 1150, winLvup: 7, winEquip: 4, yieldMoney: 300, riskCauldron: true
+    },
+    scholar_noble: {
+      title: "宿命支線 · 紅塵舊府仙凡恩怨",
+      body: "昔年凡俗書香故家遭一名貪婪散修「{FOE}」強佔祖宅龍脈逼索重金！故人千里傳書求援，你是否以仙修之姿歸鄉雪恨？",
+      winText: "你袖拂清風一劍鎮壓狂徒，護下故族平安並收獲故土香火功德（靈石 +780、清譽 +22、突破 +8%）！",
+      failText: "對方早有邪陣護身，你輕敵負傷添暗傷 15 日且損耗 18% 靈石！",
+      yieldText: "你暗中托人奉上 300 靈石替故族買斷平安，低調保全兩方體面。",
+      winMoney: 780, winLvup: 8, winRighteous: 22, yieldMoney: 300, riskCauldron: false
+    },
+    music_minstrel: {
+      title: "宿命支線 · 畫舫舊主強索賣身琴契",
+      body: "當年你贖身離去的花舫權貴「{FOE}」竟勾結修士找上門來，拿著泛黃舊契硬指你仍是畫舫名伶，企圖強擄你回去夜夜撫琴伴酒！",
+      winText: "你以攝神魔音震裂舊契、當眾令狂徒狼狽求饒，反奪對方重寶並艷名大噪（靈石 +900、艷名 +20、陽氣 +1、突破 +7%）！",
+      failText: "權貴護衛修為深厚，你不敵被震傷暗傷 16 日，甚至險些落入其私室遭鎖靈囚禁！",
+      yieldText: "你果斷拿出 380 靈石當著同道面徹底焚毀舊契，斬斷昔日風塵糾葛。",
+      winMoney: 900, winLvup: 7, winAllure: 20, winYang: 1, yieldMoney: 380, riskCauldron: true
+    },
+    merchant_child: {
+      title: "宿命支線 · 商會巨賈惡意吞併對賭",
+      body: "修真坊市惡霸商魁「{FOE}」嫉恨你家商鋪口碑，設下仙坊鬥寶賭局逼你迎戰，揚言若敗便要封店抵債！",
+      winText: "你憑精準眼力識破贗品並以實力壓服惡霸，反贏得商會半數紅利與重寶（靈石 +1350、器魂石 +5、清譽 +12）！",
+      failText: "對方在賭注法器中暗藏毒針機關，你遭算計落敗負傷 14 日並賠光 25% 靈石！",
+      yieldText: "你及時收手付清 320 靈石違約銀兩止損，保住了家中根本商脈。",
+      winMoney: 1350, winLvup: 6, winRighteous: 12, winDust: 5, yieldMoney: 320, riskCauldron: false
+    },
+    temple_acolyte: {
+      title: "宿命支線 · 古剎失落舍利鎮魔劫",
+      body: "你早年掃地清修的古剎忽遭魔修「{FOE}」夜襲搶奪鎮寺佛骨舍利！老住持圓寂前託付的慈悲因緣湧上心頭，你是否挺身護法？",
+      winText: "你佛道雙修催動清淨金光降服魔徒，護住古剎並獲高僧遺澤洗滌心魔（靈石 +860、清譽 +24、突破 +9%、心魔大幅淨化）！",
+      failText: "魔修煞氣沖天，你捨身護寺反受重創暗傷 18 日，靈石與丹藥損耗不輕！",
+      yieldText: "你趁亂帶走古經抄本並捐出 260 靈石重修偏殿，保得性命無虞。",
+      winMoney: 860, winLvup: 9, winRighteous: 24, cureHeartDemon: 25, yieldMoney: 260, riskCauldron: false
     },
     default_good: {
       title: "宿命支線 · 顯赫出身招致同輩嫉恨",
@@ -1450,6 +1688,65 @@ window.XianApp = window.XianApp || {};
       desc: "一位相熟同道帶著半張上古秘窟殘圖前來邀你合資探險，言稱裡頭靈石法寶堆積如山，但古陣殺機未滅、稍有差池便會鎩羽負傷。"
     }
   ];
+
+  // Heart-Demon Illusion Trials (triggered when w.heartDemon >= 55 during breakthrough or monthly pulse)
+  app.HEART_DEMON_EVENTS = [
+    {
+      id: "hd_blood_debt",
+      title: "心魔幻境 · 血海問罪",
+      body: "靜坐入定之間，識海驟然化作無邊血浪！過往曾遭你鎮壓、採補或結仇的無數身影自黑霧中齊聲嘶吼，化作一尊與你容貌一般無二的心魔幻影直逼靈台！",
+      choices: [
+        { label: "凝聚道心以劍意硬斬幻影，守住本我清明", desc: "檢定道心（勝則心魔 -28、突破 +6%；敗則走火入魔掉 18% 靈氣與暗傷 16 日！）", mode: "resist" },
+        { label: "順勢張開魔海吞噬執念，化心魔為魔威助力", desc: "魔威 +14 · 武力震盪微傷 · 心魔 +10（高風險但得靈氣）", mode: "embrace" },
+        { label: "默念摯愛姓名或耗費 320 靈石點燃定神沉香護魂", desc: "花費 320 靈石 · 100% 穩妥度劫 · 心魔 -20", mode: "incense", costMoney: 320 }
+      ]
+    },
+    {
+      id: "hd_lust_mirage",
+      title: "心魔幻境 · 紅塵慾海迷心",
+      body: "識海頓生漫天緋霧，所有你曾傾心或親近過的男修幻影皆冷眼轉身離去，只餘心魔在耳畔低笑：「你不過眾人眼中過客，唯有鎖死一切方能永保不失！」",
+      choices: [
+        { label: "喝破虛妄執念，堅信真情從不靠枷鎖維繫", desc: "檢定道心（勝則心魔 -30、清譽 +10、後宮和睦 +8；敗則道心受創暗傷 14 日！）", mode: "resist" },
+        { label: "沉淪於偏執佔有之念，放任心魔引動暴戾靈壓", desc: "魔威 +12 · 靈氣大增 · 心魔 +12 且恐傷及身旁熟人好感", mode: "embrace" },
+        { label: "耗費 280 靈石燃起清心白蓮香撫平識海", desc: "花費 280 靈石 · 100% 穩妥淨化 · 心魔 -22", mode: "incense", costMoney: 280 }
+      ]
+    },
+    {
+      id: "hd_power_greed",
+      title: "心魔幻境 · 登仙崩滅假象",
+      body: "九重雷海憑空降臨識海，幻象中你的丹田寸寸碎裂、百年苦修化為烏有，恐懼與不甘化作漆黑魔藤死死纏住元神咽喉！",
+      choices: [
+        { label: "摒棄對長生的執迷，以平常心迎雷破妄", desc: "檢定道心（勝則心魔 -28、突破 +8%；敗則走火入魔掉 18% 靈氣與暗傷 18 日！）", mode: "resist" },
+        { label: "瘋狂抽取周身精血強衝魔藤", desc: "直接損耗 25% 氣血 · 強行壓下心魔 -16 並獲突破 +4%", mode: "blood" },
+        { label: "耗費 350 靈石引動洞府清心法陣護持靈台", desc: "花費 350 靈石 · 100% 安然渡過 · 心魔 -24", mode: "incense", costMoney: 350 }
+      ]
+    }
+  ];
+
+  // Multi-Stage Interactive Secret Realm Encounters (3 progressive stages per expedition!)
+  app.SECRET_REALM_STAGES = {
+    stage1: [
+      { title: "外圍古陣 · 靈霧迷關", body: "甫入「{REALM}」，入口處已被一座殘缺上古五行殺陣封鎖，陣紋明滅不定，隱約可見前人遺落的儲物囊與血跡。" },
+      { title: "斷碑石橋 · 妖傀守關", body: "踏入「{REALM}」外圍幽谷，一尊殘破青銅妖傀忽自石碑後睜開紅眸，揮舞斷戟阻斷通往深處的唯一石橋！" },
+      { title: "毒藤峽谷 · 迷陣交錯", body: "「{REALM}」外層被千年噬靈毒藤覆滿，谷風夾雜微弱迷魂花香，稍有不慎便會誤觸禁制失陷其中。" }
+    ],
+    stage2: [
+      { title: "中殿偏庫 · 同道狹路爭寶", body: "穿過外層來到「{REALM}」中殿藥閣，只見靈光流轉的玉台上擺滿珍材，卻恰好撞見「{RIVAL}」（{RIVAL_SECT}）同樣盯上了眼前機緣！" },
+      { title: "古修劍廳 · 傳承石室博弈", body: "「{REALM}」中殿藏著前人坐化劍廳，石案靈光沖天；與此同時「{RIVAL}」（{RIVAL_SECT}）已先一步步入廳中，目光警惕地按住兵器！" },
+      { title: "赤霧靈泉 · 詭異禁制暗藏", body: "深入「{REALM}」中殿，一口散發熾熱緋霧的靈泉湧出奇異香氣，連同在此探寶的「{RIVAL}」（{RIVAL_SECT}）亦眉頭緊鎖、眼神微暗！" }
+    ],
+    stage3: [
+      { title: "核心秘藏 · 終極守殿煞禁", body: "終於抵達「{REALM}」最深處的主殿秘庫！紫金光幕後赫然浮現高階法寶與稀世靈珍，但大殿四周赤紅合歡鎖魂霧正劇烈翻湧——貪功冒進若失敗，恐將重傷甚至中伏受制！" },
+      { title: "太古祭壇 · 逆天奇珍現世", body: "「{REALM}」核心祭壇緩緩升起一盞星輝玉匣，磅礴靈壓席捲全殿！強行開啟有機會一舉暴富或奪得神兵靈蛋，但也伴隨致命陣法反噬與毒霧危機！" }
+    ]
+  };
+
+  // Custom Sect Facility Upgrades & Defense Scales (for player-founded sect fami === 100)
+  app.CUSTOM_SECT_UPGRADES = {
+    array: { name: "護山大陣", costs: [0, 900, 1800, 3200, 5500], defBonus: [100, 180, 290, 440, 650], desc: "大幅強化抵禦外敵犯山攻防戰勝率，並降低失守時庫房損耗。" },
+    vein:  { name: "宗門主靈脈", costs: [0, 850, 1700, 3000, 5200], tributeMult: [1.0, 1.35, 1.80, 2.35, 3.0], desc: "提升每月宗門歲貢靈石收益與門下弟子修煉速度。" },
+    hall:  { name: "收徒傳功殿", costs: [0, 750, 1500, 2600, 4400], maxDisciples: [6, 10, 15, 22, 30], desc: "擴增本門可招收弟子名額並提高招到高階靈根天驕的機率。" }
+  };
 
   // Format large numbers cleanly
   app.formatNum = function (n) {

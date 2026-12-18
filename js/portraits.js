@@ -1,6 +1,7 @@
-/* Portrait registry for 217 original 2D Chinese Danmei ink-watercolor manhua portraits:
+/* Portrait registry for 232 original 2D Chinese Danmei ink-watercolor manhua portraits:
  * 5 refined androgynous exclusive protagonist portraits + 12 rogue cultivator portraits +
- * 10 exclusive protagonist-child portraits + 4 toddler + 4 young kid + 9 teen youth + 170 sect faces (10x17) + 3 special spirits. */
+ * 10 exclusive protagonist-child portraits + 8 toddler + 8 young kid + 12 teen youth +
+ * 170 sect faces (10x17) + 3 special spirits + 4 Immortal Sovereign portraits. */
 window.XianApp = window.XianApp || {};
 
 (function (app) {
@@ -10,9 +11,17 @@ window.XianApp = window.XianApp || {};
   app.ROGUE_PORTRAIT_COUNT = 12;
   app.PROTAG_EXCLUSIVE_COUNT = 5;
   app.PROTAG_CHILD_COUNT = 10;
-  app.TODDLER_COUNT = 4;
-  app.KID_COUNT = 4;
-  app.YOUTH_PORTRAIT_COUNT = 9; // youth_1..8 + youth_disciple
+  app.TODDLER_COUNT = 8;
+  app.KID_COUNT = 8;
+  app.YOUTH_PORTRAIT_COUNT = 12; // youth_1..11 + youth_disciple
+  app.IMMORTAL_PORTRAIT_COUNT = 4;
+
+  app.IMMORTAL_PORTRAITS = [
+    { id: "immortal_1", name: "玉霄仙君", src: "assets/portraits/immortal_1.jpg" },
+    { id: "immortal_2", name: "紫微星君", src: "assets/portraits/immortal_2.jpg" },
+    { id: "immortal_3", name: "赤霄劍仙", src: "assets/portraits/immortal_3.jpg" },
+    { id: "immortal_4", name: "青蓮帝君", src: "assets/portraits/immortal_4.jpg" }
+  ];
 
   var PROTAG_EX_LABELS = [
     "專屬·竹韻清君", "專屬·桃華玉郎", "專屬·銀月謫仙", "專屬·雪梅雅士", "專屬·蘭溪清絕"
@@ -57,22 +66,17 @@ window.XianApp = window.XianApp || {};
     });
   }
 
-  // Complete portrait map (217 JPGs total)
+  // Complete portrait map (232 JPGs total)
   app.PORTRAIT_MAP = {
     spirit_sword:   "assets/portraits/spirit_sword.jpg",
     spirit_dragon:  "assets/portraits/spirit_dragon.jpg",
     spirit_phoenix: "assets/portraits/spirit_phoenix.jpg",
-    youth_disciple: "assets/portraits/youth_disciple.jpg",
-    youth_1:        "assets/portraits/youth_1.jpg",
-    youth_2:        "assets/portraits/youth_2.jpg",
-    youth_3:        "assets/portraits/youth_3.jpg",
-    youth_4:        "assets/portraits/youth_4.jpg",
-    youth_5:        "assets/portraits/youth_5.jpg",
-    youth_6:        "assets/portraits/youth_6.jpg",
-    youth_7:        "assets/portraits/youth_7.jpg",
-    youth_8:        "assets/portraits/youth_8.jpg"
+    youth_disciple: "assets/portraits/youth_disciple.jpg"
   };
 
+  for (var yt = 1; yt <= app.YOUTH_PORTRAIT_COUNT - 1; yt++) {
+    app.PORTRAIT_MAP["youth_" + yt] = "assets/portraits/youth_" + yt + ".jpg";
+  }
   for (var pe2 = 1; pe2 <= app.PROTAG_EXCLUSIVE_COUNT; pe2++) {
     app.PORTRAIT_MAP["protag_" + pe2] = "assets/portraits/protag_" + pe2 + ".jpg";
   }
@@ -87,6 +91,9 @@ window.XianApp = window.XianApp || {};
   }
   for (var rg = 1; rg <= app.ROGUE_PORTRAIT_COUNT; rg++) {
     app.PORTRAIT_MAP["rogue_" + rg] = "assets/portraits/rogue_" + rg + ".jpg";
+  }
+  for (var im = 1; im <= app.IMMORTAL_PORTRAIT_COUNT; im++) {
+    app.PORTRAIT_MAP["immortal_" + im] = "assets/portraits/immortal_" + im + ".jpg";
   }
 
   var SECT_IDS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 20];
@@ -167,16 +174,27 @@ window.XianApp = window.XianApp || {};
 
   // Multi-stage child portraits: Toddler (0-4), Young Kid (5-9), Teen Youth (10-14), and Protagonist's Grown Child (15+)
   app.pickToddlerPortrait = function (world) {
-    return pickLeastUsedKey(["toddler_1", "toddler_2", "toddler_3", "toddler_4"], world, "toddlerPortraitKey");
+    var keys = [];
+    for (var i = 1; i <= app.TODDLER_COUNT; i++) keys.push("toddler_" + i);
+    return pickLeastUsedKey(keys, world, "toddlerPortraitKey");
   };
 
   app.pickKidPortrait = function (world) {
-    return pickLeastUsedKey(["kid_1", "kid_2", "kid_3", "kid_4"], world, "kidPortraitKey");
+    var keys = [];
+    for (var i = 1; i <= app.KID_COUNT; i++) keys.push("kid_" + i);
+    return pickLeastUsedKey(keys, world, "kidPortraitKey");
   };
 
   app.pickYouthPortrait = function (world) {
-    var keys = ["youth_disciple", "youth_1", "youth_2", "youth_3", "youth_4", "youth_5", "youth_6", "youth_7", "youth_8"];
+    var keys = ["youth_disciple"];
+    for (var i = 1; i <= app.YOUTH_PORTRAIT_COUNT - 1; i++) keys.push("youth_" + i);
     return pickLeastUsedKey(keys, world, "youthPortraitKey");
+  };
+
+  app.pickImmortalPortrait = function (world) {
+    var keys = [];
+    for (var i = 1; i <= app.IMMORTAL_PORTRAIT_COUNT; i++) keys.push("immortal_" + i);
+    return pickLeastUsedKey(keys, world, "immortalPortraitKey");
   };
 
   app.pickProtagChildPortrait = function (world) {
@@ -197,6 +215,9 @@ window.XianApp = window.XianApp || {};
     if (person.specialType === "sword") return app.PORTRAIT_MAP.spirit_sword;
     if (person.specialType === "dragon") return app.PORTRAIT_MAP.spirit_dragon;
     if (person.specialType === "phoenix") return app.PORTRAIT_MAP.spirit_phoenix;
+    if (person.immortalPortraitKey && person.fly && app.PORTRAIT_MAP[person.immortalPortraitKey]) {
+      return app.PORTRAIT_MAP[person.immortalPortraitKey];
+    }
     if (!person.isProtagonist) {
       if (person.age <= 4) {
         return app.PORTRAIT_MAP[person.toddlerPortraitKey] || app.PORTRAIT_MAP.toddler_1;

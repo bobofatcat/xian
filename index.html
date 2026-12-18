@@ -3,7 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0d131a" />
   <title>修煉手札 · 浮生仙途（全男離線版）</title>
+  <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
@@ -191,6 +193,10 @@
               <span>清譽 <strong id="hud-rep-r">0</strong></span>
               <span>魔威 <strong id="hud-rep-d">0</strong></span>
               <span>艷名 <strong id="hud-rep-a">0</strong></span>
+            </div>
+            <div id="hud-demon-wanted-row" class="demon-wanted-row" title="心魔達 55 以上易引動心魔幻境 · 通緝達 40 以上會遭九州追捕伏擊">
+              <span>心魔 <strong id="hud-hd-val">0</strong></span>
+              <span>通緝 <strong id="hud-want-val">0</strong></span>
             </div>
           </div>
         </div>
@@ -380,10 +386,12 @@
       </section>
     </main>
 
-    <!-- Mobile / Narrow Screen Bottom Tab Bar -->
+    <!-- Mobile / Narrow Screen Bottom Tab Bar (5-action thumb-friendly bar) -->
     <nav id="mobile-tabs" class="mobile-tabs" aria-label="行動分頁">
       <button type="button" class="mob-tab active" data-mob-panel="panel-left">主角修煉</button>
       <button type="button" class="mob-tab" data-mob-panel="panel-center">關注人物</button>
+      <button type="button" class="mob-tab" data-mob-action="abode">洞府大殿</button>
+      <button type="button" class="mob-tab" data-mob-action="expedition">秘境歷練</button>
       <button type="button" class="mob-tab" data-mob-panel="panel-right">天下履歷</button>
     </nav>
   </div>
@@ -443,5 +451,12 @@
   <script src="js/events.js"></script>
   <script src="js/engine.js"></script>
   <script src="js/ui.js"></script>
+  <script>
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.protocol === "http:")) {
+      window.addEventListener("load", function () {
+        navigator.serviceWorker.register("sw.js").catch(function () {});
+      });
+    }
+  </script>
 </body>
 </html>
