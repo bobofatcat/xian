@@ -1,5 +1,5 @@
-/* Portrait registry for 232 original 2D Chinese Danmei ink-watercolor manhua portraits:
- * 5 refined androgynous exclusive protagonist portraits + 12 rogue cultivator portraits +
+/* Portrait registry for 237 original 2D Chinese Danmei ink-watercolor manhua portraits:
+ * 5 breathtaking peerless bishounen protagonist portraits + 17 rogue cultivator portraits (incl. 5 repurposed former protag faces) +
  * 10 exclusive protagonist-child portraits + 8 toddler + 8 young kid + 12 teen youth +
  * 170 sect faces (10x17) + 3 special spirits + 4 Immortal Sovereign portraits. */
 window.XianApp = window.XianApp || {};
@@ -8,7 +8,7 @@ window.XianApp = window.XianApp || {};
   "use strict";
 
   app.SECT_PORTRAIT_COUNT = 17;
-  app.ROGUE_PORTRAIT_COUNT = 12;
+  app.ROGUE_PORTRAIT_COUNT = 17;
   app.PROTAG_EXCLUSIVE_COUNT = 5;
   app.PROTAG_CHILD_COUNT = 10;
   app.TODDLER_COUNT = 8;
@@ -24,7 +24,7 @@ window.XianApp = window.XianApp || {};
   ];
 
   var PROTAG_EX_LABELS = [
-    "專屬·竹韻清君", "專屬·桃華玉郎", "專屬·銀月謫仙", "專屬·雪梅雅士", "專屬·蘭溪清絕"
+    "絕世·竹月清君", "傾城·桃華仙姿", "謫仙·銀霜月華", "緋玉·紅梅公子", "幽蘭·紫煙美郎"
   ];
   var PROTAG_SECT_LABELS = [
     "清眸", "溫潤", "狐韻", "朗眉",
@@ -66,7 +66,7 @@ window.XianApp = window.XianApp || {};
     });
   }
 
-  // Complete portrait map (232 JPGs total)
+  // Complete portrait map (237 JPGs total)
   app.PORTRAIT_MAP = {
     spirit_sword:   "assets/portraits/spirit_sword.jpg",
     spirit_dragon:  "assets/portraits/spirit_dragon.jpg",

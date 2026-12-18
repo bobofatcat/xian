@@ -430,7 +430,17 @@ window.XianApp = window.XianApp || {};
     { id: "alchemy_pro",   name: "煉丹宗師",   desc: "於洞府累計自主煉成 10 枚以上丹藥",               reward: { danId: 10, danQty: 2 }, rewardText: "洗髓丹 ×2" },
     { id: "realm_explorer",name: "秘境行者",   desc: "完成 5 次定向秘境歷練或宗門懸賞",                reward: { money: 1000, yang: 2 }, rewardText: "1000 靈石、陽氣 +2" },
     { id: "known_30",      name: "廣結仙緣",   desc: "在修真界累積結識 30 位以上男修",                 reward: { money: 1200 },       rewardText: "1200 靈石" },
-    { id: "ascension_win", name: "白日飛升",   desc: "成功渡過重重劫難得證大道飛升上界",               reward: { yang: 10 },          rewardText: "陽氣 +10" }
+    { id: "ascension_win", name: "白日飛升",   desc: "成功渡過重重劫難得證大道飛升上界",               reward: { yang: 10 },          rewardText: "陽氣 +10" },
+    { id: "find_master",   name: "拜入名師",   desc: "成功向修真界高階前輩或長老行禮拜師入門",         reward: { money: 600, yang: 2 }, rewardText: "600 靈石、陽氣 +2" },
+    { id: "custom_sect",   name: "開山立派",   desc: "創立屬於自己的仙道宗門並成為開山宗主",           reward: { money: 2500, yang: 4 }, rewardText: "2500 靈石、陽氣 +4" },
+    { id: "tower_5",       name: "試煉五重",   desc: "在九霄試煉塔連克前五重守關強敵",                 reward: { money: 1600, yang: 3 }, rewardText: "1600 靈石、陽氣 +3" },
+    { id: "tower_9",       name: "登頂九霄",   desc: "徹底攻克九霄試煉塔第九重太虛闕",                 reward: { money: 5000, yang: 8 }, rewardText: "5000 靈石、陽氣 +8" },
+    { id: "rescue_hero",   name: "千里救美",   desc: "於 30 日限時急援中成功破陣救出遭擄親友",         reward: { money: 1400, yang: 3 }, rewardText: "1400 靈石、陽氣 +3" },
+    { id: "clear_demon",   name: "慧劍斬魔",   desc: "於心魔幻境中憑道心斬滅心魔或淨化魔染",           reward: { money: 900, yang: 2 },  rewardText: "900 靈石、陽氣 +2" },
+    { id: "realm_3stage",  name: "秘境探幽",   desc: "完成一次三層互動式秘境探索滿載而歸",             reward: { money: 800, yang: 1 },  rewardText: "800 靈石、陽氣 +1" },
+    { id: "steal_lover",   name: "橫刀奪愛",   desc: "成功拆散他人道侶或大鬧婚典搶親得手",             reward: { money: 1200, yang: 4 }, rewardText: "1200 靈石、陽氣 +4" },
+    { id: "secret_cabinet",name: "紅塵秘閣",   desc: "收藏至少 4 款紅塵秘閣仙家情趣靈器",              reward: { money: 1500, yang: 3 }, rewardText: "1500 靈石、陽氣 +3" },
+    { id: "tourney_champ", name: "九州魁首",   desc: "於三輪實戰九州宗門大比連戰奪得冠軍",             reward: { money: 2200, yang: 5 }, rewardText: "2200 靈石、陽氣 +5" }
   ];
 
   // 10-Sect Affinity Perks (3 tiers based on total love sum across living known members of each sect)
@@ -1028,6 +1038,48 @@ window.XianApp = window.XianApp || {};
       condDesc: "修為突破至大乘期（含）以上或白日飛升上界",
       legacyDesc: "下世輪迴永久加成：每日修煉靈氣 +10% · 突破率 +4%",
       bonus: { expPct: 10, lvupAdd: 4 }
+    },
+    {
+      id: "custom_sect_lord",
+      name: "萬宗共主 · 開山祖師",
+      condDesc: "開山創立自訂宗門並將任一宗門設施升至 Lv.3 以上",
+      legacyDesc: "下世輪迴永久加成：開局靈石 +800 · 每日靈氣 +6%",
+      bonus: { startMoney: 800, expPct: 6 }
+    },
+    {
+      id: "master_taboo",
+      name: "欺師證道 · 禁愛相守",
+      condDesc: "與曾經拜師之恩師好感達 95 以上並結為正室或側君",
+      legacyDesc: "下世輪迴永久加成：好感增幅 +10% · 陽氣 +1",
+      bonus: { lovePct: 10, startYang: 1 }
+    },
+    {
+      id: "cauldron_rebel",
+      name: "囚籠破天 · 逆命翻盤",
+      condDesc: "曾淪為他人爐鼎卻成功破陣脫困，並修成合體期以上",
+      legacyDesc: "下世輪迴永久加成：總武力上限 +12%",
+      bonus: { atkPct: 12 }
+    },
+    {
+      id: "heart_demon_lord",
+      name: "滅世魔尊 · 執念成聖",
+      condDesc: "魔道威名達 90 以上或經歷心魔大劫不滅且達分神期",
+      legacyDesc: "下世輪迴永久加成：武力 +8% · 開局陽氣 +2",
+      bonus: { atkPct: 8, startYang: 2 }
+    },
+    {
+      id: "pure_love_eternal",
+      name: "一生一世一雙人",
+      condDesc: "在「純愛單線」天命模式或僅結 1 位正室且零側君零爐鼎下修成渡劫／飛升",
+      legacyDesc: "下世輪迴永久加成：好感增幅 +15% · 突破率 +5%",
+      bonus: { lovePct: 15, lvupAdd: 5 }
+    },
+    {
+      id: "immortal_emperor",
+      name: "太虛仙帝 · 掌御仙庭",
+      condDesc: "飛升太虛仙域並累積仙功達 600 以上且投效四大仙庭之一",
+      legacyDesc: "下世輪迴永久加成：修煉靈氣 +12% · 開局靈石 +500",
+      bonus: { expPct: 12, startMoney: 500 }
     }
   ];
 
@@ -1404,13 +1456,13 @@ window.XianApp = window.XianApp || {};
     }
   ];
 
-  // Portrait Gallery Collection Milestones (out of 232 total portraits)
+  // Portrait Gallery Collection Milestones (out of 237 total portraits)
   app.GALLERY_MILESTONES = [
     { id: "gal_20",  need: 20,  name: "初覽群芳",   rewardText: "靈石 +400",          money: 400,  yang: 0 },
     { id: "gal_50",  need: 50,  name: "九州識俊",   rewardText: "靈石 +900 · 陽氣 +2", money: 900,  yang: 2 },
     { id: "gal_100", need: 100, name: "紅塵百美圖", rewardText: "靈石 +2000 · 陽氣 +4",money: 2000, yang: 4 },
     { id: "gal_150", need: 150, name: "十宗盡覽",   rewardText: "靈石 +4000 · 陽氣 +6",money: 4000, yang: 6 },
-    { id: "gal_205", need: 232, name: "全圖鑑仙主", rewardText: "靈石 +9999 · 陽氣 +12",money: 9999, yang: 12 }
+    { id: "gal_205", need: 237, name: "全圖鑑仙主", rewardText: "靈石 +9999 · 陽氣 +12",money: 9999, yang: 12 }
   ];
 
   // Exclusive Origin Fate Questlines (all 18 origins receive tailored turning-point arcs with real failure stakes)
@@ -1747,6 +1799,102 @@ window.XianApp = window.XianApp || {};
     vein:  { name: "宗門主靈脈", costs: [0, 850, 1700, 3000, 5200], tributeMult: [1.0, 1.35, 1.80, 2.35, 3.0], desc: "提升每月宗門歲貢靈石收益與門下弟子修煉速度。" },
     hall:  { name: "收徒傳功殿", costs: [0, 750, 1500, 2600, 4400], maxDisciples: [6, 10, 15, 22, 30], desc: "擴增本門可招收弟子名額並提高招到高階靈根天驕的機率。" }
   };
+
+  // v16: Xianxia 3-Pool Non-Repeating Intimate System + Physiological Conditional Pool (Pregnancy & Lactation)
+  app.INTIMATE_POOLS = {
+    duetPostures: [
+      { id: "dp_lotus",     name: "仰臥蓮花坐式", desc: "受方面對面跨坐於攻方懷抱大腿上緩緩沉腰吞入，額角相抵、唇舌交纏，每一次上下起伏皆能清晰感受最深處的緊密相嵌。" },
+      { id: "dp_doggy",     name: "折腰後入式",   desc: "受方伏跪錦褥高抬雪白腰臀，攻方雙掌緊箍其纖韌腰際自後方長驅直入，撞得前胸蹭過雲錦、叫喊支離破碎。" },
+      { id: "dp_spoon",     name: "湯匙側臥貼合式", desc: "兩人相擁側臥於錦被間，攻方自背後將受方嚴實圈進懷中並輕抬其上方長腿自後滑入，貼耳親吻喘息、溫存極深。" },
+      { id: "dp_shoulder",  name: "雙腿架肩深抵式", desc: "受方仰臥錦榻，兩條修長白皙的小腿被高高架在攻方寬厚肩頭，角度大開使攻方得以毫無阻礙地直搗最幽深敏感處。" },
+      { id: "dp_cowboy",    name: "騎乘主動迎合式", desc: "攻方仰靠軟枕欣賞懷中美色，受方雙手撐在其緊實胸膛上自主挺腰上下吞吐研磨，臉頰緋紅如醉、眼波瀲灩勾魂。" },
+      { id: "dp_wall",      name: "倚壁托臀凌空式", desc: "攻方將受方整個抱離地面抵在溫涼白玉屏風之上，雙臂穩托緊實臀肉藉下墜之勢狠狠釘入，懸空失重感令受方死死纏緊對方脖頸。" },
+      { id: "dp_bridge",    name: "彩虹拱橋承歡式", desc: "受方於錦枕上反弓起柔韌腰身化作優美弧線，攻方俯身扣住其纖細腰肢順著弧度反覆深頂，每一記皆擦過最致命軟心。" },
+      { id: "dp_chair",     name: "太師椅跨坐式", desc: "攻方端坐雕花紅木椅上，受方背對或面對跨坐於膝間隨其節奏沉浮起伏，椅腳輕晃聲與濕熱水聲交織於靜室。" },
+      { id: "dp_missionary",name: "十指緊扣貼合式", desc: "兩人胸膛嚴絲合縫緊貼相擁，雙腿緊纏攻方勁腰，每一次深沉推入皆伴隨綿長深吻與滾燙心跳共振。" },
+      { id: "dp_drunkboat", name: "醉舟墊臀深磨式", desc: "軟枕高墊於受方腰下令後穴完全綻放仰呈，攻方半壓其身以極具節奏的打轉旋磨直撞內裡酸軟深處。" },
+      { id: "dp_prone",     name: "俯臥壓覆深貫式", desc: "受方俯趴於厚實雲錦枕間，攻方自上方將整具滾燙胸背緊壓覆上，緊窄的角度將內壁壓縮得無比咬人、快感直竄天靈。" },
+      { id: "dp_revrider",  name: "反向騎乘覽雪式", desc: "受方背對跨坐於攻方腰腹之上緩緩沉落，挺翹雪白臀肉吞吐粗碩的全景盡入眼底，攻方一邊揉捏腰臀一邊自下猛頂。" },
+      { id: "dp_desk",      name: "書案壓腰凌歡式", desc: "筆墨卷軸被隨手拂落，受方上半身被按在微涼檀木書案上，攻方緊握其後腰自後方大開大合頂弄得案几輕震。" },
+      { id: "dp_spring",    name: "靈泉浮水交融式", desc: "溫熱白玉溫泉水波輕托著兩具泛紅身軀，攻方摟緊受方腰肢借著水流浮力一深一淺地撞入，水花四濺霧氣蒸騰。" },
+      { id: "dp_pretzel",   name: "側壓單腿斜插式", desc: "受方半側臥展開單側修長玉腿搭在攻方腰側，奇特的斜切角度令頂端次次精準刮擦過最敏感的微凸軟點。" },
+      { id: "dp_anvil",     name: "折身對疊極深式", desc: "受方雙膝大幅折向胸口完全敞開防備，攻方居高臨下凝視對方淚眼迷離的絕美容顏，沉腰一寸不留地徹底貫滿到底。" }
+    ],
+    groupFormations: [
+      { id: "gf_double_dragon", name: "雙龍同入後穴陣", desc: "兩位攻方默契配合呈上下交錯姿態，將兩根同樣滾燙粗碩的火熱一併緩緩擠入受方緊緻濕熱的同一處後穴，極致撐脹與雙重摩擦令受方淚灑錦枕、幾欲魂飛魄散。" },
+      { id: "gf_spitroast",     name: "前口後穴串燒式", desc: "受方居中伏跪錦褥，後方遭強勢攻方扣緊腰臀深沉後入，同時前方微啟濕潤唇瓣努力含吞另一位攻方滾燙硬熱，前後夾擊令嗚咽與水聲交織不斷。" },
+      { id: "gf_relay",         name: "輪番接力深貫陣", desc: "數位攻方圍立錦榻之畔依序接力上陣，前一人方才將濃稠熾熱深埋進幽處，後一人已迫不及待扣住泛紅微張的穴口重重頂入，連綿不絕的狂潮令受方徹底失神。" },
+      { id: "gf_sidebyside",    name: "並排俯跪共歡式", desc: "兩位受方肩並肩伏跪於同一張雲錦大榻，修長雪背相挨觸手可及，攻方跪於後方在兩處同樣濕軟滾燙的幽處間交替抽插、引出此起彼伏的合聲泣吟。" },
+      { id: "gf_lap_flank",     name: "坐腿懷抱雙伺式", desc: "受方跨坐於一位端坐攻方大腿上吞入火熱上下沉浮，另一位攻方則跪於身側細細舔咬其泛紅耳骨、揉捏乳尖並同步套弄前陰，前後左右無處可逃。" },
+      { id: "gf_stack",         name: "疊羅漢交融陣",   desc: "三人上下交疊緊密貼合於軟枕之間，居中之人同時承受下方深嵌與上方滾燙壓覆，肌膚寸寸相磨、汗水順著鎖骨交匯滴落。" },
+      { id: "gf_circle",        name: "星環圍伺承歡陣", desc: "受方跪坐於數位攻方圍成的暖玉陣心，輪番抬眸仰首承接溫熱愛撫與含吞，隨後被按倒錦褥承受接連不斷的深抵與內射。" },
+      { id: "gf_emperor",       name: "一攻巡幸眾受陣", desc: "主攻者居中而坐，數具白皙精瘦、早已動情濕軟的絕色身軀圍擁身側爭相獻吻乞愛，逐一被抱上懷中填滿貫穿、滿榻春色靡麗。" },
+      { id: "gf_mirror",        name: "雙對並排合歡陣", desc: "兩對道侶緊挨著同榻採一致體位同步交融，近到彼此能清晰看見身畔人的迷離眼波與聽見清脆拍擊水聲，羞恥與狂熱雙雙倍增。" },
+      { id: "gf_fullseal",      name: "前後封禁極樂陣", desc: "眾攻方前後左右緊緊貼合包圍，雙唇、胸前紅點、腰胯與幽深後穴皆有滾燙唇掌與硬熱同時伺候，將受方徹底推上滅頂雲端。" }
+    ],
+    playThemes: [
+      { id: "pt_rope",      name: "紅繩縛腕調教",   text: "柔韌赤色靈蠶紅繩在白皙手腕與鎖骨間纏出冶艷紋樣，受方稍一掙動便帶起難耐羞恥與緊繃酥麻。" },
+      { id: "pt_jade",      name: "溫玉靈勢開拓",   text: "以暖陽靈脈溫養過的圓潤玉勢先替幽口反覆旋磨擴張，將裡頭每一寸軟肉熨得又濕又燙、水聲滋滋。" },
+      { id: "pt_icefire",   name: "冰火靈露雙重刺激", text: "清冽如雪的寒潭露與溫熱滾燙的赤陽蜜交替抹上敏感紅點與幽處，冰火兩重天的極致溫差激得脊背直顫。" },
+      { id: "pt_rim",       name: "細舌溫柔愛撫",   text: "攻方罕見放下高傲身段俯身向下，濡濕柔軟的舌尖沿著大腿內側一路吻至微顫幽口周圍細細舔弄打轉，直惹得受方羞哭發抖。" },
+      { id: "pt_edging",    name: "寸止忍耐誘哄",   text: "每當受方呼吸急促、眼眶含淚瀕臨頂峰之際，攻方便壞心眼地刻意停住動作輕輕研磨，直逼得懷中人主動軟聲哭著求歡才狠狠貫下。" },
+      { id: "pt_nipple",    name: "乳首精細開發",   text: "指腹輕撚兼以滾燙唇舌反覆吮咬胸前早已硬挺發紅的茱萸，每一下輕咬皆與身下深頂同步共振、激起成串甜膩喘息。" },
+      { id: "pt_dirtytalk", name: "耳畔低啞情話挑逗", text: "滾燙吐息貼在泛紅耳廓反覆響起，平日端方的嗓音此刻沙啞露骨地細數兩人交合時的每一寸聲響與模樣，羞得受方連頸根皆染滿薄紅。" },
+      { id: "pt_mirror",    name: "銅鏡共觀羞恥",   text: "榻畔半面澄澈玄陰銅鏡將兩人緊緊糾纏、泛紅失神的絕美畫面映得纖毫畢現，攻方強迫受方睜開水霧迷離的雙眸親眼看著自己沉淪。" },
+      { id: "pt_blindfold", name: "素綢蒙眼聽聲",   text: "一條帶著沉香氣息的半透明白綢輕輕蒙住受方雙眼，視覺剝奪令聽覺與肌膚觸感瞬間放大十倍，每一次突如其來的深吻與撞擊皆引出驚喘。" },
+      { id: "pt_overstim",  name: "靈脈共振無盡絕頂", text: "藉合歡秘法源源不絕渡入精純靈氣撫平疲倦，令快感一浪接一浪永不停歇，高潮餘韻未散便再度被推上更高雲端。" },
+      { id: "pt_drunk",     name: "仙釀微醺半推半就", text: "案頭百花仙釀餘香未散，微醺酒意染紅雙頰與眼尾，令平日裡的矜持防線融化得一乾二淨，只餘醉意朦朧的甜軟依戀。" },
+      { id: "pt_bath",      name: "靈泉水波濡濕纏綿", text: "溫熱泉水浸潤過每一寸白皙肌理，水波隨著深淺律動陣陣拍打岸石，濕滑水光令兩人相貼更加密不透風。" }
+    ],
+    physiologicalPool: {
+      pregnancy: {
+        id: "phys_preg",
+        name: "顯懷孕期溫存護胎",
+        text: "此時受方小腹已然顯出柔和圓潤的孕弧，隨著交融升溫，那處懷著骨肉的溫熱孕肚在燭光下更顯柔嫩動人。攻方動作刻意放得既穩又柔，一隻大掌始終珍重護覆於微隆小腹下方源源渡入溫和安胎靈氣，同時避開壓迫角度精準磨過孕期格外充血敏感的濕暖內壁，激得受方一邊安心依戀、一邊因雙重脹滿而溢滿甜軟哭吟。"
+      },
+      lactation: {
+        id: "phys_lact",
+        name: "產後哺乳脹奶泌乳",
+        text: "適逢臨產脹奶與哺乳靈期，受方精瘦胸膛上那兩點茱萸較平日更加飽滿發燙、隱隱泛著微脹酸意。隨著攻方掌心輕輕揉按與滾燙唇舌重重含吮，細密清甜的溫熱乳汁竟克制不住地自泛紅乳尖溢流而出，順著雪白鎖骨與汗濕胸口滑落！每一下吸吮擠揉皆激起直衝小腹的奇異酥麻，羞得受方十指緊揪錦被、眼角含淚斷續求饒，卻在身下深頂與胸前吸乳的雙重夾擊下徹底融化成一池春水。"
+      }
+    }
+  };
+
+  // v16: Red-Dust Secret Pavilion — 8 Collectible Xianxia Intimate Artifacts (紅塵秘閣仙家靈器)
+  app.INTIMATE_ARTIFACTS = [
+    { id: "jade_beads",    name: "暖玉連珠",       price: 420,  dualExpPct: 12, sdayBonus: 6,  loveBonus: 2, cauldronObey: 4, twinsAdd: 0,    desc: "南海暖玉串成之靈珠，雙修默契 +6、靈氣轉化 +12%，並融入專屬拉珠抽出感官描寫。", sceneText: "攻方自錦盒中取出溫潤微熱的「暖玉連珠」，一顆顆緩緩埋入濕滑幽處再於動情高潮時逐顆拉出，串串圓潤滾磨逼出令人腿軟的極致戰慄。" },
+    { id: "crimson_rope",  name: "南海捆仙紅繩",   price: 480,  dualExpPct: 10, sdayBonus: 5,  loveBonus: 1, cauldronObey: 8, twinsAdd: 0,    desc: "極柔靈蠶絲織就之紅繩，獨佔欲 +8、爐鼎順從度每場額外 +8，觸發專屬束縛描寫。", sceneText: "一截赤色「南海捆仙紅繩」自手腕纏至腰際，紅絲陷進雪白肌理，束縛帶來的羞恥無力感令雙修張力飆升至頂點。" },
+    { id: "ice_fire_cup",  name: "合歡冰火玉盞",   price: 560,  dualExpPct: 18, sdayBonus: 6,  loveBonus: 2, cauldronObey: 3, twinsAdd: 0,    desc: "陰陽雙靈露玉盞，雙修靈氣轉化 +18%，於親密長篇融入冰火交替感官細節。", sceneText: "「合歡冰火玉盞」內寒潭靈露與暖陽蜜交替灑落雪白胸腹與幽處，冰涼忽轉滾燙的劇烈溫差惹得受方脊背緊繃、叫聲連連。" },
+    { id: "dragon_censer", name: "龍涎催情香爐",   price: 650,  dualExpPct: 14, sdayBonus: 5,  loveBonus: 4, cauldronObey: 5, twinsAdd: 0,    desc: "九轉龍涎靈香爐，每次雙修好感額外 +4、後宮和睦 +3，放大帳內旖旎氛圍。", sceneText: "床頭「龍涎催情香爐」升起淡粉細煙，異香入肺令兩人肌膚敏感度暴增數倍，理智與防備頃刻化作纏綿春水。" },
+    { id: "jade_pillow",   name: "溫脈雙修玉枕",   price: 720,  dualExpPct: 16, sdayBonus: 6,  loveBonus: 3, cauldronObey: 2, twinsAdd: 0,    desc: "聚靈暖玉枕，雙修後自動回補參與者 35% 精氣並於孕期額外護持胎氣。", sceneText: "墊於腰際的「溫脈雙修玉枕」源源散發柔和聚靈暖輝，既將角度托至最深最契合處，又溫潤護養經脈令長夜交歡不顯疲態。" },
+    { id: "yin_mirror",    name: "玄陰聚靈銅鏡",   price: 800,  dualExpPct: 22, sdayBonus: 7,  loveBonus: 2, cauldronObey: 6, twinsAdd: 0,    desc: "上古靈銅秘鏡，雙修靈氣 +22%、紅塵艷名額外 +4，觸發鏡前共觀羞恥段落。", sceneText: "榻畔「玄陰聚靈銅鏡」流轉幽光，將兩人赤身交疊、眼尾泛紅與交合處水光淋漓的旖旎姿態映得纖毫畢現，倍添難以言喻的羞恥快感。" },
+    { id: "spirit_bell",   name: "攝魂雙鈴腳鍊",   price: 620,  dualExpPct: 20, sdayBonus: 8,  loveBonus: 2, cauldronObey: 5, twinsAdd: 0,    desc: "細銀靈鈴踝鍊，3P～6P 多人共修靈氣額外 +20%、默契 +8，隨律動清脆作響。", sceneText: "繫於白皙腳踝的「攝魂雙鈴腳鍊」隨著每次深重頂弄發出清脆急促的叮噹細響，悅耳鈴聲與壓抑不住的哭喘交織成一曲靡麗春音。" },
+    { id: "fertility_lamp",name: "麒麟蘊脈宮燈",   price: 900,  dualExpPct: 12, sdayBonus: 4,  loveBonus: 3, cauldronObey: 0, twinsAdd: 0.10, desc: "祥瑞麒麟仙燈，懷孕時誕生雙胞胎機率額外 +10%，並令帳內籠罩暖金祥輝。", sceneText: "案頭「麒麟蘊脈宮燈」映出柔和暖金祥輝，溫潤靈氣隨著深度內射緩緩聚攏小腹丹田，隱隱催生生生不息的血脈靈韻。" }
+  ];
+
+  // v16: Starting Destiny Difficulty & Playstyle Challenge Modes (開局天命模式)
+  app.DESTINY_MODES = [
+    {
+      id: "standard", name: "標準仙途", badge: "平衡推薦", color: "#7CB9E8",
+      desc: "經典均衡修真世界體驗，情感鋪墊、宗門爭鋒與失敗危機皆維持標準節奏。",
+      enemyAtkMult: 1.0, deathAdd: 0, lootMult: 1.0, dualMult: 1.0, haremDramaMult: 1.0
+    },
+    {
+      id: "shura", name: "修羅煉獄", badge: "高難挑戰", color: "#FC8181",
+      desc: "敵修武力 +25%、渡劫死率 +8%、更易遭強敵伏擊、搶親與擄作爐鼎；但戰利靈石 +50%、修煉與破境回報更高！",
+      enemyAtkMult: 1.25, deathAdd: 8, lootMult: 1.5, dualMult: 1.15, haremDramaMult: 1.25
+    },
+    {
+      id: "pure_love", name: "一生一世", badge: "純愛單線", color: "#F687B3",
+      desc: "此世僅可結 1 位正室道侶，禁用側君冊封與爐鼎強擄；換取與正室雙修效率 +60%、道侶助戰合擊威力 ×1.6 與專屬純愛結局！",
+      enemyAtkMult: 1.0, deathAdd: -2, lootMult: 1.0, dualMult: 1.6, haremDramaMult: 0.0, pureLoveOnly: true
+    },
+    {
+      id: "harem_bloom", name: "紅塵萬花", badge: "多角修羅場", color: "#F6DF87",
+      desc: "3P～6P 多人合歡靈氣 +40%、熟人好感增幅 +15%，但後宮修羅場與醋海風波頻率翻倍、極考驗端水手腕！",
+      enemyAtkMult: 1.05, deathAdd: 0, lootMult: 1.1, dualMult: 1.4, haremDramaMult: 1.9
+    }
+  ];
 
   // Format large numbers cleanly
   app.formatNum = function (n) {

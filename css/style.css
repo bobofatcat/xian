@@ -2551,6 +2551,141 @@ input:focus, select:focus { border-color: var(--gold-bright); }
   flex-shrink: 0;
 }
 
+/* v16 UI Additions: Destiny Modes, Star-Web Toolbar, Memory Search/Stars, Steal Bar & Secret Cabinet */
+.destiny-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.destiny-card {
+  text-align: left;
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: rgba(13, 19, 28, 0.72);
+  color: var(--text-main);
+  cursor: pointer;
+  transition: border-color 0.16s, background 0.16s, transform 0.12s;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.destiny-card:hover {
+  border-color: var(--border-gold);
+  background: rgba(216, 179, 114, 0.08);
+}
+.destiny-card.active {
+  border-color: var(--gold-bright);
+  background: rgba(216, 179, 114, 0.16);
+  box-shadow: 0 0 0 1px rgba(246, 223, 135, 0.35);
+}
+.destiny-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.destiny-card-title {
+  font-weight: 700;
+  font-size: 13px;
+}
+.destiny-badge {
+  font-size: 10.5px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  opacity: 0.92;
+  white-space: nowrap;
+}
+.destiny-card-desc {
+  font-size: 11.5px;
+  line-height: 1.48;
+  color: var(--text-sub);
+}
+.star-web-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: rgba(12, 16, 24, 0.7);
+  border: 1px solid var(--border-subtle);
+}
+.steal-action-bar {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, rgba(224, 122, 154, 0.12), rgba(239, 100, 97, 0.09));
+  border: 1px solid rgba(224, 122, 154, 0.45);
+}
+.steal-action-bar h4 {
+  font-family: var(--font-serif);
+  color: #fbcfe8;
+  font-size: 13.5px;
+  margin-bottom: 7px;
+}
+.mem-search-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.mem-search-bar input {
+  flex: 1;
+  min-width: 180px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: rgba(10, 14, 21, 0.85);
+  color: var(--text-main);
+  font-size: 13px;
+}
+.mem-star-btn {
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(20, 26, 38, 0.8);
+  color: var(--text-sub);
+  font-size: 11.5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.mem-star-btn:hover {
+  border-color: var(--gold);
+  color: var(--gold-bright);
+}
+.mem-star-btn.starred {
+  border-color: var(--gold-bright);
+  background: rgba(246, 223, 135, 0.18);
+  color: var(--gold-bright);
+  font-weight: 700;
+}
+.mem-tags-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 5px;
+}
+.mem-tag-pill {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  background: rgba(224, 122, 154, 0.16);
+  border: 1px solid rgba(224, 122, 154, 0.45);
+  color: #fbcfe8;
+}
+.artifact-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 /* Responsive Layout for Narrower Viewports / Mobile Tab Mode */
 @media (max-width: 1080px) {
   html, body { overflow: hidden; max-width: 100vw; }
@@ -2622,7 +2757,7 @@ input:focus, select:focus { border-color: var(--gold-bright); }
     max-height: 88vh !important;
   }
   .modal-body { padding: 12px 10px; }
-  .abode-grid, .item-grid, .realm-grid, .tower-grid, .people-grid, .immortal-grid, .immortal-faction-grid, .cauldron-grid {
+  .abode-grid, .item-grid, .realm-grid, .tower-grid, .people-grid, .immortal-grid, .immortal-faction-grid, .cauldron-grid, .destiny-grid {
     grid-template-columns: minmax(0, 1fr) !important;
   }
   .filter-toolbar { flex-direction: column; align-items: stretch; }
