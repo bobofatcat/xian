@@ -1,12 +1,12 @@
-/* Portrait registry for 155 original 2D Chinese Danmei ink-watercolor manhua portraits:
+/* Portrait registry for 205 original 2D Chinese Danmei ink-watercolor manhua portraits:
  * 5 exclusive protagonist portraits + 10 exclusive protagonist-child portraits +
- * 4 toddler (0-4) + 4 young kid (5-9) + 9 teen youth (10-14) + 120 sect faces (10x12) + 3 special spirits. */
+ * 4 toddler (0-4) + 4 young kid (5-9) + 9 teen youth (10-14) + 170 sect faces (10x17) + 3 special spirits. */
 window.XianApp = window.XianApp || {};
 
 (function (app) {
   "use strict";
 
-  app.SECT_PORTRAIT_COUNT = 12;
+  app.SECT_PORTRAIT_COUNT = 17;
   app.PROTAG_EXCLUSIVE_COUNT = 5;
   app.PROTAG_CHILD_COUNT = 10;
   app.TODDLER_COUNT = 4;
@@ -19,14 +19,15 @@ window.XianApp = window.XianApp || {};
   var PROTAG_SECT_LABELS = [
     "清眸", "溫潤", "狐韻", "朗眉",
     "慵懶", "俊逸", "柔雅", "冷艷",
-    "瀟灑", "端方", "魅影", "疏朗"
+    "瀟灑", "端方", "魅影", "疏朗",
+    "雲韻", "霜華", "清絕", "緋墨", "玉朗"
   ];
   var PCHILD_LABELS = [
     "桃韻公子", "霜劍少君", "竹雅公子", "赤焰驕子", "銀月仙裔",
     "藥香溫君", "玄鳳貴裔", "翠笛風流", "星紋少君", "青龍玉裔"
   ];
 
-  // Protagonist portraits: 5 exclusive protagonist portraits FIRST + 12 Hehuan sect faces
+  // Protagonist portraits: 5 exclusive protagonist portraits FIRST + 17 Hehuan sect faces
   app.PROTAG_PORTRAITS = [];
   for (var pe = 1; pe <= app.PROTAG_EXCLUSIVE_COUNT; pe++) {
     app.PROTAG_PORTRAITS.push({
@@ -55,7 +56,7 @@ window.XianApp = window.XianApp || {};
     });
   }
 
-  // Complete portrait map (155 JPGs total)
+  // Complete portrait map (205 JPGs total)
   app.PORTRAIT_MAP = {
     spirit_sword:   "assets/portraits/spirit_sword.jpg",
     spirit_dragon:  "assets/portraits/spirit_dragon.jpg",
@@ -134,7 +135,7 @@ window.XianApp = window.XianApp || {};
     return cands[Math.floor(Math.random() * cands.length)] || keys[0];
   }
 
-  // Assign a unique least-used face from the matching sect so every sect has 12 distinct faces in the same uniform
+  // Assign a unique least-used face from the matching sect so every sect has 17 distinct faces in the same uniform
   app.pickNpcPortrait = function (fami, specialType, age, world) {
     if (specialType === "sword") return { key: "spirit_sword", variant: 0 };
     if (specialType === "dragon") return { key: "spirit_dragon", variant: 0 };

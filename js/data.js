@@ -289,6 +289,26 @@ window.XianApp = window.XianApp || {};
       desc: "解鎖高階仙丹自主煉製，並提升煉丹時「雙丹同出」的額外成丹機率。",
       costs: [0, 800, 2400, 6000, 15000],
       bonusYieldChance: [0.05, 0.18, 0.35, 0.55, 0.80]
+    },
+    jadeBed: {
+      name: "紅紗暖玉榻",
+      desc: "洞府秘閣以千年暖玉雕琢的雙修玉榻，大幅提升雙修靈氣轉化效率與雙方默契累積。",
+      costs: [0, 750, 2200, 5800, 14000],
+      dualBonusPct: [0, 10, 20, 32, 45],
+      sdayBonus: [0, 1, 2, 3, 4]
+    },
+    hotSpring: {
+      name: "白玉靈溫泉池",
+      desc: "引山脈地熱靈泉入府，洞府雅宴獲得更多好感，並緩和撞破修羅場時的衝突反傷。",
+      costs: [0, 700, 2000, 5200, 13000],
+      banquetLoveBonus: [0, 2, 4, 6, 9],
+      shurabaMitPct: [0, 15, 30, 45, 60]
+    },
+    studyPavilion: {
+      name: "聚靈藏書亭",
+      desc: "匯集九州劍譜丹經的育才靈亭，加速常駐洞府的愛子、愛孫與徒弟每日修煉速率。",
+      costs: [0, 650, 1900, 5000, 12500],
+      heirExpPct: [0, 25, 50, 75, 100]
     }
   };
 
@@ -820,6 +840,141 @@ window.XianApp = window.XianApp || {};
     { id: "charm_disrupt",  name: "合歡擾心", beats: "spirit_guard",  desc: "以合歡秘音破除龜縮靈陣，擾亂敵人心神大幅降防。", once: false },
     { id: "artifact_burst", name: "催動本命法寶", beats: null,        desc: "祭出隨身最強法寶爆發高額真實傷害（每戰限用 1 次）。", once: true },
     { id: "ally_combo",     name: "傳訊道侶合擊", beats: null,        desc: "捏碎玉簡召喚高好感摯友或靈伴破空合擊（每戰限用 1 次）。", once: true }
+  ];
+
+  // Interactive Jade Slip private correspondence templates (6 categories)
+  app.JADE_SLIP_TEMPLATES = {
+    miss_invite: {
+      tag: "思念傳書",
+      title: "月下傳音 · 遙寄相思",
+      body: "{CALL}見字如晤：近來山中夜露漸濃，案頭靈茶總覺少了幾分昔日並肩對酌的甘甜。不知{CALL}近日修行可還安好？若得片刻閒暇，可願允我赴你洞府小敘幾日？",
+      choices: [
+        { label: "回訊邀他即刻來洞府小住十四日", desc: "對方動身小住 14 日 · 好感 +6 · 獨佔欲 +4", love: 6, lust: 4, guestArrive: true, reply: "{NPC}收到回簡後欣喜若狂，當即駕起遁光趕往你的洞府前來小住相伴！" },
+        { label: "隨簡附上一段修煉心得與綿長思念", desc: "好感 +5 · 雙方靈氣精進", love: 5, lust: 2, exp: 260, targetExp: 420, reply: "{NPC}反覆細讀你的字句，只覺胸口暖流湧動，連帶著靈海也清明暢達了幾分。" },
+        { label: "溫言囑咐他專心閉關，改日再聚", desc: "好感 +3 · 突破機率 +2%", love: 3, lust: 0, lvup: 2, reply: "{NPC}雖略感失落，仍乖乖聽從你的叮囑收心靜修，期待破關重逢之日。" }
+      ]
+    },
+    jealous_probe: {
+      tag: "暗醋試探",
+      title: "語帶酸意 · 問心傳簡",
+      body: "{CALL}近來在修真界倒真是名動四方，聽聞不少宗門俊傑頻頻登門拜訪。我雖知合歡宗門風素來灑脫，可每回聽見旁人提起你與他人談笑風生，心頭總難免泛起酸意……在你心裡，可還記得我？",
+      choices: [
+        { label: "軟聲回信哄他最特別，邀他來洞府獨處", desc: "對方動身小住 14 日 · 好感 +8 · 獨佔欲 +3", love: 8, lust: 3, guestArrive: true, reply: "{NPC}讀罷你滿紙偏愛之語，心頭酸意頓時化為濃甜笑意，迫不及待動身前來尋你！" },
+        { label: "笑著回簡打趣他吃醋模樣尤為動人", desc: "好感 +5 · 獨佔欲 +8", love: 5, lust: 8, reply: "{NPC}握著玉簡耳根發燙，既惱你明知故問又愈發難以自拔，暗暗記下這筆帳。" },
+        { label: "坦誠回應相交貴在交心，並回贈安神靈茶", desc: "好感 +6 · 獨佔欲 -4", love: 6, lust: -4, reply: "{NPC}見你態度真誠坦蕩，胸中鬱結散去大半，回覆願長伴左右不生無謂猜忌。" }
+      ]
+    },
+    heir_guidance: {
+      tag: "門下請益",
+      title: "子徒傳訊 · 請教道途",
+      body: "{CALL}安好：弟子近日演練心法時於經脈周天處略感滯澀，幾番推演仍難得要領，特地以玉簡傳訊向{CALL}請益指點，盼能早日精進修為替您分憂！",
+      choices: [
+        { label: "詳解心法關竅回信指點迷津", desc: "好感 +7 · 對方靈氣大增 · 自身教學相長", love: 7, lust: 1, exp: 200, targetExp: 1100, reply: "{NPC}得你細心提點頓時豁然開朗，苦修多日的瓶頸豁然貫通，對你敬愛更深！" },
+        { label: "隨玉簡寄去 120 靈石資助其購置靈材", desc: "花費 120 靈石 · 好感 +9 · 對方靈氣精進", moneyCost: 120, love: 9, lust: 2, targetExp: 700, reply: "{NPC}捧著沉甸甸的靈石感動不已，鄭重立誓定當刻苦修行絕不負你的栽培！" },
+        { label: "溫言誇獎其勤勉，傳授穩固道心之法", desc: "好感 +6 · 對方突破率 +4%", love: 6, lust: 1, targetLvup: 4, reply: "{NPC}深受鼓舞，道心愈發穩固清明，日後破境之機又多出幾分把握。" }
+      ]
+    },
+    secret_tip: {
+      tag: "同道密報",
+      title: "坊市奇聞 · 順道贈禮",
+      body: "{CALL}展信佳：前幾日我在外遊歷時偶獲一樁修真界秘聞與些許靈石盈餘，第一個便想著分與你共享。宗門事務繁忙，還望你萬事保重，得空定要再聚！",
+      choices: [
+        { label: "欣然收下靈石謝禮並回贈問候", desc: "靈石 +220 · 好感 +5 · 靈氣微增", love: 5, lust: 1, money: 220, exp: 180, reply: "你收下{NPC}的心意並回寄佳釀一壺，兩人交情愈發醇厚熱絡。" },
+        { label: "回贈手錄合歡見聞與風月奇譚", desc: "好感 +8 · 艷名 +3", love: 8, lust: 3, allure: 3, reply: "{NPC}翻閱你親筆所錄的趣聞忍俊不禁，連連傳訊誇你風雅有趣。" },
+        { label: "順著密報參悟其中蘊藏的古陣奧義", desc: "好感 +4 · 突破 +3% · 靈氣 +280", love: 4, lust: 0, lvup: 3, exp: 280, reply: "你從{NPC}提供的線索中悟出一縷奇巧靈機，對下一階破境頗有啟發！" }
+      ]
+    },
+    consort_care: {
+      tag: "摯愛家書",
+      title: "枕畔牽掛 · 紅箋寄語",
+      body: "{CALL}親啟：白日裡瞧你總為修煉與宗門諸務奔波，夜深人靜時總忍不住掛念你是否按時調息用膳。無論前路天劫多險、歲月多長，我都會在洞府燈火處一直等你歸來。",
+      choices: [
+        { label: "回訊約他今夜歸府同席對酌相伴", desc: "對方動身小住 14 日 · 好感 +9 · 獨佔欲 +4", love: 9, lust: 4, guestArrive: true, reply: "{NPC}見訊眉眼盡是藏不住的暖意，立刻放下手頭瑣事趕回洞府陪在你身旁！" },
+        { label: "提筆回寫一封綿長情箋傾訴愛意", desc: "好感 +8 · 獨佔欲 +6 · 靈氣 +220", love: 8, lust: 6, exp: 220, reply: "字裡行間的深情教{NPC}反覆摩挲玉簡不忍釋手，彼此心神感應愈發圓融！" },
+        { label: "以自身真元溫養一道護身靈印回贈", desc: "好感 +7 · 對方突破 +4% · 清譽 +2", love: 7, lust: 2, targetLvup: 4, righteous: 2, reply: "{NPC}貼身收好這道帶著你氣息的靈印，只覺這漫長仙途格外踏實安暖。" }
+      ]
+    },
+    rival_taunt: {
+      tag: "宿敵傳書",
+      title: "冷語鋒芒 · 隔空交鋒",
+      body: "{PROTAG}：聽聞你近來在九州風頭頗盛，倒叫我有些刮目相看。昔日恩怨我並未忘卻，他日狹路相逢，且看是你合歡秘術更勝一籌，還是我手中鋒芒更利！",
+      choices: [
+        { label: "毫不示弱霸氣回嗆，震懾對方氣焰", desc: "魔道威名 +4 · 戰意靈氣 +320 · 好感 -4", love: -4, lust: 4, demonic: 4, exp: 320, reply: "你字句凌厲鋒芒畢露，氣得{NPC}暗暗咬牙，卻也對你的膽魄生出幾分忌憚與奇異執念！" },
+        { label: "以柔克剛妙語調侃，試探化解前嫌", desc: "好感大幅回暖 +12 · 艷名 +3", love: 12, lust: 3, allure: 3, reply: "見你笑語晏晏竟全無怒意，{NPC}原本滿腔戾氣倒被噎得散去大半，敵意明顯鬆動！" },
+        { label: "淡然置之，轉而靜心穩固自身道心", desc: "突破機率 +3% · 清譽 +3", love: 0, lust: 0, lvup: 3, righteous: 3, reply: "你不受半點激將干擾，反借這股外部壓力淬鍊出更澄明堅定的道心。" }
+      ]
+    }
+  };
+
+  // Two-stage Major Realm Tribulation Ceremony (Stage 1: Nine-Heavens Thunder, Stage 2: Heart-Demon Illusion)
+  app.TRIBULATION_STAGE1 = [
+    {
+      id: "sword_split",
+      label: "以劍破雷 · 正面硬撼九霄神雷",
+      desc: "突破機率 +12% · 致死風險 +4%",
+      rateAdd: 12, deathSub: -4,
+      note: "你長嘯一聲引動畢生真元直衝雲霄硬斬劫雷，雷光炸裂氣勢震懾百里！"
+    },
+    {
+      id: "array_guide",
+      label: "靈陣引導 · 周天八卦穩妥化劫",
+      desc: "突破機率 +6% · 致死風險 -6%",
+      rateAdd: 6, deathSub: 6,
+      note: "你從容布下周天引雷靈陣，將狂暴紫電層層導入地脈，穩妥保全元神無虞。"
+    },
+    {
+      id: "body_temper",
+      label: "借雷淬體 · 險中求勝鍛骨凝脈",
+      desc: "突破機率 +15% · 致死風險 +6%",
+      rateAdd: 15, deathSub: -6,
+      note: "你散去半數護體靈罡以肉身硬受天雷淬鍊，經脈雖劇痛難當卻隱現破繭重生之勢！"
+    }
+  ];
+
+  app.TRIBULATION_STAGE2 = [
+    {
+      id: "embrace_love",
+      label: "相擁破妄 · 以有情紅塵證無上大道",
+      desc: "突破機率 +10% · 致死風險 -5%",
+      rateAdd: 10, deathSub: 5,
+      note: "你未曾揮劍斬情，反而溫柔握緊幻象中{LOVER}的手——紅塵眷戀本即道途根基，心魔瞬間化為護心白蓮！"
+    },
+    {
+      id: "sever_illusion",
+      label: "慧劍斷虛 · 明辨幻境守心如鏡",
+      desc: "突破機率 +8% · 致死風險 -8%",
+      rateAdd: 8, deathSub: 8,
+      note: "你一語喝破眼前不過劫雲幻化之影，真正的{LOVER}尚在塵世等你安然歸去，萬千心魔應聲潰散！"
+    },
+    {
+      id: "absorb_demon",
+      label: "吞魔入海 · 霸道煉化七情執念",
+      desc: "突破機率 +14% · 致死風險 +2%",
+      rateAdd: 14, deathSub: -2,
+      note: "你冷笑一聲竟反客為主將翻湧的七情執念與雷威一併吞入丹田煉化，狂暴靈潮直衝破境關隘！"
+    }
+  ];
+
+  // Upper-Realm Immortal Actions after Ascension (monthly cooldown)
+  app.IMMORTAL_ACTIONS = [
+    {
+      id: "banquet",
+      name: "瑤池仙宴",
+      desc: "於太虛行宮擺設千年仙釀雅宴，邀已飛升的摯愛道侶共醉。已飛升道侶全員好感 +8、獨佔欲 +5，仙功 +120。",
+      merit: 120
+    },
+    {
+      id: "bless_clan",
+      name: "降仙光庇佑下界",
+      desc: "撥開九重雲霧向下界灑落太虛仙輝，庇佑仍在凡塵的親生子孫與合歡宗同門修為與突破率大增，仙功 +150。",
+      merit: 150
+    },
+    {
+      id: "dao_trial",
+      name: "參悟金仙大道",
+      desc: "於無垠太虛星海靜坐參悟上界法則，淬鍊不朽仙軀與武力底蘊，仙功 +180。",
+      merit: 180
+    }
   ];
 
   // Format large numbers cleanly

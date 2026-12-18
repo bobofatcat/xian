@@ -29,6 +29,7 @@ window.XianApp = window.XianApp || {};
   var lastExpeditionResult = null;
   var rankingTab = "realm";
   var familyFilter = "all";
+  var starFilter = "all";
   var memoryTab = "all";
   var selectedMapSect = 0;
   var logSearchState = { q: "", cat: "all" };
@@ -333,6 +334,10 @@ window.XianApp = window.XianApp || {};
       var dots = E.getNotificationBadges();
       if ($("dot-abode")) $("dot-abode").classList.toggle("hidden", !dots.abode);
       if ($("dot-gazette")) $("dot-gazette").classList.toggle("hidden", !dots.gazette);
+      if ($("dot-slips")) $("dot-slips").classList.toggle("hidden", !dots.slips);
+    }
+    if ($("nav-immortal")) {
+      $("nav-immortal").classList.toggle("hidden", !w.inImmortalRealm);
     }
   }
 
@@ -568,8 +573,26 @@ window.XianApp = window.XianApp || {};
       return;
     }
 
+    // Pin Dao Partner, Pregnant companions & Consorts to top, then filter by quick filter bar
+    var filteredStarred = starred.slice().sort(function (a, b) {
+      var sa = (a.partnerId === 0 ? 400 : 0) + (a.pregnant ? 250 : 0) + (a.isConsortOfProtag ? 120 : 0) + (a.specialType ? 80 : 0);
+      var sb = (b.partnerId === 0 ? 400 : 0) + (b.pregnant ? 250 : 0) + (b.isConsortOfProtag ? 120 : 0) + (b.specialType ? 80 : 0);
+      if (sa !== sb) return sb - sa;
+      return b.love - a.love;
+    }).filter(function (npc) {
+      if (starFilter === "spouses") return npc.partnerId === 0 || npc.isConsortOfProtag;
+      if (starFilter === "pregnant") return !!npc.pregnant || (npc.postpartumDays && npc.postpartumDays > 0);
+      if (starFilter === "canDual") return npc.live && (!npc.fly || w.inImmortalRealm) && (npc.love >= E.getFeelThreshold(npc) || w.imprisonedBy === npc.id) && npc.age >= 16;
+      return true;
+    });
+
+    if (filteredStarred.length === 0) {
+      listEl.innerHTML = '<div class="empty-state">目前篩選條件下暫無符合的關注人物，請切換回「全部」檢視。</div>';
+      return;
+    }
+
     var curMonthIdx = w.year * 12 + w.month;
-    var html = starred.map(function (npc) {
+    var html = filteredStarred.map(function (npc) {
       var heart = E.getHeartStage(npc);
       var maxExp1 = E.getMaxExp1(npc);
       var exp1Pct = Math.min(100, Math.round((npc.exp1 / maxExp1) * 100));
@@ -577,7 +600,8 @@ window.XianApp = window.XianApp || {};
       var isTarget = w.action.targetId === npc.id;
       var canVisit = npc.live && !npc.fly && npc.lastVisitMonth !== curMonthIdx && w.imprisonedBy === null;
       var isChildOrDisciple = npc.masterId === 0 || (npc.parents && npc.parents.indexOf(0) !== -1);
-      var canDualNow = npc.live && !npc.fly && (npc.love >= E.getFeelThreshold(npc) || w.imprisonedBy === npc.id) && npc.age >= 16;
+      var canDualNow = npc.live && (!npc.fly || w.inImmortalRealm) && (npc.love >= E.getFeelThreshold(npc) || w.imprisonedBy === npc.id) && npc.age >= 16;
+      var glowCls = npc.pregnant ? " glow-pregnant" : ((npc.partnerId === 0 || npc.romanceTitle || npc.love >= 100) ? " glow-destined" : "");
 
       var relPills = [];
       if (npc.partnerId === 0) relPills.push('<span class="rel-pill rel-pill-spouse">正室道侶</span>');
@@ -616,7 +640,7 @@ window.XianApp = window.XianApp || {};
 
       return '<article class="npc-card' + (isTarget ? " active-target" : "") + (!npc.live ? " is-dead" : "") + '">' +
         '<div class="npc-card-top">' +
-          '<div class="npc-avatar" data-open-person="' + npc.id + '" title="查看詳細資料">' +
+          '<div class="npc-avatar' + glowCls + '" data-open-person="' + npc.id + '" title="查看詳細資料">' +
             '<img src="' + app.getPortraitSrc(npc) + '" style="filter:' + app.getPortraitFilter(npc) + '" alt="' + escHtml(npc.name) + '" />' +
             (!npc.lostYang && npc.live && npc.age >= 16 ? '<span class="yang-seal">元陽</span>' : "") +
             (npc.rearVirgin && npc.live && npc.age >= 16 ? '<span class="rear-seal">處子</span>' : "") +
@@ -658,9 +682,12 @@ window.XianApp = window.XianApp || {};
             (npc.postpartumDays > 0 ? '<button type="button" class="btn btn-secondary" data-npc-act="postpartum" data-nid="' + npc.id + '">溫補照料</button>' : "") +
             (isChildOrDisciple ? '<button type="button" class="btn btn-secondary" data-npc-act="act5" data-nid="' + npc.id + '">教導</button>' : "") +
             (npc.partnerId === 0 ? '<button type="button" class="btn btn-danger" data-npc-act="divorce" data-nid="' + npc.id + '">離婚</button>' : "")
+          ) : (npc.live && npc.fly && w.inImmortalRealm ? (
+            '<button type="button" class="btn btn-pink" data-npc-act="intimate" data-nid="' + npc.id + '">仙域雙修</button>' +
+            '<button type="button" class="btn btn-outline" data-open-person="' + npc.id + '">查看上界履歷</button>'
           ) : (
             '<button type="button" class="btn btn-outline" data-open-person="' + npc.id + '">查看生平／復活延壽</button>'
-          )) +
+          ))) +
         "</div>" +
       "</article>";
     }).join("");
@@ -1436,7 +1463,7 @@ window.XianApp = window.XianApp || {};
     var w = E.world;
     var protag = w.protagonist;
     var npc = E.getPerson(npcId);
-    if (!npc || !npc.live || npc.fly) return;
+    if (!npc || !npc.live || (npc.fly && !w.inImmortalRealm)) return;
     if (E.isPostpartum && E.isPostpartum(protag)) {
       showToast("你正處於產後靜養保護期（尚餘 " + protag.postpartumDays + " 日），暫不可進行親密雙修！");
       return;
@@ -1976,9 +2003,15 @@ window.XianApp = window.XianApp || {};
       var vCfg = app.ABODE_UPGRADES.spiritVein;
       var gCfg = app.ABODE_UPGRADES.garden;
       var fCfg = app.ABODE_UPGRADES.furnace;
+      var jbCfg = app.ABODE_UPGRADES.jadeBed;
+      var hsCfg = app.ABODE_UPGRADES.hotSpring;
+      var spCfg = app.ABODE_UPGRADES.studyPavilion;
       var vLv = ab.spiritVeinLv || 1;
       var gLv = ab.gardenLv || 1;
       var fLv = ab.furnaceLv || 1;
+      var jbLv = ab.jadeBedLv || 1;
+      var hsLv = ab.hotSpringLv || 1;
+      var spLv = ab.studyPavilionLv || 1;
       var gNeed = gCfg.harvestDays[gLv - 1];
       var gPct = Math.min(100, Math.round(((ab.gardenDays || 0) / gNeed) * 100));
 
@@ -2018,6 +2051,42 @@ window.XianApp = window.XianApp || {};
             "</div>" +
             '<div class="item-card-actions">' +
               (fLv < 5 ? '<button type="button" class="btn btn-gold btn-sm" data-abode-up="furnace">升級 (' + fCfg.costs[fLv] + ' 靈石)</button>' : '<button type="button" class="btn btn-ghost btn-sm" disabled>已滿級</button>') +
+            "</div>" +
+          "</div>" +
+
+          '<div class="abode-card">' +
+            '<div>' +
+              '<div class="stat-row"><strong>' + jbCfg.name + '</strong><span class="abode-lv-badge">Lv.' + jbLv + ' / 5</span></div>' +
+              '<div class="item-card-desc" style="margin-top:6px;">' + jbCfg.desc + "</div>" +
+              '<div style="margin-top:8px;font-size:13px;">雙修效率 <strong class="accent-pink">+' + jbCfg.dualBonusPct[jbLv - 1] + '%</strong> · 默契 <strong class="accent-gold">+' + jbCfg.sdayBonus[jbLv - 1] + '</strong></div>' +
+              (jbLv < 5 ? '<div class="muted" style="margin-top:3px;">升至 Lv.' + (jbLv + 1) + '：雙修效率 +' + jbCfg.dualBonusPct[jbLv] + '% · 默契 +' + jbCfg.sdayBonus[jbLv] + "</div>" : '<div class="accent-jade" style="margin-top:3px;">暖玉靈脈已臻圓滿極境</div>') +
+            "</div>" +
+            '<div class="item-card-actions">' +
+              (jbLv < 5 ? '<button type="button" class="btn btn-gold btn-sm" data-abode-up="jadeBed">升級 (' + jbCfg.costs[jbLv] + ' 靈石)</button>' : '<button type="button" class="btn btn-ghost btn-sm" disabled>已滿級</button>') +
+            "</div>" +
+          "</div>" +
+
+          '<div class="abode-card">' +
+            '<div>' +
+              '<div class="stat-row"><strong>' + hsCfg.name + '</strong><span class="abode-lv-badge">Lv.' + hsLv + ' / 5</span></div>' +
+              '<div class="item-card-desc" style="margin-top:6px;">' + hsCfg.desc + "</div>" +
+              '<div style="margin-top:8px;font-size:13px;">夜宴額外好感 <strong class="accent-pink">+' + hsCfg.banquetLoveBonus[hsLv - 1] + '</strong> · 修羅場減傷 <strong class="accent-jade">-' + hsCfg.shurabaMitPct[hsLv - 1] + '%</strong></div>' +
+              (hsLv < 5 ? '<div class="muted" style="margin-top:3px;">升至 Lv.' + (hsLv + 1) + '：夜宴好感 +' + hsCfg.banquetLoveBonus[hsLv] + ' · 減傷 -' + hsCfg.shurabaMitPct[hsLv] + "%</div>" : '<div class="accent-jade" style="margin-top:3px;">白玉靈泉常溫不竭</div>') +
+            "</div>" +
+            '<div class="item-card-actions">' +
+              (hsLv < 5 ? '<button type="button" class="btn btn-gold btn-sm" data-abode-up="hotSpring">升級 (' + hsCfg.costs[hsLv] + ' 靈石)</button>' : '<button type="button" class="btn btn-ghost btn-sm" disabled>已滿級</button>') +
+            "</div>" +
+          "</div>" +
+
+          '<div class="abode-card">' +
+            '<div>' +
+              '<div class="stat-row"><strong>' + spCfg.name + '</strong><span class="abode-lv-badge">Lv.' + spLv + ' / 5</span></div>' +
+              '<div class="item-card-desc" style="margin-top:6px;">' + spCfg.desc + "</div>" +
+              '<div style="margin-top:8px;font-size:13px;">洞府子孫徒弟修煉速率：<strong class="accent-jade">+' + spCfg.heirExpPct[spLv - 1] + '%</strong></div>' +
+              (spLv < 5 ? '<div class="muted" style="margin-top:3px;">升至 Lv.' + (spLv + 1) + '：常駐子徒修煉 +' + spCfg.heirExpPct[spLv] + "%</div>" : '<div class="accent-jade" style="margin-top:3px;">九州秘籍盡收藏書亭</div>') +
+            "</div>" +
+            '<div class="item-card-actions">' +
+              (spLv < 5 ? '<button type="button" class="btn btn-gold btn-sm" data-abode-up="studyPavilion">升級 (' + spCfg.costs[spLv] + ' 靈石)</button>' : '<button type="button" class="btn btn-ghost btn-sm" disabled>已滿級</button>') +
             "</div>" +
           "</div>" +
         "</div>";
@@ -2454,6 +2523,139 @@ window.XianApp = window.XianApp || {};
     openSheet("九州十宗互動大世界地圖", html, "worldMap");
   }
 
+  // --- v10 Interactive Jade Slip Private Inbox Modal ---
+  function openJadeSlipsModal() {
+    var w = E.world;
+    var slips = w.jadeSlips || [];
+    var unread = E.getUnreadSlipCount ? E.getUnreadSlipCount() : 0;
+    var headerBar =
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">' +
+        '<div>共收到 <strong>' + slips.length + '</strong> 封傳訊玉簡 · 未回覆 <strong class="accent-pink">' + unread + '</strong> 封</div>' +
+        '<span class="muted">回覆玉簡可增進感情、邀請對方來洞府小住或指點子孫徒弟</span>' +
+      "</div>";
+
+    var listHtml = "";
+    if (slips.length === 0) {
+      listHtml = '<div class="empty-state">暫無傳訊玉簡。<br/>隨著歲月流轉，結識的道侶、心上人、徒弟與宿敵每月皆會飛傳玉簡與你互通心意！</div>';
+    } else {
+      listHtml = slips.map(function (slip) {
+        var sender = E.getPerson(slip.senderId);
+        var imgSrc = sender ? app.getPortraitSrc(sender) : "assets/portraits/sect_0_1.jpg";
+        var tpl = app.JADE_SLIP_TEMPLATES && app.JADE_SLIP_TEMPLATES[slip.category];
+        var choicesHtml = "";
+        if (!slip.replied && tpl && tpl.choices) {
+          choicesHtml = '<div class="choice-list" style="margin-top:6px;">' + tpl.choices.map(function (ch, idx) {
+            return '<button type="button" class="choice-btn-card" data-reply-slip="' + slip.id + ":" + idx + '">' +
+              "<strong>" + escHtml(ch.label) + "</strong>" +
+              "<span>" + escHtml(ch.desc) + "</span>" +
+            "</button>";
+          }).join("") + "</div>";
+        } else if (slip.replied) {
+          choicesHtml = '<div class="slip-reply-box"><strong>已回覆：</strong>' + escHtml(slip.replyText || "已飛訊回覆對方。") + "</div>";
+        }
+        return '<div class="slip-card' + (!slip.replied ? " unread" : "") + '">' +
+          '<div class="slip-header">' +
+            '<div class="slip-sender">' +
+              '<img src="' + imgSrc + '" alt="" data-pid="' + slip.senderId + '" style="cursor:pointer;" />' +
+              '<div>' +
+                '<div><span class="p-link" data-pid="' + slip.senderId + '">' + escHtml(slip.senderName) + '</span> <span class="rel-pill">' + escHtml(slip.tag) + '</span>' + (!slip.replied ? ' <span class="rel-pill rel-pill-preg">待回覆</span>' : "") + "</div>" +
+                '<div class="muted" style="font-size:11.5px;">' + escHtml(slip.title) + " · 第" + slip.year + "年" + slip.month + "月" + slip.day + "日</div>" +
+              "</div>" +
+            "</div>" +
+          "</div>" +
+          '<div class="slip-body">' + escHtml(slip.body) + "</div>" +
+          choicesHtml +
+        "</div>";
+      }).join("");
+    }
+    openSheet("傳訊玉簡 · 紅塵私信箱", headerBar + listHtml, "slips", null);
+  }
+
+  // --- v10 Post-Ascension Taixu Immortal Domain Modal (太虛仙域) ---
+  function openImmortalModal() {
+    var w = E.world;
+    if (!w.inImmortalRealm) {
+      showToast("待主角修成飛升並踏入太虛仙域後方可開啟！");
+      return;
+    }
+    var protag = w.protagonist;
+    var curM = w.year * 12 + w.month;
+    var actedThisMonth = w.lastImmortalActionMonth === curM;
+
+    var ascendedLovers = [];
+    var summonCands = [];
+    for (var k in w.persons) {
+      if (!Object.prototype.hasOwnProperty.call(w.persons, k)) continue;
+      var np = w.persons[k];
+      if (!np.live || !np.known) continue;
+      if (np.fly) ascendedLovers.push(np);
+      else if (np.love >= 90 && np.age >= 16) summonCands.push(np);
+    }
+    ascendedLovers.sort(function (a, b) { return b.love - a.love; });
+    summonCands.sort(function (a, b) { return b.love - a.love; });
+
+    var banner =
+      '<div class="immortal-banner">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">' +
+          '<div>' +
+            '<div class="accent-gold" style="font-family:var(--font-serif);font-size:18px;font-weight:700;">太虛仙域 · ' + escHtml(protag.name) + ' 不朽行宮</div>' +
+            '<div class="muted" style="margin-top:3px;">飛升上界後可與飛升道侶長相廝守，亦可消耗仙功破界接引下界摯愛，並降下仙光庇佑凡塵子孫。</div>' +
+          "</div>" +
+          '<div style="text-align:right;">' +
+            '<div>太虛仙功：<strong class="accent-gold" style="font-size:16px;">' + (w.immortalMerit || 0) + '</strong></div>' +
+            '<div class="muted">持有靈石：' + app.formatNum(w.money) + "</div>" +
+          "</div>" +
+        "</div>" +
+      "</div>";
+
+    var actsHtml = '<div class="section-title">每月仙域盛儀' + (actedThisMonth ? ' <span class="muted">（本月已行過仙儀，待下月再啟）</span>' : "") + "</div>" +
+      '<div class="immortal-grid">' + (app.IMMORTAL_ACTIONS || []).map(function (a) {
+        return '<div class="abode-card">' +
+          '<div><strong>' + escHtml(a.name) + '</strong><div class="item-card-desc" style="margin-top:6px;">' + escHtml(a.desc) + "</div></div>" +
+          '<div class="item-card-actions"><button type="button" class="btn btn-gold btn-sm" data-immortal-act="' + a.id + '"' + (actedThisMonth ? " disabled" : "") + '>舉行' + escHtml(a.name) + "</button></div>" +
+        "</div>";
+      }).join("") + "</div>";
+
+    var ascHtml = '<div class="section-title">已飛升太虛仙域之故人與道侶（' + ascendedLovers.length + " 人）</div>" +
+      (ascendedLovers.length === 0
+        ? '<div class="muted" style="margin-bottom:14px;">目前上界尚無已飛升的熟人，可在下方降下仙橋接引下界摯愛飛升！</div>'
+        : '<div class="item-grid" style="margin-bottom:14px;">' + ascendedLovers.map(function (p) {
+            return '<div class="item-card">' +
+              '<div style="display:flex;align-items:center;gap:10px;">' +
+                '<img src="' + app.getPortraitSrc(p) + '" alt="" style="width:48px;height:48px;border-radius:6px;object-fit:cover;border:1px solid var(--gold-bright);" />' +
+                '<div>' +
+                  '<div><span class="p-link" data-pid="' + p.id + '">' + escHtml(p.name) + '</span> ' + roleBadgeHtml(p.role) + "</div>" +
+                  '<div class="muted" style="font-size:11.5px;">好感 ' + Math.floor(p.love) + ' · 精氣 ' + app.formatNum(p.exp1) + "/" + app.formatNum(E.getMaxExp1(p)) + "</div>" +
+                "</div>" +
+              "</div>" +
+              '<div class="item-card-actions">' +
+                '<button type="button" class="btn btn-pink btn-sm" data-immortal-dual="' + p.id + '">仙域雙修</button>' +
+              "</div>" +
+            "</div>";
+          }).join("") + "</div>");
+
+    var sumHtml = '<div class="section-title">破界仙橋 · 接引下界摯愛飛升（好感 ≥ 90 · 耗 100 仙功或 800 靈石）</div>' +
+      (summonCands.length === 0
+        ? '<div class="muted">目前下界暫無好感 ≥ 90 的待接引摯愛。</div>'
+        : '<div class="item-grid">' + summonCands.slice(0, 12).map(function (p) {
+            var canAfford = (w.immortalMerit || 0) >= 100 || w.money >= 800;
+            return '<div class="item-card">' +
+              '<div style="display:flex;align-items:center;gap:10px;">' +
+                '<img src="' + app.getPortraitSrc(p) + '" alt="" style="width:46px;height:46px;border-radius:6px;object-fit:cover;border:1px solid var(--border-gold);" />' +
+                '<div>' +
+                  '<div><span class="p-link" data-pid="' + p.id + '">' + escHtml(p.name) + '</span> ' + roleBadgeHtml(p.role) + "</div>" +
+                  '<div class="muted" style="font-size:11.5px;">' + escHtml(app.getRealmText(p.levelL, p.levelS)) + " · 好感 " + Math.floor(p.love) + "</div>" +
+                "</div>" +
+              "</div>" +
+              '<div class="item-card-actions">' +
+                '<button type="button" class="btn btn-gold btn-sm" data-summon-immortal="' + p.id + '"' + (!canAfford ? " disabled" : "") + '>降橋接引飛升</button>' +
+              "</div>" +
+            "</div>";
+          }).join("") + "</div>");
+
+    openSheet("太虛仙域 · 上界行宮", banner + actsHtml + ascHtml + sumHtml, "immortal", null);
+  }
+
   function openGazetteModal(issueIdx) {
     var w = E.world;
     if (!w.gazettes || w.gazettes.length === 0) E.compileMonthlyGazette(true);
@@ -2860,6 +3062,19 @@ window.XianApp = window.XianApp || {};
     if ($("nav-abode")) $("nav-abode").addEventListener("click", function () { app.Audio.click(); openAbodeModal(); });
     if ($("nav-map")) $("nav-map").addEventListener("click", function () { app.Audio.click(); openWorldMapModal(); });
     if ($("nav-gazette")) $("nav-gazette").addEventListener("click", function () { app.Audio.click(); openGazetteModal(0); });
+    if ($("nav-slips")) $("nav-slips").addEventListener("click", function () { app.Audio.click(); openJadeSlipsModal(); });
+    if ($("nav-immortal")) $("nav-immortal").addEventListener("click", function () { app.Audio.click(); openImmortalModal(); });
+    if ($("starred-filter-bar")) {
+      $("starred-filter-bar").addEventListener("click", function (ev) {
+        var chip = ev.target.closest("[data-sfilter]");
+        if (!chip) return;
+        starFilter = chip.getAttribute("data-sfilter");
+        $("starred-filter-bar").querySelectorAll("[data-sfilter]").forEach(function (b) {
+          b.classList.toggle("active", b === chip);
+        });
+        renderCenterPanel();
+      });
+    }
     if ($("btn-batch-greet")) $("btn-batch-greet").addEventListener("click", function () { app.Audio.unlock(); E.batchGreetStarred(); });
     if ($("nav-expedition")) $("nav-expedition").addEventListener("click", function () { app.Audio.click(); openExpeditionModal(); });
     if ($("btn-protag-prenatal")) $("btn-protag-prenatal").addEventListener("click", function () { E.carePregnant(0); });
@@ -2873,24 +3088,42 @@ window.XianApp = window.XianApp || {};
       var protag = E.world && E.world.protagonist;
       if (!protag) return;
       var isMajor = (protag.levelL === 0 && protag.levelS >= 9) || (protag.levelL > 0 && protag.levelS >= 3);
+      var ready = protag.exp >= E.getMaxExp(protag);
       var guardians = (isMajor && protag.levelL >= 3 && E.getEligibleGuardians) ? E.getEligibleGuardians() : [];
-      if (guardians.length > 0 && protag.exp >= E.getMaxExp(protag)) {
+      if (isMajor && ready && guardians.length > 0) {
         var choices = guardians.slice(0, 4).map(function (g) {
           var bonus = g.levelL > protag.levelL ? 18 : 12;
           return {
-            label: "請「" + g.name + "」（" + app.getRealmText(g.levelL, g.levelS) + "）護法渡劫",
-            desc: "突破成功率額外 +" + bonus + "% · 天劫死亡率減半 · 成功後好感 +8 並收錄記憶冊",
-            gid: g.id
+            label: "請「" + g.name + "」（" + app.getRealmText(g.levelL, g.levelS) + "）護法 · 開啟渡劫儀式",
+            desc: "突破成功率額外 +" + bonus + "% · 天劫死亡率減半 · 體驗九霄天雷與紅塵心魔抉擇",
+            gid: g.id, ceremony: true
           };
         });
-        choices.push({ label: "獨自迎劫突破（不請人護法）", desc: "維持原有機率與天劫風險", gid: null });
+        choices.push({ label: "獨自開啟兩段式渡劫儀式", desc: "親歷九霄天雷＋紅塵心魔幻象抉擇，動態影響成功率", gid: null, ceremony: true });
+        choices.push({ label: "快速直接突破（跳過儀式）", desc: "維持原有機率與天劫風險立即結算", gid: null, ceremony: false });
         E.queueModal({
           type: "choices",
-          title: "大境突破 · 邀請強者護法渡劫",
-          body: "你即將衝擊大境界瓶頸（當前基礎成功率 " + E.getBreakthroughRate(protag) + "% · 天劫死亡率 " + E.getDeathRate(protag) + "%）。\n是否邀請高好感強者或靈伴在旁護法擋雷？",
+          title: "大境渡劫 · 護法與儀式抉擇",
+          body: "你即將衝擊大境界瓶頸（當前基礎成功率 " + E.getBreakthroughRate(protag) + "% · 天劫死亡率 " + E.getDeathRate(protag) + "%）。\n可邀請高好感強者護法擋雷並親歷兩段式渡劫儀式！",
           choices: choices,
           onChoice: function (ch) {
-            if (ch) E.attemptBreakthrough(protag, ch.gid);
+            if (!ch) return;
+            if (ch.ceremony) E.startMajorTribulation(ch.gid);
+            else E.attemptBreakthrough(protag, ch.gid);
+          }
+        });
+      } else if (isMajor && ready && protag.levelL >= 1) {
+        E.queueModal({
+          type: "choices",
+          title: "大境突破 · 九霄渡劫儀式",
+          body: "你即將衝擊大境界關隘（基礎成功率 " + E.getBreakthroughRate(protag) + "% · 天劫死亡率 " + E.getDeathRate(protag) + "%）。\n是否親歷「九霄天雷＋紅塵心魔」兩段式渡劫抉擇以博取額外破境加成並收錄記憶冊？",
+          choices: [
+            { label: "開啟「九霄天雷＋紅塵心魔」兩段式渡劫儀式", desc: "兩重互動抉擇動態調整破境率與天劫風險，圓滿後收錄記憶冊", ceremony: true },
+            { label: "快速直接突破（跳過儀式）", desc: "按當前基礎成功率立即結算突破", ceremony: false }
+          ],
+          onChoice: function (ch) {
+            if (ch && ch.ceremony) E.startMajorTribulation(null);
+            else E.attemptBreakthrough(protag, null);
           }
         });
       } else {
@@ -3526,6 +3759,35 @@ window.XianApp = window.XianApp || {};
       if (famBtn) {
         familyFilter = famBtn.getAttribute("data-fam-filter");
         openRankingModal();
+        return;
+      }
+
+      // 10. v10 Delegated Controls: Jade Slip Reply & Taixu Immortal Domain
+      var slipReplyBtn = ev.target.closest("[data-reply-slip]");
+      if (slipReplyBtn) {
+        var srParts = slipReplyBtn.getAttribute("data-reply-slip").split(":");
+        var resSlip = E.replyJadeSlip(parseInt(srParts[0], 10), parseInt(srParts[1], 10));
+        if (resSlip && resSlip.ok) openJadeSlipsModal();
+        return;
+      }
+
+      var immActBtn = ev.target.closest("[data-immortal-act]");
+      if (immActBtn) {
+        if (E.performImmortalAction(immActBtn.getAttribute("data-immortal-act"))) openImmortalModal();
+        return;
+      }
+
+      var sumImmBtn = ev.target.closest("[data-summon-immortal]");
+      if (sumImmBtn) {
+        if (E.summonLoverToImmortal(parseInt(sumImmBtn.getAttribute("data-summon-immortal"), 10))) openImmortalModal();
+        return;
+      }
+
+      var immDualBtn = ev.target.closest("[data-immortal-dual]");
+      if (immDualBtn) {
+        var idPid = parseInt(immDualBtn.getAttribute("data-immortal-dual"), 10);
+        closeSheet();
+        openIntimateModal(idPid);
         return;
       }
     });

@@ -161,10 +161,77 @@ window.XianApp = window.XianApp || {};
     return pool[Math.floor(Math.random() * pool.length)];
   };
 
+  // Resolve how an NPC addresses the protagonist (uses custom nickname if set)
+  function getProtagCall(npc, protag) {
+    if (npc && npc.nicknameForProtag && npc.nicknameForProtag.trim()) {
+      return npc.nicknameForProtag.trim();
+    }
+    return protag ? protag.name : "你";
+  }
+
+  // Resolve 5-archetype personalized dialogue accents using custom nickname & unlocked romanceTitle
+  app.getArchetypeVoice = function (npc, protag) {
+    var arch = "gentle_elder";
+    if (npc) {
+      if (app.Engine && typeof app.Engine.getRomanceArchetype === "function") {
+        arch = app.Engine.getRomanceArchetype(npc);
+      } else if (npc.fami === 6) arch = "buddha_vow";
+      else if (npc.fami === 4 || (npc.tags && npc.tags.indexOf(13) !== -1)) arch = "sword_cold";
+      else if (npc.fami === 20 || (npc.tags && (npc.tags.indexOf(15) !== -1 || npc.tags.indexOf(16) !== -1))) arch = "demon_lord";
+      else if (npc.fami === 7 || npc.specialType === "dragon" || npc.specialType === "phoenix") arch = "yao_clingy";
+    }
+    var call = getProtagCall(npc, protag);
+    var titlePrefix = (npc && npc.romanceTitle) ? ("【" + npc.romanceTitle + "】") : "";
+    var voices = {
+      sword_cold: {
+        datePrefix: "他素來清冷自持的眉眼在望見" + call + "時微不可察地放柔了半寸，",
+        dateLine: "「" + call + "，我的劍心雖冷，唯獨對你留著餘溫。」",
+        pillowLine: "「" + call + "，往後漫長仙途，我手中三尺青鋒與這顆心都只歸你一人。」",
+        intimateNote: npc ? (npc.name + "壓低清冷嗓音喚了一聲「" + call + "」，平素高懸霜雪之上的劍修此刻唯獨向你卸下全部鋒芒。") : ""
+      },
+      buddha_vow: {
+        datePrefix: "他指間白玉念珠微頓，清淨雙眸映出" + call + "的身影時泛起一抹克制溫柔，",
+        dateLine: "「" + call + "，若傾心於你便是紅塵業障，貧僧甘願再陷萬丈。」",
+        pillowLine: "「" + call + "，不求獨登彼岸無情成佛，但求與你長伴人間共渡萬劫。」",
+        intimateNote: npc ? (npc.name + "低眉輕喚「" + call + "」，素來守戒清修的眉宇染滿凡塵深情，溫潤吐息間再無半點疏離。") : ""
+      },
+      demon_lord: {
+        datePrefix: "他眼底閃過毫不掩飾的炙熱與佔有欲，修長指節輕勾起" + call + "的衣襟低笑，",
+        dateLine: "「" + call + "，這九州萬界誰都別想從本座身邊搶走你半步。」",
+        pillowLine: "「" + call + "，記清楚了，只有你這傢伙能讓本座心甘情願俯首稱臣。」",
+        intimateNote: npc ? (npc.name + "緊扣著你低啞輕喚「" + call + "」，桀驁魔威盡數收斂成只針對你一人的濃烈偏愛。") : ""
+      },
+      gentle_elder: {
+        datePrefix: "他溫潤眸光裡盛滿縱容與關切，自然而然替" + call + "拂去肩頭微塵，",
+        dateLine: "「" + call + "，只要能這般安穩陪在你身旁，世間繁華皆成過眼雲煙。」",
+        pillowLine: "「" + call + "，夜色尚早，安心靠在我懷裡歇息，萬事有我替你撐著。」",
+        intimateNote: npc ? (npc.name + "眉眼含笑地輕喚「" + call + "」，平日端方溫雅的克制化作細水長流的深沉疼惜。") : ""
+      },
+      yao_clingy: {
+        datePrefix: "他亮晶晶的眼眸滿是赤誠熱烈，毫不遮掩地湊近蹭著" + call + "的肩頭撒嬌，",
+        dateLine: "「" + call + "，我整顆心和一身妖靈氣息全都只屬於你，別看別人了！」",
+        pillowLine: "「" + call + "，妖族一生只認一個道侶，你這輩子可別想甩開我了！」",
+        intimateNote: npc ? (npc.name + "熱烈黏人地連聲喚著「" + call + "」，赤誠直白的眷戀如山間烈陽般灼熱動人。") : ""
+      }
+    };
+    var picked = voices[arch] || voices.gentle_elder;
+    return {
+      archetype: arch,
+      call: call,
+      titlePrefix: titlePrefix,
+      datePrefix: picked.datePrefix,
+      dateLine: picked.dateLine,
+      pillowLine: picked.pillowLine,
+      intimateNote: (titlePrefix ? titlePrefix + " " : "") + picked.intimateNote
+    };
+  };
+
   // Build interactive date / courtship branch event (3 choices affecting love, lust, and drama)
   app.getInteractiveDateEvent = function (world, protag, npc) {
     var pn = protag.name;
     var nn = npc.name;
+    var call = getProtagCall(npc, protag);
+    var voice = app.getArchetypeVoice(npc, protag);
     var sectName = app.SECTS[npc.fami] ? app.SECTS[npc.fami].name : "仙門";
     var otherLovers = app.Engine.getStarredPersons().filter(function (x) {
       return x.id !== npc.id && x.live && !x.fly && x.love >= 45;
@@ -173,20 +240,20 @@ window.XianApp = window.XianApp || {};
 
     // 1. Hot spring moonlit bath invitation (all sects)
     pool.push({
-      title: "月下靈泉 · 曖昧相邀",
-      body: "夜色漸深，後山靈泉霧氣蒸騰。" + nn + "解開外袍繫帶，在白霧氤氳的池畔回眸望著你，水珠順著他精瘦鎖骨滑入水面，語聲低緩帶著試探：「水溫恰好能溫養經脈，可要一同下來泡片刻？」",
+      title: (voice.titlePrefix ? voice.titlePrefix + " " : "") + "月下靈泉 · 曖昧相邀",
+      body: "夜色漸深，後山靈泉霧氣蒸騰。" + nn + "解開外袍繫帶，在白霧氤氳的池畔回眸望著你，" + voice.datePrefix + "語聲低緩帶著試探：「" + call + "，水溫恰好能溫養經脈，可要一同下來泡片刻？」",
       choices: [
         {
           label: "寬衣入水貼近他身側",
           desc: "好感 +6 · 獨佔欲 +8",
           love: 6, lust: 8, exp: 180,
-          reply: "你含笑褪下外衫滑入溫熱泉水，故意游到他懷前挨著肩頭。" + nn + "呼吸頓時一沉，大掌隔著水波穩穩扶住你的腰身，指腹有意無意摩挲著濡濕肌膚，眼底暗火翻湧。"
+          reply: "你含笑褪下外衫滑入溫熱泉水，故意游到他懷前挨著肩頭。" + nn + "呼吸頓時一沉，大掌隔著水波穩穩扶住你的腰身，貼耳低語：" + voice.dateLine
         },
         {
           label: "坐於池畔替他攏髮擦背",
           desc: "好感 +9 · 獨佔欲 +2",
           love: 9, lust: 2, exp: 120,
-          reply: "你蹲在青石池邊，以溫軟靈巾替他拭去肩頭水珠，又細心將散落的長髮挽起。" + nn + "微闔雙眼任你擺布，良久才輕聲歎道：「你這般體貼，叫人怎能不動心。」"
+          reply: "你蹲在青石池邊，以溫軟靈巾替他拭去肩頭水珠，又細心將散落的長髮挽起。" + nn + "微闔雙眼任你擺布，良久才輕聲歎道：「" + call + "這般體貼，叫人怎能不動心。」"
         },
         {
           label: "掬水輕潑逗他失了從容",
@@ -201,26 +268,26 @@ window.XianApp = window.XianApp || {};
     if (otherLovers.length > 0) {
       var rival = otherLovers[Math.floor(Math.random() * otherLovers.length)];
       pool.push({
-        title: "試探真心 · 醋海暗湧",
-        body: "茶敘將散，窗外落花無聲。" + nn + "忽然按住你斟茶的手腕，指尖微涼，漆黑眼眸直直盯著你低聲發問：「前些日子我聽聞你與" + rival.name + "走得頗近。說實話，在" + pn + "心裡，我究竟排在什麼位置？」",
+        title: (voice.titlePrefix ? voice.titlePrefix + " " : "") + "試探真心 · 醋海暗湧",
+        body: "茶敘將散，窗外落花無聲。" + nn + "忽然按住你斟茶的手腕，指尖微涼，漆黑眼眸直直盯著你低聲發問：「前些日子我聽聞你與" + rival.name + "走得頗近。說實話，在" + call + "心裡，我究竟排在什麼位置？」",
         choices: [
           {
             label: "覆手輕握，溫聲哄他最是特別",
             desc: "好感 +10 · 獨佔欲 +4",
             love: 10, lust: 4, exp: 0,
-            reply: "你反手扣住他微緊的指節，軟聲說旁人哪能與他相提並論。" + nn + "聽罷緊繃的唇線終於緩緩鬆開，雖然嘴上哼了一聲說你慣會哄人，卻緊緊回握不肯鬆手。"
+            reply: "你反手扣住他微緊的指節，軟聲說旁人哪能與他相提並論。" + nn + "聽罷緊繃的唇線終於緩緩鬆開，雖然嘴上哼了一聲說你慣會哄人，卻緊緊回握著低語：" + voice.dateLine
           },
           {
             label: "俯身貼近耳廓，故意撩撥不給準話",
             desc: "好感 +4 · 獨佔欲 +12",
             love: 4, lust: 12, exp: 140,
-            reply: "你狡黠輕笑，唇瓣似有若無擦過他發熱的耳尖，輕語道：「你自己猜猜看？」" + nn + "眸色瞬間暗沉如墨，扣在你腰間的力道陡然加重，低啞威脅早晚要讓你眼裡只裝得下他一人。"
+            reply: "你狡黠輕笑，唇瓣似有若無擦過他發熱的耳尖，輕語道：「你自己猜猜看？」" + nn + "眸色瞬間暗沉如墨，扣在你腰間的力道陡然加重，低啞威脅早晚要讓" + call + "眼裡只裝得下他一人。"
           },
           {
             label: "坦誠相告修仙本重情緣，卻願待他真誠",
             desc: "好感 +7 · 獨佔欲 -4",
             love: 7, lust: -4, exp: 100,
-            reply: "你未曾敷衍遮掩，平靜道出自己心意與合歡宗之道。" + nn + "凝視你許久，眼底的戾氣漸漸散作無奈與縱容，輕歎一聲替你理好衣領：「罷了，只要你肯時常回來見我便好。」"
+            reply: "你未曾敷衍遮掩，平靜道出自己心意與合歡宗之道。" + nn + "凝視你許久，眼底的戾氣漸漸散作無奈與縱容，輕歎一聲替你理好衣領：「罷了，" + call + "只要肯時常回來見我便好。」"
           }
         ]
       });
@@ -229,14 +296,14 @@ window.XianApp = window.XianApp || {};
     // 3. Sect-specific temptation / bond test
     if (npc.fami === 6 || npc.fami === 4 || npc.fami === 1) {
       pool.push({
-        title: sectName + "清修 · 破戒試探",
-        body: "靜室檀香縈繞，" + nn + "正端坐案前打坐調息，神容清冷宛若冰雪。你靜靜走近身畔，發現他握著佛珠或劍柄的指節竟因你的靠近而微微泛白，顯然道心早因你起了波瀾。",
+        title: (voice.titlePrefix ? voice.titlePrefix + " " : "") + sectName + "清修 · 破戒試探",
+        body: "靜室檀香縈繞，" + nn + "正端坐案前打坐調息，神容清冷宛若冰雪。你靜靜走近身畔，" + voice.datePrefix + "發現他握著佛珠或劍柄的指節竟因你的靠近而微微泛白，顯然道心早因" + call + "起了波瀾。",
         choices: [
           {
             label: "指尖滑入他掌心，勾引他放下清規",
             desc: "好感 +6 · 獨佔欲 +11 · 突破機緣 +2%",
             love: 6, lust: 11, exp: 200, lvupBonus: 2,
-            reply: "你的指尖慢條斯理穿過他緊扣的手指，輕喚他的名字。" + nn + "猛然睜眼，清冷自持在這一瞬徹底碎裂，反手將你拉進懷中按在膝上，滾燙額頭抵著你的頸窩喘息不休。"
+            reply: "你的指尖慢條斯理穿過他緊扣的手指，輕喚他的名字。" + nn + "猛然睜眼，清冷自持在這一瞬徹底碎裂，反手將你拉進懷中按在膝上，啞聲道：" + voice.dateLine
           },
           {
             label: "悄然坐於對面，陪他靜心共修半日",
@@ -248,26 +315,26 @@ window.XianApp = window.XianApp || {};
             label: "留下貼身香囊便轉身欲走，欲擒故縱",
             desc: "好感 +5 · 獨佔欲 +9",
             love: 5, lust: 9, exp: 120,
-            reply: "你將帶著自己氣息的繡囊輕放案頭，轉身剛踏出兩步，便被他自後拉住衣袖。" + nn + "耳根發紅卻目光執拗，低聲留你今夜莫要離開。"
+            reply: "你將帶著自己氣息的繡囊輕放案頭，轉身剛踏出兩步，便被他自後拉住衣袖。" + nn + "耳根發紅卻目光執拗，低聲留" + call + "今夜莫要離開。"
           }
         ]
       });
     } else if (npc.fami === 20 || npc.fami === 7 || npc.lust >= 65) {
       pool.push({
-        title: "幽室鎖情 · 危險試探",
-        body: "外頭雷雨驟作，殿門被狂風吹得緊閉。" + nn + "步步逼近將你困在雕花木柱與他熾熱胸膛之間，鼻息滾燙地掃過你微紅的頸側，笑意危險而痴迷：「外頭雨勢這般大，你今夜打算如何回報我？」",
+        title: (voice.titlePrefix ? voice.titlePrefix + " " : "") + "幽室鎖情 · 危險試探",
+        body: "外頭雷雨驟作，殿門被狂風吹得緊閉。" + nn + "步步逼近將你困在雕花木柱與他熾熱胸膛之間，" + voice.datePrefix + "笑意危險而痴迷：「" + call + "，外頭雨勢這般大，你今夜打算如何回報我？」",
         choices: [
           {
             label: "抬手環上他脖頸，主動仰頭迎吻",
             desc: "好感 +8 · 獨佔欲 +9 · 靈氣提升",
             love: 8, lust: 9, exp: 240,
-            reply: "你非但沒退，反而勾著他頸項輕吻他唇角。" + nn + "喉間溢出一聲低沉愉悅的悶笑，掌心托起你腰臀深吻下來，將滿室風雨全擋在滾燙擁抱之外。"
+            reply: "你非但沒退，反而勾著他頸項輕吻他唇角。" + nn + "喉間溢出一聲低沉愉悅的悶笑，掌心托起你腰臀深吻下來，貼耳低吟：" + voice.dateLine
           },
           {
             label: "輕點他胸口笑言強求無趣，激他溫柔以待",
             desc: "好感 +9 · 獨佔欲 -3",
             love: 9, lust: -3, exp: 140,
-            reply: "你指尖抵住他劇烈起伏的胸口，眉眼帶笑地說他溫柔時才最迷人。" + nn + "怔了片刻，眸中暴戾竟奇異地退去幾分，低頭輕蹭你鬢角低聲妥協。"
+            reply: "你指尖抵住他劇烈起伏的胸口，眉眼帶笑地說他溫柔時才最迷人。" + nn + "怔了片刻，眸中暴戾竟奇異地退去幾分，低頭輕蹭" + call + "鬢角低聲妥協。"
           },
           {
             label: "與他眼神對峙寸步不讓，燃起征服勝負欲",
@@ -279,14 +346,14 @@ window.XianApp = window.XianApp || {};
       });
     } else {
       pool.push({
-        title: "花燈夜市 · 並肩同行",
-        body: "修仙坊市適逢千燈佳節，長街流光溢彩、人潮摩肩接踵。" + nn + "自然地替你擋開紛擾人群，忽然駐足於一處精巧靈飾攤前，挑了一支白玉髮簪轉身替你插上鬢間，笑意溫柔地問你可還喜歡。",
+        title: (voice.titlePrefix ? voice.titlePrefix + " " : "") + "花燈夜市 · 並肩同行",
+        body: "修仙坊市適逢千燈佳節，長街流光溢彩、人潮摩肩接踵。" + nn + "自然地替你擋開紛擾人群，" + voice.datePrefix + "駐足於精巧靈飾攤前挑了一支白玉髮簪替你插上鬢間，笑意溫柔地問" + call + "可還喜歡。",
         choices: [
           {
             label: "牽起他的手十指緊扣逛遍長街",
             desc: "好感 +9 · 獨佔欲 +4",
             love: 9, lust: 4, exp: 160,
-            reply: "你當著滿街燈火大方扣緊他五指，" + nn + "微愣之下耳廓染紅，隨即嘴角揚起藏不住的笑意，一路把街頭所有靈果蜜餞都買來塞進你懷裡。"
+            reply: "你當著滿街燈火大方扣緊他五指，" + nn + "微愣之下耳廓染紅，隨即嘴角揚起藏不住的笑意，低語道：" + voice.dateLine
           },
           {
             label: "回贈一枚貼身玉佩作為定情信物",
@@ -330,26 +397,20 @@ window.XianApp = window.XianApp || {};
     return isLong ? (longMap[venueId] || "") : (shortMap[venueId] || "");
   }
 
-  // Resolve how an NPC addresses the protagonist (uses custom nickname if set)
-  function getProtagCall(npc, protag) {
-    if (npc && npc.nicknameForProtag && npc.nicknameForProtag.trim()) {
-      return npc.nicknameForProtag.trim();
-    }
-    return protag ? protag.name : "你";
-  }
-
-  // Build interactive post-intimacy pillow-talk choices
+  // Build interactive post-intimacy pillow-talk choices (incorporating archetype voice & custom nickname)
   function buildPillowChoices(topPerson, bottomPerson, didCreampie, brokeRearVirgin) {
     var partner = topPerson.isProtagonist ? bottomPerson : topPerson;
+    var protag = topPerson.isProtagonist ? topPerson : bottomPerson;
     var pName = partner.name;
     var call = (partner && partner.nicknameForProtag && partner.nicknameForProtag.trim()) ? (partner.nicknameForProtag.trim() + "，") : "";
+    var voice = app.getArchetypeVoice(partner, protag);
     var partnerIsTop = (topPerson.id === partner.id);
     return [
       {
         label: "指尖輕撫他微濕的眉眼，軟聲問他此刻心裡在想什麼",
         desc: "好感 +4 · 溫存安撫",
         love: 4, lust: 1, exp: 80,
-        reply: pName + "握住你停在臉頰邊的手指，將掌心貼在自己滾燙唇畔輕吻了一下，眼底滿是褪去克制後的溫柔倦意，低啞道：「" + call + "在想若時間能停在這一刻就好了，只要懷裡還有你的溫度，什麼大道長生都不急於一時。」"
+        reply: pName + "握住你停在臉頰邊的手指，將掌心貼在自己滾燙唇畔輕吻了一下，眼底滿是褪去克制後的溫柔倦意，低啞道：" + voice.pillowLine
       },
       {
         label: "勾住他頸項輕咬耳垂，笑問下回還要不要更盡興些",
@@ -444,6 +505,13 @@ window.XianApp = window.XianApp || {};
     }
     if (poolAccent.length > 0) {
       p1 = poolAccent.join("") + p1;
+    }
+    var protagObjLong = topPerson.isProtagonist ? topPerson : (bottomPerson.isProtagonist ? bottomPerson : null);
+    if (protagObjLong && partner && !partner.isProtagonist) {
+      var archVoiceLong = app.getArchetypeVoice(partner, protagObjLong);
+      if (archVoiceLong && archVoiceLong.intimateNote) {
+        p1 = p1 + archVoiceLong.intimateNote;
+      }
     }
 
     // Movement 2: Deep Psychological Monologues (>=150 chars each) & Natural Dialogue (~600 chars)
@@ -654,8 +722,16 @@ window.XianApp = window.XianApp || {};
       atmosphere = "落霞靈殿暖意融融，赤金翎羽化作點點流火在紗帳外緩緩飄墜。鳳君" + partner.name + "眸中跳動著熾烈金芒，連指尖觸碰肌膚都帶著令人戰慄的滾燙餘溫。";
     } else if (isMarried) {
       atmosphere = "紅燭高燒映照著案頭合巹酒盞，漫室皆是喜慶溫馨的龍鳳錦帳。成為彼此一生道侶後的每一夜，連相視一笑都透著光明正大的深情與安穩。";
-    } else {
+    }
+    if (!atmosphere) {
       atmosphere = rotatingSettings[Math.floor(Math.random() * rotatingSettings.length)];
+    }
+    var protagObjShort = topPerson.isProtagonist ? topPerson : (bottomPerson.isProtagonist ? bottomPerson : null);
+    if (protagObjShort && partner && !partner.isProtagonist) {
+      var archVoiceShort = app.getArchetypeVoice(partner, protagObjShort);
+      if (archVoiceShort && archVoiceShort.intimateNote) {
+        atmosphere = atmosphere + archVoiceShort.intimateNote;
+      }
     }
 
     // Trait & sect aware dialogue

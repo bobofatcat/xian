@@ -152,6 +152,8 @@
           <button type="button" id="nav-map" class="btn-nav">九州圖</button>
           <button type="button" id="nav-expedition" class="btn-nav">歷練</button>
           <button type="button" id="nav-gazette" class="btn-nav has-dot">月報<span id="dot-gazette" class="nav-dot hidden"></span></button>
+          <button type="button" id="nav-slips" class="btn-nav has-dot">玉簡<span id="dot-slips" class="nav-dot hidden"></span></button>
+          <button type="button" id="nav-immortal" class="btn-nav hidden" style="border-color:var(--gold-bright);color:var(--gold-bright);">仙域</button>
           <button type="button" id="nav-ranking" class="btn-nav">榜單</button>
           <button type="button" id="nav-memories" class="btn-nav">記憶冊</button>
           <button type="button" id="nav-config" class="btn-nav">設定</button>
@@ -318,6 +320,14 @@
             <span id="center-act-pct">0%</span>
           </div>
           <div class="bar-track"><div id="center-act-bar" class="bar-fill bar-pink" style="width:0%"></div></div>
+        </div>
+
+        <!-- Starred Quick Filter Bar -->
+        <div id="starred-filter-bar" class="filter-chips-row" style="padding:8px 12px 2px;margin-bottom:0;">
+          <button type="button" class="filter-chip active" data-sfilter="all">全部</button>
+          <button type="button" class="filter-chip" data-sfilter="spouses">正室側君</button>
+          <button type="button" class="filter-chip" data-sfilter="pregnant">有孕照料</button>
+          <button type="button" class="filter-chip" data-sfilter="canDual">紅心可雙修</button>
         </div>
 
         <!-- Starred Companion Cards -->
