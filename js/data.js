@@ -977,6 +977,93 @@ window.XianApp = window.XianApp || {};
     }
   ];
 
+  // Harem internal dynamics & multi-lover mediation events (affects haremHarmony 0..100)
+  app.HAREM_DRAMA_EVENTS = [
+    {
+      id: "spring_order",
+      title: "後宮風雲 · 靈泉侍寢之爭",
+      body: "入夜後白玉靈泉水霧嫋嫋，{A}與{B}竟同時提著暖酒來到你的寢閣外，兩人目光在燈籠下交鋒火花四濺。{A}冷笑問誰給的膽子搶在自己前頭，{B}則寸步不讓地望向你等待裁決。",
+      choices: [
+        { label: "笑著一手牽一個，提議今夜三人同泡靈泉共酌", desc: "後宮和睦 +14 · 雙方好感 +5 · 獨佔欲 +4", harmony: 14, loveA: 5, lustA: 4, loveB: 5, lustB: 4, reply: "見你大方坦蕩又雨露均霑，{A}與{B}相視冷哼一聲卻都紅了耳尖，終是乖乖隨你同入靈泉小酌談笑。" },
+        { label: "偏心將{A}先拉進帳中，囑咐{B}明夜再補償", desc: "後宮和睦 -10 · {A}好感 +9 · {B}醋意暴增 +12", harmony: -10, loveA: 9, lustA: 3, loveB: -5, lustB: 12, reply: "{A}眉眼盡是得意溫存地擁住你；門外{B}指節收緊望著紅紗剪影，醋海翻湧暗暗記下了今夜偏心！" },
+        { label: "先溫言安撫{B}的委屈，再請{A}大度體諒", desc: "後宮和睦 -6 · {B}好感 +9 · {A}醋意上升 +10", harmony: -6, loveA: -4, lustA: 10, loveB: 9, lustB: 3, reply: "{B}頓時眉開眼笑緊貼你肩頭；{A}雖強裝鎮定退後半步，眼底卻燃起濃烈不甘與佔有欲。" }
+      ]
+    },
+    {
+      id: "gift_compare",
+      title: "後宮暗流 · 定情信物暗較",
+      body: "午後茶亭微風徐來，{A}無意間瞥見你腰間掛著{B}日前相贈的玉佩，神色頓時微沉，不動聲色地把一柄親自祭煉多日的珍奇玉扇放到你手邊，笑意卻未達眼底：「看來我送的東西，遠不及旁人得你歡心。」",
+      choices: [
+        { label: "把玉佩與玉扇一併佩在身側，稱讚兩位各有千秋", desc: "後宮和睦 +12 · 雙方好感 +6 · 艷名 +4", harmony: 12, loveA: 6, lustA: 2, loveB: 6, lustB: 2, allure: 4, reply: "你左右逢源一番細數兩人心意，直誇得{A}與{B}都壓不住上揚唇角，席間氣氛重新變得其樂融融。" },
+        { label: "單獨收好{A}的玉扇並當面輕吻他指尖示愛", desc: "後宮和睦 -8 · {A}好感 +10 · {B}好感 -4 / 獨佔欲 +11", harmony: -8, loveA: 10, lustA: 5, loveB: -4, lustB: 11, reply: "{A}心滿意足地將你攬進懷裡，一旁的{B}卻悄悄攥緊了茶盞，眼底暗火驟燃。" },
+        { label: "藉機邀兩人同赴洞府書閣共參雙修古籍", desc: "後宮和睦 +10 · 雙方默契 +6 · 靈氣微增", harmony: 10, loveA: 4, lustA: 3, loveB: 4, lustB: 3, sday: 6, exp: 320, reply: "在你的引導下，{A}與{B}竟就心法細節聊得頗為投契，無形中消弭了不少暗中較勁的火藥味。" }
+      ]
+    },
+    {
+      id: "banquet_toast",
+      title: "靈峰夜話 · 正側同席試探",
+      body: "洞府花廳華燈初上，{A}主動設下一桌百花仙釀宴請同處靈峰的{B}與你對坐共飲。推杯換盞間兩人言語你來我往暗藏機鋒，都在悄悄試探你往後打算如何安排府中位分與親疏。",
+      choices: [
+        { label: "舉杯立下同心之誓，許諾府中情誼絕不厚此薄彼", desc: "後宮和睦 +15 · 雙方好感 +6 · 默契 +5", harmony: 15, loveA: 6, lustA: 2, loveB: 6, lustB: 2, sday: 5, reply: "你真誠莊重的表態令兩人徹底卸下心防，{A}與{B}破天荒互敬一盞，笑言今後定同心護你大道周全。" },
+        { label: "順勢靠進{B}懷中撒嬌，笑問{A}可會因此吃味", desc: "後宮和睦 -9 · {B}好感 +8 · {A}獨佔欲 +13", harmony: -9, loveA: -3, lustA: 13, loveB: 8, lustB: 5, reply: "你這番故意撩撥頓時讓{A}眸色暗沉如墨，當場起身將你從{B}懷裡橫抱搶回，滿室張力陡升！" },
+        { label: "拿出私藏珍稀靈果分贈二人，談笑化解暗潮", desc: "後宮和睦 +10 · 雙方好感 +5 · 清譽 +3", harmony: 10, loveA: 5, lustA: 0, loveB: 5, lustB: 0, righteous: 3, reply: "溫馨融洽的笑語很快蓋過了試探鋒芒，三人推杯換盞至月掛中天方才散席。" }
+      ]
+    },
+    {
+      id: "dual_jealousy",
+      title: "帳外醋波 · 共修順序爭鋒",
+      body: "聽聞你近日靈海飽滿正欲尋找高階伴侶雙修助益破境，{A}與{B}不約而同前來叩門毛遂自薦。兩人一個清冷克制卻寸步不讓，一個熱烈直白緊盯著你的衣帶，顯然誰都想拔得今夜頭籌。",
+      choices: [
+        { label: "乾脆開闢周天合歡大陣，邀兩人一同留步共修", desc: "後宮和睦 +16 · 雙方好感 +7 · 默契 +8", harmony: 16, loveA: 7, lustA: 6, loveB: 7, lustB: 6, sday: 8, reply: "{A}與{B}對視片刻，在對你的共同眷戀下終於達成微妙同盟，滿室春意與靈氣共鳴更勝以往！" },
+        { label: "安撫二人抽籤決定單雙日排期，明訂洞府規矩", desc: "後宮和睦 +11 · 雙方好感 +5 · 獨佔欲微降", harmony: 11, loveA: 5, lustA: -3, loveB: 5, lustB: -3, reply: "公允分明的排期令兩人再無話可說，反而覺得你治府有方，各自乖乖領命回房準備。" },
+        { label: "暗中傳音點名{A}獨留今夜，令{B}先行退下", desc: "後宮和睦 -12 · {A}好感 +10 · {B}好感 -6 / 獨佔欲 +14", harmony: -12, loveA: 10, lustA: 6, loveB: -6, lustB: 14, reply: "{A}喜形於色反手落下靜室禁制；{B}站在月色石階下久久未離，偏執醋意悄然滋長。" }
+      ]
+    }
+  ];
+
+  // Child developmental upbringing milestones (Ages 3, 8, and 15 Coming-of-Age)
+  app.CHILD_MILESTONES = {
+    3: {
+      stageName: "三歲抓周啟蒙",
+      title: "愛子三歲 · 抓周啟蒙儀式",
+      body: "歲月如梭，你與{PARENT}所生的愛子「{CHILD}」已滿三歲！洞府廳堂鋪開紅錦抓周席，案上擺著袖珍木劍、丹香玉瓶與紅繩鈴鐺。小傢伙睜著亮晶晶的雙眼爬上錦墊，你與{PARENT}笑著引導他伸出小手……",
+      choices: [
+        { label: "引導他握住「寒光袖珍木劍」", desc: "賦予詞條「強壯」· 孩子武力根基提升 · 親子好感 +8", tagId: 3, lvup: 4, love: 8, note: "三歲抓周時一把攥緊木劍揮舞不停，眉宇間已顯凌厲英氣！" },
+        { label: "引導他抱起「溫潤百草藥瓶」", desc: "賦予詞條「聰穎」· 孩子修煉悟性提升 · 親子好感 +8", tagId: 2, lvup: 4, love: 8, note: "三歲抓周時偏愛清香玉瓶，自幼聰慧過人、記憶超群。" },
+        { label: "引導他抓起「合歡紅玉長命鈴」", desc: "賦予詞條「親切」· 孩子人緣魅力出眾 · 親子好感 +10", tagId: 0, lvup: 3, love: 10, note: "三歲抓周時抓著玉鈴咯咯直笑，生得靈秀討喜、人人見愛。" }
+      ]
+    },
+    8: {
+      stageName: "八歲開靈定性",
+      title: "愛子八歲 · 開靈啟脈之禮",
+      body: "轉眼間「{CHILD}」已長成八歲玉雪小童，經脈初通正值開靈定性的黃金時節。{PARENT}專程備好溫脈靈湯，與你一同商議該替孩子側重哪一脈仙途啟蒙：",
+      choices: [
+        { label: "淬鍊劍骨 · 傳授正統劍道築基心法", desc: "孩子突破率 +8% · 有機率覺醒「天生劍骨」· 靈氣大增", rareTag: 6, lvup: 8, expBonus: 0.45, love: 8, note: "八歲開靈日引動清越劍鳴，劍心初成、根骨非凡！" },
+        { label: "溫養靈台 · 聘藥王丹師指點百草靈氣", desc: "孩子突破率 +8% · 有機率覺醒「伴生異火」· 靈氣大增", rareTag: 8, lvup: 8, expBonus: 0.45, love: 8, note: "八歲開靈日靈氣圓融如玉，天生與丹火草木格外親和！" },
+        { label: "遊歷開眼 · 帶他見識九州商道與人情世故", desc: "賦予詞條「八面玲瓏」· 贈家庭靈石 +300 · 親子好感 +10", tagId: 19, lvup: 6, money: 300, expBonus: 0.35, love: 10, note: "八歲便能隨雙親從容應對諸宗名士，機敏豁達、八面玲瓏。" }
+      ]
+    },
+    15: {
+      stageName: "十五歲及冠成人禮",
+      title: "愛子十五歲 · 及冠成人大典",
+      body: "少年初長成！你與{PARENT}膝下的「{CHILD}」今日年滿十五，已褪去稚氣出落得玉樹臨風、俊美非凡。洞府內賓客盈門，你親手為愛子束髮加冠，並為他立下成年後的仙途期許：",
+      choices: [
+        { label: "賜予本命佩劍 · 勉勵其仗劍九州名揚天下", desc: "孩子獲贈高階法寶 · 突破率 +10% · 收錄記憶冊", equipGrade: 3, lvup: 10, love: 12, note: "十五歲及冠禮上接過雙親所賜靈劍，立志以武入道、護佑仙族！" },
+        { label: "賜予靈脈秘卷 · 勉勵其潛心大道早日破境", desc: "孩子修為大幅精進 · 賦予詞條「氣運之子」· 收錄記憶冊", tagId: 4, lvup: 12, expBonus: 0.65, love: 12, note: "十五歲及冠禮上獲傳秘卷頓悟大道，氣運加身前途無量！" },
+        { label: "溫柔祝福情緣 · 願其此生覓得良人逍遙自在", desc: "賦予詞條「專情」· 雙方好感全滿向陽 · 艷名 +8 · 收錄記憶冊", tagId: 9, lvup: 8, allure: 8, love: 15, note: "十五歲及冠禮上承襲合歡風雅氣度，既重真情亦守本心！" }
+      ]
+    }
+  };
+
+  // Portrait Gallery Collection Milestones (out of 205 total portraits)
+  app.GALLERY_MILESTONES = [
+    { id: "gal_20",  need: 20,  name: "初覽群芳",   rewardText: "靈石 +400",          money: 400,  yang: 0 },
+    { id: "gal_50",  need: 50,  name: "九州識俊",   rewardText: "靈石 +900 · 陽氣 +2", money: 900,  yang: 2 },
+    { id: "gal_100", need: 100, name: "紅塵百美圖", rewardText: "靈石 +2000 · 陽氣 +4",money: 2000, yang: 4 },
+    { id: "gal_150", need: 150, name: "十宗盡覽",   rewardText: "靈石 +4000 · 陽氣 +6",money: 4000, yang: 6 },
+    { id: "gal_205", need: 205, name: "全圖鑑仙主", rewardText: "靈石 +9999 · 陽氣 +12",money: 9999, yang: 12 }
+  ];
+
   // Format large numbers cleanly
   app.formatNum = function (n) {
     if (n === undefined || n === null || isNaN(n)) return "0";

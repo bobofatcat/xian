@@ -2100,6 +2100,140 @@ input:focus, select:focus { border-color: var(--gold-bright); }
   margin-bottom: 14px;
 }
 
+/* v11 Interactive SVG Relationship Star-Web & 3-Gen Bloodline Tree */
+.star-web-wrap {
+  width: 100%;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-gold-strong);
+  background: radial-gradient(circle at 50% 50%, rgba(42, 30, 52, 0.55) 0%, rgba(12, 15, 22, 0.96) 72%);
+  overflow: hidden;
+  margin-bottom: 10px;
+}
+.star-web-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.star-web-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 11.5px;
+  color: var(--text-sub);
+  margin-bottom: 10px;
+}
+.legend-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+
+.bloodline-tree-box {
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: rgba(14, 18, 28, 0.85);
+  border: 1px solid var(--border-gold);
+  margin-bottom: 12px;
+}
+.bt-gen-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  position: relative;
+}
+.bt-connector {
+  width: 2px;
+  height: 18px;
+  background: var(--border-gold-strong);
+  margin: 4px auto;
+}
+.bt-node {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-gold);
+  cursor: pointer;
+  transition: border-color 0.15s, transform 0.15s;
+}
+.bt-node:hover { border-color: var(--gold-bright); transform: translateY(-1px); }
+.bt-node.bt-protag { border-color: var(--gold-bright); background: rgba(216, 179, 114, 0.18); }
+.bt-node.bt-gen2 { border-color: rgba(104, 211, 145, 0.6); }
+.bt-node.bt-gen3 { border-color: rgba(99, 179, 237, 0.6); }
+.bt-node img {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid var(--border-gold);
+}
+.bt-node-meta { display: flex; flex-direction: column; line-height: 1.25; }
+.bt-node-name { font-size: 12px; font-weight: 700; color: var(--text-main); }
+.bt-node-sub { font-size: 10px; color: var(--text-sub); }
+
+/* v11 205-Portrait Red-Dust Gallery */
+.gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+.gallery-item {
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+  overflow: hidden;
+  text-align: center;
+  padding-bottom: 5px;
+  transition: border-color 0.15s, transform 0.15s;
+}
+.gallery-item.unlocked {
+  border-color: var(--border-gold);
+  cursor: pointer;
+}
+.gallery-item.unlocked:hover {
+  border-color: var(--gold-bright);
+  transform: translateY(-2px);
+}
+.gallery-item img {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  display: block;
+}
+.gallery-item.locked img {
+  filter: grayscale(100%) brightness(0.18) blur(2px);
+}
+.gallery-caption {
+  font-size: 11px;
+  color: var(--text-sub);
+  padding: 4px 4px 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gallery-item.unlocked .gallery-caption { color: var(--gold); }
+
+/* v11 Harem Harmony & Past-Life Relic Banner */
+.relic-banner {
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, rgba(78, 56, 20, 0.55), rgba(32, 24, 46, 0.88));
+  border: 1px solid var(--gold-bright);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
 /* Responsive Layout for Narrower Viewports / Mobile Tab Mode */
 @media (max-width: 1080px) {
   html, body { overflow: hidden; max-width: 100vw; }

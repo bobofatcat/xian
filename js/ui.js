@@ -31,6 +31,7 @@ window.XianApp = window.XianApp || {};
   var familyFilter = "all";
   var starFilter = "all";
   var memoryTab = "all";
+  var galleryCat = "all";
   var selectedMapSect = 0;
   var logSearchState = { q: "", cat: "all" };
   var selectedIntimateStyle = "tender";
@@ -293,13 +294,36 @@ window.XianApp = window.XianApp || {};
     renderLogsPanel();
   }
 
+  function getSeasonLabel(month) {
+    if (month >= 3 && month <= 5) return "春";
+    if (month >= 6 && month <= 8) return "夏";
+    if (month >= 9 && month <= 11) return "秋";
+    return "冬";
+  }
+
+  function syncAudioMood() {
+    if (!app.Audio || !app.Audio.setMood) return;
+    var w = E.world;
+    if (w && w.config && w.config.volume !== undefined && app.Audio.setVolume) {
+      app.Audio.setVolume(w.config.volume);
+    }
+    var intOpen = $("modal-intimate") && !$("modal-intimate").classList.contains("hidden");
+    var evOpen = $("modal-event") && !$("modal-event").classList.contains("hidden");
+    var evTitle = $("modal-event-title") ? $("modal-event-title").textContent : "";
+    if (intOpen) app.Audio.setMood("intimate");
+    else if (currentSheetMode === "duel" || (evOpen && evTitle.indexOf("渡劫") !== -1)) app.Audio.setMood("battle");
+    else if (w && w.inImmortalRealm) app.Audio.setMood("immortal");
+    else app.Audio.setMood("daily");
+  }
+
   function renderTopbar() {
     var w = E.world;
     var gen = w.generation || 1;
     $("hud-reincarnation").textContent = "第 " + (w.reincarnation || 1) + " 世" + (gen > 1 ? " · 第 " + gen + " 代" : "");
-    $("hud-date").textContent = E.getDateStr(w);
+    $("hud-date").textContent = E.getDateStr(w) + " · " + getSeasonLabel(w.month);
     $("hud-money").textContent = app.formatNum(w.money);
     $("hud-yang").textContent = w.yang;
+    syncAudioMood();
 
     var eraObj = (app.WORLD_ERAS && app.WORLD_ERAS[w.worldEra]) || (app.WORLD_ERAS && app.WORLD_ERAS.normal);
     var eraEl = $("hud-era-badge");
@@ -729,6 +753,7 @@ window.XianApp = window.XianApp || {};
     E.uiPaused = !!(sheetOpen || intOpen || evOpen || lbOpen);
     var pausePill = $("hud-ui-paused");
     if (pausePill) pausePill.classList.toggle("hidden", !(E.uiPaused || E.modalPaused || E.paused));
+    syncAudioMood();
   }
 
   function openSheet(title, html, mode, arg) {
@@ -764,7 +789,16 @@ window.XianApp = window.XianApp || {};
     syncUiPause();
   }
 
-  function openLightbox(personId) {
+  function openLightbox(personId, customTitle, customMeta) {
+    if (typeof personId === "string" && personId.indexOf("/") !== -1) {
+      $("lightbox-img").src = personId;
+      $("lightbox-img").style.filter = "none";
+      $("lightbox-name").textContent = customTitle || "紅塵畫卷";
+      $("lightbox-meta").textContent = customMeta || "高清立繪鑑賞";
+      $("modal-lightbox").classList.remove("hidden");
+      syncUiPause();
+      return;
+    }
     var p = E.getPerson(personId);
     if (!p) return;
     $("lightbox-img").src = app.getPortraitSrc(p);
@@ -1271,7 +1305,8 @@ window.XianApp = window.XianApp || {};
         '<button type="button" class="tab-btn' + (rankingTab === "atk" ? " active" : "") + '" data-rtab="atk">天下武力榜</button>' +
         '<button type="button" class="tab-btn' + (rankingTab === "rookie" ? " active" : "") + '" data-rtab="rookie">百年新秀榜</button>' +
         '<button type="button" class="tab-btn' + (rankingTab === "fly" ? " active" : "") + '" data-rtab="fly">上界飛升錄</button>' +
-        '<button type="button" class="tab-btn' + (rankingTab === "harem" ? " active" : "") + '" data-rtab="harem">情緣與子嗣錄</button>' +
+        '<button type="button" class="tab-btn' + (rankingTab === "harem" ? " active" : "") + '" data-rtab="harem">情緣與族譜樹</button>' +
+        '<button type="button" class="tab-btn' + (rankingTab === "web" ? " active" : "") + '" data-rtab="web">紅塵星網圖</button>' +
         '<button type="button" class="tab-btn' + (rankingTab === "sectAffinity" ? " active" : "") + '" data-rtab="sectAffinity">十大宗門回饋</button>' +
         '<button type="button" class="tab-btn' + (rankingTab === "worldNet" ? " active" : "") + '" data-rtab="worldNet">天下脈絡總覽</button>' +
       "</div>";
@@ -1299,6 +1334,8 @@ window.XianApp = window.XianApp || {};
         : '<div class="empty-state">目前尚無人飛升上界，天梯正待有緣人。</div>';
     } else if (rankingTab === "harem") {
       rowsHtml = renderFamilyTreeHtml();
+    } else if (rankingTab === "web") {
+      rowsHtml = renderStarWebHtml();
     } else if (rankingTab === "sectAffinity") {
       var affs = E.getAllSectAffinities ? E.getAllSectAffinities() : [];
       var repObj = E.world.reputation || { righteous: 0, demonic: 0, allure: 0 };
@@ -1377,6 +1414,109 @@ window.XianApp = window.XianApp || {};
     openSheet("修仙界天驕榜單", tabs + rowsHtml, "ranking");
   }
 
+  // Visual SVG Relationship Star-Web (interactive clickable nodes around protagonist)
+  function renderStarWebHtml() {
+    var w = E.world;
+    var protag = w.protagonist;
+    var all = E.getAllPersons();
+    var innerNodes = [];
+    var outerNodes = [];
+    var used = { 0: true };
+
+    var addNode = function (arr, p, relLabel, color, dashed) {
+      if (!p || used[p.id]) return;
+      used[p.id] = true;
+      arr.push({ p: p, relLabel: relLabel, color: color, dashed: !!dashed });
+    };
+
+    if (protag.partnerId !== null) addNode(innerNodes, E.getPerson(protag.partnerId), "正室道侶", "#f6df87", false);
+    (protag.concubineIds || []).forEach(function (cid) { addNode(innerNodes, E.getPerson(cid), "側君道伴", "#f687b3", false); });
+    all.filter(function (x) { return !x.isProtagonist && x.specialType; }).forEach(function (sp) {
+      addNode(innerNodes, sp, sp.specialType === "sword" ? "劍靈" : (sp.specialType === "dragon" ? "龍君" : "鳳君"), "#4fd1c5", false);
+    });
+
+    (protag.childrenIds || []).slice(0, 6).forEach(function (cid) { addNode(outerNodes, E.getPerson(cid), "親生愛子", "#68d391", false); });
+    (protag.discipleIds || []).slice(0, 4).forEach(function (did) { addNode(outerNodes, E.getPerson(did), "座下弟子", "#63b3ed", false); });
+    all.filter(function (x) { return !x.isProtagonist && x.known && !used[x.id] && x.enemyIds && x.enemyIds.indexOf(0) !== -1; }).slice(0, 3).forEach(function (en) {
+      addNode(outerNodes, en, "宿敵", "#ef6461", true);
+    });
+    all.filter(function (x) { return !x.isProtagonist && x.known && !used[x.id] && x.love >= 20; })
+      .sort(function (a, b) { return b.love - a.love; })
+      .slice(0, Math.max(0, 12 - outerNodes.length))
+      .forEach(function (lv) {
+        addNode(outerNodes, lv, "知己 " + Math.floor(lv.love), "#fbb6ce", false);
+      });
+
+    // If inner ring has space, pull top outer lovers in for visual balance
+    while (innerNodes.length < 4 && outerNodes.length > 0) {
+      innerNodes.push(outerNodes.shift());
+    }
+
+    var cx = 410, cy = 232;
+    var defs = ['<clipPath id="clip-center-p"><circle cx="' + cx + '" cy="' + cy + '" r="30"/></clipPath>'];
+    var lines = [];
+    var nodes = [];
+
+    var placeRing = function (list, radius, startAngle) {
+      var n = list.length;
+      if (n === 0) return;
+      for (var i = 0; i < n; i++) {
+        var item = list[i];
+        var ang = startAngle + (Math.PI * 2 * i) / n;
+        var nx = Math.round(cx + Math.cos(ang) * radius);
+        var ny = Math.round(cy + Math.sin(ang) * radius);
+        var cid = "clip-web-" + item.p.id;
+        defs.push('<clipPath id="' + cid + '"><circle cx="' + nx + '" cy="' + ny + '" r="21"/></clipPath>');
+        lines.push('<line x1="' + cx + '" y1="' + cy + '" x2="' + nx + '" y2="' + ny + '" stroke="' + item.color + '" stroke-width="' + (item.relLabel === "正室道侶" ? "2.6" : "1.6") + '" stroke-opacity="0.72"' + (item.dashed ? ' stroke-dasharray="5,4"' : "") + '/>');
+        nodes.push(
+          '<g class="web-node" data-open-person="' + item.p.id + '" style="cursor:pointer;">' +
+            '<circle cx="' + nx + '" cy="' + ny + '" r="23" fill="#141822" stroke="' + item.color + '" stroke-width="2"/>' +
+            '<image href="' + app.getPortraitSrc(item.p) + '" x="' + (nx - 21) + '" y="' + (ny - 21) + '" width="42" height="42" clip-path="url(#' + cid + ')" preserveAspectRatio="xMidYMid slice"/>' +
+            '<rect x="' + (nx - 38) + '" y="' + (ny + 24) + '" width="76" height="16" rx="8" fill="rgba(12,15,22,0.88)" stroke="' + item.color + '" stroke-width="0.8"/>' +
+            '<text x="' + nx + '" y="' + (ny + 35) + '" text-anchor="middle" fill="#f1ebe0" font-size="10.5" font-weight="600">' + escHtml(item.p.name) + '</text>' +
+            '<text x="' + nx + '" y="' + (ny + 49) + '" text-anchor="middle" fill="' + item.color + '" font-size="9.5">' + escHtml(item.relLabel) + '</text>' +
+          "</g>"
+        );
+      }
+    };
+
+    placeRing(innerNodes.slice(0, 8), 118, -Math.PI / 2);
+    placeRing(outerNodes.slice(0, 12), 192, -Math.PI / 2 + 0.28);
+
+    var centerNode =
+      '<g data-open-person="0" style="cursor:pointer;">' +
+        '<circle cx="' + cx + '" cy="' + cy + '" r="35" fill="none" stroke="#f6df87" stroke-width="1.5" stroke-opacity="0.45"/>' +
+        '<circle cx="' + cx + '" cy="' + cy + '" r="32" fill="#141822" stroke="#f6df87" stroke-width="2.5"/>' +
+        '<image href="' + app.getPortraitSrc(protag) + '" x="' + (cx - 30) + '" y="' + (cy - 30) + '" width="60" height="60" clip-path="url(#clip-center-p)" preserveAspectRatio="xMidYMid slice"/>' +
+        '<rect x="' + (cx - 38) + '" y="' + (cy + 33) + '" width="76" height="17" rx="8" fill="rgba(20,16,10,0.92)" stroke="#f6df87" stroke-width="1"/>' +
+        '<text x="' + cx + '" y="' + (cy + 45) + '" text-anchor="middle" fill="#f6df87" font-size="11.5" font-weight="700">' + escHtml(protag.name) + '</text>' +
+      "</g>";
+
+    var legend =
+      '<div class="star-web-legend">' +
+        '<span><i class="legend-dot" style="background:#f6df87"></i>正室道侶</span>' +
+        '<span><i class="legend-dot" style="background:#f687b3"></i>側君道伴</span>' +
+        '<span><i class="legend-dot" style="background:#4fd1c5"></i>契約靈伴</span>' +
+        '<span><i class="legend-dot" style="background:#68d391"></i>親生子嗣</span>' +
+        '<span><i class="legend-dot" style="background:#63b3ed"></i>座下弟子</span>' +
+        '<span><i class="legend-dot" style="background:#fbb6ce"></i>紅塵知己</span>' +
+        '<span><i class="legend-dot" style="background:#ef6461"></i>宿敵恩怨</span>' +
+        '<span class="muted">（點擊星網中任一頭像節點可直達人物詳情）</span>' +
+      "</div>";
+
+    return legend +
+      '<div class="star-web-wrap">' +
+        '<svg class="star-web-svg" viewBox="0 0 820 480">' +
+          "<defs>" + defs.join("") + "</defs>" +
+          '<circle cx="' + cx + '" cy="' + cy + '" r="118" fill="none" stroke="rgba(216,179,114,0.16)" stroke-dasharray="4,5"/>' +
+          '<circle cx="' + cx + '" cy="' + cy + '" r="192" fill="none" stroke="rgba(216,179,114,0.12)" stroke-dasharray="4,6"/>' +
+          lines.join("") +
+          nodes.join("") +
+          centerNode +
+        "</svg>" +
+      "</div>";
+  }
+
   function renderFamilyTreeHtml() {
     var w = E.world;
     var protag = w.protagonist;
@@ -1426,8 +1566,45 @@ window.XianApp = window.XianApp || {};
     var showBlood = familyFilter === "all" || familyFilter === "bloodline";
     var showBonds = familyFilter === "all" || familyFilter === "bonds";
 
+    // Visual 3-Generation Bloodline Lineage Diagram
+    var coParentsMap = {};
+    var coParents = [];
+    children.forEach(function (c) {
+      var opId = (c.parents || []).find(function (pid) { return pid !== 0; });
+      if (opId !== undefined && !coParentsMap[opId]) {
+        var op = E.getPerson(opId);
+        if (op) { coParentsMap[opId] = true; coParents.push(op); }
+      }
+    });
+    var treeNodeHtml = function (p, cls, sub) {
+      return '<div class="bt-node ' + cls + '" data-open-person="' + p.id + '">' +
+        '<img src="' + app.getPortraitSrc(p) + '" alt="" />' +
+        '<div class="bt-node-meta"><span class="bt-node-name">' + escHtml(p.name) + '</span><span class="bt-node-sub">' + escHtml(sub) + '</span></div>' +
+      "</div>";
+    };
+    var visualTree = showBlood
+      ? '<div class="bloodline-tree-box">' +
+          '<div class="muted" style="text-align:center;margin-bottom:8px;font-size:12px;">仙族三代血脈樹狀圖（點擊任一人物頭像開啟詳情）</div>' +
+          '<div class="bt-gen-row">' +
+            treeNodeHtml(protag, "bt-protag", "第 " + (w.generation || 1) + " 代主角 · " + app.getRealmText(protag.levelL, protag.levelS)) +
+            coParents.slice(0, 5).map(function (cp) { return treeNodeHtml(cp, "", "血脈生父"); }).join("") +
+          "</div>" +
+          (children.length > 0
+            ? '<div class="bt-connector"></div><div class="bt-gen-row">' +
+                children.map(function (ch) { return treeNodeHtml(ch, "bt-gen2", "二代愛子 · " + ch.age + "歲 · " + E.getLinggenText(ch)); }).join("") +
+              "</div>"
+            : '<div class="muted" style="text-align:center;margin-top:8px;font-size:11.5px;">尚無二代血脈子嗣，親密內射 15% 機率懷孕誕子後將於此展開世代枝幹。</div>') +
+          (grandchildren.length > 0
+            ? '<div class="bt-connector"></div><div class="bt-gen-row">' +
+                grandchildren.map(function (gc) { return treeNodeHtml(gc, "bt-gen3", "三代愛孫 · " + gc.age + "歲"); }).join("") +
+              "</div>"
+            : "") +
+        "</div>"
+      : "";
+
     var body =
       famBar +
+      visualTree +
       '<div class="family-tree-wrap">' +
         (showBlood ? tierBox("先代雙親長輩", parents, function () { return "生父"; }) : "") +
         (showSpouses ? (
@@ -1998,6 +2175,15 @@ window.XianApp = window.XianApp || {};
         '<button type="button" class="tab-btn' + (abodeTab === "sectHall" ? " active" : "") + '" data-atab="sectHall">宗門大殿</button>' +
       "</div>";
 
+    var relicTop = E.getPastLifeRelic ? E.getPastLifeRelic() : null;
+    var relicBannerHtml = (relicTop && !w.pastLifeClaimed)
+      ? '<div class="relic-banner">' +
+          '<div><strong class="accent-gold">前世洞府遺藏感應！</strong>' +
+          '<div class="muted">感應到第 ' + relicTop.reincarnation + ' 世「' + escHtml(relicTop.protagName) + '（' + escHtml(relicTop.realm) + '）」遺留的古舊秘藏（靈石 +' + relicTop.moneyBonus + '、陽氣 +2 與高階法寶）！</div></div>' +
+          '<button type="button" id="btn-claim-past-relic" class="btn btn-gold btn-sm">開啟前世洞府遺藏</button>' +
+        "</div>"
+      : "";
+
     var body = "";
     if (abodeTab === "facility") {
       var vCfg = app.ABODE_UPGRADES.spiritVein;
@@ -2184,12 +2370,25 @@ window.XianApp = window.XianApp || {};
     } else if (abodeTab === "guests") {
       var curMonth = w.year * 12 + w.month;
       var canBanquet = w.lastBanquetMonth !== curMonth;
+      var harmVal = Math.round(w.haremHarmony || 50);
+      var harmActive = harmVal >= 70;
+      var haremCands = E.getHaremCandidates ? E.getHaremCandidates() : [];
+      var canDrama = haremCands.length >= 2 && w.lastHaremDramaMonth !== curMonth;
       var distantLovers = E.getAllPersons().filter(function (x) {
         return !x.isProtagonist && x.live && !x.fly && x.known && x.age >= 16 && x.love >= 50 &&
           (!x.enemyIds || x.enemyIds.indexOf(0) === -1) && E.getPersonLocation(x, w) !== 0;
       }).sort(function (a, b) { return b.love - a.love; });
 
-      body = '<div class="stat-card" style="margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">' +
+      body = '<div class="stat-card" style="margin-bottom:10px;">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">' +
+            '<div><strong class="accent-pink">後宮和睦度：' + harmVal + ' / 100</strong> ' +
+              (harmActive ? '<span class="rel-pill rel-pill-near">後宮和睦生效：3P–6P 效率 +25% · 默契 +5</span>' : '<span class="muted">（達 70 解鎖 3P–6P 共修效率 +25% 與額外默契）</span>') +
+            '</div>' +
+            '<button type="button" id="btn-harem-drama" class="btn btn-outline btn-sm"' + (!canDrama ? " disabled" : "") + '>' + (haremCands.length < 2 ? "需 ≥2 位心上人" : (canDrama ? "召開後宮茶敘調停" : "本月已調停")) + "</button>" +
+          "</div>" +
+          '<div class="bar-track" style="margin-top:6px;"><div class="bar-fill bar-pink" style="width:' + harmVal + '%"></div></div>' +
+        "</div>" +
+        '<div class="stat-card" style="margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">' +
           '<div><strong class="accent-gold">靈峰溫泉夜宴（每月一次）</strong>' +
           '<div class="muted">邀請當前身處洞府之全體成年居客共飲泡湯（全員好感 +6、默契 +4、精氣恢復 20%、艷名 +5）</div></div>' +
           '<button type="button" id="btn-host-banquet" class="btn btn-pink btn-sm"' + (!canBanquet ? " disabled" : "") + '>' + (canBanquet ? "舉辦靈峰夜宴 (120靈石)" : "本月已設宴") + "</button>" +
@@ -2276,7 +2475,7 @@ window.XianApp = window.XianApp || {};
         "</div>";
     }
 
-    openSheet("個人洞府與宗門大殿", tabs + body, "abode");
+    openSheet("個人洞府與宗門大殿", tabs + relicBannerHtml + body, "abode");
   }
 
   // --- 7. Romance Memory Album, Xianxia Achievements & TXT Export ---
@@ -2299,6 +2498,7 @@ window.XianApp = window.XianApp || {};
     var unlockedCount = Object.keys(achs).length;
     var unlockedEndings = E.getUnlockedEndings ? E.getUnlockedEndings() : {};
     var endingCount = Object.keys(unlockedEndings).length;
+    var galStats = E.getGalleryStats ? E.getGalleryStats() : { seen: {}, collected: 0, total: 205 };
     var tabs =
       '<div class="tab-bar">' +
         '<button type="button" class="tab-btn' + (memoryTab === "all" ? " active" : "") + '" data-mtab="all">全部記憶 (' + mems.length + ')</button>' +
@@ -2308,12 +2508,72 @@ window.XianApp = window.XianApp || {};
         '<button type="button" class="tab-btn' + (memoryTab === "birth" ? " active" : "") + '" data-mtab="birth">愛子誕生</button>' +
         '<button type="button" class="tab-btn' + (memoryTab === "wedding" ? " active" : "") + '" data-mtab="wedding">道侶與冊封</button>' +
         '<button type="button" class="tab-btn' + (memoryTab === "milestone" ? " active" : "") + '" data-mtab="milestone">成長與傳承</button>' +
+        '<button type="button" class="tab-btn' + (memoryTab === "gallery" ? " active" : "") + '" data-mtab="gallery">紅塵畫卷圖鑑 (' + galStats.collected + '/' + galStats.total + ')</button>' +
         '<button type="button" class="tab-btn' + (memoryTab === "achievements" ? " active" : "") + '" data-mtab="achievements">仙途成就 (' + unlockedCount + '/' + (app.ACHIEVEMENTS || []).length + ')</button>' +
         '<button type="button" class="tab-btn' + (memoryTab === "endings" ? " active" : "") + '" data-mtab="endings">輪迴結局圖鑑 (' + endingCount + '/' + (app.ENDINGS_CATALOG || []).length + ')</button>' +
       "</div>";
 
     var body = "";
-    if (memoryTab === "endings") {
+    if (memoryTab === "gallery") {
+      var galPct = Math.round((galStats.collected / Math.max(1, galStats.total)) * 100);
+      var galClaimed = w.galleryClaimed || {};
+      var msHtml = '<div class="ach-grid" style="margin-bottom:12px;">' + (app.GALLERY_MILESTONES || []).map(function (ms) {
+        var reached = galStats.collected >= ms.need;
+        var done = !!galClaimed[ms.id];
+        return '<div class="ach-card' + (reached ? " unlocked" : "") + '">' +
+          '<div><div class="stat-row"><strong class="' + (reached ? "accent-gold" : "") + '">' + escHtml(ms.name) + '</strong><span class="muted">' + ms.need + ' 張</span></div>' +
+          '<div class="muted" style="margin-top:4px;">獎勵：' + escHtml(ms.rewardText) + "</div></div>" +
+          '<div class="item-card-actions">' +
+            (done ? '<span class="accent-jade" style="font-size:12px;">已領取</span>' : (reached ? '<button type="button" class="btn btn-gold btn-sm" data-claim-gal="' + ms.id + '">領取獎勵</button>' : '<span class="muted" style="font-size:11px;">待收錄</span>')) +
+          "</div></div>";
+      }).join("") + "</div>";
+
+      var catButtons = [
+        { id: "all", label: "全部 (" + galStats.total + ")" },
+        { id: "protag", label: "主角專屬 (5)" },
+        { id: "pchild", label: "愛子專屬 (10)" },
+        { id: "young", label: "幼童少年 (17)" },
+        { id: "spirit", label: "靈伴 (3)" }
+      ].concat(app.SECT_LIST.map(function (fid) {
+        return { id: "sect_" + fid, label: app.SECTS[fid].name + " (" + app.SECT_PORTRAIT_COUNT + ")" };
+      }));
+
+      var catBar = '<div class="filter-chips-row">' + catButtons.map(function (c) {
+        return '<button type="button" class="filter-chip' + (galleryCat === c.id ? " active" : "") + '" data-gal-cat="' + c.id + '">' + escHtml(c.label) + "</button>";
+      }).join("") + "</div>";
+
+      var allEntries = [];
+      for (var pe = 1; pe <= app.PROTAG_EXCLUSIVE_COUNT; pe++) allEntries.push({ key: "protag_" + pe, cat: "protag", label: "主角專屬 #" + pe });
+      for (var pc = 1; pc <= app.PROTAG_CHILD_COUNT; pc++) allEntries.push({ key: "pchild_" + pc, cat: "pchild", label: "愛子專屬 #" + pc });
+      ["spirit_sword", "spirit_dragon", "spirit_phoenix"].forEach(function (sk, si) {
+        allEntries.push({ key: sk, cat: "spirit", label: ["本命劍靈", "蒼龍龍君", "赤鳳鳳君"][si] });
+      });
+      for (var td = 1; td <= app.TODDLER_COUNT; td++) allEntries.push({ key: "toddler_" + td, cat: "young", label: "幼兒 #" + td });
+      for (var kd = 1; kd <= app.KID_COUNT; kd++) allEntries.push({ key: "kid_" + kd, cat: "young", label: "小童 #" + kd });
+      allEntries.push({ key: "youth_disciple", cat: "young", label: "少年初入" });
+      for (var yt = 1; yt <= 8; yt++) allEntries.push({ key: "youth_" + yt, cat: "young", label: "少年 #" + yt });
+      for (var si2 = 0; si2 < app.SECT_LIST.length; si2++) {
+        var fid2 = app.SECT_LIST[si2];
+        for (var sn = 1; sn <= app.SECT_PORTRAIT_COUNT; sn++) {
+          allEntries.push({ key: "sect_" + fid2 + "_" + sn, cat: "sect_" + fid2, label: app.SECTS[fid2].name + " #" + sn });
+        }
+      }
+
+      var visEntries = allEntries.filter(function (e) { return galleryCat === "all" || e.cat === galleryCat; });
+      var gridHtml = '<div class="gallery-grid">' + visEntries.map(function (e) {
+        var isUn = !!galStats.seen[e.key];
+        var src = app.PORTRAIT_MAP[e.key] || "";
+        return '<div class="gallery-item ' + (isUn ? "unlocked" : "locked") + '"' + (isUn ? (' data-gal-zoom="' + escHtml(src) + '" data-gal-name="' + escHtml(e.label) + '"') : "") + '>' +
+          '<img src="' + src + '" loading="lazy" alt="' + escHtml(e.label) + '" />' +
+          '<div class="gallery-caption">' + (isUn ? escHtml(e.label) : "待結緣解鎖") + "</div>" +
+        "</div>";
+      }).join("") + "</div>";
+
+      body =
+        '<div style="margin-bottom:8px;"><div class="stat-row"><span>已收錄紅塵畫卷：<strong>' + galStats.collected + ' / ' + galStats.total + '</strong>（跨輪迴永久保存）</span><span class="accent-gold">' + galPct + '%</span></div>' +
+        '<div class="bar-track" style="margin-top:5px;"><div class="bar-fill bar-gold" style="width:' + galPct + '%"></div></div></div>' +
+        msHtml + catBar + gridHtml;
+    } else if (memoryTab === "endings") {
       E.evaluateAndUnlockEndings();
       unlockedEndings = E.getUnlockedEndings();
       body = '<div class="muted" style="margin-bottom:10px;">達成修仙界各大里程碑結局後將永久刻入本機輪迴傳承，開啟任何新輪迴皆自動生效所有已解鎖加成！</div>' +
@@ -2351,9 +2611,11 @@ window.XianApp = window.XianApp || {};
         if (memoryTab === "all") return true;
         return m.type === memoryTab;
       });
-      var expBar = mems.length > 0
-        ? '<div style="margin-bottom:10px;display:flex;justify-content:flex-end;"><button type="button" class="btn btn-outline btn-sm" id="btn-export-all-mem">匯出整本記憶冊 (.txt)</button></div>'
-        : "";
+      var expBar = '<div style="margin-bottom:10px;display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">' +
+        '<button type="button" class="btn btn-gold btn-sm" id="btn-export-novel-html">匯出整世離線小說電子書 (.html)</button>' +
+        '<button type="button" class="btn btn-outline btn-sm" id="btn-export-novel-txt">匯出整世章回小說 (.txt)</button>' +
+        (mems.length > 0 ? '<button type="button" class="btn btn-ghost btn-sm" id="btn-export-all-mem">僅匯出記憶冊 (.txt)</button>' : "") +
+      "</div>";
       body = expBar + (filtered.length === 0
         ? '<div class="empty-state">尚無此類情緣記憶。經歷親密雙修、初破處子之身、道侶大典或誕子後將自動珍藏於此。</div>'
         : '<div class="memory-list">' + filtered.map(function (m) {
@@ -2366,6 +2628,26 @@ window.XianApp = window.XianApp || {};
     }
 
     openSheet("情緣記憶冊與成就手札", tabs + body, "memories");
+    if ($("btn-export-novel-txt")) {
+      $("btn-export-novel-txt").addEventListener("click", function () {
+        var novel = E.buildFullNovelExport("txt");
+        downloadTextFile("修煉手札全傳_" + w.protagonist.name + "_第" + w.year + "年.txt", novel);
+        showToast("已匯出整世修仙章回小說 (.txt)！");
+      });
+    }
+    if ($("btn-export-novel-html")) {
+      $("btn-export-novel-html").addEventListener("click", function () {
+        var novelHtml = E.buildFullNovelExport("html");
+        var blob = new Blob([novelHtml], { type: "text/html;charset=utf-8" });
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "修煉手札全傳_" + w.protagonist.name + "_第" + w.year + "年.html";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        showToast("已匯出精美離線古風電子書 (.html)！");
+      });
+    }
     if ($("btn-export-all-mem")) {
       $("btn-export-all-mem").addEventListener("click", function () {
         var txt = mems.map(function (m) {
@@ -2581,6 +2863,8 @@ window.XianApp = window.XianApp || {};
     var protag = w.protagonist;
     var curM = w.year * 12 + w.month;
     var actedThisMonth = w.lastImmortalActionMonth === curM;
+    var canElderDuel = w.lastImmortalDuelMonth !== curM;
+    var canMortalAvatar = w.lastMortalAvatarMonth !== curM;
 
     var ascendedLovers = [];
     var summonCands = [];
@@ -2608,13 +2892,22 @@ window.XianApp = window.XianApp || {};
         "</div>" +
       "</div>";
 
-    var actsHtml = '<div class="section-title">每月仙域盛儀' + (actedThisMonth ? ' <span class="muted">（本月已行過仙儀，待下月再啟）</span>' : "") + "</div>" +
+    var actsHtml = '<div class="section-title">每月仙域盛儀與進階仙途' + (actedThisMonth ? ' <span class="muted">（基礎盛儀本月已行）</span>' : "") + "</div>" +
       '<div class="immortal-grid">' + (app.IMMORTAL_ACTIONS || []).map(function (a) {
         return '<div class="abode-card">' +
           '<div><strong>' + escHtml(a.name) + '</strong><div class="item-card-desc" style="margin-top:6px;">' + escHtml(a.desc) + "</div></div>" +
           '<div class="item-card-actions"><button type="button" class="btn btn-gold btn-sm" data-immortal-act="' + a.id + '"' + (actedThisMonth ? " disabled" : "") + '>舉行' + escHtml(a.name) + "</button></div>" +
         "</div>";
-      }).join("") + "</div>";
+      }).join("") +
+        '<div class="abode-card">' +
+          '<div><strong class="accent-gold">太虛仙尊論道切磋</strong><div class="item-card-desc" style="margin-top:6px;">每月一次登九天星台與上界仙尊進行三回合策略鬥法，勝出即奪天階仙寶、仙功 +250 與純粹陽氣 +3！</div></div>' +
+          '<div class="item-card-actions"><button type="button" class="btn btn-gold btn-sm" id="btn-immortal-elder-duel"' + (!canElderDuel ? " disabled" : "") + '>' + (canElderDuel ? "登台論道切磋" : "本月已論道") + "</button></div>" +
+        "</div>" +
+        '<div class="abode-card">' +
+          '<div><strong class="accent-pink">凝聚分身下凡探親</strong><div class="item-card-desc" style="margin-top:6px;">每月一次化出仙念分身重返九州，探視下界親生子孫與未飛升的心上人（全員好感與修為大增，仙功 +100）。</div></div>' +
+          '<div class="item-card-actions"><button type="button" class="btn btn-pink btn-sm" id="btn-mortal-avatar"' + (!canMortalAvatar ? " disabled" : "") + '>' + (canMortalAvatar ? "分身下凡探視" : "本月已探親") + "</button></div>" +
+        "</div>" +
+      "</div>";
 
     var ascHtml = '<div class="section-title">已飛升太虛仙域之故人與道侶（' + ascendedLovers.length + " 人）</div>" +
       (ascendedLovers.length === 0
@@ -2810,8 +3103,10 @@ window.XianApp = window.XianApp || {};
     var w = E.world;
     var cfg = w.config;
     var html =
-      '<div class="config-row"><div><strong>古風背景音樂（離線合成古箏）</strong></div>' +
+      '<div class="config-row"><div><strong>古風多情境配樂（日常／溫存／鬥法／仙域）</strong></div>' +
         '<button type="button" class="btn btn-sm ' + (cfg.music ? "btn-gold" : "btn-ghost") + '" id="cfg-music">' + (cfg.music ? "開" : "關") + "</button></div>" +
+      '<div class="config-row"><div><strong>主音量調節（<span id="cfg-vol-val">' + Math.round((cfg.volume !== undefined ? cfg.volume : 0.75) * 100) + '</span>%）</strong></div>' +
+        '<input type="range" id="cfg-volume" min="0" max="100" value="' + Math.round((cfg.volume !== undefined ? cfg.volume : 0.75) * 100) + '" style="width:150px;" /></div>' +
       '<div class="config-row"><div><strong>互動音效</strong></div>' +
         '<button type="button" class="btn btn-sm ' + (cfg.sfx ? "btn-gold" : "btn-ghost") + '" id="cfg-sfx">' + (cfg.sfx ? "開" : "關") + "</button></div>" +
       '<div class="config-row"><div><strong>過濾履歷（僅顯示主角相關且隱藏生日禮）</strong></div>' +
@@ -2829,7 +3124,7 @@ window.XianApp = window.XianApp || {};
       '<div class="config-row"><div><strong>雙修劇情預設篇幅</strong></div>' +
         '<button type="button" class="btn btn-sm ' + (cfg.intimateLength === "long" ? "btn-pink" : "btn-outline") + '" id="cfg-intimate-len">' + (cfg.intimateLength === "long" ? "深度長篇 (3000字+)" : "精簡速覽") + "</button></div>" +
 
-      '<div class="config-row"><div><strong>飄花與金塵畫布特效</strong></div>' +
+      '<div class="config-row"><div><strong>四季飄景（春櫻／夏螢／秋楓／冬雪／仙域星塵）</strong></div>' +
         '<button type="button" class="btn btn-sm ' + (cfg.petals !== false ? "btn-gold" : "btn-ghost") + '" id="cfg-petals">' + (cfg.petals !== false ? "開" : "關") + "</button></div>" +
 
       (function () {
@@ -2878,6 +3173,15 @@ window.XianApp = window.XianApp || {};
       app.Audio.setMusic(cfg.music);
       openConfigModal();
     });
+    if ($("cfg-volume")) {
+      $("cfg-volume").addEventListener("input", function (ev) {
+        var pct = parseInt(ev.target.value, 10) || 0;
+        cfg.volume = pct / 100;
+        if ($("cfg-vol-val")) $("cfg-vol-val").textContent = pct;
+        if (app.Audio && app.Audio.setVolume) app.Audio.setVolume(cfg.volume);
+        E.saveGame(true);
+      });
+    }
     $("cfg-sfx").addEventListener("click", function () {
       cfg.sfx = !cfg.sfx;
       app.Audio.setSfx(cfg.sfx);
@@ -2941,7 +3245,8 @@ window.XianApp = window.XianApp || {};
       returnToStartScreen();
     });
     $("cfg-restart").addEventListener("click", function () {
-      // Carry over a Soul Bond lover into next reincarnation if any exists!
+      // Seal Past-Life Cave Abode Relic & carry over Soul Bond lover into next reincarnation!
+      if (E.savePastLifeRelic) E.savePastLifeRelic();
       var soulLover = E.getAllPersons().find(function (p) { return !p.isProtagonist && p.tags && p.tags.indexOf(30) !== -1; });
       var nextReinc = (w.reincarnation || 1) + 1;
       var protag = w.protagonist;
@@ -3790,6 +4095,42 @@ window.XianApp = window.XianApp || {};
         openIntimateModal(idPid);
         return;
       }
+
+      // 11. v11 Delegated Controls: Harem Drama, Past-Life Relic, 205 Gallery, Immortal Duel & Mortal Avatar
+      if (ev.target.id === "btn-harem-drama") {
+        if (E.triggerHaremDrama(true)) closeSheet();
+        return;
+      }
+      if (ev.target.id === "btn-claim-past-relic") {
+        if (E.claimPastLifeRelic()) openAbodeModal();
+        return;
+      }
+      var galCatBtn = ev.target.closest("[data-gal-cat]");
+      if (galCatBtn) {
+        galleryCat = galCatBtn.getAttribute("data-gal-cat");
+        openMemoriesModal();
+        return;
+      }
+      var galClaimBtn = ev.target.closest("[data-claim-gal]");
+      if (galClaimBtn) {
+        if (E.claimGalleryMilestone(galClaimBtn.getAttribute("data-claim-gal"))) openMemoriesModal();
+        return;
+      }
+      var galZoom = ev.target.closest("[data-gal-zoom]");
+      if (galZoom) {
+        var gSrc = galZoom.getAttribute("data-gal-zoom");
+        var gName = galZoom.getAttribute("data-gal-name") || "紅塵畫卷";
+        openLightbox(gSrc, gName, "紅塵畫卷圖鑑高清鑑賞");
+        return;
+      }
+      if (ev.target.id === "btn-immortal-elder-duel") {
+        E.challengeImmortalElder();
+        return;
+      }
+      if (ev.target.id === "btn-mortal-avatar") {
+        if (E.sendMortalAvatar()) openImmortalModal();
+        return;
+      }
     });
 
     // Delegated inputs inside People / Expedition / Logs modals
@@ -3845,7 +4186,7 @@ window.XianApp = window.XianApp || {};
     });
   }
 
-  // Lightweight ambient drifting cherry petals & gold ink dust motes
+  // Four-season ambient canvas (Spring Petals / Summer Fireflies / Autumn Maple / Winter Snow / Immortal Gold Stardust)
   function initPetalCanvas() {
     var canvas = $("petal-canvas");
     if (!canvas || !canvas.getContext) return;
@@ -3860,19 +4201,19 @@ window.XianApp = window.XianApp || {};
     resize();
     window.addEventListener("resize", resize);
 
-    for (var i = 0; i < 24; i++) {
-      var isPetal = i < 14;
+    for (var i = 0; i < 28; i++) {
+      var isPetal = i < 16;
       particles.push({
         isPetal: isPetal,
         x: Math.random() * W,
         y: Math.random() * H,
-        r: isPetal ? (4 + Math.random() * 4.5) : (1.2 + Math.random() * 1.8),
-        vx: (isPetal ? -0.35 : -0.1) + Math.random() * 0.55,
+        r: isPetal ? (4 + Math.random() * 4.5) : (1.3 + Math.random() * 2.0),
+        vx: (isPetal ? -0.35 : -0.12) + Math.random() * 0.55,
         vy: isPetal ? (0.35 + Math.random() * 0.55) : (0.15 + Math.random() * 0.25),
         angle: Math.random() * Math.PI * 2,
         spin: (Math.random() - 0.5) * 0.025,
         sway: Math.random() * Math.PI * 2,
-        alpha: isPetal ? (0.28 + Math.random() * 0.34) : (0.25 + Math.random() * 0.45)
+        alpha: isPetal ? (0.30 + Math.random() * 0.34) : (0.28 + Math.random() * 0.45)
       });
     }
 
@@ -3880,21 +4221,45 @@ window.XianApp = window.XianApp || {};
       var enabled = !E.world || !E.world.config || E.world.config.petals !== false;
       if (!document.hidden && enabled) {
         ctx.clearRect(0, 0, W, H);
+        var inImm = !!(E.world && E.world.inImmortalRealm);
+        var m = (E.world && E.world.month) || 3;
+        var season = inImm ? "immortal" : (m >= 3 && m <= 5 ? "spring" : (m >= 6 && m <= 8 ? "summer" : (m >= 9 && m <= 11 ? "autumn" : "winter")));
+
         for (var i = 0; i < particles.length; i++) {
           var p = particles[i];
-          p.sway += 0.015;
-          p.x += p.vx + Math.sin(p.sway) * (p.isPetal ? 0.32 : 0.12);
-          p.y += p.vy;
+          p.sway += 0.018;
+          p.x += p.vx + Math.sin(p.sway) * (p.isPetal ? 0.35 : 0.16);
+          p.y += (season === "summer" || season === "immortal") ? (-p.vy * 0.55) : p.vy;
           p.angle += p.spin;
-          if (p.y > H + 14) { p.y = -14; p.x = Math.random() * W; }
+          if (p.y > H + 16) { p.y = -14; p.x = Math.random() * W; }
+          if (p.y < -16) { p.y = H + 14; p.x = Math.random() * W; }
           if (p.x < -20) p.x = W + 16;
           if (p.x > W + 20) p.x = -16;
 
           ctx.save();
           ctx.translate(p.x, p.y);
           ctx.rotate(p.angle);
-          if (p.isPetal) {
-            ctx.fillStyle = "rgba(244, 182, 202, " + p.alpha + ")";
+          if (season === "immortal") {
+            var pulseI = 0.55 + 0.45 * Math.sin(p.sway * 2);
+            ctx.fillStyle = "rgba(246, 223, 135, " + (p.alpha * pulseI) + ")";
+            ctx.beginPath();
+            ctx.arc(0, 0, p.isPetal ? p.r * 0.52 : p.r * 0.9, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (season === "summer") {
+            var pulseS = 0.45 + 0.55 * Math.sin(p.sway * 2.4);
+            ctx.fillStyle = "rgba(165, 243, 160, " + (p.alpha * pulseS) + ")";
+            ctx.beginPath();
+            ctx.arc(0, 0, p.isPetal ? p.r * 0.48 : p.r * 0.85, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (season === "winter") {
+            ctx.fillStyle = "rgba(225, 240, 255, " + (p.alpha * 0.9) + ")";
+            ctx.beginPath();
+            ctx.arc(0, 0, p.isPetal ? p.r * 0.5 : p.r * 0.75, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (p.isPetal) {
+            ctx.fillStyle = season === "autumn"
+              ? ("rgba(232, 112, 74, " + p.alpha + ")")
+              : ("rgba(244, 182, 202, " + p.alpha + ")");
             ctx.beginPath();
             ctx.moveTo(0, -p.r);
             ctx.bezierCurveTo(p.r * 0.9, -p.r * 0.4, p.r * 0.8, p.r * 0.8, 0, p.r);

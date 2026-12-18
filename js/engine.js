@@ -9,6 +9,8 @@ window.XianApp = window.XianApp || {};
   var SLOT_PREFIX = "xian_allmale_slot_";
   var SLOT_META_KEY = "xian_allmale_slots_meta_v1";
   var LEGACY_KEY = "xian_allmale_legacy_v1";
+  var GALLERY_KEY = "xian_gallery_seen_v11";
+  var PAST_LIFE_KEY = "xian_past_life_v11";
 
   function clamp(v, lo, hi) {
     return v < lo ? lo : (v > hi ? hi : v);
@@ -150,7 +152,8 @@ window.XianApp = window.XianApp || {};
       postpartumDays: 0,
       lastSparMonth: -99,
       milestonesDone: {},
-      romanceTitle: ""
+      romanceTitle: "",
+      childMilestonesDone: {}
     };
 
     // Initialize derived full pools
@@ -817,6 +820,13 @@ window.XianApp = window.XianApp || {};
         inImmortalRealm: false,
         immortalMerit: 0,
         lastImmortalActionMonth: -99,
+        lastImmortalDuelMonth: -99,
+        lastMortalAvatarMonth: -99,
+        haremHarmony: 50,
+        lastHaremDramaMonth: -99,
+        lastBirthdayYear: 0,
+        pastLifeClaimed: false,
+        galleryClaimed: {},
         reputation: { righteous: 0, demonic: 0, allure: 0 },
         worldEra: "normal",
         originId: setup.originId || "hehuan_heir",
@@ -875,7 +885,8 @@ window.XianApp = window.XianApp || {};
           petals: true,
           readingTheme: "dark",
           music: true,
-          sfx: true
+          sfx: true,
+          volume: 0.75
         },
         soulBondCarryName: setup.soulBondCarryName || null
       };
@@ -1031,6 +1042,7 @@ window.XianApp = window.XianApp || {};
       this.refreshMonthlyBounties();
       this.compileMonthlyGazette(true);
       this.generateJadeSlip(seniorBro, "miss_invite", true);
+      this.syncSeenPortraits(world);
       this.paused = false;
       this.modalPaused = false;
       this.uiPaused = false;
@@ -1379,7 +1391,12 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var protag = w.protagonist;
       if (p.isProtagonist) {
-        // High-love starred NPCs send birthday gifts!
+        // Annual Protagonist Birthday Celebration (interactive gift & exclusive birthday night choice)
+        if (w.year > (w.lastBirthdayYear || 0) && !this.modalPaused && w.imprisonedBy === null) {
+          var triggeredParty = this.triggerProtagBirthday();
+          if (triggeredParty) return;
+        }
+        // Fallback lightweight gift log when no high-love guests yet
         var starred = this.getStarredPersons().filter(function (x) { return x.live && !x.fly && x.love >= 45; });
         if (starred.length > 0) {
           var giver = pick(starred);
@@ -1414,9 +1431,11 @@ window.XianApp = window.XianApp || {};
         });
       }
 
-      // Child Growth Milestones: Age 5 (Toddler -> Kid), Age 6 (Sect Enrollment), Age 10 (Kid -> Teen), Age 15 (Adult Exclusive Portrait)
+      // Child Growth Milestones: Age 3 (抓周), Age 5 (Kid), Age 6 (Sect), Age 8 (開靈), Age 10 (Teen), Age 15 (Adult & 及冠)
       if (!p.isProtagonist && p.live && !p.fly && p.parents && p.parents.indexOf(0) !== -1) {
-        if (p.age === 5) {
+        if (p.age === 3) {
+          this.triggerChildMilestone(p, 3);
+        } else if (p.age === 5) {
           this.addLog("【愛子成長 · 幼兒入小童】愛子" + app.pLink(p) + "年滿五歲，褪去繈褓稚態換上小童仙袍，愈發靈動乖巧！", {
             aboutProtag: true, highlight: "gold", personIds: [0, p.id]
           });
@@ -1427,6 +1446,8 @@ window.XianApp = window.XianApp || {};
             body: "愛子「" + p.name + "」（" + app.ROLES[p.role].name + " · 資質：" + this.getLinggenText(p) + "）已年滿六歲，靈脈初開！\n請為愛子擇一仙門拜師學藝（十五歲成年後將解鎖主角愛子專屬容貌，亦可隨時切換為所選宗門仙袍）：",
             targetPersonId: p.id
           });
+        } else if (p.age === 8) {
+          this.triggerChildMilestone(p, 8);
         } else if (p.age === 10) {
           this.addLog("【愛子成長 · 小童入少年】愛子" + app.pLink(p) + "年滿十歲，身量抽條換上少年容貌，舉手投足已有翩翩仙資！", {
             aboutProtag: true, highlight: "gold", personIds: [0, p.id]
@@ -1440,16 +1461,10 @@ window.XianApp = window.XianApp || {};
             "【冠禮成年】愛子" + app.pLink(p) + "年滿十五歲行加冠大禮，解鎖主角愛子專屬成年立繪（亦可於其個人資訊頁切換為" + cSect + "仙袍或自選愛子容貌），修為與突破機緣皆獲增幅！",
             { aboutProtag: true, highlight: "gold", personIds: [0, p.id] }
           );
-          this.addMemory({
-            type: "milestone",
-            title: "冠禮成年 · " + p.name + "長成",
-            subtitle: cSect + "青年修士 · " + this.getLinggenText(p),
-            paragraphs: ["光陰似箭，昔日繈褓中的孩童如今歷經幼兒、小童與少年時光，終長成玉樹臨風的翩翩公子。" + p.name + "在" + cSect + "完成加冠禮，眉宇間既有雙親風韻，亦見獨立仙姿。"],
-            results: ["主角愛子專屬成年立繪已解鎖", "靈氣 +500 · 突破機率 +6%", "現已具備繼承衣缽資格（可於設定切換由愛子續寫仙途）"],
-            personIds: [0, p.id]
-          });
+          this.triggerChildMilestone(p, 15);
           app.Audio.chime();
         }
+        this.syncSeenPortraits(w);
       }
     },
 
@@ -2286,13 +2301,15 @@ window.XianApp = window.XianApp || {};
       var lengthMode = opts.lengthMode || (w.config && w.config.intimateLength) || "long";
       var venue = opts.venue || "auto";
       var totalCount = allIds.length;
-      var synergyMult = 1 + (partners.length - 1) * 0.14 + (style === "prop_jade" ? 0.15 : 0);
+      var harmonyBonus = (w.haremHarmony || 50) >= 70 ? 0.25 : 0;
+      var synergyMult = 1 + (partners.length - 1) * 0.14 + (style === "prop_jade" ? 0.15 : 0) + harmonyBonus;
 
       var yangGained = 0;
       var totalExpGain = 0;
       var jadeSdayG = (w.abode && app.ABODE_UPGRADES && app.ABODE_UPGRADES.jadeBed)
         ? (app.ABODE_UPGRADES.jadeBed.sdayBonus[clamp((w.abode.jadeBedLv || 1) - 1, 0, 4)] || 0) : 0;
-      var sdayAdd = 10 + jadeSdayG + (style === "prop_incense" ? 6 : 0);
+      var harmonySday = (w.haremHarmony || 50) >= 70 ? 5 : 0;
+      var sdayAdd = 10 + jadeSdayG + harmonySday + (style === "prop_incense" ? 6 : 0);
       if (w.worldEra === "blood_moon") sdayAdd = Math.round(sdayAdd * 1.5);
       var loveAdd = 4 + (style === "tender" ? 3 : (style === "prop_rope" ? 2 : 0)) + (w.worldEra === "flower_banquet" ? 2 : 0);
       var lustAdd = 7 + (style === "dominant" ? 6 : (style === "prop_rope" ? 4 : (style === "prop_incense" ? 3 : 0)));
@@ -5891,6 +5908,7 @@ window.XianApp = window.XianApp || {};
           if (p.isProtagonist) {
             w.gameEnded = true;
             this.checkAchievements();
+            this.savePastLifeRelic();
             this.addLog("【飛升上界】" + app.pLink(p) + "得證大道，白日飛升！", { aboutProtag: true, highlight: "gold", personIds: [0] });
             app.Audio.chime();
             var heirsAsc = this.getEligibleHeirs();
@@ -7219,7 +7237,7 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var protag = w.protagonist;
       var enemy = this.getPerson(enemyId);
-      if (!enemy || !enemy.live || enemy.fly) return null;
+      if (!enemy || !enemy.live || (enemy.fly && context !== "immortal")) return null;
       if (this.isPostpartum(protag)) {
         this.emit("toast", "產後靜養保護期內暫不可動武鬥法！");
         return null;
@@ -7360,6 +7378,23 @@ window.XianApp = window.XianApp || {};
           this.addLog("【宗門大比策略奪魁】" + app.pLink(protag) + "於決賽三回合鬥法力挫" + app.pLink(enemy) + "，奪得 " + prize + " 靈石、" + app.EQUIP_GRADES[eq.grade].name + "法寶「" + eq.name + "」且突破率 +10%！", {
             aboutProtag: true, highlight: "gold", personIds: [0, enemy.id]
           });
+        } else if (d.context === "immortal") {
+          var celEq = app.createRandomEquipment(7);
+          w.equips.push(celEq);
+          w.immortalMerit = (w.immortalMerit || 0) + 250;
+          w.yang += 3;
+          enemy.love = clamp((enemy.love || 20) + 12, 0, 100);
+          this.addLog("【太虛論道奪魁】" + app.pLink(protag) + "於九天星台力克上界仙尊" + app.pLink(enemy) + "，贏得天階仙寶「" + celEq.name + "」、仙功 +250、純粹陽氣 +3！", {
+            aboutProtag: true, highlight: "gold", personIds: [0, enemy.id]
+          });
+          this.addMemory({
+            type: "milestone",
+            title: "太虛論道 · 力克仙尊" + enemy.name,
+            subtitle: "上界星台切磋贏得「" + celEq.name + "」",
+            paragraphs: ["九天仙霞漫捲，你與上界仙尊" + enemy.name + "於星台交鋒三合，終以妙法力壓群倫。" + enemy.name + "慨然讚嘆你風華絕世，拱手贈予天階仙寶「" + celEq.name + "」以結仙緣。"],
+            results: ["獲贈天階法寶「" + celEq.name + "」", "太虛仙功 +250 · 純粹陽氣 +3"],
+            personIds: [0, enemy.id]
+          });
         } else {
           // Reuse full Winner's Verdict flow by temporarily letting protagonist win cleanly
           var origAtk = protag.atk;
@@ -7370,13 +7405,20 @@ window.XianApp = window.XianApp || {};
         }
       } else {
         d.log.push("【鬥法惜敗】「" + enemy.name + "」技高一籌，你穩住氣息先行退避！");
-        if (d.context !== "tournament") {
-          this.addMutualEnemy(protag, enemy);
-          enemy.love = Math.max(0, enemy.love - 25);
+        if (d.context === "immortal") {
+          w.immortalMerit = (w.immortalMerit || 0) + 60;
+          this.addLog("【太虛論道切磋】" + app.pLink(protag) + "與上界仙尊" + app.pLink(enemy) + "切磋三合雖稍遜半招，仍悟得上界妙理，仙功 +60！", {
+            aboutProtag: true, highlight: "gold", personIds: [0, enemy.id]
+          });
+        } else {
+          if (d.context !== "tournament") {
+            this.addMutualEnemy(protag, enemy);
+            enemy.love = Math.max(0, enemy.love - 25);
+          }
+          this.addLog("【鬥法惜敗】" + app.pLink(protag) + "與" + app.pLink(enemy) + "交鋒三合稍遜一籌，退回療傷整頓。", {
+            aboutProtag: true, highlight: "danger", personIds: [0, enemy.id]
+          });
         }
-        this.addLog("【鬥法惜敗】" + app.pLink(protag) + "與" + app.pLink(enemy) + "交鋒三合稍遜一籌，退回療傷整頓。", {
-          aboutProtag: true, highlight: "danger", personIds: [0, enemy.id]
-        });
       }
       this.emit("tick", w);
     },
@@ -7891,10 +7933,566 @@ window.XianApp = window.XianApp || {};
       });
       this.evaluateAndUnlockEndings();
       this.checkAchievements();
+      this.savePastLifeRelic();
       app.Audio.chime();
       this.emit("toast", "已踏入上界「太虛仙域」！可從頂部導覽開啟仙域行宮！");
       this.emit("tick", w);
       return true;
+    },
+
+    // --- v11 Advanced Systems: Harem Drama, Child Milestones, Birthday Party, Immortal Expansion, Past-Life Relic, 205 Gallery & Novel Export ---
+
+    getHaremCandidates: function () {
+      var w = this.world;
+      if (!w) return [];
+      var out = [];
+      for (var k in w.persons) {
+        if (!Object.prototype.hasOwnProperty.call(w.persons, k)) continue;
+        var np = w.persons[k];
+        if (!np.live || !np.known || np.age < 16) continue;
+        if (np.fly && !w.inImmortalRealm) continue;
+        if (np.partnerId === 0 || np.isConsortOfProtag || np.love >= 65) out.push(np);
+      }
+      out.sort(function (a, b) {
+        var sa = (a.partnerId === 0 ? 60 : 0) + (a.isConsortOfProtag ? 30 : 0) + a.love;
+        var sb = (b.partnerId === 0 ? 60 : 0) + (b.isConsortOfProtag ? 30 : 0) + b.love;
+        return sb - sa;
+      });
+      return out;
+    },
+
+    triggerHaremDrama: function (manualTrigger) {
+      var w = this.world;
+      if (!w || !w.protagonist || w.imprisonedBy !== null) return false;
+      var curM = w.year * 12 + w.month;
+      if (w.lastHaremDramaMonth === curM) {
+        if (manualTrigger) this.emit("toast", "本月已於後宮調停過一次，待下月再聚茶敘吧！");
+        return false;
+      }
+      var cands = this.getHaremCandidates();
+      if (cands.length < 2) {
+        if (manualTrigger) this.emit("toast", "需至少有 2 位正室、側君或高好感（≥65）心上人方可召開後宮調停！");
+        return false;
+      }
+      w.lastHaremDramaMonth = curM;
+      var a = cands[0];
+      var rest = cands.slice(1);
+      var b = pick(rest);
+      var ev = pick(app.HAREM_DRAMA_EVENTS || []);
+      if (!ev) return false;
+
+      var fmt = function (s) { return String(s || "").replace(/\{A\}/g, a.name).replace(/\{B\}/g, b.name); };
+      this.queueModal({
+        type: "choices",
+        title: ev.title,
+        body: fmt(ev.body) + "\n\n（當前洞府後宮和睦度：" + Math.round(w.haremHarmony || 50) + " / 100 · 達 70 解鎖「後宮和睦」3P–6P 共修效率 +25% 加成）",
+        choices: ev.choices.map(function (c, i) {
+          return { label: fmt(c.label), desc: fmt(c.desc), idx: i };
+        }),
+        onChoice: function (picked) {
+          var idx = typeof picked === "number" ? picked : (picked && picked.idx !== undefined ? picked.idx : 0);
+          var c = ev.choices[idx] || ev.choices[0];
+          w.haremHarmony = clamp((w.haremHarmony || 50) + (c.harmony || 0), 0, 100);
+          if (c.loveA) a.love = clamp(a.love + c.loveA, 0, 100);
+          if (c.lustA) a.lust = clamp((a.lust || 0) + c.lustA, 0, 100);
+          if (c.loveB) b.love = clamp(b.love + c.loveB, 0, 100);
+          if (c.lustB) b.lust = clamp((b.lust || 0) + c.lustB, 0, 100);
+          if (c.sday) { a.sday = (a.sday || 0) + c.sday; b.sday = (b.sday || 0) + c.sday; }
+          if (c.exp) w.protagonist.exp = Math.min(Engine.getMaxExp(w.protagonist), w.protagonist.exp + c.exp);
+          if (c.allure) Engine.addReputation("allure", c.allure);
+          if (c.righteous) Engine.addReputation("righteous", c.righteous);
+          var rep = fmt(c.reply);
+          Engine.addLog("【後宮調停】" + rep + "（後宮和睦度：" + Math.round(w.haremHarmony) + "/100" + (w.haremHarmony >= 70 ? " · 後宮和睦加成生效中" : "") + "）", {
+            aboutProtag: true, highlight: (c.harmony || 0) >= 0 ? "pink" : "danger", personIds: [0, a.id, b.id]
+          });
+          Engine.emit("toast", "後宮和睦度更新為 " + Math.round(w.haremHarmony) + "/100！");
+          Engine.emit("tick", w);
+        }
+      });
+      return true;
+    },
+
+    triggerChildMilestone: function (child, ageStage) {
+      var w = this.world;
+      if (!child || !w || !app.CHILD_MILESTONES || !app.CHILD_MILESTONES[ageStage]) return false;
+      if (!child.childMilestonesDone) child.childMilestonesDone = {};
+      if (child.childMilestonesDone[ageStage]) return false;
+      child.childMilestonesDone[ageStage] = true;
+
+      var cfg = app.CHILD_MILESTONES[ageStage];
+      var otherParentId = (child.parents || []).find(function (pid) { return pid !== 0; });
+      var otherParent = otherParentId !== undefined ? this.getPerson(otherParentId) : null;
+      var parentName = otherParent ? otherParent.name : "道侶";
+      var fmt = function (s) {
+        return String(s || "").replace(/\{CHILD\}/g, child.name).replace(/\{PARENT\}/g, parentName);
+      };
+
+      this.queueModal({
+        type: "choices",
+        title: cfg.title,
+        body: fmt(cfg.body),
+        choices: cfg.choices.map(function (c, i) { return { label: c.label, desc: c.desc, idx: i }; }),
+        onChoice: function (picked) {
+          var idx = typeof picked === "number" ? picked : (picked && picked.idx !== undefined ? picked.idx : 0);
+          var ch = cfg.choices[idx] || cfg.choices[0];
+          if (ch.tagId !== undefined && child.tags.indexOf(ch.tagId) === -1) child.tags.push(ch.tagId);
+          if (ch.rareTag !== undefined && Math.random() < 0.45 && child.tags.indexOf(ch.rareTag) === -1) child.tags.push(ch.rareTag);
+          if (ch.lvup) child.lvupBonus = (child.lvupBonus || 0) + ch.lvup;
+          if (ch.love) child.love = clamp(child.love + ch.love, 0, 100);
+          if (ch.expBonus) child.exp = Math.min(Engine.getMaxExp(child), child.exp + Math.round(Engine.getMaxExp(child) * ch.expBonus));
+          if (ch.money) w.money += ch.money;
+          if (ch.allure) Engine.addReputation("allure", ch.allure);
+          if (ch.equipGrade !== undefined) {
+            var giftEq = app.createRandomEquipment(ch.equipGrade);
+            child.equipped[giftEq.slot] = giftEq;
+          }
+          child.atk = Engine.getMaxAtk(child, w);
+          Engine.addLog("【" + cfg.stageName + "】愛子" + app.pLink(child) + "：" + ch.note, {
+            aboutProtag: true, highlight: "gold", personIds: otherParent ? [0, child.id, otherParent.id] : [0, child.id]
+          });
+          if (ageStage === 15) {
+            var cSect = app.SECTS[child.fami] ? app.SECTS[child.fami].name : "合歡宗";
+            Engine.addMemory({
+              type: "milestone",
+              title: "及冠成人禮 · " + child.name + "長成",
+              subtitle: cSect + "青年修士 · " + Engine.getLinggenText(child),
+              paragraphs: [
+                "光陰似箭，昔日繈褓中的孩童如今歷經三歲抓周、六歲拜師、八歲開靈與少年苦修，終在十五歲及冠之年長成玉樹臨風的翩翩公子。",
+                ch.note
+              ],
+              results: ["完成十五歲及冠成人禮培養", "突破機率 +" + (ch.lvup || 0) + "% · 親子好感 +" + (ch.love || 0), "現已具備繼承衣缽資格（可於設定切換由愛子續寫仙途）"],
+              personIds: otherParent ? [0, child.id, otherParent.id] : [0, child.id]
+            });
+          }
+          app.Audio.chime();
+          Engine.emit("tick", w);
+        }
+      });
+      return true;
+    },
+
+    triggerProtagBirthday: function () {
+      var w = this.world;
+      var protag = w && w.protagonist;
+      if (!protag || !protag.live) return false;
+      var guests = [];
+      for (var k in w.persons) {
+        if (!Object.prototype.hasOwnProperty.call(w.persons, k)) continue;
+        var np = w.persons[k];
+        if (!np.live || !np.known) continue;
+        if (np.fly && !w.inImmortalRealm) continue;
+        if (np.partnerId === 0 || np.isConsortOfProtag || (np.parents && np.parents.indexOf(0) !== -1) || np.love >= 35) {
+          guests.push(np);
+        }
+      }
+      if (guests.length === 0) return false;
+      guests.sort(function (a, b) {
+        var sa = (a.partnerId === 0 ? 100 : 0) + (a.isConsortOfProtag ? 50 : 0) + a.love;
+        var sb = (b.partnerId === 0 ? 100 : 0) + (b.isConsortOfProtag ? 50 : 0) + b.love;
+        return sb - sa;
+      });
+      var topGuests = guests.slice(0, 5);
+      w.lastBirthdayYear = w.year;
+
+      var giftSummary = [];
+      var moneyTotal = 0;
+      for (var i = 0; i < topGuests.length; i++) {
+        var g = topGuests[i];
+        g.love = clamp(g.love + 3, 0, 100);
+        if (i % 3 === 0) {
+          var amt = 160 + g.levelL * 90;
+          moneyTotal += amt;
+          giftSummary.push(g.name + "奉上賀壽靈石 " + amt);
+        } else if (i % 3 === 1) {
+          var di = clamp(protag.levelL + 1, 0, 9);
+          w.dans[di] = (w.dans[di] || 0) + 1;
+          giftSummary.push(g.name + "獻上珍藏「" + app.DANS[di].name + "」");
+        } else {
+          w.spiritDust = (w.spiritDust || 0) + 1;
+          giftSummary.push(g.name + "敬贈「淬靈仙塵」×1");
+        }
+      }
+      if (moneyTotal > 0) w.money += moneyTotal;
+
+      var nightChoices = topGuests.filter(function (x) { return x.age >= 16; }).slice(0, 4).map(function (g) {
+        return {
+          label: "宴後與「" + g.name + "」單獨共度生辰良宵",
+          desc: "好感 +10 · 獨佔欲 +6 · 雙修默契 +8 · 收錄生辰記憶冊",
+          gid: g.id
+        };
+      });
+      nightChoices.push({ label: "與眾位親友同醉花廳至天明", desc: "在場賓客全員好感 +5 · 艷名 +6 · 靈氣微增", gid: null });
+
+      this.addLog("【主角生辰賀壽】今日乃" + app.pLink(protag) + " " + protag.age + " 歲芳辰！" + giftSummary.join("；") + "！", {
+        aboutProtag: true, isBirthday: true, highlight: "gold", personIds: [0].concat(topGuests.map(function (x) { return x.id; }))
+      });
+      this.queueModal({
+        type: "choices",
+        title: "洞府壽宴 · " + protag.name + " " + protag.age + " 歲生辰慶典",
+        body: "紅燈高掛、仙釀飄香！今日是你 " + protag.age + " 歲生辰，眾位心上人與親眷齊聚洞府為你賀壽：\n· " + giftSummary.join("\n· ") + "\n\n酒過三巡夜色微醺，今夜生辰你打算如何度過？",
+        choices: nightChoices,
+        onChoice: function (ch) {
+          if (ch && ch.gid) {
+            var fav = Engine.getPerson(ch.gid);
+            if (fav && fav.live) {
+              fav.love = clamp(fav.love + 10, 0, 100);
+              fav.lust = clamp((fav.lust || 0) + 6, 0, 100);
+              fav.sday = (fav.sday || 0) + 8;
+              var voice = app.getArchetypeVoice ? app.getArchetypeVoice(fav, protag) : null;
+              var line = (voice && voice.dateLine) ? voice.dateLine : "「願歲歲年年，今夜身畔都有我相伴。」";
+              Engine.addLog("【生辰良宵】壽宴散後，" + app.pLink(protag) + "與" + app.pLink(fav) + "在月下紅紗帳中獨酌相擁，共度難忘芳辰之夜（好感 +10、默契 +8）！", {
+                aboutProtag: true, isBirthday: true, highlight: "pink", personIds: [0, fav.id]
+              });
+              Engine.addMemory({
+                type: "milestone",
+                title: "生辰良宵 · 與" + fav.name + "共度芳辰",
+                subtitle: protag.age + " 歲生辰之夜 · 洞府燈火長明",
+                paragraphs: [
+                  "萬家燈火漸熄，你婉拒旁人挽留，獨自牽著" + fav.name + "步入暖帳深處。他眉眼含笑地輕撫你的臉頰，貼近耳畔低聲獻上生辰祝願：" + line
+                ],
+                results: ["與 " + fav.name + " 共度專屬生辰之夜", "好感 +10 · 獨佔欲 +6 · 雙修默契 +8"],
+                personIds: [0, fav.id]
+              });
+            }
+          } else {
+            for (var j = 0; j < topGuests.length; j++) {
+              topGuests[j].love = clamp(topGuests[j].love + 5, 0, 100);
+            }
+            Engine.addReputation("allure", 6);
+            protag.exp = Math.min(Engine.getMaxExp(protag), protag.exp + Math.round(Engine.getMaxExp(protag) * 0.08));
+            Engine.addLog("【生辰同歡】" + app.pLink(protag) + "與洞府群英徹夜歡飲共賀生辰，賓客全員好感 +5！", {
+              aboutProtag: true, isBirthday: true, highlight: "gold", personIds: [0]
+            });
+          }
+          app.Audio.chime();
+          Engine.emit("tick", w);
+        }
+      });
+      return true;
+    },
+
+    challengeImmortalElder: function () {
+      var w = this.world;
+      if (!w || !w.inImmortalRealm) return null;
+      var curM = w.year * 12 + w.month;
+      if (w.lastImmortalDuelMonth === curM) {
+        this.emit("toast", "本月已登太虛星台論道切磋過，待下月再戰仙尊！");
+        return null;
+      }
+      w.lastImmortalDuelMonth = curM;
+      // Pick an existing ascended NPC or instantiate a roaming Immortal Elder strictly from NAME_POOL
+      var elder = null;
+      for (var k in w.persons) {
+        if (!Object.prototype.hasOwnProperty.call(w.persons, k)) continue;
+        var p = w.persons[k];
+        if (p.live && p.fly && p.partnerId !== 0) { elder = p; break; }
+      }
+      if (!elder) {
+        elder = createPerson(w, {
+          fami: pick([1, 4, 5, 6, 20]),
+          job: 3,
+          age: randInt(1200, 3800),
+          levelL: 9,
+          levelS: 0,
+          biasGood: true,
+          known: true,
+          love: 25,
+          tags: [4, 29]
+        });
+        elder.fly = true;
+        elder.atk = Math.round(w.protagonist.atk * (0.85 + Math.random() * 0.25));
+        w.persons[elder.id] = elder;
+      }
+      return this.startTacticalDuel(elder.id, "immortal");
+    },
+
+    sendMortalAvatar: function () {
+      var w = this.world;
+      if (!w || !w.inImmortalRealm) return false;
+      var curM = w.year * 12 + w.month;
+      if (w.lastMortalAvatarMonth === curM) {
+        this.emit("toast", "本月已凝聚過下凡分身，待下月再探凡塵故人吧！");
+        return false;
+      }
+      w.lastMortalAvatarMonth = curM;
+      w.immortalMerit = (w.immortalMerit || 0) + 100;
+      var protag = w.protagonist;
+      var cids = protag.childrenIds || [];
+      var visitedNames = [];
+      var visitedIds = [0];
+      var mortalLover = null;
+      for (var k in w.persons) {
+        if (!Object.prototype.hasOwnProperty.call(w.persons, k)) continue;
+        var p = w.persons[k];
+        if (!p.live || p.fly) continue;
+        var isKin = (p.parents && p.parents.indexOf(0) !== -1);
+        if (!isKin && p.parents) {
+          for (var gi = 0; gi < p.parents.length; gi++) {
+            if (cids.indexOf(p.parents[gi]) !== -1) { isKin = true; break; }
+          }
+        }
+        if (isKin) {
+          p.love = clamp(p.love + 8, 0, 100);
+          p.exp = Math.min(this.getMaxExp(p), p.exp + Math.round(this.getMaxExp(p) * 0.22));
+          if (visitedNames.length < 5) { visitedNames.push(app.pLink(p)); visitedIds.push(p.id); }
+        } else if (p.known && p.love >= 50 && (!mortalLover || p.love > mortalLover.love)) {
+          mortalLover = p;
+        }
+      }
+      if (mortalLover) {
+        mortalLover.love = clamp(mortalLover.love + 10, 0, 100);
+        mortalLover.exp = Math.min(this.getMaxExp(mortalLover), mortalLover.exp + Math.round(this.getMaxExp(mortalLover) * 0.2));
+        visitedNames.push(app.pLink(mortalLover));
+        visitedIds.push(mortalLover.id);
+      }
+      this.addLog("【凝聚分身下凡探親】" + app.pLink(protag) + "自太虛仙域分出一縷仙念化作凡塵分身重返九州" + (visitedNames.length ? "，探望了" + visitedNames.join("、") + "並親自點撥修為（全員好感大增）" : "，漫步昔年桃花靈峰緬懷舊夢") + "，仙功 +100！", {
+        aboutProtag: true, highlight: "pink", personIds: visitedIds
+      });
+      app.Audio.chime();
+      this.emit("toast", "仙念分身下凡探親歸來！仙功 +100！");
+      this.emit("tick", w);
+      return true;
+    },
+
+    // Past-Life Cave Abode Relic (persisted across reincarnations in localStorage)
+    savePastLifeRelic: function () {
+      var w = this.world;
+      if (!w || !w.protagonist) return;
+      var p = w.protagonist;
+      var bestEq = null;
+      for (var i = 0; i < (p.equipped || []).length; i++) {
+        var eq = p.equipped[i];
+        if (eq && (!bestEq || eq.grade > bestEq.grade)) bestEq = eq;
+      }
+      var relic = {
+        protagName: p.name,
+        reincarnation: w.reincarnation || 1,
+        realm: app.getRealmText(p.levelL, p.levelS),
+        moneyBonus: clamp(Math.round((w.money || 400) * 0.25), 350, 3500),
+        equipGrade: bestEq ? clamp(bestEq.grade, 3, 7) : 4,
+        equipName: bestEq ? bestEq.name : "前世殘影仙佩",
+        year: w.year
+      };
+      try { localStorage.setItem(PAST_LIFE_KEY, JSON.stringify(relic)); } catch (e) {}
+    },
+
+    getPastLifeRelic: function () {
+      try {
+        var raw = localStorage.getItem(PAST_LIFE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return null;
+    },
+
+    claimPastLifeRelic: function () {
+      var w = this.world;
+      if (!w || w.pastLifeClaimed) {
+        this.emit("toast", "此世已領取過前世洞府遺藏！");
+        return false;
+      }
+      var relic = this.getPastLifeRelic();
+      if (!relic) {
+        this.emit("toast", "尚未留存前世飛升或輪迴遺澤，完成一世飛升或重啟輪迴後將自動封存！");
+        return false;
+      }
+      w.pastLifeClaimed = true;
+      var eq = app.createRandomEquipment(relic.equipGrade || 4);
+      w.money += (relic.moneyBonus || 600);
+      w.yang += 2;
+      w.equips.push(eq);
+      this.addLog("【前世洞府遺藏】" + app.pLink(w.protagonist) + "循著冥冥魂印在靈峰深處尋獲第 " + relic.reincarnation + " 世「" + relic.protagName + "（" + relic.realm + "）」遺留的古舊洞府秘藏：獲靈石 +" + relic.moneyBonus + "、陽氣 +2、" + app.EQUIP_GRADES[eq.grade].name + "法寶「" + eq.name + "」！", {
+        aboutProtag: true, highlight: "gold", personIds: [0]
+      });
+      this.addMemory({
+        type: "milestone",
+        title: "輪迴遺澤 · 尋獲前世洞府秘藏",
+        subtitle: "承接第 " + relic.reincarnation + " 世「" + relic.protagName + "」之遺贈",
+        paragraphs: ["你在後山古壁前忽覺心神震顫，指尖靈氣竟自然解開了一座塵封百年的古老洞府禁制。石案上靜放著前世修為臻至「" + relic.realm + "」的「" + relic.protagName + "」留給來世有緣人的靈石與秘寶「" + eq.name + "」，恍若隔世重逢。"],
+        results: ["靈石 +" + relic.moneyBonus, "純粹陽氣 +2", "獲法寶「" + eq.name + "」"],
+        personIds: [0]
+      });
+      app.Audio.chime();
+      this.emit("toast", "已開啟前世洞府遺藏！獲得靈石 +" + relic.moneyBonus + " 與高階法寶！");
+      this.emit("tick", w);
+      return true;
+    },
+
+    // Persistent 205-Portrait Red-Dust Gallery Collection
+    getSeenPortraits: function () {
+      try {
+        var raw = localStorage.getItem(GALLERY_KEY);
+        if (raw) return JSON.parse(raw) || {};
+      } catch (e) {}
+      return {};
+    },
+
+    saveSeenPortraits: function (map) {
+      try { localStorage.setItem(GALLERY_KEY, JSON.stringify(map || {})); } catch (e) {}
+    },
+
+    syncSeenPortraits: function (world) {
+      var w = world || this.world;
+      if (!w || !w.protagonist) return this.getSeenPortraits();
+      var seen = this.getSeenPortraits();
+      var changed = false;
+      var mark = function (key) {
+        if (key && app.PORTRAIT_MAP && app.PORTRAIT_MAP[key] && !seen[key]) {
+          seen[key] = true;
+          changed = true;
+        }
+      };
+      mark(w.protagonist.portraitKey);
+      for (var k in w.persons) {
+        if (!Object.prototype.hasOwnProperty.call(w.persons, k)) continue;
+        var p = w.persons[k];
+        if (!p.known) continue;
+        if (p.specialType === "sword") mark("spirit_sword");
+        else if (p.specialType === "dragon") mark("spirit_dragon");
+        else if (p.specialType === "phoenix") mark("spirit_phoenix");
+        else {
+          if (p.age <= 4) mark(p.toddlerPortraitKey);
+          else if (p.age <= 9) mark(p.kidPortraitKey);
+          else if (p.age <= 14) mark(p.youthPortraitKey);
+          else {
+            if (p.protagChildPortraitKey) mark(p.protagChildPortraitKey);
+            mark(p.portraitKey);
+          }
+        }
+      }
+      if (changed) this.saveSeenPortraits(seen);
+      return seen;
+    },
+
+    getGalleryStats: function () {
+      var seen = this.syncSeenPortraits(this.world);
+      var allKeys = Object.keys(app.PORTRAIT_MAP || {});
+      var collected = 0;
+      for (var i = 0; i < allKeys.length; i++) {
+        if (seen[allKeys[i]]) collected++;
+      }
+      return { seen: seen, collected: collected, total: allKeys.length };
+    },
+
+    claimGalleryMilestone: function (msId) {
+      var w = this.world;
+      if (!w) return false;
+      if (!w.galleryClaimed) w.galleryClaimed = {};
+      if (w.galleryClaimed[msId]) return false;
+      var ms = (app.GALLERY_MILESTONES || []).find(function (m) { return m.id === msId; });
+      if (!ms) return false;
+      var st = this.getGalleryStats();
+      if (st.collected < ms.need) {
+        this.emit("toast", "已收錄畫卷尚未達 " + ms.need + " 張（目前 " + st.collected + " 張）！");
+        return false;
+      }
+      w.galleryClaimed[msId] = true;
+      if (ms.money) w.money += ms.money;
+      if (ms.yang) w.yang += ms.yang;
+      this.addLog("【畫卷圖鑑獎勵】達成「" + ms.name + "」（收錄 " + ms.need + " 張立繪），領取獎勵：" + ms.rewardText + "！", {
+        aboutProtag: true, highlight: "gold", personIds: [0]
+      });
+      app.Audio.chime();
+      this.emit("toast", "已領取圖鑑獎勵「" + ms.name + "」：" + ms.rewardText + "！");
+      this.emit("tick", w);
+      return true;
+    },
+
+    // Full-Life Chaptered Novel Exporter ('.txt' or standalone offline readable '.html')
+    buildFullNovelExport: function (format) {
+      var w = this.world;
+      if (!w || !w.protagonist) return "";
+      var p = w.protagonist;
+      var roleName = (app.ROLES[p.role] && app.ROLES[p.role].label) || "主受";
+      var originObj = (app.PROTAG_ORIGINS || []).find(function (o) { return o.id === w.originId; });
+      var lovers = [];
+      var children = [];
+      for (var k in w.persons) {
+        if (!Object.prototype.hasOwnProperty.call(w.persons, k)) continue;
+        var np = w.persons[k];
+        if (!np.known) continue;
+        if (np.partnerId === 0 || np.isConsortOfProtag || np.love >= 60) lovers.push(np);
+        if (np.parents && np.parents.indexOf(0) !== -1) children.push(np);
+      }
+      lovers.sort(function (a, b) { return b.love - a.love; });
+
+      var stripTokens = function (s) {
+        return String(s || "").replace(/\{\{P:\d+:([^}]+)\}\}/g, "$1");
+      };
+
+      var chapters = [];
+      chapters.push({
+        heading: "序章 · 浮生仙途小傳",
+        paras: [
+          "主角：" + p.name + "（第 " + (w.reincarnation || 1) + " 世 · 第 " + (w.generation || 1) + " 代）",
+          "定位：" + roleName + " ｜ 出身：" + (originObj ? originObj.name : "合歡傳人") + " ｜ 靈根：" + this.getLinggenText(p),
+          "當前修為：" + app.getRealmText(p.levelL, p.levelS) + "（" + p.age + " 歲） ｜ 職銜：" + this.getSectJobText(p) + (w.inImmortalRealm ? " · 已登太虛仙域" : ""),
+          "名望：清譽 " + (w.reputation.righteous || 0) + " · 魔威 " + (w.reputation.demonic || 0) + " · 艷名 " + (w.reputation.allure || 0) + " ｜ 後宮和睦度：" + Math.round(w.haremHarmony || 50) + "/100"
+        ]
+      });
+
+      chapters.push({
+        heading: "第一卷 · 紅塵知己錄（共 " + lovers.length + " 位）",
+        paras: lovers.length === 0 ? ["此世尚未留下深厚情緣知己。"] : lovers.map(function (lv, idx) {
+          var rel = lv.partnerId === 0 ? "正室道侶" : (lv.isConsortOfProtag ? "側君道伴" : "紅塵知音");
+          return (idx + 1) + ". " + lv.name + "【" + rel + (lv.romanceTitle ? " · " + lv.romanceTitle : "") + "】——" +
+            Engine.getSectJobText(lv) + " · " + app.getRealmText(lv.levelL, lv.levelS) + " · 好感 " + Math.floor(lv.love) +
+            (lv.nicknameForProtag ? " · 喚主角為「" + lv.nicknameForProtag + "」" : "") +
+            (lv.fly ? "（已飛升上界）" : (!lv.live ? "（已隕落）" : ""));
+        })
+      });
+
+      chapters.push({
+        heading: "第二卷 · 仙族血脈譜（親生愛子 " + children.length + " 位）",
+        paras: children.length === 0 ? ["膝下暫無親生子嗣。"] : children.map(function (ch, idx) {
+          var opId = (ch.parents || []).find(function (x) { return x !== 0; });
+          var op = opId !== undefined ? Engine.getPerson(opId) : null;
+          return (idx + 1) + ". " + ch.name + "（" + ch.age + "歲 · " + app.getRealmText(ch.levelL, ch.levelS) + " · " + Engine.getLinggenText(ch) + "）——" +
+            Engine.getSectJobText(ch) + " · 另一位生父：" + (op ? op.name : "—");
+        })
+      });
+
+      var mems = (w.memories || []).slice().reverse();
+      for (var mi = 0; mi < mems.length; mi++) {
+        var m = mems[mi];
+        chapters.push({
+          heading: "第 " + (mi + 1) + " 回 · " + m.title + "（" + m.date + "）",
+          paras: (m.subtitle ? ["【" + m.subtitle + "】"] : []).concat(m.paragraphs || []).concat(m.results && m.results.length ? ["結語：" + m.results.join("；")] : [])
+        });
+      }
+
+      var keyLogs = (w.logs || []).filter(function (l) { return l.aboutProtag; }).slice(0, 60).reverse();
+      chapters.push({
+        heading: "終章 · 仙途大事紀年錄",
+        paras: keyLogs.map(function (l) { return "[" + l.date + "] " + stripTokens(l.text); })
+      });
+
+      if (format === "html") {
+        var escH = function (s) {
+          return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        };
+        var bodyHtml = chapters.map(function (ch) {
+          return "<section><h2>" + escH(ch.heading) + "</h2>" +
+            ch.paras.map(function (pr) { return "<p>" + escH(pr) + "</p>"; }).join("") +
+          "</section>";
+        }).join("\n");
+        return '<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="UTF-8"><title>修煉手札全本 · ' + escH(p.name) + '</title>' +
+          '<style>body{background:#f5ecd8;color:#2b2118;font-family:"Noto Serif TC","Microsoft JhengHei",serif;max-width:820px;margin:0 auto;padding:36px 24px;line-height:1.95;}' +
+          'h1{text-align:center;color:#7a4b1d;border-bottom:2px double #c9a76a;padding-bottom:14px;letter-spacing:6px;}' +
+          'h2{color:#8c3b55;margin-top:34px;border-left:4px solid #c9a76a;padding-left:12px;}' +
+          'p{text-indent:2em;margin:10px 0;}</style></head><body>' +
+          '<h1>修煉手札 · ' + escH(p.name) + ' 浮生全傳</h1>' + bodyHtml + '</body></html>';
+      }
+
+      var lines = ["《修煉手札 · " + p.name + " 浮生全傳》", "==========================================", ""];
+      for (var ci = 0; ci < chapters.length; ci++) {
+        lines.push("【" + chapters[ci].heading + "】");
+        lines.push("");
+        for (var pi = 0; pi < chapters[ci].paras.length; pi++) {
+          lines.push("　　" + chapters[ci].paras[pi]);
+        }
+        lines.push("\n------------------------------------------\n");
+      }
+      return lines.join("\n");
     },
 
     summonLoverToImmortal: function (npcId) {
@@ -8711,6 +9309,11 @@ window.XianApp = window.XianApp || {};
       if (Math.random() < 0.78) {
         this.generateJadeSlip();
       }
+      // Monthly Harem Harmony & Drama event (~45% chance when >=2 lovers)
+      if (Math.random() < 0.45 && !this.modalPaused) {
+        this.triggerHaremDrama(false);
+      }
+      this.syncSeenPortraits(w);
 
       // Monthly sect-wide relationship pulse so the world visibly evolves every month even if idle
       this.runAutonomousWorldEvent();
@@ -8771,6 +9374,13 @@ window.XianApp = window.XianApp || {};
       if (parsed.inImmortalRealm === undefined) parsed.inImmortalRealm = false;
       if (parsed.immortalMerit === undefined) parsed.immortalMerit = 0;
       if (parsed.lastImmortalActionMonth === undefined) parsed.lastImmortalActionMonth = -99;
+      if (parsed.lastImmortalDuelMonth === undefined) parsed.lastImmortalDuelMonth = -99;
+      if (parsed.lastMortalAvatarMonth === undefined) parsed.lastMortalAvatarMonth = -99;
+      if (parsed.haremHarmony === undefined) parsed.haremHarmony = 50;
+      if (parsed.lastHaremDramaMonth === undefined) parsed.lastHaremDramaMonth = -99;
+      if (parsed.lastBirthdayYear === undefined) parsed.lastBirthdayYear = 0;
+      if (parsed.pastLifeClaimed === undefined) parsed.pastLifeClaimed = false;
+      if (!parsed.galleryClaimed) parsed.galleryClaimed = {};
       if (!parsed.bounties) parsed.bounties = [];
       if (!parsed.reputation) parsed.reputation = { righteous: 0, demonic: 0, allure: 0 };
       if (!parsed.worldEra) parsed.worldEra = "normal";
@@ -8805,6 +9415,7 @@ window.XianApp = window.XianApp || {};
       if (!parsed.config.lastStyle) parsed.config.lastStyle = "tender";
       if (parsed.config.petals === undefined) parsed.config.petals = true;
       if (!parsed.config.readingTheme) parsed.config.readingTheme = "dark";
+      if (parsed.config.volume === undefined) parsed.config.volume = 0.75;
       // Pad dans array to 17 slots cleanly for saves created before fertility items existed
       while (parsed.dans.length < app.DANS.length) parsed.dans.push(0);
       var all = [parsed.protagonist];
@@ -8836,6 +9447,7 @@ window.XianApp = window.XianApp || {};
         if (p.useSectUniform === undefined) p.useSectUniform = false;
         if (!p.milestonesDone) p.milestonesDone = {};
         if (p.romanceTitle === undefined) p.romanceTitle = "";
+        if (!p.childMilestonesDone) p.childMilestonesDone = {};
       }
       return parsed;
     },
