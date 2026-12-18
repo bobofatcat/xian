@@ -1,12 +1,13 @@
-/* Portrait registry for 205 original 2D Chinese Danmei ink-watercolor manhua portraits:
- * 5 exclusive protagonist portraits + 10 exclusive protagonist-child portraits +
- * 4 toddler (0-4) + 4 young kid (5-9) + 9 teen youth (10-14) + 170 sect faces (10x17) + 3 special spirits. */
+/* Portrait registry for 210 original 2D Chinese Danmei ink-watercolor manhua portraits:
+ * 5 refined androgynous exclusive protagonist portraits + 5 rogue cultivator portraits +
+ * 10 exclusive protagonist-child portraits + 4 toddler + 4 young kid + 9 teen youth + 170 sect faces (10x17) + 3 special spirits. */
 window.XianApp = window.XianApp || {};
 
 (function (app) {
   "use strict";
 
   app.SECT_PORTRAIT_COUNT = 17;
+  app.ROGUE_PORTRAIT_COUNT = 5;
   app.PROTAG_EXCLUSIVE_COUNT = 5;
   app.PROTAG_CHILD_COUNT = 10;
   app.TODDLER_COUNT = 4;
@@ -14,7 +15,7 @@ window.XianApp = window.XianApp || {};
   app.YOUTH_PORTRAIT_COUNT = 9; // youth_1..8 + youth_disciple
 
   var PROTAG_EX_LABELS = [
-    "專屬·玉冠傾城", "專屬·雪梅清貴", "專屬·緋衣魅仙", "專屬·竹影雅君", "專屬·月華玄尊"
+    "專屬·竹韻清君", "專屬·桃華玉郎", "專屬·銀月謫仙", "專屬·雪梅雅士", "專屬·蘭溪清絕"
   ];
   var PROTAG_SECT_LABELS = [
     "清眸", "溫潤", "狐韻", "朗眉",
@@ -56,7 +57,7 @@ window.XianApp = window.XianApp || {};
     });
   }
 
-  // Complete portrait map (205 JPGs total)
+  // Complete portrait map (210 JPGs total)
   app.PORTRAIT_MAP = {
     spirit_sword:   "assets/portraits/spirit_sword.jpg",
     spirit_dragon:  "assets/portraits/spirit_dragon.jpg",
@@ -84,6 +85,9 @@ window.XianApp = window.XianApp || {};
   for (var pc2 = 1; pc2 <= app.PROTAG_CHILD_COUNT; pc2++) {
     app.PORTRAIT_MAP["pchild_" + pc2] = "assets/portraits/pchild_" + pc2 + ".jpg";
   }
+  for (var rg = 1; rg <= app.ROGUE_PORTRAIT_COUNT; rg++) {
+    app.PORTRAIT_MAP["rogue_" + rg] = "assets/portraits/rogue_" + rg + ".jpg";
+  }
 
   var SECT_IDS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 20];
   for (var s = 0; s < SECT_IDS.length; s++) {
@@ -93,6 +97,20 @@ window.XianApp = window.XianApp || {};
       app.PORTRAIT_MAP[key] = "assets/portraits/" + key + ".jpg";
     }
   }
+
+  // Helper returning all portrait keys for a given faction (5 repurposed faces for Rogue Cultivators fami=9, 17 for major sects)
+  app.getSectPortraitKeys = function (fami) {
+    var keys = [];
+    if (fami === 9) {
+      for (var r = 1; r <= app.ROGUE_PORTRAIT_COUNT; r++) keys.push("rogue_" + r);
+      return keys;
+    }
+    var targetF = app.SECTS && app.SECTS[fami] ? fami : 0;
+    for (var idx = 1; idx <= app.SECT_PORTRAIT_COUNT; idx++) {
+      keys.push("sect_" + targetF + "_" + idx);
+    }
+    return keys;
+  };
 
   // Backward-compatibility mapping for legacy saves
   app.LEGACY_PORTRAIT_FALLBACK = {
@@ -105,6 +123,7 @@ window.XianApp = window.XianApp || {};
     sect_fozi: "sect_6_1",
     sect_yaoxiu: "sect_7_1",
     sect_shijia: "sect_8_1",
+    sect_sanxiu: "rogue_1",
     sect_moyu: "sect_20_1"
   };
 
@@ -135,17 +154,14 @@ window.XianApp = window.XianApp || {};
     return cands[Math.floor(Math.random() * cands.length)] || keys[0];
   }
 
-  // Assign a unique least-used face from the matching sect so every sect has 17 distinct faces in the same uniform
+  // Assign a unique least-used face from the matching sect (including 5 rogue faces for fami=9)
   app.pickNpcPortrait = function (fami, specialType, age, world) {
     if (specialType === "sword") return { key: "spirit_sword", variant: 0 };
     if (specialType === "dragon") return { key: "spirit_dragon", variant: 0 };
     if (specialType === "phoenix") return { key: "spirit_phoenix", variant: 0 };
 
     var targetFami = app.SECTS && app.SECTS[fami] ? fami : 0;
-    var keys = [];
-    for (var idx = 1; idx <= app.SECT_PORTRAIT_COUNT; idx++) {
-      keys.push("sect_" + targetFami + "_" + idx);
-    }
+    var keys = app.getSectPortraitKeys(targetFami);
     return { key: pickLeastUsedKey(keys, world, "portraitKey"), variant: 0 };
   };
 

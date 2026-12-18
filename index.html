@@ -24,7 +24,7 @@
         <!-- Left: Portrait selector -->
         <div class="start-portrait-col">
           <div class="portrait-stage">
-            <img id="start-preview-img" src="assets/portraits/sect_0_1.jpg" alt="主角容貌預覽" />
+            <img id="start-preview-img" src="assets/portraits/protag_1.jpg" alt="主角容貌預覽" />
             <div class="portrait-frame-corner tl"></div>
             <div class="portrait-frame-corner tr"></div>
             <div class="portrait-frame-corner bl"></div>
@@ -95,7 +95,17 @@
           </div>
 
           <div class="form-group">
-            <label class="field-label">開局出身背景（決定初始資源、特質與開局人脈）</label>
+            <div class="origin-header-row">
+              <label class="field-label" style="margin-bottom:0;">開局出身背景（18 種 · 上等／中等／寒微 · NPC 亦通用）</label>
+              <button type="button" id="btn-roll-origin" class="btn btn-outline btn-xs">隨機抽籤出身</button>
+            </div>
+            <div id="start-origin-tier-bar" class="origin-tier-bar">
+              <button type="button" class="filter-chip active" data-otier="all">全部 (18)</button>
+              <button type="button" class="filter-chip" data-otier="good">上等吉命 (6)</button>
+              <button type="button" class="filter-chip" data-otier="medium">中等凡命 (6)</button>
+              <button type="button" class="filter-chip" data-otier="poor">下等寒微 (6)</button>
+            </div>
+            <div id="start-origin-selected" class="origin-selected-strip"></div>
             <div id="start-origin-list" class="origin-grid"></div>
           </div>
 

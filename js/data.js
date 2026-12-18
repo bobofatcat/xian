@@ -72,10 +72,11 @@ window.XianApp = window.XianApp || {};
     6:  { id: 6,  name: "大自在殿", type: "佛修", yangBonus: 5, act1Days: 32, feelNeed: 70, desc: "紅塵清修的古剎佛宗，高僧佛子皆具殊勝金身，破戒元陽尤為珍貴。", jobs: { 0: "弟子", 1: "長老", 3: "住持", 4: "佛子" }, portraitKey: "sect_fozi", accent: "#F6E05E" },
     7:  { id: 7,  name: "十萬大山", type: "妖修", yangBonus: 3, act1Days: 20, feelNeed: 40, desc: "萬妖聚居之靈山，化形妖修直率野性，需心法達30級方可與之雙修。", jobs: { 0: "住民", 1: "長老", 2: "族長", 3: "妖王" }, portraitKey: "sect_yaoxiu", accent: "#4FD1C5", skill0Req: 30 },
     8:  { id: 8,  name: "修仙世家", type: "法修", yangBonus: 1, act1Days: 18, feelNeed: 38, desc: "底蘊深厚的修真望族，府中貴公子出手闊綽、風流倜儻。", jobs: { 0: "子弟", 1: "長老", 2: "家主" }, portraitKey: "sect_shijia", accent: "#F6AD55" },
+    9:  { id: 9,  name: "散修",     type: "散修", yangBonus: 1, act1Days: 16, feelNeed: 32, desc: "不隸屬任何仙門的江湖游方修士，行蹤飄忽、見多識廣，其中既有寒門苦修，亦不乏奇遇之輩。", jobs: { 0: "游方散修", 1: "散修客卿", 2: "散修宿老" }, portraitKey: "sect_sanxiu", accent: "#CBD5E0" },
     20: { id: 20, name: "魔域",     type: "魔修", yangBonus: 4, act1Days: 25, feelNeed: 55, desc: "幽冥血海之畔的魔道疆土，魔修桀驁危險，需心法達60級方可雙修。", jobs: { 0: "魔人", 1: "魔將", 2: "城主", 3: "魔皇" }, portraitKey: "sect_moyu", accent: "#FC8181", skill0Req: 60 }
   };
 
-  app.SECT_LIST = [0, 1, 2, 3, 4, 5, 6, 7, 8, 20];
+  app.SECT_LIST = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 20];
 
   // 9 Yao species mirroring APK type70..78
   app.YAO_SPECIES = [
@@ -443,6 +444,7 @@ window.XianApp = window.XianApp || {};
     6:  { name: "大自在殿", thresholds: [80, 200, 360], perkName: "金身護劫", vals: [4, 9, 15],   descFn: function (v) { return "大境界渡劫致死風險永久降低 -" + v + "%"; } },
     7:  { name: "十萬大山", thresholds: [80, 200, 360], perkName: "萬獸靈韻", vals: [20, 45, 80], descFn: function (v) { return "靈蛋孵化與洞府靈田成長速率 +" + v + "%"; } },
     8:  { name: "修仙世家", thresholds: [80, 200, 360], perkName: "仙商金脈", vals: [5, 12, 20],  descFn: function (v) { return "坊市購物享 -" + v + "% 折讓，靈脈日產靈石 +" + (v * 2) + "%"; } },
+    9:  { name: "散修",     thresholds: [80, 200, 360], perkName: "江湖人脈", vals: [8, 16, 26],  descFn: function (v) { return "遊歷奇遇與坊市收穫靈石額外 +" + v + "%，江湖結緣更加順遂"; } },
     20: { name: "魔域",     thresholds: [80, 200, 360], perkName: "魔淵威懾", vals: [15, 30, 45], descFn: function (v) { return "戰鬥襲擊所受反傷減少 " + v + "%，宿敵更容易屈服求和"; } }
   };
 
@@ -535,6 +537,7 @@ window.XianApp = window.XianApp || {};
     6:  { id: 6,  name: "大自在殿 · 白蓮論禪會",   desc: "古剎白蓮盛放、檀香清遠，與高僧佛子對坐論禪可穩固道心、減輕天劫兇險。",     rewardTag: "渡劫護心與清譽",   rewardType: "buddha" },
     7:  { id: 7,  name: "十萬大山 · 萬妖靈山祭",   desc: "萬妖群聚靈潭慶賀化形盛典，靈果佳釀堆山，攜靈蛋或妖修摯友同赴收穫尤豐。",   rewardTag: "靈蛋與高階靈草",   rewardType: "yao" },
     8:  { id: 8,  name: "修仙世家 · 百寶家宴拍賣", desc: "修真望族豪擲千金擺下流水仙宴，私藏秘寶低價流通，賓客皆滿載而歸。",         rewardTag: "靈石與高階法寶",   rewardType: "wealth" },
+    9:  { id: 9,  name: "散修 · 雲夢黑市百寶集",   desc: "九州游方散修齊聚雲夢無主坊市以物易物，奇草、古玉與法寶魚龍混雜，眼力過人者常能撿漏。", rewardTag: "靈石與奇珍法寶", rewardType: "wealth" },
     20: { id: 20, name: "魔域 · 幽冥血海演武",     desc: "血海赤焰衝天，魔域群雄以武論尊，敢登台亮劍者將奪得戰利仙寶與魔威。",       rewardTag: "高階法寶與陽氣",   rewardType: "demon" }
   };
 
@@ -566,53 +569,160 @@ window.XianApp = window.XianApp || {};
     }
   ];
 
-  // Six selectable protagonist origins for character creation & replayability
+  // Universal Origin Tiers (Good / Medium / Poor) applied to BOTH Protagonist and all NPCs
+  app.ORIGIN_TIERS = {
+    good:   { id: "good",   name: "上等吉命", short: "上等", color: "#F6DF87", pillCls: "origin-tier-good" },
+    medium: { id: "medium", name: "中等凡命", short: "中等", color: "#7CB9E8", pillCls: "origin-tier-mid" },
+    poor:   { id: "poor",   name: "下等寒微", short: "寒微", color: "#FC8181", pillCls: "origin-tier-poor" }
+  };
+
+  // 18 Diverse Origins across Good (6) / Medium (6) / Poor (6) for both Protagonist (manual or random) and NPCs
   app.PROTAG_ORIGINS = [
+    // --- GOOD (上等吉命, 6) ---
     {
-      id: "hehuan_heir",
-      name: "合歡秘傳少主",
-      tag: "人脈與艷名",
-      desc: "自幼得合歡長老親授情道心法。開局靈石 +300、陽氣 +2、艷名 +15，並多結識一位同門師兄。",
-      bonusMoney: 300, bonusYang: 2, bonusAllure: 15, extraTags: [0, 4]
+      id: "hehuan_heir", tier: "good", name: "合歡秘傳少主", tag: "人脈與艷名",
+      desc: "自幼得仙門長老親授情道心法，出身顯赫受盡寵愛。開局靈石 +350、陽氣 +2、艷名 +15、體質「魅骨天成」，並結識同門師兄。",
+      npcDesc: "自幼得宗門長老親傳厚愛，門中資歷顯赫、人脈廣闊。",
+      constitution: "meigu", expRatePct: 6, bonusMoney: 350, bonusYang: 2, bonusAllure: 15, extraTags: [0, 4]
     },
     {
-      id: "pure_vessel",
-      name: "天生純陰靈體",
-      tag: "雙修與孕脈",
-      desc: "天生罕見純陰無垢體質，最受十方強者垂涎。開局陽氣 +3、送子靈香 ×1、雙修效率額外 +15%。",
-      bonusMoney: 150, bonusYang: 3, bonusDualPct: 15, bonusDan: { 15: 1 }, extraTags: [7, 4]
+      id: "pure_vessel", tier: "good", name: "天生玄陰靈胎", tag: "雙修與孕脈",
+      desc: "百年難遇的玄陰無垢靈脈，雙修轉化與孕脈天賦冠絕同輩。開局靈石 +180、陽氣 +3、送子靈香 ×1、雙修效率 +15%、體質「玄陰靈體」。",
+      npcDesc: "身負罕見玄陰靈胎，元氣極其純粹，雙修收益驚人。",
+      constitution: "xuanyin", bonusDualPct: 15, bonusMoney: 180, bonusYang: 3, bonusDan: { 15: 1 }, extraTags: [7, 4]
     },
     {
-      id: "sword_orphan",
-      name: "名門劍修遺孤",
-      tag: "武力與鑄劍",
-      desc: "昔年劍道世族後人，身懷天生劍骨。開局自帶 2 份鑄劍靈材、清譽 +15，並預先結識一位萬劍山同道。",
-      bonusMoney: 200, bonusRighteous: 15, bonusOres: [0, 1], extraSectFriend: 4, extraTags: [6, 4]
+      id: "sword_orphan", tier: "good", name: "劍道望族少君", tag: "武力與鑄劍",
+      desc: "昔年名門劍修望族嫡脈，身負天生劍骨與純陽氣象。開局靈石 +250、鑄劍靈材 ×2、清譽 +15、體質「純陽聖體」，結識萬劍山同道。",
+      npcDesc: "名門劍道世族嫡系傳人，筋骨清奇且劍氣淩厲。",
+      constitution: "chunyang", atkRatePct: 10, bonusMoney: 250, bonusRighteous: 15, bonusOres: [0, 1], extraSectFriend: 4, extraTags: [6, 4]
     },
     {
-      id: "yaowang_disciple",
-      name: "藥谷靈草傳人",
-      tag: "丹藥與資材",
-      desc: "曾隨藥王谷丹師辨識百草。開局攜多株靈草、還春丹 ×2、築基丹 ×1，並結識一位藥王谷醫修。",
-      bonusMoney: 200, bonusHerbs: { 0: 2, 1: 2 }, bonusDan: { 0: 2, 1: 1 }, extraSectFriend: 2, extraTags: [0, 4]
+      id: "noble_scion", tier: "good", name: "仙商世家貴公子", tag: "富甲與重寶",
+      desc: "富可敵國的修真望族嫡子，錦衣玉食珍寶無數。開局靈石 +900、玄階法寶 ×1、突破 +6%、修煉 +8%，並結識修仙世家貴公子。",
+      npcDesc: "出身富甲九州的修真望族，隨身法寶精良、出手闊綽。",
+      expRatePct: 8, lvupAdd: 6, bonusMoney: 900, bonusLvup: 6, bonusEquipGrade: 4, extraSectFriend: 8, extraTags: [4, 19]
     },
     {
-      id: "yao_bloodline",
-      name: "妖皇混血後裔",
-      tag: "靈獸與體魄",
-      desc: "體內流淌遠古神獸血脈。開局即攜一枚神秘靈蛋（進度 25%），體魄強健且結識十萬大山妖修。",
-      bonusMoney: 250, startWithEgg: true, extraSectFriend: 7, extraTags: [3, 4]
+      id: "yao_bloodline", tier: "good", name: "上古神獸血裔", tag: "靈獸與體魄",
+      desc: "體內流淌遠古龍鳳神獸血脈，體魄強悍。開局靈石 +250、攜神秘靈蛋（進度 25%）、體質「荒古妖體」，並結識十萬大山妖修。",
+      npcDesc: "血脈暗含遠古神獸威壓，氣血沛然且武力出眾。",
+      constitution: "yaoti", atkRatePct: 8, bonusMoney: 250, startWithEgg: true, extraSectFriend: 7, extraTags: [3, 4]
     },
     {
-      id: "rogue_lucky",
-      name: "散修氣運之子",
-      tag: "財富與破境",
-      desc: "機緣逆天的游方散修帶藝投師。開局靈石 +600、突破機率 +10%，並額外附贈一件玄階以上法寶。",
-      bonusMoney: 600, bonusLvup: 10, bonusEquipGrade: 2, extraTags: [4, 5]
+      id: "reincarnated_sage", tier: "good", name: "大能轉世道胎", tag: "悟性與重生",
+      desc: "保留一縷前世仙尊靈光的轉世奇才，道心清澈無垢。開局靈石 +200、陽氣 +2、突破 +12%、修煉 +12%、體質「青蓮道胎」與「重生」。",
+      npcDesc: "據傳乃上古大能轉世重修，道心通透、破境如飲水。",
+      constitution: "qinglian", expRatePct: 12, lvupAdd: 12, bonusMoney: 200, bonusYang: 2, bonusLvup: 12, extraTags: [12, 2]
+    },
+
+    // --- MEDIUM (中等凡命, 6) ---
+    {
+      id: "yaowang_disciple", tier: "medium", name: "藥鄉學徒出身", tag: "丹藥與靈草",
+      desc: "曾隨藥王谷外門丹師辨識百草，根基平穩擅長療傷。開局靈石 +150、靈草 ×4、還春丹 ×2、築基丹 ×1，並結識藥王谷醫修。",
+      npcDesc: "曾在藥鄉隨醫修學徒辨草煉丹，性情溫和且懂岐黃之術。",
+      bonusMoney: 150, bonusHerbs: { 0: 2, 1: 2 }, bonusDan: { 0: 2, 1: 1 }, extraSectFriend: 2, extraTags: [0]
+    },
+    {
+      id: "rogue_lucky", tier: "medium", name: "游方散修帶藝", tag: "江湖與財運",
+      desc: "摸爬滾打於江湖黑市的散修，閱歷老練且暗藏私房。開局靈石 +420、突破 +5%、宇階法寶 ×1，並結識一位游方散修。",
+      npcDesc: "早年游走九州黑市的散修，見多識廣、處事圓滑。",
+      lvupAdd: 5, bonusMoney: 420, bonusLvup: 5, bonusEquipGrade: 2, extraSectFriend: 9, extraTags: [4]
+    },
+    {
+      id: "scholar_noble", tier: "medium", name: "凡俗書香門第", tag: "溫雅與清譽",
+      desc: "曾為人間科舉探花郎，偶然踏入仙途，溫雅有禮極易博得好感。開局靈石 +180、清譽 +10、艷名 +6、修煉 +5%。",
+      npcDesc: "凡間書香世家出身，舉止溫文爾雅，最重禮數與情義。",
+      expRatePct: 5, bonusMoney: 180, bonusRighteous: 10, bonusAllure: 6, extraTags: [0, 2]
+    },
+    {
+      id: "music_minstrel", tier: "medium", name: "紅塵琴師樂修", tag: "風雅與交際",
+      desc: "曾流連畫舫酒樓以琴笛謀生，風流雅致善察人心。開局靈石 +160、陽氣 +1、艷名 +12、特質「八面玲瓏」，結識妙音門同道。",
+      npcDesc: "昔年紅塵畫舫名伶琴師，音律絕妙、擅長周旋於群修之間。",
+      bonusMoney: 160, bonusYang: 1, bonusAllure: 12, extraSectFriend: 3, extraTags: [19]
+    },
+    {
+      id: "merchant_child", tier: "medium", name: "坊市小商之子", tag: "靈石與器魂",
+      desc: "自幼在修真坊市耳濡目染，精明幹練、擅長精打細算。開局靈石 +380、還春丹 ×1、器魂石 ×2，無顯赫體質但手頭寬裕。",
+      npcDesc: "出身坊市行商之家，精於鑑寶算帳，手頭常有充裕靈石。",
+      bonusMoney: 380, bonusDan: { 0: 1 }, bonusDust: 2, extraTags: [19]
+    },
+    {
+      id: "temple_acolyte", tier: "medium", name: "古剎掃地行者", tag: "護劫與靜心",
+      desc: "曾於佛門古寺清修數載，道心沉靜卻資材平平。開局靈石 +80、辟雷符 ×1、渡劫死率 -5%、清譽 +12，結識大自在殿同門。",
+      npcDesc: "早年曾於古剎聽經修禪，心境澄明淡泊，臨劫不亂。",
+      deathDelta: -5, bonusMoney: 80, bonusRighteous: 12, bonusDan: { 11: 1 }, extraSectFriend: 6, extraTags: [9]
+    },
+
+    // --- POOR (下等寒微, 6) ---
+    {
+      id: "penniless_orphan", tier: "poor", name: "孤苦乞兒出身", tag: "身無分文 · 苦修",
+      desc: "自幼流落荒野食不果腹，咬牙求得一線仙緣。開局靈石 -280（囊空如洗）、武力上限 -5%，然刻苦堅毅（特質「身負血仇」修煉 +15%）。",
+      npcDesc: "自幼無父無母流落荒村，靠著滿腔狠勁與吃苦硬闖出仙途。",
+      expRatePct: 15, atkRatePct: -5, bonusMoney: -280, extraTags: [25]
+    },
+    {
+      id: "disgraced_betrothed", tier: "poor", name: "遭退婚落魄庶子", tag: "恥辱 · 宿敵開局",
+      desc: "原為小族不受寵庶子，遭勢利聯姻當眾羞辱退婚。開局靈石 -180、清譽 -10、突破 -5%、特質「被退婚」，且開局即有一名宿敵！",
+      npcDesc: "曾遭勢利宗族當眾羞辱退婚，對情愛戒備甚深卻暗藏傲骨。",
+      lvupAdd: -5, bonusMoney: -180, bonusRighteous: -10, bonusLvup: -5, startWithEnemy: true, extraTags: [14]
+    },
+    {
+      id: "weak_meridians", tier: "poor", name: "先天經脈淤塞", tag: "體弱 · 極難開局",
+      desc: "幼時大病傷及丹田根本，修行進境遠比常人艱難。開局帶經脈暗傷 20 日、武力上限 -12%、修煉速率 -15%，唯有苦熬或藉丹藥雙修逆命。",
+      npcDesc: "自幼體弱多病且經脈淤塞，每一重境界都比同輩多費數倍苦功。",
+      expRatePct: -15, atkRatePct: -12, startInjuryDays: 20, extraTags: [9]
+    },
+    {
+      id: "debt_slave", tier: "poor", name: "典身還債雜役", tag: "負債 · 舊傷殘疾",
+      desc: "曾被黑心坊主壓榨多年，贖身入宗卻背負重債且落下一身舊傷。開局靈石 -320、特質「殘疾」（武力 -10%）、魔威 +5。",
+      npcDesc: "早年為還家債賣身作坊市雜役，歷盡世態炎涼、體留舊疾。",
+      atkRatePct: -6, bonusMoney: -320, bonusDemonic: 5, extraTags: [11]
+    },
+    {
+      id: "cauldron_escapee", tier: "poor", name: "魔窟逃亡前爐鼎", tag: "失身 · 雙修體質",
+      desc: "昔年曾被魔修擄作爐鼎折辱，拚死掙脫禁紋逃入合歡宗求庇。開局處子之身已破、暗傷 15 日、清譽 -15 且結有魔修宿敵，但雙修效率 +12%。",
+      npcDesc: "昔年曾誤落魔窟遭強敵折辱，拚死逃生後心防極重卻熟諳合氣之術。",
+      bonusDualPct: 12, startBrokenRear: true, startInjuryDays: 15, startWithEnemy: true, bonusRighteous: -15, bonusDemonic: 8, extraTags: [25]
+    },
+    {
+      id: "cursed_blood", tier: "poor", name: "厄運魔種凡胎", tag: "魔種 · 渡劫兇險",
+      desc: "體內意外沾染殘缺魔種，常遭正道側目且極易惹禍。開局靈石 -200、清譽 -20、魔威 +15、突破 -8%、渡劫死率 +5%，但帶「身懷魔種」。",
+      npcDesc: "生來沾染不祥魔種，屢遭正道排擠，修行迅疾卻心魔深重。",
+      lvupAdd: -8, deathDelta: 5, bonusMoney: -200, bonusRighteous: -20, bonusDemonic: 15, bonusLvup: -8, extraTags: [16]
     }
   ];
 
-  // Kyushu 10-Sect interactive map coordinates (0..100 viewport space) & regional specialty goods
+  // Alias so both Protagonist and NPC systems share the exact same universal Origin catalog
+  app.ORIGINS = app.PROTAG_ORIGINS;
+
+  app.getOriginById = function (id) {
+    if (!id) return null;
+    for (var i = 0; i < app.PROTAG_ORIGINS.length; i++) {
+      if (app.PROTAG_ORIGINS[i].id === id) return app.PROTAG_ORIGINS[i];
+    }
+    return null;
+  };
+
+  // Weighted realistic origin selector for NPCs (Good / Medium / Poor distributed naturally by sect & rank)
+  app.pickOriginForPerson = function (fami, job) {
+    var r = Math.random();
+    var targetTier;
+    if (fami === 8 || (job || 0) >= 2) {
+      targetTier = r < 0.55 ? "good" : (r < 0.88 ? "medium" : "poor");
+    } else if (fami === 9) {
+      targetTier = r < 0.16 ? "good" : (r < 0.56 ? "medium" : "poor");
+    } else if (fami === 20) {
+      targetTier = r < 0.22 ? "good" : (r < 0.50 ? "medium" : "poor");
+    } else {
+      targetTier = r < 0.26 ? "good" : (r < 0.68 ? "medium" : "poor");
+    }
+    var pool = app.PROTAG_ORIGINS.filter(function (o) { return o.tier === targetTier; });
+    if (!pool.length) pool = app.PROTAG_ORIGINS;
+    return pool[Math.floor(Math.random() * pool.length)];
+  };
+
+  // Kyushu 11-Faction interactive map coordinates (0..100 viewport space) & regional specialty goods
   app.SECT_MAP_COORDS = {
     0:  { x: 50, y: 54, region: "桃花靈峰 · 紅塵仙域",  landmark: "千頃桃花林與白玉溫泉靈脈，乃合歡宗根基所在。", specialties: [{ cat: "dan", idx: 15, disc: 0.85 }, { cat: "dan", idx: 16, disc: 0.85 }] },
     1:  { x: 48, y: 19, region: "中州玉京 · 正道盟首",  landmark: "雲海仙階九千級，正道魁首凌霄宗俯瞰九州。",   specialties: [{ cat: "dan", idx: 10, disc: 0.85 }, { cat: "dan", idx: 1, disc: 0.82 }] },
@@ -623,6 +733,7 @@ window.XianApp = window.XianApp || {};
     6:  { x: 35, y: 74, region: "南麓白蓮 · 古剎禪庭",  landmark: "鐘聲悠遠白蓮滿池，佛修於此靜修金身抵禦天劫。", specialties: [{ cat: "dan", idx: 11, disc: 0.85 }, { cat: "herb", idx: 5, disc: 0.84 }] },
     7:  { x: 15, y: 79, region: "南疆密林 · 萬妖祖庭",  landmark: "古木參天靈潭遍布，妖修與太古異獸盤踞深山。", specialties: [{ cat: "herb", idx: 4, disc: 0.80 }, { cat: "ore", idx: 5, disc: 0.82 }] },
     8:  { x: 66, y: 72, region: "江南錦城 · 仙商望族",  landmark: "玉樓朱閣商隊絡繹，修仙世家掌握九州靈石命脈。", specialties: [{ cat: "mysteryEquip", idx: 0, disc: 0.82 }, { cat: "dan", idx: 13, disc: 0.88 }] },
+    9:  { x: 49, y: 84, region: "雲夢黑市 · 游方散修坊", landmark: "三教九流雲集的無主仙坊，游方散修常於此互通有無、以物易物。", specialties: [{ cat: "dan", idx: 1, disc: 0.84 }, { cat: "ore", idx: 2, disc: 0.82 }] },
     20: { x: 86, y: 80, region: "極東血淵 · 魔道禁土",  landmark: "赤焰黑霧終年不散，魔域黑市暗藏逆天奇珍。",   specialties: [{ cat: "dan", idx: 12, disc: 0.85 }, { cat: "ore", idx: 6, disc: 0.82 }] }
   };
 
@@ -1061,7 +1172,7 @@ window.XianApp = window.XianApp || {};
     { id: "gal_50",  need: 50,  name: "九州識俊",   rewardText: "靈石 +900 · 陽氣 +2", money: 900,  yang: 2 },
     { id: "gal_100", need: 100, name: "紅塵百美圖", rewardText: "靈石 +2000 · 陽氣 +4",money: 2000, yang: 4 },
     { id: "gal_150", need: 150, name: "十宗盡覽",   rewardText: "靈石 +4000 · 陽氣 +6",money: 4000, yang: 6 },
-    { id: "gal_205", need: 205, name: "全圖鑑仙主", rewardText: "靈石 +9999 · 陽氣 +12",money: 9999, yang: 12 }
+    { id: "gal_205", need: 210, name: "全圖鑑仙主", rewardText: "靈石 +9999 · 陽氣 +12",money: 9999, yang: 12 }
   ];
 
   // Innate Dual-Cultivation Constitutions (rare physiques granting combat, dual & cauldron resonance)

@@ -71,6 +71,19 @@ window.XianApp = window.XianApp || {};
       : app.pickNpcPortrait(fami, opts.specialType, age, world);
 
     var tags = opts.tags ? opts.tags.slice() : [];
+    var originObj = null;
+    var originId = "";
+    if (opts.originId !== undefined) {
+      originId = opts.originId;
+      originObj = app.getOriginById ? app.getOriginById(originId) : null;
+    } else if (opts.isProtagonist) {
+      originId = (world && world.originId) || "hehuan_heir";
+      originObj = app.getOriginById ? app.getOriginById(originId) : null;
+    } else if (!opts.specialType && app.pickOriginForPerson) {
+      originObj = app.pickOriginForPerson(fami, opts.job || 0);
+      originId = originObj ? originObj.id : "";
+    }
+
     if (!opts.isProtagonist && tags.length === 0) {
       // Assign 1-2 personality / talent traits
       var commonPool = [0, 1, 2, 3, 4, 9, 10, 19, 25];
@@ -80,6 +93,10 @@ window.XianApp = window.XianApp || {};
         var t2 = pick(rarePool);
         if (tags.indexOf(t2) === -1) tags.push(t2);
       }
+    }
+    if (!opts.isProtagonist && originObj && originObj.extraTags && originObj.extraTags.length) {
+      var oTag = originObj.extraTags[0];
+      if (tags.indexOf(oTag) === -1 && tags.length < 3) tags.push(oTag);
     }
 
     var p = {
@@ -121,7 +138,8 @@ window.XianApp = window.XianApp || {};
       lust: opts.lust !== undefined ? opts.lust : 0,
       sday: 0, // dual cultivation tacit understanding
       lostYang: !!opts.lostYang,
-      rearVirgin: opts.rearVirgin !== undefined ? !!opts.rearVirgin : true,
+      rearVirgin: opts.rearVirgin !== undefined ? !!opts.rearVirgin : (!opts.isProtagonist && originObj && originObj.startBrokenRear ? false : true),
+      originId: originId,
       firstRearBreakerId: null,
       firstRearBreakerName: null,
       fertilityBuff: 0,
@@ -156,6 +174,7 @@ window.XianApp = window.XianApp || {};
       childMilestonesDone: {},
       constitution: opts.constitution !== undefined ? opts.constitution : (function () {
         if (opts.isProtagonist) return "";
+        if (originObj && originObj.constitution && Math.random() < 0.45) return originObj.constitution;
         if (Math.random() >= 0.22) return "";
         var cKeys = Object.keys(app.CONSTITUTIONS || {});
         return cKeys.length ? pick(cKeys) : "";
@@ -166,6 +185,12 @@ window.XianApp = window.XianApp || {};
       cauldronOrigin: "",
       meridianInjuryDays: 0
     };
+
+    // Wealthy NPC origins may start with a matching personal equipment piece
+    if (!opts.isProtagonist && originObj && originObj.bonusEquipGrade && Math.random() < 0.6) {
+      var npcEq = app.createRandomEquipment(clamp(originObj.bonusEquipGrade - 1, 1, 5));
+      p.equipped[npcEq.slot] = npcEq;
+    }
 
     // Initialize derived full pools
     p.exp1 = app.Engine.getMaxExp1(p, world);
@@ -204,7 +229,7 @@ window.XianApp = window.XianApp || {};
       if (p.specialType === "phoenix") return "契約鳳君";
       var sect = app.SECTS[p.fami] || app.SECTS[0];
       var jobName = sect.jobs[p.job] || sect.jobs[0];
-      return sect.name + jobName;
+      return jobName.indexOf(sect.name) !== -1 ? jobName : (sect.name + jobName);
     },
 
     getCultTypeText: function (p) {
@@ -421,7 +446,9 @@ window.XianApp = window.XianApp || {};
         }
       }
       var injuryMult = (p.meridianInjuryDays && p.meridianInjuryDays > 0) ? 0.5 : 1;
-      return Math.max(2, base * lg.expMult * tagMult * equipMult * sectMult * manualMult * eraMult * studyMult * injuryMult);
+      var origE = p.originId && app.getOriginById ? app.getOriginById(p.originId) : null;
+      var origExpMult = (origE && origE.expRatePct) ? Math.max(0.5, 1 + origE.expRatePct / 100) : 1;
+      return Math.max(2, base * lg.expMult * tagMult * equipMult * sectMult * manualMult * eraMult * studyMult * injuryMult * origExpMult);
     },
 
     getYangLvupCost: function (p) {
@@ -449,8 +476,10 @@ window.XianApp = window.XianApp || {};
       }
       var constObjAtk = p.constitution && app.CONSTITUTIONS && app.CONSTITUTIONS[p.constitution];
       var constAtkMult = (constObjAtk && constObjAtk.atkPct) ? (1 + constObjAtk.atkPct / 100) : 1;
+      var origA = p.originId && app.getOriginById ? app.getOriginById(p.originId) : null;
+      var origAtkMult = (origA && origA.atkRatePct) ? Math.max(0.5, 1 + origA.atkRatePct / 100) : 1;
       var cauldronSupMult = (p.isProtagonist && w && w.cauldronMasterId !== null) ? 0.82 : 1;
-      return Math.max(10, Math.round(realm.baseAtk * stageScale * lg.atkMult * Math.max(0.3, tagMult) * equipMult * skillMult * swordMult * constAtkMult * cauldronSupMult));
+      return Math.max(10, Math.round(realm.baseAtk * stageScale * lg.atkMult * Math.max(0.3, tagMult) * equipMult * skillMult * swordMult * constAtkMult * origAtkMult * cauldronSupMult));
     },
 
     getBreakthroughRate: function (p) {
@@ -461,7 +490,9 @@ window.XianApp = window.XianApp || {};
       var sectLvAdd = p.isProtagonist ? Math.round(this.getSectPerkVal(1) / 3) : 0; // Lingxiao Sect bonus
       var manualLvAdd = p.isProtagonist ? (this.getManualLevel("tianyan") * 3 + this.getLegacyBonuses().lvupAdd) : 0;
       var constLvAdd = (p.constitution && app.CONSTITUTIONS && app.CONSTITUTIONS[p.constitution] && app.CONSTITUTIONS[p.constitution].lvupAdd) || 0;
-      var total = base + (p.lvupBonus || 0) + sectLvAdd + manualLvAdd + constLvAdd + this.getTagStat(p, "lvupAdd") + this.getEquipBonus(p, "lvupAdd");
+      var origL = p.originId && app.getOriginById ? app.getOriginById(p.originId) : null;
+      var origLvAdd = (origL && origL.lvupAdd) ? origL.lvupAdd : 0;
+      var total = base + (p.lvupBonus || 0) + sectLvAdd + manualLvAdd + constLvAdd + origLvAdd + this.getTagStat(p, "lvupAdd") + this.getEquipBonus(p, "lvupAdd");
       return clamp(Math.round(total * 10) / 10, 1, 100);
     },
 
@@ -470,7 +501,9 @@ window.XianApp = window.XianApp || {};
       if (!isMajor || p.levelL < 4) return 0; // Tribulation death risk begins at Out-of-Body (出竅)
       var realm = app.REALMS[clamp(p.levelL, 0, 9)];
       var buddhistSub = p.isProtagonist ? (this.getSectPerkVal(6) + this.getManualLevel("tianyan") * 3) : 0; // Dazizai Hall & Tianyan manual
-      var rate = realm.deathRate - (p.fuBonus || 0) - buddhistSub - this.getTagStat(p, "deathReduce") - this.getEquipBonus(p, "deathSub");
+      var origD = p.originId && app.getOriginById ? app.getOriginById(p.originId) : null;
+      var origDeathDelta = (origD && origD.deathDelta) ? origD.deathDelta : 0;
+      var rate = realm.deathRate + origDeathDelta - (p.fuBonus || 0) - buddhistSub - this.getTagStat(p, "deathReduce") - this.getEquipBonus(p, "deathSub");
       return clamp(Math.round(rate * 10) / 10, 0, 95);
     },
 
@@ -514,7 +547,9 @@ window.XianApp = window.XianApp || {};
       }
       var roleBonus = this.areRolesNaturalPair(protag.role, npc.role) ? 15 : 0;
       var hehuanPerk = this.getSectPerkVal(0, w); // Hehuan Sect affinity bonus
-      var originBonus = (w && w.originId === "pure_vessel") ? 15 : 0;
+      var pOrigD = protag.originId && app.getOriginById ? app.getOriginById(protag.originId) : null;
+      var nOrigD = npc.originId && app.getOriginById ? app.getOriginById(npc.originId) : null;
+      var originBonus = ((pOrigD && pOrigD.bonusDualPct) || 0) + ((nOrigD && nOrigD.bonusDualPct) || 0);
       var jadeBedBonus = (w && w.abode && app.ABODE_UPGRADES && app.ABODE_UPGRADES.jadeBed)
         ? (app.ABODE_UPGRADES.jadeBed.dualBonusPct[clamp((w.abode.jadeBedLv || 1) - 1, 0, 4)] || 0) : 0;
       var pConst = protag.constitution && app.CONSTITUTIONS && app.CONSTITUTIONS[protag.constitution];
@@ -928,6 +963,16 @@ window.XianApp = window.XianApp || {};
 
       this.world = world;
 
+      // Resolve Protagonist origin (supports explicit choice or "random" blind-draw across all 18 Good/Medium/Poor origins)
+      var resolvedOriginId = setup.originId || "hehuan_heir";
+      if (resolvedOriginId === "random" && app.PROTAG_ORIGINS && app.PROTAG_ORIGINS.length) {
+        resolvedOriginId = pick(app.PROTAG_ORIGINS).id;
+      }
+      var originObj = (app.getOriginById && app.getOriginById(resolvedOriginId)) || (app.PROTAG_ORIGINS && app.PROTAG_ORIGINS[0]);
+      world.originId = originObj ? originObj.id : "hehuan_heir";
+
+      var starterTags = originObj && originObj.tier === "poor" ? [] : (originObj && originObj.tier === "medium" ? [0] : [0, 4]);
+
       // Create Protagonist
       var protag = createPerson(world, {
         isProtagonist: true,
@@ -935,6 +980,7 @@ window.XianApp = window.XianApp || {};
         role: setup.role || "shou",
         fami: 0,
         job: 0,
+        originId: world.originId,
         age: setup.age || 18,
         birthMonth: setup.birthMonth || 5,
         birthDay: setup.birthDay || 18,
@@ -944,31 +990,25 @@ window.XianApp = window.XianApp || {};
         levelL: 0,
         levelS: 0,
         known: true,
-        tags: [0, 4] // 親切, 氣運之子
+        tags: starterTags
       });
       world.protagonist = protag;
 
-      // Give 1 starter equipment
-      var starterEquip = app.createRandomEquipment(1);
+      // Give 1 starter equipment (poor origins get basic grade 0 instead of grade 1)
+      var starterEquip = app.createRandomEquipment(originObj && originObj.tier === "poor" ? 0 : 1);
       protag.equipped[starterEquip.slot] = starterEquip;
 
-      // Apply selected Origin Background & Cross-Reincarnation Legacy Bonuses
-      var originObj = (app.PROTAG_ORIGINS || []).find(function (o) { return o.id === world.originId; }) || (app.PROTAG_ORIGINS && app.PROTAG_ORIGINS[0]);
+      // Apply selected Origin Background (Good / Medium / Poor) & Cross-Reincarnation Legacy Bonuses
       if (originObj) {
-        // Assign matching innate constitution by selected origin
-        var origConstMap = {
-          pure_vessel: "xuanyin",
-          sword_orphan: "chunyang",
-          yao_bloodline: "yaoti",
-          hehuan_heir: "meigu",
-          yaowang_disciple: "qinglian"
-        };
-        if (origConstMap[originObj.id]) protag.constitution = origConstMap[originObj.id];
-        if (originObj.bonusMoney) world.money += originObj.bonusMoney;
-        if (originObj.bonusYang) world.yang += originObj.bonusYang;
-        if (originObj.bonusAllure) world.reputation.allure += originObj.bonusAllure;
-        if (originObj.bonusRighteous) world.reputation.righteous += originObj.bonusRighteous;
-        if (originObj.bonusLvup) protag.lvupBonus += originObj.bonusLvup;
+        if (originObj.constitution) protag.constitution = originObj.constitution;
+        if (originObj.bonusMoney) world.money = Math.max(20, world.money + originObj.bonusMoney);
+        if (originObj.bonusYang) world.yang = Math.max(0, world.yang + originObj.bonusYang);
+        if (originObj.bonusDust) world.spiritDust = (world.spiritDust || 0) + originObj.bonusDust;
+        if (originObj.bonusAllure) world.reputation.allure = Math.max(0, world.reputation.allure + originObj.bonusAllure);
+        if (originObj.bonusRighteous) world.reputation.righteous = Math.max(0, world.reputation.righteous + originObj.bonusRighteous);
+        if (originObj.bonusDemonic) world.reputation.demonic = Math.max(0, world.reputation.demonic + originObj.bonusDemonic);
+        if (originObj.startBrokenRear) protag.rearVirgin = false;
+        if (originObj.startInjuryDays) protag.meridianInjuryDays = originObj.startInjuryDays;
         if (originObj.bonusOres) {
           for (var bo = 0; bo < originObj.bonusOres.length; bo++) world.ores[originObj.bonusOres[bo]]++;
         }
@@ -1002,15 +1042,24 @@ window.XianApp = window.XianApp || {};
 
       protag.atk = this.getMaxAtk(protag, world);
 
-      // Populate the 10 sects with rich male cultivators from NAME_POOL
+      // Populate all 11 factions (10 Major Sects + Rogue Cultivators) with male cultivators from NAME_POOL
       this.populateInitialWorld(world, protag);
 
-      // Origin extra sect acquaintance
+      // Origin extra sect acquaintance or starting rival enemy
       if (originObj && originObj.extraSectFriend !== undefined) {
         var origFriend = this.pickEncounterCandidate(world, [originObj.extraSectFriend], false);
         if (origFriend) {
           origFriend.known = true;
           origFriend.love = clamp(origFriend.love + 25, 0, 100);
+        }
+      }
+      if (originObj && originObj.startWithEnemy) {
+        var enemySectPool = originObj.id === "cauldron_escapee" ? [20] : [8, 1, 4, 9];
+        var origFoe = this.pickEncounterCandidate(world, enemySectPool, false);
+        if (origFoe) {
+          origFoe.known = true;
+          origFoe.love = 0;
+          this.addMutualEnemy(protag, origFoe);
         }
       }
 
@@ -1072,9 +1121,11 @@ window.XianApp = window.XianApp || {};
         });
       }
 
-      this.addLog(app.pLink(protag) + "拜入合歡宗，開啟了屬於自己的修仙與情緣手札。", {
+      var origTierObj = (originObj && app.ORIGIN_TIERS && app.ORIGIN_TIERS[originObj.tier]) || null;
+      var origLabelTxt = originObj ? ("以「" + (origTierObj ? origTierObj.short + " · " : "") + originObj.name + "」之身") : "";
+      this.addLog(app.pLink(protag) + origLabelTxt + "拜入合歡宗，開啟了屬於自己的修仙與情緣手札。", {
         aboutProtag: true,
-        highlight: "gold",
+        highlight: (originObj && originObj.tier === "poor") ? "danger" : "gold",
         personIds: [0]
       });
       this.addLog(app.pLink(protag) + "在宗門裡認識了負責引領修行的師兄" + app.pLink(seniorBro) + "。點擊黃色人名可查看個人資訊並選擇關注，在中央介面與之增進感情或親密雙修。", {
@@ -1101,8 +1152,8 @@ window.XianApp = window.XianApp || {};
         var fid = sectIds[i];
         var sect = app.SECTS[fid];
 
-        // 1. Sect Leader
-        var leaderJob = fid === 8 ? 2 : 3;
+        // 1. Sect Leader (Noble Clan & Rogue Cultivators use job=2)
+        var leaderJob = (fid === 8 || fid === 9) ? 2 : 3;
         var leaderTags = [4, 2];
         if (fid === 20) leaderTags.push(28, 15); // 魔皇: 真魔之血, 修魔
         var leader = createPerson(world, {
@@ -3368,7 +3419,8 @@ window.XianApp = window.XianApp || {};
         summaryLines.push("尋得鑄劍靈材：「" + app.ORES[oPick].name + "」×1");
         this.checkForgeNatalSword();
       } else if (realmId === "flower_market") {
-        var goldWin = randInt(160, 380) * (protag.levelL + 1);
+        var rogueBonus = 1 + this.getSectPerkVal(9, w) / 100;
+        var goldWin = Math.round(randInt(160, 380) * (protag.levelL + 1) * rogueBonus);
         w.money += goldWin;
         summaryLines.push("坊市奇遇獲利：+" + goldWin + " 靈石");
         if (Math.random() < 0.32) {
@@ -10703,6 +10755,14 @@ window.XianApp = window.XianApp || {};
         if (p.isConsortOfProtag === undefined) p.isConsortOfProtag = false;
         if (p.nicknameForProtag === undefined) p.nicknameForProtag = "";
         if (p.memoNote === undefined) p.memoNote = "";
+        if (p.originId === undefined) {
+          if (p.isProtagonist) p.originId = parsed.originId || "hehuan_heir";
+          else if (p.specialType) p.originId = "";
+          else {
+            var fbOrig = app.pickOriginForPerson ? app.pickOriginForPerson(p.fami, p.job) : null;
+            p.originId = fbOrig ? fbOrig.id : "scholar_noble";
+          }
+        }
         if (p.lastPrenatalMonth === undefined) p.lastPrenatalMonth = -99;
         if (p.locFami === undefined) p.locFami = p.fami;
         if (p.guestUntilDay === undefined) p.guestUntilDay = 0;

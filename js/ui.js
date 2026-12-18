@@ -21,7 +21,8 @@ window.XianApp = window.XianApp || {};
   var isPointerDown = false;
   var currentSheetMode = null; // 'people' | 'person' | 'items' | 'abode' | 'ranking' | 'config' | 'logs' | 'gift' | 'personHistory' | 'memories' | 'memoryDetail' | 'saveSlots' | 'worldMap' | 'gazette' | 'duel' | 'auction'
   var currentSheetArg = null;
-  var peopleState = { tab: "known", sect: "all", role: "all", sort: "level", desc: true, showDead: false, q: "", onlyRearVirgin: false, onlyHasYang: false, onlyCanDual: false, onlyHostile: false, onlyCauldron: false, onlyConstitution: false };
+  var peopleState = { tab: "known", sect: "all", role: "all", originTier: "all", sort: "level", desc: true, showDead: false, q: "", onlyRearVirgin: false, onlyHasYang: false, onlyCanDual: false, onlyHostile: false, onlyCauldron: false, onlyConstitution: false };
+  var startOriginTier = "all";
   var itemsTab = "dan";
   var abodeTab = "facility";
   var expeditionTab = "realms";
@@ -59,6 +60,14 @@ window.XianApp = window.XianApp || {};
   function roleBadgeHtml(roleId) {
     var r = app.ROLES[roleId] || app.ROLES.shou;
     return '<span class="role-badge role-' + r.id + '">' + r.name + "</span>";
+  }
+
+  function originBadgeHtml(originId, compact) {
+    var og = originId && app.getOriginById ? app.getOriginById(originId) : null;
+    if (!og) return "";
+    var tier = (app.ORIGIN_TIERS && app.ORIGIN_TIERS[og.tier]) || { short: "出身", pillCls: "" };
+    var lbl = compact ? (tier.short + "·" + og.name) : (tier.name + " · " + og.name);
+    return '<span class="rel-pill ' + tier.pillCls + '" title="' + escHtml(og.desc) + '">' + escHtml(lbl) + "</span>";
   }
 
   function showToast(msg) {
@@ -164,22 +173,86 @@ window.XianApp = window.XianApp || {};
       rollDraftLinggen();
     });
 
-    // Origin background cards (6 distinct starting fates)
+    // Origin background cards (18 Good/Medium/Poor origins + Blind Random + Roll Random button)
     var oList = $("start-origin-list");
-    if (oList && app.PROTAG_ORIGINS) {
-      oList.innerHTML = app.PROTAG_ORIGINS.map(function (og) {
-        return '<button type="button" class="origin-card' + (og.id === draft.originId ? " active" : "") + '" data-origin-id="' + og.id + '">' +
-          '<div class="origin-card-head"><span class="origin-card-title">' + escHtml(og.name) + '</span><span class="origin-card-tag">' + escHtml(og.tag) + "</span></div>" +
+    var oTierBar = $("start-origin-tier-bar");
+    var oSelStrip = $("start-origin-selected");
+
+    function renderStartOriginSelection() {
+      if (!oSelStrip) return;
+      if (draft.originId === "random") {
+        oSelStrip.innerHTML = '<span class="rel-pill rel-pill-cauldron">命運盲抽</span><span>開局時將於全部 18 種上等／中等／寒微出身中完全隨機指派命運！</span>';
+      } else {
+        var curOg = app.getOriginById ? app.getOriginById(draft.originId) : null;
+        if (curOg) {
+          oSelStrip.innerHTML = originBadgeHtml(curOg.id, false) + '<span>' + escHtml(curOg.desc) + "</span>";
+        }
+      }
+    }
+
+    function renderStartOrigins() {
+      if (!oList || !app.PROTAG_ORIGINS) return;
+      var filtered = app.PROTAG_ORIGINS.filter(function (og) {
+        return startOriginTier === "all" || og.tier === startOriginTier;
+      });
+      var randomCard = (startOriginTier === "all")
+        ? '<button type="button" class="origin-card tier-random' + (draft.originId === "random" ? " active" : "") + '" data-origin-id="random">' +
+            '<div class="origin-card-head"><span class="origin-card-title" style="color:#e9d8fd;">命運盲抽（完全隨機）</span><span class="origin-card-tag">未知命數</span></div>' +
+            '<div class="origin-card-desc">交由天道隨機安排出身，上等吉命、中等凡命或下等寒微皆有可能！</div>' +
+          "</button>"
+        : "";
+      oList.innerHTML = randomCard + filtered.map(function (og) {
+        var tObj = (app.ORIGIN_TIERS && app.ORIGIN_TIERS[og.tier]) || { short: "中等", pillCls: "origin-tier-mid" };
+        return '<button type="button" class="origin-card tier-' + og.tier + (og.id === draft.originId ? " active" : "") + '" data-origin-id="' + og.id + '">' +
+          '<div class="origin-card-head"><span class="origin-card-title">' + escHtml(og.name) + '</span><span class="origin-card-tag ' + tObj.pillCls + '">' + escHtml(tObj.short) + "</span></div>" +
           '<div class="origin-card-desc">' + escHtml(og.desc) + "</div>" +
         "</button>";
       }).join("");
+      renderStartOriginSelection();
+    }
+
+    if (oList && app.PROTAG_ORIGINS) {
+      renderStartOrigins();
       oList.addEventListener("click", function (ev) {
         var card = ev.target.closest("[data-origin-id]");
         if (!card) return;
+        app.Audio.click();
         draft.originId = card.getAttribute("data-origin-id");
         Array.prototype.forEach.call(oList.querySelectorAll("[data-origin-id]"), function (c) {
           c.classList.toggle("active", c === card);
         });
+        renderStartOriginSelection();
+      });
+    }
+    if (oTierBar) {
+      oTierBar.addEventListener("click", function (ev) {
+        var btn = ev.target.closest("[data-otier]");
+        if (!btn) return;
+        startOriginTier = btn.getAttribute("data-otier");
+        Array.prototype.forEach.call(oTierBar.querySelectorAll("[data-otier]"), function (b) {
+          b.classList.toggle("active", b === btn);
+        });
+        renderStartOrigins();
+      });
+    }
+    if ($("btn-roll-origin")) {
+      $("btn-roll-origin").addEventListener("click", function () {
+        app.Audio.unlock();
+        app.Audio.click();
+        var pool = (app.PROTAG_ORIGINS || []).filter(function (og) {
+          return startOriginTier === "all" || og.tier === startOriginTier;
+        });
+        if (!pool.length) pool = app.PROTAG_ORIGINS || [];
+        var rolled = pool[Math.floor(Math.random() * pool.length)];
+        if (!rolled) return;
+        draft.originId = rolled.id;
+        renderStartOrigins();
+        var activeEl = oList && oList.querySelector('[data-origin-id="' + rolled.id + '"]');
+        if (activeEl && oList) {
+          oList.scrollTop = Math.max(0, activeEl.offsetTop - oList.offsetTop - 24);
+        }
+        var tObj = app.ORIGIN_TIERS[rolled.tier] || { name: "出身" };
+        showToast("隨機抽籤得【" + tObj.name + "】：" + rolled.name + "！");
       });
     }
 
@@ -385,8 +458,12 @@ window.XianApp = window.XianApp || {};
     $("hud-protag-job").textContent = E.getSectJobText(p);
     $("hud-protag-linggen").textContent = E.getLinggenText(p);
 
-    // Protagonist constitution, meridian injury, rear virginity, travel location & fertility buff badges
+    // Protagonist origin, constitution, meridian injury, rear virginity, travel location & fertility buff badges
     var pb = [];
+    if (p.originId) {
+      var oBadge = originBadgeHtml(p.originId, true);
+      if (oBadge) pb.push(oBadge);
+    }
     if (p.constitution && app.CONSTITUTIONS && app.CONSTITUTIONS[p.constitution]) {
       var pcObj = app.CONSTITUTIONS[p.constitution];
       pb.push('<span class="rel-pill rel-pill-const" title="' + escHtml(pcObj.desc) + '">' + escHtml(pcObj.name) + "</span>");
@@ -870,6 +947,10 @@ window.XianApp = window.XianApp || {};
       }
       if (peopleState.sect !== "all" && String(p.fami) !== peopleState.sect) return false;
       if (peopleState.role !== "all" && p.role !== peopleState.role) return false;
+      if (peopleState.originTier !== "all") {
+        var pOg = p.originId && app.getOriginById ? app.getOriginById(p.originId) : null;
+        if (!pOg || pOg.tier !== peopleState.originTier) return false;
+      }
       if (peopleState.onlyRearVirgin && (!p.rearVirgin || p.age < 16)) return false;
       if (peopleState.onlyHasYang && (p.lostYang || p.age < 16)) return false;
       if (peopleState.onlyCanDual && (!p.live || p.fly || p.age < 16 || p.love < E.getFeelThreshold(p))) return false;
@@ -910,6 +991,12 @@ window.XianApp = window.XianApp || {};
           '<option value="shou"' + (peopleState.role === "shou" ? " selected" : "") + '>僅看受</option>' +
           '<option value="hu"' + (peopleState.role === "hu" ? " selected" : "") + '>僅看互攻</option>' +
         "</select>" +
+        '<select id="people-origin-tier">' +
+          '<option value="all"' + (peopleState.originTier === "all" ? " selected" : "") + '>全部出身檔次</option>' +
+          '<option value="good"' + (peopleState.originTier === "good" ? " selected" : "") + '>上等吉命出身</option>' +
+          '<option value="medium"' + (peopleState.originTier === "medium" ? " selected" : "") + '>中等凡命出身</option>' +
+          '<option value="poor"' + (peopleState.originTier === "poor" ? " selected" : "") + '>下等寒微出身</option>' +
+        "</select>" +
         '<select id="people-sort">' +
           '<option value="level"' + (peopleState.sort === "level" ? " selected" : "") + '>按境界</option>' +
           '<option value="love"' + (peopleState.sort === "love" ? " selected" : "") + '>按好感</option>' +
@@ -940,6 +1027,7 @@ window.XianApp = window.XianApp || {};
               (p.partnerId === 0 ? ' <span class="rel-pill rel-pill-spouse">正室</span>' : "") +
               (p.isConsortOfProtag ? ' <span class="rel-pill rel-pill-consort">側君</span>' : "") +
               (p.isCauldron ? ' <span class="rel-pill rel-pill-cauldron">靈鼎</span>' : "") +
+              (p.originId ? " " + originBadgeHtml(p.originId, true) : "") +
               (p.constitution && app.CONSTITUTIONS && app.CONSTITUTIONS[p.constitution] ? ' <span class="rel-pill rel-pill-const">' + escHtml(app.CONSTITUTIONS[p.constitution].name) + "</span>" : "") +
               (isWanted ? ' <span class="rel-pill rel-pill-hostile">通緝 ' + p.wantedBounty + '</span>' : "") +
               (isFoe ? ' <span class="rel-pill rel-pill-hostile">宿敵</span>' : "") +
@@ -1123,10 +1211,10 @@ window.XianApp = window.XianApp || {};
       var varBtns = (app.PORTRAIT_VARIANTS || []).map(function (v) {
         return '<button type="button" class="chip-btn' + ((p.portraitVariant || 0) === v.id ? " active" : "") + '" data-protag-var="' + v.id + '">' + escHtml(v.name) + "</button>";
       }).join("");
-      extraMetaHtml = '<div class="profile-section"><h4>主角易容換裝（5 款主角專屬容貌 + 本宗 12 款容貌與光影）</h4>' +
-        '<div class="muted" style="margin-bottom:4px;">主角專屬絕世容貌（5 款）</div>' +
+      extraMetaHtml = '<div class="profile-section"><h4>主角易容換裝（5 款柔雅中性主角專屬容貌 + 本宗 ' + app.SECT_PORTRAIT_COUNT + ' 款容貌與光影）</h4>' +
+        '<div class="muted" style="margin-bottom:4px;">主角專屬柔雅中性絕世容貌（5 款）</div>' +
         '<div class="mini-face-grid" style="grid-template-columns:repeat(5, 1fr);margin-bottom:10px;">' + exFaceBtns.join("") + "</div>" +
-        '<div class="muted" style="margin-bottom:4px;">本宗通用容貌（12 款）</div>' +
+        '<div class="muted" style="margin-bottom:4px;">本宗通用容貌（' + app.SECT_PORTRAIT_COUNT + ' 款）</div>' +
         '<div class="mini-face-grid">' + faceBtns.join("") + "</div>" +
         '<div class="chip-row" style="margin-top:8px;">' + varBtns + "</div>" +
       "</div>";
@@ -1159,6 +1247,8 @@ window.XianApp = window.XianApp || {};
         "</div>"
       : "";
     var constInfo = (p.constitution && app.CONSTITUTIONS && app.CONSTITUTIONS[p.constitution]) ? app.CONSTITUTIONS[p.constitution] : null;
+    var origInfo = (p.originId && app.getOriginById) ? app.getOriginById(p.originId) : null;
+    var origDescText = origInfo ? (p.isProtagonist ? origInfo.desc : (origInfo.npcDesc || origInfo.desc)) : "";
     var ageStageTxt = app.getAgeStageLabel ? (" · " + app.getAgeStageLabel(p.age)) : "";
     var html =
       '<div class="profile-top">' +
@@ -1172,6 +1262,7 @@ window.XianApp = window.XianApp || {};
           '<div class="profile-stats-grid">' +
             '<div><span class="muted">境界：</span><strong>' + app.getRealmText(p.levelL, p.levelS) + "</strong></div>" +
             '<div><span class="muted">靈根：</span><strong class="accent-jade">' + escHtml(E.getLinggenText(p)) + "</strong></div>" +
+            '<div style="grid-column:1 / -1;"><span class="muted">出身背景：</span>' + (origInfo ? (originBadgeHtml(origInfo.id, false) + ' <span class="muted" style="margin-left:4px;">' + escHtml(origDescText) + "</span>") : '<span class="muted">天生地養 · 靈體化生</span>') + "</div>" +
             '<div style="grid-column:1 / -1;"><span class="muted">先天體質：</span>' + (constInfo ? '<strong style="color:' + constInfo.color + '">' + escHtml(constInfo.name) + '</strong> <span class="muted">（' + escHtml(constInfo.desc) + "）</span>" : '<span class="muted">凡骨常胎</span>') + "</div>" +
             '<div style="grid-column:1 / -1;"><span class="muted">當前所在：</span><strong class="accent-gold">' + escHtml(locText) + "</strong></div>" +
             '<div><span class="muted">年齡壽元：</span>' + p.age + " / " + maxAge + " 歲" + ageStageTxt + "</div>" +
@@ -1370,7 +1461,7 @@ window.XianApp = window.XianApp || {};
         '<button type="button" class="tab-btn' + (rankingTab === "fly" ? " active" : "") + '" data-rtab="fly">上界飛升錄</button>' +
         '<button type="button" class="tab-btn' + (rankingTab === "harem" ? " active" : "") + '" data-rtab="harem">情緣與族譜樹</button>' +
         '<button type="button" class="tab-btn' + (rankingTab === "web" ? " active" : "") + '" data-rtab="web">紅塵星網圖</button>' +
-        '<button type="button" class="tab-btn' + (rankingTab === "sectAffinity" ? " active" : "") + '" data-rtab="sectAffinity">十大宗門回饋</button>' +
+        '<button type="button" class="tab-btn' + (rankingTab === "sectAffinity" ? " active" : "") + '" data-rtab="sectAffinity">九州宗門與散修回饋</button>' +
         '<button type="button" class="tab-btn' + (rankingTab === "worldNet" ? " active" : "") + '" data-rtab="worldNet">天下脈絡總覽</button>' +
       "</div>";
 
@@ -2669,7 +2760,7 @@ window.XianApp = window.XianApp || {};
     var unlockedCount = Object.keys(achs).length;
     var unlockedEndings = E.getUnlockedEndings ? E.getUnlockedEndings() : {};
     var endingCount = Object.keys(unlockedEndings).length;
-    var galStats = E.getGalleryStats ? E.getGalleryStats() : { seen: {}, collected: 0, total: 205 };
+    var galStats = E.getGalleryStats ? E.getGalleryStats() : { seen: {}, collected: 0, total: 210 };
     var tabs =
       '<div class="tab-bar">' +
         '<button type="button" class="tab-btn' + (memoryTab === "all" ? " active" : "") + '" data-mtab="all">全部記憶 (' + mems.length + ')</button>' +
@@ -2706,7 +2797,8 @@ window.XianApp = window.XianApp || {};
         { id: "young", label: "幼童少年 (17)" },
         { id: "spirit", label: "靈伴 (3)" }
       ].concat(app.SECT_LIST.map(function (fid) {
-        return { id: "sect_" + fid, label: app.SECTS[fid].name + " (" + app.SECT_PORTRAIT_COUNT + ")" };
+        var fKeys = app.getSectPortraitKeys ? app.getSectPortraitKeys(fid) : [];
+        return { id: "sect_" + fid, label: app.SECTS[fid].name + " (" + fKeys.length + ")" };
       }));
 
       var catBar = '<div class="filter-chips-row">' + catButtons.map(function (c) {
@@ -2725,8 +2817,9 @@ window.XianApp = window.XianApp || {};
       for (var yt = 1; yt <= 8; yt++) allEntries.push({ key: "youth_" + yt, cat: "young", label: "少年 #" + yt });
       for (var si2 = 0; si2 < app.SECT_LIST.length; si2++) {
         var fid2 = app.SECT_LIST[si2];
-        for (var sn = 1; sn <= app.SECT_PORTRAIT_COUNT; sn++) {
-          allEntries.push({ key: "sect_" + fid2 + "_" + sn, cat: "sect_" + fid2, label: app.SECTS[fid2].name + " #" + sn });
+        var sKeys = app.getSectPortraitKeys ? app.getSectPortraitKeys(fid2) : [];
+        for (var sn = 0; sn < sKeys.length; sn++) {
+          allEntries.push({ key: sKeys[sn], cat: "sect_" + fid2, label: app.SECTS[fid2].name + " #" + (sn + 1) });
         }
       }
 
@@ -4392,6 +4485,7 @@ window.XianApp = window.XianApp || {};
     $("modal-sheet-body").addEventListener("change", function (ev) {
       if (ev.target.id === "people-sect") { peopleState.sect = ev.target.value; openPeopleModal(); }
       else if (ev.target.id === "people-role") { peopleState.role = ev.target.value; openPeopleModal(); }
+      else if (ev.target.id === "people-origin-tier") { peopleState.originTier = ev.target.value; openPeopleModal(); }
       else if (ev.target.id === "people-sort") { peopleState.sort = ev.target.value; openPeopleModal(); }
       else if (ev.target.id === "sel-exp-comp") { expeditionCompanionId = parseInt(ev.target.value, 10) || 0; }
       else if (ev.target.id === "sel-gazette-issue") { openGazetteModal(parseInt(ev.target.value, 10) || 0); }
