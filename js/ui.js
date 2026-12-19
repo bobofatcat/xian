@@ -909,28 +909,35 @@ window.XianApp = window.XianApp || {};
       $("hud-skills-list").innerHTML = skHtml;
     }
 
-    // Render Realm-Tiered Mandatory Breakthrough Quests (cached by signature)
+    // Render Realm-Tiered Mandatory Breakthrough Quests (cached by signature including sub-progress & jump target)
     var rqCard = $("hud-realm-quests-card");
     if (rqCard && E.getRealmQuestStatus && !isPointerDown) {
       var rqSt = E.getRealmQuestStatus(p.levelL);
       if (rqSt.totalCount > 0 && !p.fly) {
         rqCard.classList.remove("hidden");
-        var rqSig = p.fami + ":" + p.levelL + ":" + rqSt.tasks.map(function (t) { return t.id + ":" + t.cur + ":" + (t.done ? 1 : 0) + ":" + (t.claimed ? 1 : 0); }).join("|");
+        var rqSig = p.fami + ":" + p.levelL + ":" + rqSt.tasks.map(function (t) {
+          return t.id + ":" + t.cur + ":" + (t.done ? 1 : 0) + ":" + (t.claimed ? 1 : 0) + ":" + (t.progressText || "") + ":" + (t.jumpTarget || "");
+        }).join("|");
         if (rqSig !== lastRealmQuestSig) {
           lastRealmQuestSig = rqSig;
           if ($("hud-rq-title")) $("hud-rq-title").textContent = rqSt.realmName + (rqSt.allDone ? "（已圓滿）" : "（大境必做）");
           if ($("hud-rq-count")) $("hud-rq-count").textContent = rqSt.doneCount + " / " + rqSt.totalCount;
           if ($("hud-rq-list")) {
             $("hud-rq-list").innerHTML = rqSt.tasks.map(function (t) {
-              var progTxt = t.target > 1 ? (" (" + t.cur + "/" + t.target + ")") : (t.done ? " (已達成)" : " (進行中)");
+              var progTxt = t.done
+                ? (t.target > 1 ? (" (" + t.cur + "/" + t.target + ")") : " (已達成)")
+                : (t.progressText ? (" (" + t.progressText + ")") : (t.target > 1 ? (" (" + t.cur + "/" + t.target + ")") : " (進行中)"));
               var jumpHtml = "";
               if (!t.done) {
-                if (/_exp$/.test(t.id)) {
-                  jumpHtml = '<button type="button" class="btn-xs" data-rq-jump="expedition" style="border-color:rgba(104,211,145,0.6);color:#68d391;white-space:nowrap;">前往歷練</button>';
-                } else if (/_stask$/.test(t.id)) {
-                  jumpHtml = p.fami === 9
-                    ? '<button type="button" class="btn-xs" data-rq-jump="bounties" style="border-color:rgba(246,223,135,0.6);color:var(--gold-bright);white-space:nowrap;">九州懸賞</button>'
-                    : '<button type="button" class="btn-xs" data-rq-jump="sectTasks" style="border-color:rgba(246,223,135,0.6);color:var(--gold-bright);white-space:nowrap;">宗門任務</button>';
+                var jTarget = t.jumpTarget || (/_exp$/.test(t.id) ? "realms" : (/_stask$/.test(t.id) ? (p.fami === 9 ? "bounties" : "sectTasks") : ""));
+                var jLabel = t.jumpLabel || (jTarget === "tower" ? "挑戰試煉塔" : (jTarget === "realms" ? "前往秘境" : (jTarget === "bounties" ? "九州懸賞" : (jTarget === "sectTasks" ? "宗門任務" : ""))));
+                if (jTarget && jLabel) {
+                  var jStyle = jTarget === "tower"
+                    ? 'border-color:rgba(246,223,135,0.75);color:var(--gold-bright);white-space:nowrap;'
+                    : (jTarget === "realms"
+                      ? 'border-color:rgba(104,211,145,0.6);color:#68d391;white-space:nowrap;'
+                      : 'border-color:rgba(246,223,135,0.6);color:var(--gold-bright);white-space:nowrap;');
+                  jumpHtml = '<button type="button" class="btn-xs" data-rq-jump="' + escHtml(jTarget) + '" style="' + jStyle + '">' + escHtml(jLabel) + "</button>";
                 }
               }
               var actHtml = t.claimed
@@ -939,7 +946,7 @@ window.XianApp = window.XianApp || {};
                   ? '<button type="button" class="btn-xs" data-claim-rq="' + escHtml(t.id) + '" style="border-color:var(--gold-bright);color:var(--gold-bright);">領賞</button>'
                   : (jumpHtml || '<span class="muted" style="font-size:11.5px;white-space:nowrap;">' + escHtml(t.rewardText.split("·")[0].trim()) + "</span>"));
               return '<div class="realm-quest-row' + (t.done ? " is-done" : "") + '" title="獎勵：' + escHtml(t.rewardText) + '">' +
-                '<div style="min-width:0;flex:1;"><div>' + escHtml(t.title) + ' <span class="realm-quest-meta">' + progTxt + "</span></div></div>" +
+                '<div style="min-width:0;flex:1;"><div>' + escHtml(t.title) + ' <span class="realm-quest-meta">' + escHtml(progTxt) + "</span></div></div>" +
                 actHtml +
               "</div>";
             }).join("");
@@ -3421,13 +3428,14 @@ window.XianApp = window.XianApp || {};
       var realmBannerHtml = dynRealmBanner ? renderSceneBannerHtml(dynRealmBanner, "八大秘境專屬水墨畫卷 · 天象異變與隱藏遺府") : "";
       var curMkR = w.year + "_" + w.month;
       var runsUsedR = (w.realmRunsMonthKey === curMkR ? (w.realmRunsThisMonth || 0) : 0);
+      var totalExpDoneR = (w.stats && w.stats.expeditionCount) || 0;
       var phenBannerHtml = (phenRealm && phenInfo)
         ? '<div class="stat-card" style="margin-bottom:10px;border-left:3px solid ' + phenInfo.color + ';">' +
             '<div class="stat-row"><strong style="color:' + phenInfo.color + ';">本月秘境天象異變 · ' + escHtml(phenRealm.name) + '【' + escHtml(phenInfo.name) + '】</strong>' +
-            '<span class="abode-lv-badge">上古秘鑰：' + (w.realmKeys || 0) + ' 枚 · 本月歷練 ' + runsUsedR + '/3</span></div>' +
+            '<span class="abode-lv-badge">累計秘境 ' + totalExpDoneR + ' 次 · 試煉塔 ' + clearedFloors + '/9 重 · 本月 ' + runsUsedR + '/3 · 秘鑰 ' + (w.realmKeys || 0) + '</span></div>' +
             '<div class="muted" style="margin-top:4px;">' + escHtml(phenInfo.desc) + '（通關第三層後可憑秘鑰或天象異變免費開啟「隱藏第四層 · 太古遺府」！）</div>' +
           "</div>"
-        : "";
+        : '<div class="stat-card" style="margin-bottom:10px;"><div class="stat-row"><strong class="accent-gold">歷練累計進度</strong><span class="abode-lv-badge">累計秘境 ' + totalExpDoneR + ' 次 · 試煉塔 ' + clearedFloors + '/9 重 · 本月 ' + runsUsedR + '/3</span></div></div>';
       var curHalfYT = w.year * 2 + (w.month >= 7 ? 1 : 0);
       var canTombR = protag.levelL >= 1 && w.lastAncientTombHalfYear !== curHalfYT;
       var tombBannerHtml = '<div class="stat-card" style="margin-bottom:12px;border-left:3px solid #f6df87;">' +
@@ -7445,7 +7453,8 @@ window.XianApp = window.XianApp || {};
         var rqCheck = E.getRealmQuestStatus(protag.levelL);
         if (!rqCheck.allDone) {
           var missT = rqCheck.tasks.find(function (t) { return !t.done; });
-          showToast("須先完成「" + rqCheck.realmName + "」全部必做試煉方可破境（尚缺：" + (missT ? missT.title : "必做試煉") + "）！");
+          var missStr = missT ? (missT.title + (missT.progressText ? ("【目前：" + missT.progressText + "】") : "")) : "必做試煉";
+          showToast("須先完成「" + rqCheck.realmName + "」全部必做試煉方可破境（尚缺：" + missStr + "）！");
           return;
         }
       }
@@ -7678,7 +7687,8 @@ window.XianApp = window.XianApp || {};
       if (rqJumpBtn) {
         var jDest = rqJumpBtn.getAttribute("data-rq-jump");
         app.Audio.click();
-        if (jDest === "expedition") openExpeditionModal();
+        if (jDest === "realms" || jDest === "expedition") { expeditionTab = "realms"; openExpeditionModal(); }
+        else if (jDest === "tower") { expeditionTab = "tower"; openExpeditionModal(); }
         else if (jDest === "bounties") { expeditionTab = "bounties"; openExpeditionModal(); }
         else if (jDest === "sectTasks") { sectTaskTab = "tasks"; openSectTasksModal(); }
         return;

@@ -6889,6 +6889,7 @@ window.XianApp = window.XianApp || {};
         lines: phenObj ? ["觸發天象異變【" + phenObj.name + "】"] : [],
         moneyGain: 0,
         dustGain: 0,
+        counted: false,
         personIds: [0].concat(comp ? [comp.id] : [])
       };
 
@@ -6896,7 +6897,11 @@ window.XianApp = window.XianApp || {};
         if (note) run.lines.push(note);
         if (run.moneyGain > 0) w.money += Math.round(run.moneyGain * lootMult);
         if (run.dustGain > 0) w.spiritDust = (w.spiritDust || 0) + Math.round(run.dustGain * lootMult);
-        if (w.stats) w.stats.expeditionCount = (w.stats.expeditionCount || 0) + 1;
+        if (!run.counted) {
+          run.counted = true;
+          if (!w.stats) w.stats = {};
+          w.stats.expeditionCount = (w.stats.expeditionCount || 0) + 1;
+        }
         var pn = app.pLink(protag);
         var compTxt = comp ? ("與" + app.pLink(comp) + "同行") : "";
         Engine.addLog(
@@ -7055,6 +7060,7 @@ window.XianApp = window.XianApp || {};
         });
         Engine.queueModal({
           type: "choices",
+          bypassCooldown: true,
           bannerKey: realmBannerKey,
           bannerTag: "隱藏第四層 · " + realm.name,
           title: "【隱藏第四層 · 太古遺府】" + realm.name,
@@ -7074,6 +7080,7 @@ window.XianApp = window.XianApp || {};
         var coreSuccess = clamp((highRisk ? 0.56 : 0.72) + bloodRisk + (comp ? 0.14 : 0) + (protag.constitution ? 0.06 : 0) + setCoreB + beastCoreB + talCoreB + wardB, 0.35, 0.95);
         Engine.queueModal({
           type: "choices",
+          bypassCooldown: true,
           bannerKey: realmBannerKey,
           bannerTag: "第三層核心 · " + realm.name,
           title: "【第三層 / 3】" + s3.title + " · " + realm.name,
@@ -7143,6 +7150,7 @@ window.XianApp = window.XianApp || {};
 
         Engine.queueModal({
           type: "choices",
+          bypassCooldown: true,
           bannerKey: realmBannerKey,
           bannerTag: "第二層中殿 · " + realm.name,
           title: "【第二層 / 3】" + s2.title + " · " + realm.name,
@@ -7208,8 +7216,9 @@ window.XianApp = window.XianApp || {};
       var forcePct = Math.round(clamp((highRisk ? 0.62 : 0.78) + (comp ? 0.12 : 0), 0.40, 0.94) * 100);
       var witPct = Math.round(clamp(0.68 + (protag.linggen <= 2 ? 0.14 : 0) + (Engine.getManualLevel("tianyan", w) * 0.04), 0.45, 0.94) * 100);
 
-      this.queueModal({
+      var queuedS1 = this.queueModal({
         type: "choices",
+        bypassCooldown: true,
         bannerKey: realmBannerKey,
         bannerTag: "第一層外陣 · " + realm.name,
         title: "【第一層 / 3】" + s1.title + " · " + realm.name,
@@ -7260,6 +7269,12 @@ window.XianApp = window.XianApp || {};
         ],
         onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); }
       });
+      if (!queuedS1) {
+        w.money += realm.costMoney;
+        w.realmRunsThisMonth = Math.max(0, (w.realmRunsThisMonth || 1) - 1);
+        this.emit("toast", "目前已有進行中的秘境事件，請先完成當前抉擇再重新進入！");
+        return false;
+      }
       return true;
     },
 
@@ -7309,11 +7324,21 @@ window.XianApp = window.XianApp || {};
       var canSensualScheme = !pureMode && !this.isPostpartum(ally) && !this.isBloodKin(protag, ally) && roleCheck.allowed;
       var schemePct = Math.round(clamp(0.46 + ((protag.charm || 60) - 50) * 0.004 + (protag.fami === 0 ? 0.14 : 0) - Math.max(0, ally.levelL - protag.levelL) * 0.12, 0.28, 0.86) * 100);
 
+      // v77: Manual secret-realm alliance expeditions also count toward expeditionCount once per run
+      var allianceCounted = false;
+      var markAllianceExpedition = function () {
+        if (!forceManual || allianceCounted) return;
+        allianceCounted = true;
+        if (!w.stats) w.stats = {};
+        w.stats.expeditionCount = (w.stats.expeditionCount || 0) + 1;
+      };
+
       var choices = [
         {
           label: "【信守盟約 · 平分秘寶結摯交】按約五五平分寶匣",
           desc: "穩獲靈石 +" + baseGold + "、器魂石 +2、好感與道心穩步提升、清譽上升，對方感念信義日後願相助！",
           onPick: function () {
+            markAllianceExpedition();
             w.money += baseGold;
             w.spiritDust = (w.spiritDust || 0) + 2;
             var lg = Engine.adjustLove(ally, 14);
@@ -7333,6 +7358,7 @@ window.XianApp = window.XianApp || {};
           label: "【殺伐果斷 · 暴起獨吞結血仇】趁其回氣出手強奪全部秘寶！（勝率 " + winSeizePct + "%）",
           desc: "暗黑修仙路數：勝則獨吞 " + Math.round(baseGold * 2.1) + " 靈石＋靈紋高階法寶（魔威升、立結死仇）；敗則遭反殺負傷空手遁逃！",
           onPick: function () {
+            markAllianceExpedition();
             if (w.stats) w.stats.realmAllianceCount = (w.stats.realmAllianceCount || 0) + 1;
             if (Math.random() * 100 < winSeizePct) {
               var fullG = Math.round(baseGold * 2.1);
@@ -7371,6 +7397,7 @@ window.XianApp = window.XianApp || {};
           label: "【散靈迷香 · 連人帶寶反制】（成功率 " + schemePct + "%）",
           desc: "於慶功靈酒暗下合歡散靈香：成則獨吞重寶並就地展開完整長篇採補（若爐鼎閣有空位亦可順勢封紋收鼎）｜敗則事洩遭敵怒斬負傷！",
           onPick: function () {
+            markAllianceExpedition();
             if (w.stats) w.stats.realmAllianceCount = (w.stats.realmAllianceCount || 0) + 1;
             if (Math.random() * 100 < schemePct) {
               var fullGoldS = Math.round(baseGold * 1.9);
@@ -7456,6 +7483,7 @@ window.XianApp = window.XianApp || {};
           label: "【移花接木 · 設幻陣調虎離山智奪寶匣】（成功率 " + schemePct + "%）",
           desc: "引來殘餘妖群牽制對方，暗中摸走整座核心寶匣（不傷性命但結下樑子）",
           onPick: function () {
+            markAllianceExpedition();
             if (w.stats) w.stats.realmAllianceCount = (w.stats.realmAllianceCount || 0) + 1;
             if (Math.random() * 100 < schemePct) {
               var gTrick = Math.round(baseGold * 1.85);
@@ -12027,27 +12055,89 @@ window.XianApp = window.XianApp || {};
         var effTaskCnt = isRogueProtag ? Math.max(stCnt, btyCnt) : stCnt;
         var tFloor = w.towerFloorCleared || 0;
         var dCnt = (w.stats && w.stats.dualCount) || 0;
-        if (m === "expeditionCount") return { cur: expCnt, target: target, done: expCnt >= target };
-        if (m === "sectTaskCount") return { cur: effTaskCnt, target: target, done: effTaskCnt >= target };
-        if (m === "dualCount") return { cur: dCnt, target: target, done: dCnt >= target };
-        if (m === "meetAndJourney0") { var okM0 = knownCount >= 3 && (w.journeyCount || 0) >= 2; return { cur: okM0 ? 1 : 0, target: 1, done: okM0 }; }
-        if (m === "expAndTower1") { var okET1 = expCnt >= 2 && tFloor >= 1; return { cur: okET1 ? 1 : 0, target: 1, done: okET1 }; }
-        if (m === "bondOrAbode1") { var okBA1 = maxLove >= 50 || maxAbodeLv >= 2; return { cur: okBA1 ? 1 : 0, target: 1, done: okBA1 }; }
-        if (m === "expAndTower2") { var okET2 = expCnt >= 4 && tFloor >= 2; return { cur: okET2 ? 1 : 0, target: 1, done: okET2 }; }
-        if (m === "expAndTower3") { var okET3 = expCnt >= 6 && tFloor >= 3; return { cur: okET3 ? 1 : 0, target: 1, done: okET3 }; }
-        if (m === "loveAndAbode3") { var okLA3 = maxLove >= 75 && abodeTotalLv >= 9; return { cur: okLA3 ? 1 : 0, target: 1, done: okLA3 }; }
-        if (m === "expAndTower4") { var okET4 = expCnt >= 8 && tFloor >= 4; return { cur: okET4 ? 1 : 0, target: 1, done: okET4 }; }
-        if (m === "sectTaskOrJob4") { var okSJ4 = effTaskCnt >= 10 || (protag.job || 0) >= 1; return { cur: okSJ4 ? 1 : 0, target: 1, done: okSJ4 }; }
-        if (m === "equipAndKnown4") { var okEK4 = equippedCount >= 3 && knownCount >= 10; return { cur: okEK4 ? 1 : 0, target: 1, done: okEK4 }; }
-        if (m === "expAndTower5") { var okET5 = expCnt >= 10 && tFloor >= 5; return { cur: okET5 ? 1 : 0, target: 1, done: okET5 }; }
-        if (m === "repAndAbode5") { var okRA5 = maxRep >= 45 && abodeTotalLv >= 12; return { cur: okRA5 ? 1 : 0, target: 1, done: okRA5 }; }
-        if (m === "expAndTower6") { var okET6 = expCnt >= 12 && tFloor >= 6; return { cur: okET6 ? 1 : 0, target: 1, done: okET6 }; }
-        if (m === "calmAndDual6") { var okCD6 = (w.heartDemon || 0) <= 50 && !(protag.meridianInjuryDays > 0) && dCnt >= 6; return { cur: okCD6 ? 1 : 0, target: 1, done: okCD6 }; }
-        if (m === "expAndTower7") { var okET7 = expCnt >= 15 && tFloor >= 7; return { cur: okET7 ? 1 : 0, target: 1, done: okET7 }; }
-        if (m === "topBond7") { var okB7 = protag.partnerId !== null || (protag.concubineIds || []).length >= 1 || (w.sword && w.sword.spiritId !== null) || (w.egg && w.egg.petId !== null) || maxLove >= 90; return { cur: okB7 ? 1 : 0, target: 1, done: okB7 }; }
-        if (m === "expAndTower8") { var okET8 = expCnt >= 18 && tFloor >= 8; return { cur: okET8 ? 1 : 0, target: 1, done: okET8 }; }
-        if (m === "ascendBody8") { var ok8 = (w.heartDemon || 0) < 45 && protag.atk >= maxAtk * 0.8 && knownCount >= 16; return { cur: ok8 ? 1 : 0, target: 1, done: ok8 }; }
-        return { cur: 0, target: target, done: false };
+        var evalExpAndTower = function (reqExp, reqTower) {
+          var ok = expCnt >= reqExp && tFloor >= reqTower;
+          var needTowerOnly = expCnt >= reqExp && tFloor < reqTower;
+          return {
+            cur: ok ? 1 : 0,
+            target: 1,
+            done: ok,
+            progressText: "秘境 " + expCnt + "/" + reqExp + " · 試煉塔 " + tFloor + "/" + reqTower + "重",
+            jumpTarget: needTowerOnly ? "tower" : "realms",
+            jumpLabel: needTowerOnly ? "挑戰試煉塔" : "前往秘境"
+          };
+        };
+        if (m === "expeditionCount") {
+          return {
+            cur: expCnt, target: target, done: expCnt >= target,
+            progressText: "秘境 " + expCnt + "/" + target,
+            jumpTarget: "realms", jumpLabel: "前往秘境"
+          };
+        }
+        if (m === "sectTaskCount") {
+          return {
+            cur: effTaskCnt, target: target, done: effTaskCnt >= target,
+            progressText: effTaskCnt + "/" + target,
+            jumpTarget: isRogueProtag ? "bounties" : "sectTasks",
+            jumpLabel: isRogueProtag ? "九州懸賞" : "宗門任務"
+          };
+        }
+        if (m === "dualCount") {
+          return { cur: dCnt, target: target, done: dCnt >= target, progressText: "雙修 " + dCnt + "/" + target };
+        }
+        if (m === "meetAndJourney0") {
+          var jCnt0 = w.journeyCount || 0;
+          var okM0 = knownCount >= 3 && jCnt0 >= 2;
+          return { cur: okM0 ? 1 : 0, target: 1, done: okM0, progressText: "結識 " + knownCount + "/3 · 遊歷 " + jCnt0 + "/2" };
+        }
+        if (m === "expAndTower1") return evalExpAndTower(2, 1);
+        if (m === "bondOrAbode1") {
+          var okBA1 = maxLove >= 50 || maxAbodeLv >= 2;
+          return { cur: okBA1 ? 1 : 0, target: 1, done: okBA1, progressText: "好感 " + Math.floor(maxLove) + "/50 · 洞府 Lv." + maxAbodeLv + "/2" };
+        }
+        if (m === "expAndTower2") return evalExpAndTower(4, 2);
+        if (m === "expAndTower3") return evalExpAndTower(6, 3);
+        if (m === "loveAndAbode3") {
+          var okLA3 = maxLove >= 75 && abodeTotalLv >= 9;
+          return { cur: okLA3 ? 1 : 0, target: 1, done: okLA3, progressText: "好感 " + Math.floor(maxLove) + "/75 · 洞府總 Lv." + abodeTotalLv + "/9" };
+        }
+        if (m === "expAndTower4") return evalExpAndTower(8, 4);
+        if (m === "sectTaskOrJob4") {
+          var okSJ4 = effTaskCnt >= 10 || (protag.job || 0) >= 1;
+          return {
+            cur: okSJ4 ? 1 : 0, target: 1, done: okSJ4,
+            progressText: "任務 " + effTaskCnt + "/10" + ((protag.job || 0) >= 1 ? " · 已晉升" : ""),
+            jumpTarget: isRogueProtag ? "bounties" : "sectTasks",
+            jumpLabel: isRogueProtag ? "九州懸賞" : "宗門任務"
+          };
+        }
+        if (m === "equipAndKnown4") {
+          var okEK4 = equippedCount >= 3 && knownCount >= 10;
+          return { cur: okEK4 ? 1 : 0, target: 1, done: okEK4, progressText: "法寶 " + equippedCount + "/3 · 結識 " + knownCount + "/10" };
+        }
+        if (m === "expAndTower5") return evalExpAndTower(10, 5);
+        if (m === "repAndAbode5") {
+          var okRA5 = maxRep >= 45 && abodeTotalLv >= 12;
+          return { cur: okRA5 ? 1 : 0, target: 1, done: okRA5, progressText: "名望 " + Math.floor(maxRep) + "/45 · 洞府總 Lv." + abodeTotalLv + "/12" };
+        }
+        if (m === "expAndTower6") return evalExpAndTower(12, 6);
+        if (m === "calmAndDual6") {
+          var hd6 = Math.round(w.heartDemon || 0);
+          var okCD6 = hd6 <= 50 && !(protag.meridianInjuryDays > 0) && dCnt >= 6;
+          return { cur: okCD6 ? 1 : 0, target: 1, done: okCD6, progressText: "心魔 " + hd6 + "/≤50 · 雙修 " + dCnt + "/6" + (protag.meridianInjuryDays > 0 ? " · 暗傷中" : "") };
+        }
+        if (m === "expAndTower7") return evalExpAndTower(15, 7);
+        if (m === "topBond7") {
+          var okB7 = protag.partnerId !== null || (protag.concubineIds || []).length >= 1 || (w.sword && w.sword.spiritId !== null) || (w.egg && w.egg.petId !== null) || maxLove >= 90;
+          return { cur: okB7 ? 1 : 0, target: 1, done: okB7, progressText: "最高好感 " + Math.floor(maxLove) + "/90（或道侶／靈伴）" };
+        }
+        if (m === "expAndTower8") return evalExpAndTower(18, 8);
+        if (m === "ascendBody8") {
+          var hd8 = Math.round(w.heartDemon || 0);
+          var ok8 = hd8 < 45 && protag.atk >= maxAtk * 0.8 && knownCount >= 16;
+          return { cur: ok8 ? 1 : 0, target: 1, done: ok8, progressText: "心魔 " + hd8 + "/<45 · 結識 " + knownCount + "/16" };
+        }
+        return { cur: 0, target: target, done: false, progressText: "" };
       };
 
       var doneCount = 0;
@@ -12066,6 +12156,9 @@ window.XianApp = window.XianApp || {};
           target: st.target,
           done: st.done || claimed,
           claimed: claimed,
+          progressText: st.progressText || "",
+          jumpTarget: st.jumpTarget || "",
+          jumpLabel: st.jumpLabel || "",
           rewardText: t.rewardText,
           reward: t.reward
         };
@@ -12123,7 +12216,8 @@ window.XianApp = window.XianApp || {};
         var qStatus = this.getRealmQuestStatus(p.levelL);
         if (!qStatus.allDone) {
           var firstTodo = qStatus.tasks.find(function (x) { return !x.done; });
-          this.emit("toast", "大境界破關前須先完成「" + qStatus.realmName + "」（尚缺：" + (firstTodo ? firstTodo.title : "必做試煉") + "）！");
+          var todoDetail = firstTodo ? (firstTodo.title + (firstTodo.progressText ? ("【目前：" + firstTodo.progressText + "】") : "")) : "必做試煉";
+          this.emit("toast", "大境界破關前須先完成「" + qStatus.realmName + "」（尚缺：" + todoDetail + "）！");
           return false;
         }
       }
@@ -15848,6 +15942,7 @@ window.XianApp = window.XianApp || {};
             this.addLog("【九霄試煉塔破關】" + app.pLink(protag) + "成功攻克「" + fl.name + "」，獲靈石 +" + tMoney + "、器魂石 +" + tDust + tEqMsg + "！", {
               aboutProtag: true, highlight: "gold", personIds: [0]
             });
+            this.checkAchievements();
           }
         } else if (d.context === "realm_boss") {
           var bossEq = app.createRandomEquipment(clamp(protag.levelL + 2, 5, 7));
@@ -34950,11 +35045,22 @@ window.XianApp = window.XianApp || {};
         comp = null;
       }
 
+      // v77: Ancient Domain Crisis counts toward secret realm expeditionCount once per run
+      var crisisCounted = false;
+      var markCrisisExpedition = function () {
+        if (crisisCounted) return;
+        crisisCounted = true;
+        if (!w.stats) w.stats = {};
+        w.stats.expeditionCount = (w.stats.expeditionCount || 0) + 1;
+        Engine.checkAchievements();
+      };
+
       var choices = [
         {
           label: (comp ? ("攜" + comp.name + "雙劍合璧 · ") : "隻身持劍殺入主殿 · ") + "血戰各方天驕奪鎮殿套裝重寶！",
           desc: "展開三回合策略鬥法：勝則必奪高階通靈【套裝】法寶、上古秘鑰 +1、器魂石 +6！",
           onPick: function () {
+            markCrisisExpedition();
             var rivals = Engine.getAllPersons().filter(function (x) {
               return !x.isProtagonist && (!comp || x.id !== comp.id) && x.live && !x.fly && x.age >= 18 &&
                 !x.specialType && !x.isCauldron && !Engine.isNpcAbducted(x) &&
@@ -34992,6 +35098,7 @@ window.XianApp = window.XianApp || {};
           label: "攜" + comp.name + "於禁地祭壇靈肉共振 · 以陰陽真元開啟情緣秘殿！",
           desc: "立即觸發雙修長篇！好感鎖滿 100、默契 +45、靈氣 +22%，必得通靈【紅塵／青蓮】套裝法寶！",
           onPick: function () {
+            markCrisisExpedition();
             comp.love = 100;
             comp.sday = (comp.sday || 0) + 45;
             var gExp = Math.round(Engine.getMaxExp(protag) * 0.22);
@@ -35014,6 +35121,7 @@ window.XianApp = window.XianApp || {};
         label: "運轉神識繞行偏殿暗陣 · 智取靈石秘匣與上古秘鑰",
         desc: "依秘技與洞府陣法加成破譯偏陣（高成功率）：得靈石 +1600、上古秘鑰 +1、器魂石 +4！",
         onPick: function () {
+          markCrisisExpedition();
           var witChance = clamp(0.68 + Engine.getManualLevel("tianyan", w) * 0.06 + (w.abodeArrays && w.abodeArrays.active.length ? 0.08 : 0), 0.55, 0.96);
           if (Math.random() < witChance) {
             w.money += 1600;
@@ -35079,6 +35187,15 @@ window.XianApp = window.XianApp || {};
       var alchLv = (w.daoCerts && w.daoCerts.alchemy) || 0;
       var hasArray = !!(w.abodeArrays && w.abodeArrays.active && w.abodeArrays.active.length > 0);
       var runLog = [];
+      // v77: Ancient Tomb 3-stage exploration counts toward secret realm expeditionCount once per run
+      var tombCounted = false;
+      var markTombExpedition = function () {
+        if (tombCounted) return;
+        tombCounted = true;
+        if (!w.stats) w.stats = {};
+        w.stats.expeditionCount = (w.stats.expeditionCount || 0) + 1;
+        Engine.checkAchievements();
+      };
 
       var openStage3 = function () {
         var hd = Math.round(w.heartDemon || 0);
@@ -35097,6 +35214,7 @@ window.XianApp = window.XianApp || {};
                 label: "恭敬行三叩之禮，承接太古大能遺澤！",
                 desc: "必得高階法寶 ×1 · 上古秘鑰 ×1 · 靈石 +" + (650 * (protag.levelL + 1)) + " · 道心 +6 · 突破 +5%",
                 onPick: function () {
+                  markTombExpedition();
                   var eqT = app.createRandomEquipment(clamp(protag.levelL + 2, 3, 7));
                   var gT = 650 * (protag.levelL + 1);
                   w.equips.push(eqT);
@@ -35125,6 +35243,7 @@ window.XianApp = window.XianApp || {};
             label: "【固守道心 · 反噬煉化老怪殘魂！】（反噬勝率約 " + Math.round(resistRate * 100) + "%）",
             desc: "道心 " + dw + " 對決心魔 " + hd + "：勝則煉化千年神識（靈氣 +32% · 突破 +10% · 道心 +12 · 通靈古寶 · 解鎖「斬滅奪舍」成就）｜敗則暗傷 18 日、心魔 +16、折壽 2 年！",
             onPick: function () {
+              markTombExpedition();
               if (Math.random() < resistRate) {
                 var expS = Math.round(Engine.getMaxExp(protag) * 0.32);
                 protag.exp = Math.min(Engine.getMaxExp(protag), protag.exp + expS);
@@ -35169,6 +35288,7 @@ window.XianApp = window.XianApp || {};
             label: "【" + soulHelper.tag + "護主 · 喚「" + soulHelper.person.name + "」斬魂破邪！】（勝率 92%）",
             desc: "高穩妥斬滅殘魂：共享千年傳承（靈氣 +24% · 突破 +8% · 伴侶好感 +15 · 解鎖「斬滅奪舍」成就！）",
             onPick: function () {
+              markTombExpedition();
               var hpS = soulHelper.person;
               if (Math.random() < 0.92) {
                 var expH = Math.round(Engine.getMaxExp(protag) * 0.24);
@@ -35203,6 +35323,7 @@ window.XianApp = window.XianApp || {};
           label: "【當機立斷 · 捏碎挪移玉符棄室保命】",
           desc: "攜前兩層戰利安然脫身，免遭奪舍風險（道心 +3）",
           onPick: function () {
+            markTombExpedition();
             Engine.adjustDaoWill(3);
             Engine.addLog("【明哲保身】察覺坐化老怪竟藏奪舍殺機，" + app.pLink(protag) + "果斷捏碎遁符攜前兩層珍材撤離" + tombName + "（道心 +3）。", {
               aboutProtag: true, personIds: [0]
@@ -38211,7 +38332,20 @@ window.XianApp = window.XianApp || {};
         ];
       }
       if (!parsed.stats) parsed.stats = { dualCount: 0, groupCount: 0, maxGroupSize: 0, expeditionCount: 0, bountyCount: 0, sectTaskCount: 0, twinsCount: 0, matchmakeCount: 0 };
+      if (parsed.stats.expeditionCount === undefined) parsed.stats.expeditionCount = 0;
+      if (parsed.stats.bountyCount === undefined) parsed.stats.bountyCount = 0;
       if (parsed.stats.sectTaskCount === undefined) parsed.stats.sectTaskCount = parsed.stats.bountyCount || 0;
+      // v77: Backfill missed expeditionCount on legacy saves from recorded secret-realm/tomb/crisis logs
+      if (Array.isArray(parsed.logs) && parsed.logs.length) {
+        var logExpCnt = 0;
+        var expLogRe = /【(秘境深層歷練|秘境歷練|古修遺府|斬滅奪舍|聯手斬魂|奪舍反噬|明哲保身|秘境分寶|分寶反目|反目失算|秘境迷香反制|迷香敗露|調虎離山得手|幻陣遭破|九州禁地)/;
+        for (var liE = 0; liE < parsed.logs.length; liE++) {
+          var lItemE = parsed.logs[liE];
+          if (lItemE && lItemE.text && expLogRe.test(lItemE.text)) logExpCnt++;
+        }
+        var minExpBackfill = Math.max(parsed.stats.expeditionCount || 0, parsed.stats.realm3StageWin || 0, logExpCnt);
+        if (minExpBackfill > parsed.stats.expeditionCount) parsed.stats.expeditionCount = minExpBackfill;
+      }
       if (!parsed.achievements) parsed.achievements = {};
       if (!parsed.config) parsed.config = { speed: 1, autoSaveYears: 5, filterLogs: false, autoSelect: false, maxStarred: 10, intimateLength: "long", storyFontSize: "md", lastVenue: "auto", lastStyle: "tender", petals: true, music: true, sfx: true };
       if (!parsed.config.maxStarred) parsed.config.maxStarred = 10;
