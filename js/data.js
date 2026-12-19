@@ -3054,11 +3054,94 @@ window.XianApp = window.XianApp || {};
   ];
 
   // v23: Sect Rank Promotion Ladder (消耗宗門貢獻與境界晉升宗門職位)
-  app.SECT_RANK_PROMOTIONS = [
-    { targetJob: 1, title: "晉升內門執事／長老", minRealm: 1, costContrib: 120, minTasks: 3,  shopDisc: 10, stipendNote: "歷經內門小比或恩師舉薦晉升：月俸大增、藏寶閣兌換九折（-10%），解鎖山門傳道講學！" },
-    { targetJob: 2, title: "晉升護法核心長老",   minRealm: 3, costContrib: 320, minTasks: 8,  shopDisc: 18, stipendNote: "經長老議事開峰立威晉升：高額歲俸與高階靈草、藏寶閣八二折（-18%），執掌宗門重權！" },
-    { targetJob: 3, title: "登臨本宗宗主大位",   minRealm: 5, costContrib: 680, minTasks: 15, shopDisc: 25, stipendNote: "憑禪讓問道或問劍逼宮登基：享宗主供奉、藏寶閣七五折（-25%），可頒布宗主政令與執掌山門！" }
+  // v63: Complete 12-Tier Xianxia Sect Hierarchy (0-5 Disciple/Successor Tiers, 6-11 Management/Powerhouse Tiers; all-male strict)
+  app.SECT_RANKS = [
+    { rank: 0,  group: "disciple", jobTier: 0, name: "雜役／記名弟子", short: "雜役弟子", minRealm: 0, costContrib: 0,   minTasks: 0,  shopDisc: 0,  expPct: 0,  atkPct: 0,  stipendGold: 45,   desc: "資質最差或初入山門，負責挑水、種田、採礦、打掃等庶務，僅能接觸基礎引氣法門。" },
+    { rank: 1,  group: "disciple", jobTier: 0, name: "外門弟子",       short: "外門弟子", minRealm: 0, costContrib: 35,  minTasks: 1,  shopDisc: 0,  expPct: 2,  atkPct: 0,  stipendGold: 95,   desc: "具備基本資質，住在外圍山峰，須完成宗門任務換取資源並通過大比考核晉升內門。" },
+    { rank: 2,  group: "disciple", jobTier: 0, name: "內門弟子",       short: "內門弟子", minRealm: 1, costContrib: 80,  minTasks: 3,  shopDisc: 5,  expPct: 5,  atkPct: 2,  stipendGold: 180,  desc: "宗門中堅力量，享有獨立洞府與高階功法，可正式拜入各峰長老門下修習真傳。" },
+    { rank: 3,  group: "disciple", jobTier: 0, name: "核心／真傳弟子", short: "真傳弟子", minRealm: 2, costContrib: 140, minTasks: 5,  shopDisc: 8,  expPct: 8,  atkPct: 4,  stipendGold: 280,  desc: "天賦頂尖，作為未來長老或宗主儲備培養，宗門資源優先傾斜，門內話語權極高。" },
+    { rank: 4,  group: "disciple", jobTier: 1, name: "親傳／關門弟子", short: "親傳弟子", minRealm: 2, costContrib: 210, minTasks: 7,  shopDisc: 13, expPct: 12, atkPct: 6,  stipendGold: 460,  desc: "由宗主、太上長老或峰主一對一親授衣缽，地位超然，高於普通執事與部分外門幹部。" },
+    { rank: 5,  group: "disciple", jobTier: 1, name: "聖子／道子／少宗主", short: "道子",   minRealm: 3, costContrib: 300, minTasks: 9,  shopDisc: 16, expPct: 14, atkPct: 7,  stipendGold: 600,  desc: "宗門對外門面與第一順位繼承人，象徵當代最高戰力與氣運，下一步直登堂主／峰主大位。" },
+    { rank: 6,  group: "elder",    jobTier: 1, name: "執事／管事",     short: "執事",     minRealm: 1, costContrib: 120, minTasks: 4,  shopDisc: 11, expPct: 9,  atkPct: 4,  stipendGold: 360,  desc: "多由築基或金丹期擔任（可自內門／真傳轉任管理線），負責傳功閣管理、任務發放、坊市巡邏與講道。" },
+    { rank: 7,  group: "elder",    jobTier: 2, name: "堂主／殿主／峰主", short: "堂主",   minRealm: 3, costContrib: 380, minTasks: 11, shopDisc: 19, expPct: 16, atkPct: 9,  stipendGold: 840,  desc: "執掌五大專業部門（執法堂、丹堂等）或獨立靈峰的最高首座，握審判與靈脈配額實權。" },
+    { rank: 8,  group: "elder",    jobTier: 2, name: "外門長老／客卿長老", short: "客卿長老", minRealm: 3, costContrib: 460, minTasks: 13, shopDisc: 22, expPct: 17, atkPct: 10, stipendGold: 1020, desc: "外門長老統管外門與外事交涉；客卿長老為重金禮聘之強者，享厚俸免雜務，危急方出手。" },
+    { rank: 9,  group: "elder",    jobTier: 2, name: "內門長老／大長老", short: "大長老", minRealm: 4, costContrib: 560, minTasks: 15, shopDisc: 25, expPct: 19, atkPct: 12, stipendGold: 1250, desc: "宗門最高決策層成員，大長老權勢僅次宗主，於長老堂中甚至足以彈劾制衡宗主。" },
+    { rank: 10, group: "elder",    jobTier: 3, name: "掌門／宗主／教主", short: "宗主",   minRealm: 5, costContrib: 720, minTasks: 18, shopDisc: 28, expPct: 22, atkPct: 14, stipendGold: 1600, desc: "宗門名義與實際最高行政首長，掌護山大陣、鎮宗至寶與十宗外交征伐大權。" },
+    { rank: 11, group: "elder",    jobTier: 4, name: "太上長老／老祖", short: "太上老祖", minRealm: 6, costContrib: 960, minTasks: 22, shopDisc: 32, expPct: 25, atkPct: 16, stipendGold: 2150, desc: "退居幕後閉死關的鎮宗底蘊，修為通天、平日不理俗務，乃宗門面臨滅門大劫的終極核武！" }
   ];
+
+  // Sect-flavored title overrides for key ranks (all-male; falls back to SECT_RANKS[rank].short)
+  app.SECT_RANK_FLAVOR = {
+    0:  { 5: "合歡聖子", 7: "花宮峰主", 10: "合歡宗主", 11: "合歡太上老祖" },
+    1:  { 5: "凌霄道子", 7: "主峰峰主", 10: "凌霄掌門", 11: "凌霄太上長老" },
+    2:  { 5: "藥王少谷主", 7: "丹藥殿主", 10: "藥王谷主", 11: "百草太上老祖" },
+    3:  { 5: "妙音聖子", 7: "律音殿主", 10: "妙音門主", 11: "太上音祖" },
+    4:  { 5: "萬劍劍子", 7: "劍峰峰主", 10: "萬劍掌門", 11: "鎮山劍尊老祖" },
+    5:  { 5: "星機道子", 7: "觀星殿主", 10: "星機閣主", 11: "天樞太上老祖" },
+    6:  { 5: "大自在佛子", 7: "戒律院首座", 10: "大自在住持", 11: "鎮寺太上高僧" },
+    7:  { 5: "妖域少主", 7: "萬妖族長", 10: "十萬山妖王", 11: "太古妖祖" },
+    8:  { 5: "世家少主", 7: "族堂管事主", 10: "世家家主", 11: "鎮族太上老祖" },
+    20: { 5: "魔域聖子", 7: "血煞殿主", 10: "魔域教主", 11: "幽冥魔道老祖" },
+    100:{ 5: "本宗少宗主", 7: "分殿堂主", 10: "開山宗主", 11: "開山太上老祖" }
+  };
+
+  // v63: Five Core Functional Sect Departments (宗門五大功能堂殿閣)
+  app.SECT_DEPARTMENTS = [
+    {
+      id: "law_hall",
+      name: "執法堂／戒律堂",
+      subtitle: "宗門刑律 · 抓捕叛徒與審判違規",
+      color: "#FC8181",
+      minRank: 0,
+      desc: "宗門內部執法與裁判重地，執掌戒律刑罰。低階弟子常須應對反派執事栽贓或巡山立功；晉升堂主（第 7 階）以上可直接升堂主審違紀大案！"
+    },
+    {
+      id: "scripture_pavilion",
+      name: "傳功閣／藏經閣",
+      subtitle: "功法玉簡 · 秘術參悟與掃地老祖奇遇",
+      color: "#90CDF4",
+      minRank: 0,
+      desc: "收藏宗門無數功法玉簡與失傳秘術，常有深藏不露的「掃地老者（鎮宗太上長老）」隱身其中，每季入閣研讀皆有機會獲高人一句點破瓶頸！"
+    },
+    {
+      id: "affairs_hall",
+      name: "庶務殿／任務堂",
+      subtitle: "月俸發放 · 庶務委託與貢獻兌換",
+      color: "#F6DF87",
+      minRank: 0,
+      desc: "統籌全宗日常運轉，雜役至太上老祖皆於此依職階領取每月靈石丹藥俸祿，並接取各階宗門任務、以貢獻點兌換藏寶閣珍稀靈物。"
+    },
+    {
+      id: "craft_hall",
+      name: "丹堂／器堂／符堂／靈獸園",
+      subtitle: "後勤命脈 · 地火丹爐、鑄材與靈獸洗靈",
+      color: "#68D391",
+      minRank: 1,
+      desc: "宗門經濟與後勤命脈所在（外門弟子以上開放）。每季可擇一借用地火丹爐滌清丹毒、低價申領煉器戰符靈材，或赴靈獸園觀摩洗靈精進修為！"
+    },
+    {
+      id: "external_hall",
+      name: "外事堂／暗堂",
+      subtitle: "九州貿易 · 情報蒐集、外事交涉與暗查",
+      color: "#D6BCFA",
+      minRank: 2,
+      desc: "掌管對外靈商貿易、十宗外交交涉與暗網情報蒐集（內門弟子以上開放）。每季可派辦商路分紅、買通暗堂情報預警，或跨宗斡旋增進友宗親善！"
+    }
+  ];
+
+  // Backward-compatible promotion list mapped onto the 12-tier sectRank ladder (ranks 1..11)
+  app.SECT_RANK_PROMOTIONS = app.SECT_RANKS.slice(1).map(function (r) {
+    return {
+      targetRank: r.rank,
+      targetJob: r.jobTier,
+      title: "晉升「" + r.name + "」",
+      minRealm: r.minRealm,
+      costContrib: r.costContrib,
+      minTasks: r.minTasks,
+      shopDisc: r.shopDisc,
+      stipendNote: r.desc + "（月俸 " + r.stipendGold + " 靈石 · 修煉 +" + r.expPct + "% · 武力 +" + r.atkPct + "% · 藏寶閣 -" + r.shopDisc + "%）"
+    };
+  });
 
   // v19/v23: Realm-Tiered Mandatory Breakthrough Quests — EVERY realm includes explicit Expedition/Tower + Sect Task trials!
   app.REALM_QUESTS = {
