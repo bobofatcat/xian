@@ -185,7 +185,16 @@ window.XianApp = window.XianApp || {};
       cauldronOrigin: "",
       meridianInjuryDays: 0,
       spiritRestDays: 0,
-      abductedBy: null
+      abductedBy: null,
+      lewdness: opts.lewdness !== undefined ? clamp(opts.lewdness, 0, 100) : (function () {
+        if (opts.isProtagonist) return 0;
+        if (opts.age !== undefined && opts.age < 16) return 0;
+        var baseL = (opts.rearVirgin === false || opts.lostYang === true) ? randInt(16, 38) : randInt(0, 7);
+        if (opts.fami === 0) baseL += randInt(6, 14);
+        if (opts.tags && opts.tags.indexOf(10) !== -1) baseL += 10; // 多情
+        if (opts.tags && opts.tags.indexOf(13) !== -1) baseL = Math.max(0, baseL - 8); // 無情
+        return clamp(baseL, 0, 65);
+      })()
     };
 
     // Wealthy NPC origins may start with a matching personal equipment piece
@@ -577,7 +586,62 @@ window.XianApp = window.XianApp || {};
         var cYield = (nConst && nConst.cauldronYield) || 1;
         cauldronBonus = Math.round((40 + (npc.cauldronAffinity || 30) * 0.8) * cYield);
       }
-      return Math.round((100 + skillBonus + partnerBonus + tacitBonus + roleBonus + hehuanPerk + originBonus + jadeBedBonus + constDualBonus + cauldronBonus) * realmFactor);
+      var lewdBonus = Math.round(((protag.lewdness || 0) + (npc.lewdness || 0)) * 0.15);
+      return Math.round((100 + skillBonus + partnerBonus + tacitBonus + roleBonus + hehuanPerk + originBonus + jadeBedBonus + constDualBonus + cauldronBonus + lewdBonus) * realmFactor);
+    },
+
+    // v20: Increment carnal experience / lewdness (0..100) and report tier upgrades cleanly
+    gainLewdness: function (person, amount) {
+      if (!person || !amount) return 0;
+      var before = clamp(Math.floor(person.lewdness || 0), 0, 100);
+      var after = clamp(before + Math.round(amount), 0, 100);
+      person.lewdness = after;
+      return after - before;
+    },
+
+    // v20: Resolve random intimate style, venue & booster prop/artifact cleanly for 2P & NP
+    resolveIntimateOptions: function (opts, w) {
+      opts = opts || {};
+      var concreteStyles = ["tender", "dominant", "prop_rope", "prop_jade", "prop_incense"];
+      var style = opts.style || "tender";
+      var styleWasRandom = false;
+      if (style === "random" || concreteStyles.indexOf(style) === -1) {
+        style = pick(concreteStyles);
+        styleWasRandom = true;
+      }
+
+      var reqArtId = (opts.artifactId !== undefined) ? opts.artifactId : (w.activeArtifactId || "");
+      var ownedIds = w.intimateArtifacts || [];
+      var artObj = null;
+      var flavorArtObj = null;
+      var artWasRandom = false;
+      if (reqArtId === "random") {
+        artWasRandom = true;
+        if (ownedIds.length > 0) {
+          var pickedOwnedId = pick(ownedIds);
+          artObj = (app.INTIMATE_ARTIFACTS || []).find(function (a) { return a.id === pickedOwnedId; }) || null;
+        } else if (app.INTIMATE_ARTIFACTS && app.INTIMATE_ARTIFACTS.length > 0) {
+          // Even before buying Red-Dust artifacts, random prop mode picks a playful flavor prop for sensory richness!
+          flavorArtObj = pick(app.INTIMATE_ARTIFACTS);
+        }
+      } else if (reqArtId && ownedIds.indexOf(reqArtId) !== -1) {
+        artObj = (app.INTIMATE_ARTIFACTS || []).find(function (a) { return a.id === reqArtId; }) || null;
+      }
+
+      var venue = opts.venue || "auto";
+      if (venue === "random") {
+        venue = pick(["boudoir", "spring", "boat", "sword_hall", "temple", "star_room", "dungeon"]);
+      }
+
+      return {
+        style: style,
+        styleWasRandom: styleWasRandom,
+        artObj: artObj,
+        flavorArtObj: flavorArtObj,
+        artWasRandom: artWasRandom,
+        effectiveArtifactId: artObj ? artObj.id : (flavorArtObj ? flavorArtObj.id : ""),
+        venue: venue
+      };
     },
 
     areRolesNaturalPair: function (roleA, roleB) {
@@ -1118,7 +1182,8 @@ window.XianApp = window.XianApp || {};
           volume: 0.75,
           savedSquadIds: [],
           autoPauseMinorEvents: true,
-          notifyOnSlip: true
+          notifyOnSlip: true,
+          uiFontSize: "lg"
         },
         soulBondCarryName: setup.soulBondCarryName || null
       };
@@ -2238,6 +2303,8 @@ window.XianApp = window.XianApp || {};
           var pos = this.resolveTopBottom(protag, partner, act.topId);
           this.breakRearVirginity(pos.top, pos.bottom, false);
           this.checkCreampiePregnancy(pos.top, pos.bottom, act.creampie, false);
+          this.gainLewdness(protag, 2);
+          this.gainLewdness(partner, 2);
           this.checkDualCultivationCaught(partner);
           this.checkSpiritJealousy(partner);
           // Chance of proposing marriage if love >= 80 & unmarried & not on proposal cooldown
@@ -2449,7 +2516,8 @@ window.XianApp = window.XianApp || {};
       }
       var effectiveTopId = roleEval.forcedTopId !== null ? roleEval.forcedTopId : chosenTopId;
 
-      var style = opts.style || "tender";
+      var resolvedOpt = this.resolveIntimateOptions(opts, w);
+      var style = resolvedOpt.style;
       var lengthMode = opts.lengthMode || (w.config && w.config.intimateLength) || "long";
 
       var pos = this.resolveTopBottom(protag, npc, effectiveTopId);
@@ -2469,9 +2537,10 @@ window.XianApp = window.XianApp || {};
       }
 
       var dCfg = this.getDestinyConfig(w);
-      var reqArtId = (opts.artifactId !== undefined) ? opts.artifactId : (w.activeArtifactId || "");
-      var artObj = (reqArtId && w.intimateArtifacts && w.intimateArtifacts.indexOf(reqArtId) !== -1)
-        ? (app.INTIMATE_ARTIFACTS || []).find(function (a) { return a.id === reqArtId; }) : null;
+      var artObj = resolvedOpt.artObj;
+      var propLewdExtra = (style !== "tender" ? 2 : 0) + (resolvedOpt.effectiveArtifactId ? 2 : 0) + (brokeRearVirgin ? 2 : 0);
+      var protagLewdGain = this.gainLewdness(protag, 5 + propLewdExtra);
+      var npcLewdGain = this.gainLewdness(npc, 5 + propLewdExtra);
 
       var eff = this.getDualEfficiency(protag, npc, w) / 100;
       if (style === "prop_jade") eff *= 1.15;
@@ -2529,9 +2598,13 @@ window.XianApp = window.XianApp || {};
         effectiveRate: effectiveRate,
         blockedByTea: blockedByTea,
         style: style,
+        styleWasRandom: resolvedOpt.styleWasRandom,
         lengthMode: lengthMode,
-        venue: opts.venue || "auto",
-        artifactId: artObj ? artObj.id : "",
+        venue: resolvedOpt.venue,
+        artifactId: resolvedOpt.effectiveArtifactId,
+        artWasRandom: resolvedOpt.artWasRandom,
+        lewdGainTop: pos.top.isProtagonist ? protagLewdGain : npcLewdGain,
+        lewdGainBot: pos.bottom.isProtagonist ? protagLewdGain : npcLewdGain,
         contextTag: resolvedCtx,
         isTrueLover: !!(npc.partnerId === 0 || npc.isConsortOfProtag),
         poolScene: poolScene,
@@ -2670,14 +2743,18 @@ window.XianApp = window.XianApp || {};
         return null;
       }
 
-      var style = opts.style || "tender";
+      var resolvedOptG = this.resolveIntimateOptions(opts, w);
+      var style = resolvedOptG.style;
       var lengthMode = opts.lengthMode || (w.config && w.config.intimateLength) || "long";
-      var venue = opts.venue || "auto";
+      var venue = resolvedOptG.venue;
       var totalCount = allIds.length;
       var dCfgG = this.getDestinyConfig(w);
-      var reqArtIdG = (opts.artifactId !== undefined) ? opts.artifactId : (w.activeArtifactId || "");
-      var artObjG = (reqArtIdG && w.intimateArtifacts && w.intimateArtifacts.indexOf(reqArtIdG) !== -1)
-        ? (app.INTIMATE_ARTIFACTS || []).find(function (a) { return a.id === reqArtIdG; }) : null;
+      var artObjG = resolvedOptG.artObj;
+      var npLewdStep = 8 + Math.min(4, partners.length) + (style !== "tender" ? 2 : 0) + (resolvedOptG.effectiveArtifactId ? 2 : 0);
+      var protagNpLewdGain = this.gainLewdness(protag, npLewdStep);
+      for (var gl = 0; gl < partners.length; gl++) {
+        this.gainLewdness(partners[gl], npLewdStep);
+      }
       var harmonyBonus = (w.haremHarmony || 50) >= 70 ? 0.25 : 0;
       var destinyGroupBonus = (w.destinyMode === "harem_bloom") ? 0.40 : (w.destinyMode === "shura" ? 0.15 : 0);
       var artGroupBonus = artObjG ? ((artObjG.dualExpPct || 0) / 100 + (artObjG.id === "spirit_bell" ? 0.20 : 0)) : 0;
@@ -2757,9 +2834,12 @@ window.XianApp = window.XianApp || {};
 
       var scene = app.buildGroupIntimateScene(w, tops, bottoms, creampie, pregnantResults, brokeRearList, yangGained, totalExpGain, {
         style: style,
+        styleWasRandom: resolvedOptG.styleWasRandom,
         lengthMode: lengthMode,
         venue: venue,
-        artifactId: artObjG ? artObjG.id : "",
+        artifactId: resolvedOptG.effectiveArtifactId,
+        artWasRandom: resolvedOptG.artWasRandom,
+        lewdGain: protagNpLewdGain,
         isTrueLover: partners.every(function (x) { return x.partnerId === 0 || x.isConsortOfProtag; })
       });
 
@@ -5939,6 +6019,8 @@ window.XianApp = window.XianApp || {};
           protag.exp = Math.min(Engine.getMaxExp(protag), protag.exp + gain);
           Engine.addReputation("righteous", 5);
           Engine.addReputation("allure", 4);
+          var lGainResP = Engine.gainLewdness(protag, 6);
+          var lGainResV = Engine.gainLewdness(victim, 6);
 
           if (w.stats) {
             w.stats.dualCount = (w.stats.dualCount || 0) + 1;
@@ -5955,6 +6037,8 @@ window.XianApp = window.XianApp || {};
             blockedByTea: blockedTea,
             style: "prop_incense",
             lengthMode: (w.config && w.config.intimateLength) || "long",
+            lewdGainTop: pos.top.isProtagonist ? lGainResP : lGainResV,
+            lewdGainBot: pos.bottom.isProtagonist ? lGainResP : lGainResV,
             isLovePoisonRescue: true,
             poisonVictimId: victim.id,
             rescueScenario: scenario
@@ -9770,6 +9854,7 @@ window.XianApp = window.XianApp || {};
         this.addLog("【傳訊玉簡】收到" + app.pLink(sender) + "飛傳而來的「" + tpl.tag + "」（點擊頂部「玉簡」可親筆回覆）。", {
           aboutProtag: true, highlight: cat === "rival_taunt" ? "danger" : "pink", personIds: [0, sender.id]
         });
+        this.emit("newSlip", slip);
       }
       return slip;
     },
@@ -10110,7 +10195,11 @@ window.XianApp = window.XianApp || {};
           gid: g.id
         };
       });
-      nightChoices.push({ label: "與眾位親友同醉花廳至天明", desc: "在場賓客全員好感 +5 · 艷名 +6 · 靈氣微增", gid: null });
+      nightChoices.push({
+        label: "與眾位親友同醉花廳至天明",
+        desc: "在場賓客全員好感 +5 · 艷名 +6 · 酒酣耳熱後觸發「醉酒花廳親密長篇」（依在場適齡心上人自動展開 2P 或 NP 合歡）",
+        gid: null
+      });
 
       this.addLog("【主角生辰賀壽】今日乃" + app.pLink(protag) + " " + protag.age + " 歲芳辰！" + giftSummary.join("；") + "！", {
         aboutProtag: true, isBirthday: true, highlight: "gold", personIds: [0].concat(topGuests.map(function (x) { return x.id; }))
@@ -10154,12 +10243,185 @@ window.XianApp = window.XianApp || {};
             Engine.addLog("【生辰同歡】" + app.pLink(protag) + "與洞府群英徹夜歡飲共賀生辰，賓客全員好感 +5！", {
               aboutProtag: true, isBirthday: true, highlight: "gold", personIds: [0]
             });
+            // v20: Trigger Drunk Hall Intimate Scene (2P or 3P-6P NP!) with eligible adult romantic companions!
+            Engine.triggerDrunkBanquetIntimacy(nightEligible);
           }
           app.Audio.chime();
           Engine.emit("tick", w);
         }
       });
       return true;
+    },
+
+    // v20: Drunk Hall Intimate Narrative triggered when celebrating until dawn with companions!
+    triggerDrunkBanquetIntimacy: function (eligibleGuests) {
+      var w = this.world;
+      var protag = w && w.protagonist;
+      if (!w || !protag || !protag.live || this.isPostpartum(protag)) return null;
+      var pool = (eligibleGuests || []).filter(function (x) {
+        return x && x.live && !x.fly && x.age >= 16 && !this.isMarriedToOther(x) && !x.blessedMarriage &&
+          !this.isNpcAbducted(x) && !this.isPostpartum(x) && (!x.parents || x.parents.indexOf(0) === -1);
+      }.bind(this));
+      if (!pool.length) return null;
+
+      // Try to form a valid NP group (3P-6P) if >= 2 eligible companions are present; otherwise fall back to 2P
+      var dCfg = this.getDestinyConfig(w);
+      var picked = dCfg.pureLoveOnly ? pool.slice(0, 1) : pool.slice(0, 5);
+      var tops = [];
+      var bottoms = [];
+      if (picked.length >= 2) {
+        var allMembers = [protag].concat(picked);
+        for (var i = 0; i < allMembers.length; i++) {
+          var m = allMembers[i];
+          if (m.role === "gong") tops.push(m);
+          else if (m.role === "shou") bottoms.push(m);
+        }
+        // Assign switchable "hu" members so both tops and bottoms are populated
+        for (var j = 0; j < allMembers.length; j++) {
+          var hm = allMembers[j];
+          if (hm.role !== "hu") continue;
+          if (tops.length === 0) tops.push(hm);
+          else if (bottoms.length === 0) bottoms.push(hm);
+          else if (tops.length <= bottoms.length) tops.push(hm);
+          else bottoms.push(hm);
+        }
+        // If all pure same-role with no hu, gracefully fall back to a compatible 2P pair if available
+        if (tops.length === 0 || bottoms.length === 0) {
+          picked = pool.filter(function (x) { return this.evaluatePairRoles(protag, x, false).allowed; }.bind(this)).slice(0, 1);
+          tops = []; bottoms = [];
+        }
+      }
+
+      if (picked.length >= 2 && tops.length >= 1 && bottoms.length >= 1) {
+        var yangG = 0;
+        var totalExp = 0;
+        protag.lostYang = true;
+        var lGainNp = this.gainLewdness(protag, 10);
+        for (var k = 0; k < picked.length; k++) {
+          var np = picked[k];
+          if (!np.lostYang) yangG += this.extractYuanYang(protag, np);
+          np.lostYang = true;
+          np.sday = (np.sday || 0) + 12;
+          np.lust = clamp((np.lust || 0) + 9, 0, 100);
+          np.lastContactDay = this.getTotalDays(w);
+          this.gainLewdness(np, 10);
+          totalExp += Math.round(this.getMaxExp(protag) * 0.06);
+        }
+        protag.exp = Math.min(this.getMaxExp(protag), protag.exp + totalExp);
+        var brokeList = [];
+        var pregRes = [];
+        for (var bi = 0; bi < bottoms.length; bi++) {
+          var bObj = bottoms[bi];
+          var leadT = tops[bi % tops.length];
+          if (this.breakRearVirginity(leadT, bObj, true)) {
+            brokeList.push({ top: leadT, bottom: bObj });
+            if (leadT.isProtagonist) yangG += 2;
+          }
+          for (var ti = 0; ti < tops.length; ti++) {
+            if (bObj.pregnant) break;
+            if (this.checkCreampiePregnancy(tops[ti], bObj, true, true)) {
+              pregRes.push({ top: tops[ti], bottom: bObj, isTwins: !!(bObj.pregnant && bObj.pregnant.isTwins) });
+              break;
+            }
+          }
+        }
+        if (w.stats) {
+          w.stats.dualCount = (w.stats.dualCount || 0) + 1;
+          w.stats.groupCount = (w.stats.groupCount || 0) + 1;
+          w.stats.maxGroupSize = Math.max(w.stats.maxGroupSize || 0, picked.length + 1);
+          if (brokeList.length) w.stats.brokeAnyRear = true;
+        }
+        var resOpt = this.resolveIntimateOptions({ style: "random", artifactId: w.activeArtifactId || "", venue: "boudoir" }, w);
+        var sceneNp = app.buildGroupIntimateScene(w, tops, bottoms, true, pregRes, brokeList, yangG, totalExp, {
+          style: resOpt.style,
+          styleWasRandom: true,
+          lengthMode: "long",
+          venue: "boudoir",
+          artifactId: resOpt.effectiveArtifactId,
+          lewdGain: lGainNp,
+          contextTag: "drunk_banquet_np",
+          isTrueLover: true
+        });
+        sceneNp.bannerKey = "boudoir";
+        var pNames = picked.map(function (x) { return app.pLink(x); }).join("、");
+        this.addLog(
+          "【醉酒花廳 · " + (picked.length + 1) + "P 迷離合歡】生辰壽宴酒酣耳熱，" + app.pLink(protag) + "與" + pNames + "在暖燭花廳醉意失控、褪衣共赴巫山至天明" +
+          (brokeList.length ? "（初破處男膜）" : "") + (pregRes.length ? "，且竟於微醺狂歡間喜結胎緣！" : "！"),
+          { aboutProtag: true, isBirthday: true, highlight: pregRes.length ? "pregnant" : "pink", personIds: [0].concat(picked.map(function (x) { return x.id; })) }
+        );
+        this.addMemory({
+          type: brokeList.length ? "firstRear" : (pregRes.length ? "pregnant" : "intimate"),
+          title: sceneNp.title,
+          subtitle: protag.age + " 歲生辰花廳醉歡 · " + sceneNp.roleSummary,
+          paragraphs: sceneNp.paragraphs,
+          results: sceneNp.results,
+          tags: sceneNp.tags || [],
+          bannerKey: "boudoir",
+          personIds: [0].concat(picked.map(function (x) { return x.id; }))
+        });
+        this.checkAchievements();
+        this.emit("openIntimateStory", { partnerId: picked.map(function (x) { return x.id; }), scene: sceneNp });
+        return sceneNp;
+      }
+
+      // 2P Drunk Banquet Intimate Scene
+      var soloCand = picked.find(function (x) { return this.evaluatePairRoles(protag, x, false).allowed; }.bind(this));
+      if (!soloCand) return null;
+      var pairEval = this.evaluatePairRoles(protag, soloCand, false);
+      var chosenTopId = pairEval.forcedTopId !== null ? pairEval.forcedTopId : (protag.role === "gong" ? 0 : (soloCand.role === "gong" ? soloCand.id : pick([0, soloCand.id])));
+      var pos = this.resolveTopBottom(protag, soloCand, chosenTopId);
+      var isFirst2 = !soloCand.lostYang;
+      var wasPreg2 = !!pos.bottom.pregnant;
+      var yangG2 = isFirst2 ? this.extractYuanYang(protag, soloCand) : 0;
+      protag.lostYang = true;
+      soloCand.lostYang = true;
+      var broke2 = this.breakRearVirginity(pos.top, pos.bottom, true);
+      if (broke2 && pos.top.isProtagonist) yangG2 += 2;
+      var preg2 = this.checkCreampiePregnancy(pos.top, pos.bottom, true, true);
+      var expGain2 = Math.round(this.getMaxExp(protag) * 0.08);
+      protag.exp = Math.min(this.getMaxExp(protag), protag.exp + expGain2);
+      soloCand.sday = (soloCand.sday || 0) + 10;
+      soloCand.lust = clamp((soloCand.lust || 0) + 8, 0, 100);
+      soloCand.lastContactDay = this.getTotalDays(w);
+      var lGainP2 = this.gainLewdness(protag, 7);
+      var lGainN2 = this.gainLewdness(soloCand, 7);
+      if (w.stats) {
+        w.stats.dualCount = (w.stats.dualCount || 0) + 1;
+        if (broke2) w.stats.brokeAnyRear = true;
+      }
+      var resOpt2 = this.resolveIntimateOptions({ style: "random", artifactId: w.activeArtifactId || "", venue: "boudoir" }, w);
+      var scene2 = app.buildIntimateScene(w, pos.top, pos.bottom, true, preg2, yangG2, expGain2, isFirst2, {
+        brokeRearVirgin: broke2,
+        wasAlreadyPregnant: wasPreg2,
+        style: resOpt2.style,
+        styleWasRandom: true,
+        lengthMode: "long",
+        venue: "boudoir",
+        artifactId: resOpt2.effectiveArtifactId,
+        lewdGainTop: pos.top.isProtagonist ? lGainP2 : lGainN2,
+        lewdGainBot: pos.bottom.isProtagonist ? lGainP2 : lGainN2,
+        contextTag: "drunk_banquet",
+        isTrueLover: true
+      });
+      scene2.bannerKey = "boudoir";
+      this.addLog(
+        "【醉酒花廳 · 良宵沉淪】壽宴飲至夜深，酒意上頭的" + app.pLink(protag) + "與" + app.pLink(soloCand) + "趁著醉醺醺的曖昧氣氛倒進花廳錦榻纏綿至天明" +
+        (broke2 ? "（初破後穴處男膜）" : "") + (preg2 ? "，且" + app.pLink(pos.bottom) + "竟因此有孕！" : "！"),
+        { aboutProtag: true, isBirthday: true, highlight: preg2 ? "pregnant" : "pink", personIds: [0, soloCand.id] }
+      );
+      this.addMemory({
+        type: broke2 ? "firstRear" : (preg2 ? "pregnant" : "intimate"),
+        title: scene2.title,
+        subtitle: protag.age + " 歲生辰花廳醉歡 · " + scene2.roleSummary,
+        paragraphs: scene2.paragraphs,
+        results: scene2.results,
+        tags: scene2.tags || [],
+        bannerKey: "boudoir",
+        personIds: [0, soloCand.id]
+      });
+      this.checkAchievements();
+      this.emit("openIntimateStory", { partnerId: soloCand.id, scene: scene2 });
+      return scene2;
     },
 
     challengeImmortalElder: function () {
@@ -10743,9 +11005,12 @@ window.XianApp = window.XianApp || {};
 
       var constObj = npc.constitution && app.CONSTITUTIONS && app.CONSTITUTIONS[npc.constitution];
       var yieldMult = (constObj && constObj.cauldronYield) || 1;
-      var reqArtId = w.activeArtifactId || "";
-      var artObj = (reqArtId && w.intimateArtifacts && w.intimateArtifacts.indexOf(reqArtId) !== -1)
-        ? (app.INTIMATE_ARTIFACTS || []).find(function (a) { return a.id === reqArtId; }) : null;
+      var cResOpt = this.resolveIntimateOptions({
+        style: mode === "gentle" ? "tender" : pick(["dominant", "prop_rope", "prop_jade"]),
+        artifactId: w.activeArtifactId || "",
+        venue: "demon_palace"
+      }, w);
+      var artObj = cResOpt.artObj;
 
       var pos = (protag.role === "shou" && npc.role === "gong")
         ? { top: npc, bottom: protag }
@@ -10757,6 +11022,8 @@ window.XianApp = window.XianApp || {};
       npc.lostYang = true;
       var brokeV = this.breakRearVirginity(pos.top, pos.bottom, true);
       if (brokeV && pos.top.isProtagonist) yangG += 2;
+      var lGainCP = this.gainLewdness(protag, mode === "gentle" ? 7 : 9);
+      var lGainCN = this.gainLewdness(npc, mode === "gentle" ? 8 : 11);
       var preg = this.checkCreampiePregnancy(pos.top, pos.bottom, true, true);
       var expGain = Math.round(this.getMaxExp(protag) * (mode === "gentle" ? 0.16 : 0.34) * yieldMult * (artObj ? (1 + (artObj.dualExpPct || 0) / 100) : 1));
       protag.exp = Math.min(this.getMaxExp(protag), protag.exp + expGain);
@@ -10786,10 +11053,12 @@ window.XianApp = window.XianApp || {};
         brokeRearVirgin: brokeV,
         isImprisoned: true,
         wasAlreadyPregnant: wasPreg,
-        style: mode === "gentle" ? "tender" : pick(["dominant", "prop_rope", "prop_jade"]),
+        style: cResOpt.style,
         lengthMode: "long",
         venue: "demon_palace",
-        artifactId: artObj ? artObj.id : "",
+        artifactId: cResOpt.effectiveArtifactId,
+        lewdGainTop: pos.top.isProtagonist ? lGainCP : lGainCN,
+        lewdGainBot: pos.bottom.isProtagonist ? lGainCP : lGainCN,
         contextTag: "cauldron_extract",
         isTrueLover: false
       });
@@ -10880,11 +11149,13 @@ window.XianApp = window.XianApp || {};
       var pregnantResults = [];
       var totalExpGain = 0;
       protag.lostYang = true;
+      this.gainLewdness(protag, 11);
       for (var pIdx = 0; pIdx < allP.length; pIdx++) {
         var mem = allP[pIdx];
         if (!mem.isProtagonist) {
           if (!mem.lostYang) yangGained += this.extractYuanYang(protag, mem);
           mem.lostYang = true;
+          this.gainLewdness(mem, mem.isCauldron ? 12 : 10);
           mem.exp1 = Math.max(0, mem.exp1 - Math.round(this.getMaxExp1(mem) * (mode === "gentle" ? 0.24 : 0.45)));
           mem.sday = (mem.sday || 0) + 14;
           mem.lastContactDay = this.getTotalDays(w);
@@ -11176,6 +11447,8 @@ window.XianApp = window.XianApp || {};
       master.lust = clamp((master.lust || 0) + 5, 0, 100);
       protag.lostYang = true;
       master.lostYang = true;
+      this.gainLewdness(protag, triggerKind === "punish" ? 11 : 8);
+      this.gainLewdness(master, 7);
 
       // 38% chance captor summons 1-2 sect brothers / demonic peers for captive NP gang-extraction (3P-4P, 3000+ chars!)
       var doNp = forceNp || (Math.random() < 0.38);
@@ -11567,6 +11840,8 @@ window.XianApp = window.XianApp || {};
           w.stats.dualCount = (w.stats.dualCount || 0) + 1;
           if (brokeV) w.stats.brokeAnyRear = true;
         }
+        var lGainFsP = Engine.gainLewdness(protag, 7);
+        var lGainFsF = Engine.gainLewdness(foe, 6);
 
         var bodyTxt = fmt(scen.submitNote) + (extraInjuryNote ? " " + extraInjuryNote : "") +
           (brokeV ? " 過程中" + pos.bottom.name + "的後穴處男膜更被強行破去。" : "") +
@@ -11576,8 +11851,10 @@ window.XianApp = window.XianApp || {};
           wasAlreadyPregnant: wasPreg,
           effectiveRate: effRateF,
           blockedByTea: blockedTeaF,
-          style: "rough",
+          style: "dominant",
           lengthMode: (w.config && w.config.intimateLength) || "long",
+          lewdGainTop: pos.top.isProtagonist ? lGainFsP : lGainFsF,
+          lewdGainBot: pos.bottom.isProtagonist ? lGainFsP : lGainFsF,
           isLovePoisonRescue: true,
           contextTag: "forced_sacrifice",
           poisonVictimId: foe.id,
@@ -13135,7 +13412,7 @@ window.XianApp = window.XianApp || {};
       );
       if (w.jadeSlips) {
         var vSectName = app.SECTS[victim.fami] ? app.SECTS[victim.fami].name : "同道宗門";
-        w.jadeSlips.unshift({
+        var rescueSlip = {
           id: w.nextSlipId++,
           senderId: victim.id,
           senderName: victim.name,
@@ -13175,7 +13452,9 @@ window.XianApp = window.XianApp || {};
           replied: false,
           chosenIdx: -1,
           replyText: ""
-        });
+        };
+        w.jadeSlips.unshift(rescueSlip);
+        this.emit("newSlip", rescueSlip);
       }
       app.Audio.alert();
       this.emit("toast", "十萬火急！" + victim.name + " 遭 " + captor.name + " 擄走，已飛傳血書至「玉簡」等待回覆！");
@@ -13733,6 +14012,13 @@ window.XianApp = window.XianApp || {};
         this.emit("tick", w);
         return true;
       }
+      if (artId === "random") {
+        w.activeArtifactId = "random";
+        app.Audio.click();
+        this.emit("toast", "已設為「隨機助興道具」：每次雙修將自動隨機抽選靈器助興！");
+        this.emit("tick", w);
+        return true;
+      }
       if (!w.intimateArtifacts || w.intimateArtifacts.indexOf(artId) === -1) {
         this.emit("toast", "尚未收藏此款靈器！");
         return false;
@@ -14276,19 +14562,21 @@ window.XianApp = window.XianApp || {};
         return;
       }
 
-      // 8. Enemy Retaliation Ambush OR Weak Enemy Surrender Tribute (Respect cooldowns so fleeing/rejecting never spams!)
+      // 8. Enemy Retaliation Ambush OR Weak Enemy Surrender Tribute (Long cooldowns & varied scenes so it never spams!)
       var curDayAuto = this.getTotalDays(w);
       if (!w.eventCooldowns) w.eventCooldowns = {};
-      if (r < 0.79 && w.imprisonedBy === null && !this.modalPaused && curDayAuto >= (w.eventCooldowns.foeEncounter || 0)) {
+      if (r < 0.79 && w.imprisonedBy === null && w.cauldronMasterId === null && !this.modalPaused &&
+          curDayAuto >= (w.eventCooldowns.foeEncounter || 0) && Math.random() < 0.35) {
         var protagFoes = alive.filter(function (x) {
-          return ((x.enemyIds && x.enemyIds.indexOf(0) !== -1) || (protag.enemyIds && protag.enemyIds.indexOf(x.id) !== -1)) &&
+          return !x.isCauldron && !this.isNpcAbducted(x) &&
+            ((x.enemyIds && x.enemyIds.indexOf(0) !== -1) || (protag.enemyIds && protag.enemyIds.indexOf(x.id) !== -1)) &&
             curDayAuto >= (x.ambushCooldownDay || 0);
-        });
+        }.bind(this));
         if (protagFoes.length > 0) {
           var foe = pick(protagFoes);
           foe.known = true;
-          foe.ambushCooldownDay = curDayAuto + 180;
-          w.eventCooldowns.foeEncounter = curDayAuto + 45;
+          foe.ambushCooldownDay = curDayAuto + 360;
+          w.eventCooldowns.foeEncounter = curDayAuto + 180;
           var demonSurrenderFactor = (1.55 - this.getSectPerkVal(20, w) / 200);
           if (protag.atk >= foe.atk * demonSurrenderFactor) {
             // Weak enemy begs for mercy & offers tribute!
@@ -14296,6 +14584,8 @@ window.XianApp = window.XianApp || {};
             var tribDan = clamp(protag.levelL + 1, 1, 9);
             this.queueModal({
               type: "choices",
+              dedupKey: "foe_vendetta_surrender",
+              cooldownDays: 180,
               title: "宿敵服軟 · 登門求和",
               body: "聽聞你修為突飛猛進，昔日宿敵「" + foe.name + "」（" + this.getSectJobText(foe) + "）惴惴不安，竟親自捧著 " + tribGold + " 靈石與一枚「" + app.DANS[tribDan].name + "」登門叩首求和，懇請化解前嫌。",
               choices: [
@@ -14330,12 +14620,13 @@ window.XianApp = window.XianApp || {};
               });
               return;
             }
-            // Strong/equal enemy ambushes protagonist!
+            // Strong/equal enemy ambushes protagonist (4 varied scenes + peaceful settlement option!)
             var guardian = (protag.partnerId !== null ? this.getPerson(protag.partnerId) : null);
             if (!guardian || !guardian.live || guardian.fly) {
               var sps = [w.sword.spiritId, w.egg.petId].map(function (id) { return id ? this.getPerson(id) : null; }.bind(this)).filter(function (s) { return s && s.live; });
               guardian = sps.length ? sps[0] : null;
             }
+            var settleCost = 260 * (protag.levelL + 1);
             var ambChoices = [
               {
                 label: "拔劍正面迎戰，趁勢反殺仇敵！",
@@ -14353,7 +14644,7 @@ window.XianApp = window.XianApp || {};
               },
               {
                 label: "催動身法《步步生蓮》疾退避鋒",
-                desc: "減少戰損，保全元氣來日再報",
+                desc: "減少戰損，保全元氣（短期內對方不會再度尋釁）",
                 onPick: function () {
                   protag.atk = Math.max(1, Math.round(protag.atk * 0.86));
                   Engine.addLog("【巧妙避敵】宿敵" + app.pLink(foe) + "埋伏襲來，" + app.pLink(protag) + "憑藉精妙身法擦傷脫身。", {
@@ -14362,6 +14653,20 @@ window.XianApp = window.XianApp || {};
                 }
               }
             ];
+            if (w.money >= settleCost) {
+              ambChoices.push({
+                label: "奉上 " + settleCost + " 靈石了結宿怨（破財消災）",
+                desc: "花費靈石徹底化解與 " + foe.name + " 的血仇，往後不再互相尋釁",
+                onPick: function () {
+                  w.money = Math.max(0, w.money - settleCost);
+                  Engine.removeMutualEnemy(protag, foe);
+                  foe.love = Math.max(foe.love, 10);
+                  Engine.addLog("【破財消災】" + app.pLink(protag) + "奉上 " + settleCost + " 靈石與宿敵" + app.pLink(foe) + "當場了斷恩怨，從此井水不犯河水。", {
+                    aboutProtag: true, highlight: "gold", personIds: [0, foe.id]
+                  });
+                }
+              });
+            }
             if (guardian) {
               ambChoices.push({
                 label: "捏碎傳訊玉簡，召喚" + guardian.name + "聯手合擊！",
@@ -14375,10 +14680,18 @@ window.XianApp = window.XianApp || {};
                 }
               });
             }
+            var ambushScenes = [
+              "你外出採氣途經幽暗山谷時，宿敵「" + foe.name + "」（" + this.getSectJobText(foe) + " · 武力 " + app.formatNum(foe.atk) + "）忽自崖頂持兵殺出，誓要清算昔日血仇！（你當前武力：" + app.formatNum(protag.atk) + "）",
+              "你在仙坊長街採買靈材之際，宿敵「" + foe.name + "」（" + this.getSectJobText(foe) + " · 武力 " + app.formatNum(foe.atk) + "）竟冷笑著橫劍攔住去路，言語滿是挑釁與殺機！（你當前武力：" + app.formatNum(protag.atk) + "）",
+              "夜色如墨，一道凌厲飛劍忽自林梢破空而來！宿敵「" + foe.name + "」（" + this.getSectJobText(foe) + " · 武力 " + app.formatNum(foe.atk) + "）踏風現身，冷聲揚言今夜必取你性命！（你當前武力：" + app.formatNum(protag.atk) + "）",
+              "你在臨江酒樓小憩時察覺茶氣異樣，抬眼便見宿敵「" + foe.name + "」（" + this.getSectJobText(foe) + " · 武力 " + app.formatNum(foe.atk) + "）已布下隔絕靈陣冷眼逼近！（你當前武力：" + app.formatNum(protag.atk) + "）"
+            ];
             this.queueModal({
               type: "choices",
+              dedupKey: "foe_vendetta_ambush",
+              cooldownDays: 180,
               title: "血仇尋釁 · 宿敵伏擊",
-              body: "你外出採氣途經山谷時，宿敵「" + foe.name + "」（" + this.getSectJobText(foe) + " · 武力 " + app.formatNum(foe.atk) + "）忽自暗處持兵殺出，誓要報昔日之仇！（你當前武力：" + app.formatNum(protag.atk) + "）",
+              body: pick(ambushScenes),
               choices: ambChoices,
               onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); }
             });
@@ -14767,7 +15080,7 @@ window.XianApp = window.XianApp || {};
       if (!this.world || this.world.pendingModals.length === 0) return;
       var w = this.world;
       var modal = w.pendingModals.shift();
-      // Record cooldown when player declines, rejects, or flees so the same event does not spam back-to-back
+      // Record cooldown when modal has explicit cooldownDays OR player declines/rejects/flees so events never spam back-to-back
       var key = modal.dedupKey || modal.title || "";
       if (key && !modal.bypassCooldown) {
         var isDeclineOrFlee = (action === "no");
@@ -14776,11 +15089,15 @@ window.XianApp = window.XianApp || {};
             isDeclineOrFlee = true;
           }
         }
-        if (isDeclineOrFlee) {
+        if (modal.cooldownDays && modal.cooldownDays > 0) {
+          if (!w.recentModalCooldowns) w.recentModalCooldowns = {};
+          w.recentModalCooldowns[key] = this.getTotalDays(w) + modal.cooldownDays;
+        } else if (isDeclineOrFlee) {
           if (!w.recentModalCooldowns) w.recentModalCooldowns = {};
           w.recentModalCooldowns[key] = this.getTotalDays(w) + (modal.rejectCooldownDays || 60);
         }
       }
+      var lenBeforeCb = w.pendingModals.length;
       if (action === "yes" && modal.onYes) modal.onYes(extra);
       if (action === "no" && modal.onNo) modal.onNo(extra);
       if (action === "choice" && modal.onChoice) modal.onChoice(extra);
@@ -14792,7 +15109,10 @@ window.XianApp = window.XianApp || {};
         if (child) child.name = extra;
       }
       if (w.pendingModals.length > 0) {
-        this.emit("modalQueue", w.pendingModals[0]);
+        // Only emit if a callback didn't already trigger queueModal on an empty queue
+        if (lenBeforeCb > 0) {
+          this.emit("modalQueue", w.pendingModals[0]);
+        }
       } else {
         this.modalPaused = false;
         this.emit("modalClosed", null);
@@ -15069,7 +15389,16 @@ window.XianApp = window.XianApp || {};
         if (p.spiritRestDays === undefined) p.spiritRestDays = 0;
         if (p.abductedBy === undefined) p.abductedBy = null;
         if (p.blessedMarriage === undefined) p.blessedMarriage = false;
+        if (p.lewdness === undefined) {
+          if (p.isProtagonist) {
+            var dc = (parsed.stats && parsed.stats.dualCount) || 0;
+            p.lewdness = clamp(dc * 5 + (p.rearVirgin ? 0 : 8), 0, 100);
+          } else {
+            p.lewdness = p.age < 16 ? 0 : clamp((p.rearVirgin === false || p.lostYang ? 22 : 4) + (p.fami === 0 ? 10 : 0), 0, 65);
+          }
+        }
       }
+      if (parsed.config && !parsed.config.uiFontSize) parsed.config.uiFontSize = "lg";
       if (!parsed.eventCooldowns) parsed.eventCooldowns = {};
       if (!parsed.recentModalCooldowns) parsed.recentModalCooldowns = {};
       if (!parsed.claimedRealmQuests) parsed.claimedRealmQuests = {};

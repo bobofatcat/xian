@@ -24,7 +24,11 @@
   --radius-md: 10px;
   --radius-lg: 14px;
   --shadow-lg: 0 18px 50px rgba(0, 0, 0, 0.65);
+  --fs-mult: 1.08;
 }
+html[data-ui-font="md"] { --fs-mult: 0.94; }
+html[data-ui-font="lg"] { --fs-mult: 1.08; }
+html[data-ui-font="xl"] { --fs-mult: 1.20; }
 
 * {
   box-sizing: border-box;
@@ -2841,6 +2845,220 @@ input:focus, select:focus { border-color: var(--gold-bright); }
 .realm-quest-meta {
   font-size: 12px;
   color: var(--text-sub);
+}
+
+/* ================= V20: DYNAMIC JADE SLIP NOTIFICATION & LEWDNESS HUD ================= */
+.nav-count-badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #f56565, #d53f8c);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 18px;
+  text-align: center;
+  box-shadow: 0 0 10px rgba(245, 101, 101, 0.85);
+  pointer-events: none;
+}
+
+.btn-nav.has-unread-pulse {
+  border-color: rgba(246, 135, 179, 0.95);
+  color: #fff;
+  background: rgba(184, 75, 110, 0.32);
+  animation: slipPulse 1.8s ease-in-out infinite;
+}
+
+@keyframes slipPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(224, 122, 154, 0.65); }
+  50% { box-shadow: 0 0 14px 3px rgba(224, 122, 154, 0.85); }
+}
+
+.slip-notify-banner {
+  position: fixed;
+  top: 66px;
+  right: 18px;
+  width: min(390px, 92vw);
+  z-index: 95;
+  background: linear-gradient(145deg, rgba(28, 22, 36, 0.97), rgba(18, 22, 34, 0.97));
+  border: 1.5px solid rgba(224, 122, 154, 0.82);
+  border-radius: 12px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.72), 0 0 22px rgba(224, 122, 154, 0.28);
+  padding: 12px 14px;
+  animation: slipSlideIn 0.28s ease-out;
+}
+.slip-notify-banner.is-urgent {
+  border-color: rgba(239, 100, 97, 0.95);
+  background: linear-gradient(145deg, rgba(46, 18, 24, 0.98), rgba(24, 14, 20, 0.98));
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.78), 0 0 26px rgba(239, 100, 97, 0.45);
+}
+@keyframes slipSlideIn {
+  from { opacity: 0; transform: translateX(26px) translateY(-8px); }
+  to { opacity: 1; transform: translateX(0) translateY(0); }
+}
+.slip-notify-inner {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.slip-notify-avatar {
+  width: 52px;
+  height: 52px;
+  border-radius: 9px;
+  object-fit: cover;
+  object-position: top center;
+  border: 1.5px solid var(--border-gold-strong);
+  flex-shrink: 0;
+}
+.slip-notify-content {
+  flex: 1;
+  min-width: 0;
+}
+.slip-notify-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 3px;
+}
+.slip-notify-badge {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(224, 122, 154, 0.24);
+  border: 1px solid rgba(224, 122, 154, 0.6);
+  color: #fbd3e3;
+}
+.slip-notify-badge.urgent {
+  background: rgba(239, 100, 97, 0.32);
+  border-color: rgba(239, 100, 97, 0.9);
+  color: #fed7d7;
+}
+.slip-notify-close {
+  margin-left: auto;
+  border: none;
+  background: transparent;
+  color: var(--text-sub);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 4px;
+}
+.slip-notify-close:hover { color: #fff; }
+.slip-notify-title {
+  font-weight: 700;
+  color: var(--gold-bright);
+  font-size: 15px;
+  margin-bottom: 2px;
+}
+.slip-notify-preview {
+  color: var(--text-sub);
+  font-size: 13.5px;
+  line-height: 1.45;
+  margin-bottom: 8px;
+}
+.slip-notify-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.lewd-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--text-sub);
+  flex-wrap: wrap;
+}
+.lewd-row strong { color: #f687b3; }
+.lewd-tier-pill {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid #90cdf4;
+  background: rgba(224, 122, 154, 0.12);
+}
+
+/* ================= V20: ENLARGED WEB / DESKTOP TYPOGRAPHY SCALE ================= */
+@media (min-width: 1081px) {
+  html, body {
+    font-size: calc(16px * var(--fs-mult));
+    line-height: 1.62;
+  }
+  .topbar {
+    min-height: 58px;
+    height: auto;
+    padding: 7px 14px;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .game-title { font-size: calc(21px * var(--fs-mult)); }
+  .era-badge, .date-box, .resource-chip { font-size: calc(14px * var(--fs-mult)); }
+  .btn-nav { padding: 6px 11px; font-size: calc(14.5px * var(--fs-mult)); }
+  .btn-speed, .btn-pause, .btn-skip { font-size: calc(13.5px * var(--fs-mult)); padding: 5px 10px; }
+  .main-grid {
+    grid-template-columns: 375px minmax(0, 1fr) 415px;
+    gap: 14px;
+    padding: 14px;
+  }
+  .panel-header h2, .panel-header h3 { font-size: calc(18px * var(--fs-mult)); }
+  .name-line { font-size: calc(19px * var(--fs-mult)); }
+  .sub-line { font-size: calc(14.5px * var(--fs-mult)); }
+  .role-badge { font-size: calc(12.5px * var(--fs-mult)); padding: 2px 8px; }
+  .rel-pill, .tag-chip, .origin-badge { font-size: calc(13px * var(--fs-mult)); padding: 2px 8px; }
+  .rep-row, .demon-wanted-row, .lewd-row { font-size: calc(13.5px * var(--fs-mult)); }
+  .lewd-tier-pill { font-size: calc(12.5px * var(--fs-mult)); }
+  .stat-row, .card-title-row { font-size: calc(15px * var(--fs-mult)); }
+  .small-row, .bt-rates, .skill-name, .realm-quest-row { font-size: calc(14px * var(--fs-mult)); }
+  .skill-meta, .realm-quest-meta, .preg-sub, .muted { font-size: calc(13.5px * var(--fs-mult)); }
+  .btn { font-size: calc(14.5px * var(--fs-mult)); padding: 8px 15px; }
+  .btn-sm { font-size: calc(14px * var(--fs-mult)); padding: 6px 13px; }
+  .btn-xs { font-size: calc(13px * var(--fs-mult)); padding: 4px 10px; }
+  .btn-act { font-size: calc(14.5px * var(--fs-mult)); padding: 9px 10px; }
+  .npc-name { font-size: calc(17px * var(--fs-mult)); }
+  .npc-sub, .meter-head, .npc-meta-row { font-size: calc(14px * var(--fs-mult)); }
+  .npc-loc { font-size: calc(13px * var(--fs-mult)); }
+  .npc-actions .btn { font-size: calc(14px * var(--fs-mult)); padding: 7px 10px; }
+  .filter-pill, .group-invite-chip, .chip-btn { font-size: calc(13.5px * var(--fs-mult)); padding: 5px 11px; }
+  .log-entry { font-size: calc(15px * var(--fs-mult)); line-height: 1.68; padding: 10px 12px; }
+  .log-date { font-size: calc(13px * var(--fs-mult)); }
+  .modal-header h3 { font-size: calc(20px * var(--fs-mult)); }
+  .modal-body { font-size: calc(15.5px * var(--fs-mult)); line-height: 1.68; }
+  .field-label { font-size: calc(14.5px * var(--fs-mult)); }
+  .profile-stats-grid { font-size: calc(14.5px * var(--fs-mult)); }
+  .profile-section h4 { font-size: calc(16px * var(--fs-mult)); }
+  .choice-btn-card strong { font-size: calc(16px * var(--fs-mult)); }
+  .choice-btn-card span { font-size: calc(14px * var(--fs-mult)); }
+  .style-chip-title { font-size: calc(14.5px * var(--fs-mult)); }
+  .style-chip-desc { font-size: calc(13px * var(--fs-mult)); }
+  .item-card-title, .abode-card h4, .slip-card strong { font-size: calc(15.5px * var(--fs-mult)); }
+  .item-card-desc, .slip-body { font-size: calc(14px * var(--fs-mult)); }
+  .toggle-inline { font-size: calc(14.5px * var(--fs-mult)); }
+  .story-scroll.story-font-sm { font-size: calc(16px * var(--fs-mult)); }
+  .story-scroll.story-font-md { font-size: calc(18px * var(--fs-mult)); }
+  .story-scroll.story-font-lg { font-size: calc(20.5px * var(--fs-mult)); }
+  .toast { font-size: calc(15px * var(--fs-mult)); padding: 10px 18px; }
+  .start-header h1 { font-size: calc(30px * var(--fs-mult)); }
+  .start-sub { font-size: calc(14.5px * var(--fs-mult)); }
+  .role-title { font-size: calc(15.5px * var(--fs-mult)); }
+  .role-desc { font-size: calc(13px * var(--fs-mult)); }
+  .origin-card-title { font-size: calc(14.5px * var(--fs-mult)); }
+  .origin-card-desc { font-size: calc(13px * var(--fs-mult)); }
+  input[type="text"], input[type="number"], select { font-size: calc(14.5px * var(--fs-mult)); }
+}
+
+@media (min-width: 1081px) and (max-width: 1360px) {
+  .main-grid {
+    grid-template-columns: 335px minmax(0, 1fr) 355px;
+    gap: 10px;
+    padding: 10px;
+  }
 }
 
 /* Responsive Layout for Narrower Viewports / Mobile Tab Mode */

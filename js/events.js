@@ -483,6 +483,81 @@ window.XianApp = window.XianApp || {};
     return out;
   }
 
+  // v20: Lewdness-tier (0..4) bedroom behavior, moans, initiative & climax flavor helper
+  function getLewdBedroomProfile(topPerson, bottomPerson) {
+    var bVal = Math.floor((bottomPerson && bottomPerson.lewdness) || 0);
+    var tVal = Math.floor((topPerson && topPerson.lewdness) || 0);
+    var bTierObj = app.getLewdnessTier ? app.getLewdnessTier(bVal) : { tier: 0, name: "青澀純情" };
+    var tTierObj = app.getLewdnessTier ? app.getLewdnessTier(tVal) : { tier: 0, name: "青澀純情" };
+    var bt = bTierObj.tier;
+    var bName = bottomPerson ? bottomPerson.name : "受方";
+    var tName = topPerson ? topPerson.name : "攻方";
+
+    var profiles = [
+      // Tier 0 (0-19): 青澀純情 — shy, flustered, biting lip to hide shaky moans, blushing furiously
+      {
+        tierName: bTierObj.name,
+        bVal: bVal,
+        tTierName: tTierObj.name,
+        tVal: tVal,
+        foreplayReact: bName + "初涉雲雨仍顯青澀，被撥弄得雙頰透紅、下意識抬手遮眼輕顫，卻連指縫都泛著羞怯薄粉，咬緊下唇強忍細喘。",
+        rhythmReact: bName + "平日端方又涉世未深，修長雙腿羞澀微顫地掛在對方腰側，死命咬著自己泛紅指節想憋住聲音，卻仍從唇縫漏出又嫩又軟的發抖哭吟：「唔……別、別那樣看那裡……太羞人了……一直頂到奇怪的地方……慢些……嗚嗯！」",
+        topTease: tName + "見他這副青澀發抖卻被迫張開承歡的模樣，眼底赤紅啞聲哄問：「害羞什麼？憋著不叫，裡面倒誠實得咬這麼緊……」",
+        climaxCry: "「嗚啊——不行、那裡好酸……要、要出來了……太羞人了……啊！」",
+        npReact: "平素清純青澀的" + bName + "哪曾經歷過這般多人圍伺的香艷陣仗，耳根紅得幾乎滴血、身軀羞恥緊繃得直打顫，一邊無力推拒一邊卻在連綿頂弄下潰不成軍，哭腔發軟地斷續哀求：「唔……別這麼多人一起看……好羞恥……慢些頂……嗚嗯！」"
+      },
+      // Tier 1 (20-44): 漸解風情 — warming up, shyly wrapping arms, soft melting cries
+      {
+        tierName: bTierObj.name,
+        bVal: bVal,
+        tTierName: tTierObj.name,
+        tVal: tVal,
+        foreplayReact: bName + "已漸解男女之外的男修風情，雖耳尖泛紅仍含羞反手勾住" + tName + "脖頸，主動微微抬高腰臀迎向溫熱掌心。",
+        rhythmReact: bName + "雙頰緋紅、淚光瀲灩，修長小腿無力環住對方精瘦腰身隨著律動起伏，不再一味死忍，喉間逸出一聲聲柔膩甜軟的顫吟：「啊……哈啊！每次頂到那一點就全身發軟……別老逗我……快些抱緊我……唔嗯！」",
+        topTease: tName + "聽得心神盪漾，貼著他滾燙耳廓啞聲低笑：「比頭幾回乖多了……現在是不是越發喜歡被我填滿了？」",
+        climaxCry: "「啊——不行了！裡面好熱好漲……要去了……快抱緊我……啊哈！」",
+        npReact: "漸解風情的" + bName + "在幾雙滾燙大掌間雖仍帶著幾分薄羞，修長雙臂卻已本能地交替勾住攻方脖頸索吻，身軀愈發軟綿濕熱，清脆甜膩的呻吟在帳內高低起伏：「哈啊……別同時揉那裡……腰要軟掉了……再抱緊點……唔嗯啊！」"
+      },
+      // Tier 2 (45-69): 諳熟情事 — experienced, tilting hips to meet thrusts, clear sensual vocalization
+      {
+        tierName: bTierObj.name,
+        bVal: bVal,
+        tTierName: tTierObj.name,
+        tVal: tVal,
+        foreplayReact: bName + "早已諳熟雙修妙趣，熟練解開對方衣帶並主動分開修長雙腿蹭過滾燙硬熱，眼波流轉間盡是勾人春意。",
+        rhythmReact: bName + "熟知體內最銷魂的敏感深處，竟反客為主配合著抽插節奏輕輕擺動細腰迎合吞吐，清脆勾魂的叫床聲毫不掩飾地迴盪帳中：「啊……哈啊！就是那裡……用力頂深些！把裡面撞開……好酸好爽……別停啊……嗯啊啊！」",
+        topTease: tName + "被他主動迎合的緊緻吸咬夾得額角青筋微跳，低啞笑罵：「越發懂得勾人了……腰扭得這麼浪，想要我頂多深？」",
+        climaxCry: "「啊哈啊——對、就這樣狠狠頂著射進來……要去了……好滿好燙……啊——！」",
+        npReact: "早已諳熟情事的" + bName + "非但不再怯場，反而如魚得水地主動抬腰吞吐迎合每一記深頂，修長手指熟練勾扯身旁攻方衣襟索要深吻，浪軟動聽的叫床聲直教全場血脈僨張：「啊……哈啊！換人進來了……兩邊一起磨得好爽……再用力頂深點……嗯啊啊！」"
+      },
+      // Tier 3 (70-89): 浪蕩嬌纏 — bold, wrapping legs tight, brazen explicit cries begging for creampie
+      {
+        tierName: bTierObj.name,
+        bVal: bVal,
+        tTierName: tTierObj.name,
+        tVal: tVal,
+        foreplayReact: bName + "情慾早已修至浪蕩嬌纏之境，才剛被指尖輕揉乳尖與穴口便濕水橫流，雙腿主動大大敞開並含住對方手指吮吸挑逗。",
+        rhythmReact: bName + "徹底放開所有矜持，白皙長腿死死交疊鎖緊" + tName + "勁腰催促重撞，汗濕嫩臀浪蕩地主動往粗碩熱鐵上狠坐，放聲浪叫討歡：「啊哈啊——好大好硬！用力操我……裡面癢死了、快把濃精全射進最深處灌滿我……啊啊！」",
+        topTease: tName + "被這副淫靡浪蕩的模樣徹底燒斷理智，狠揉他泛紅臀瓣喘笑：「小騷貨嘴越發不饒人……今夜定把你小腹灌得滿滿當當！」",
+        climaxCry: "「啊——好爽、要被操壞了！快射進來……全部灌進子宮最裡頭……哈啊啊！」",
+        npReact: "本就浪蕩嬌纏的" + bName + "置身數位絕色攻方之間徹底釋放野性，雙腿大大敞開主動晃動泛粉臀瓣吞吐粗碩火熱，一雙水霧瀲灩的眼眸勾魂攝魄地掃過眾人，直白放浪地高聲討歡：「啊哈啊——別客氣、一個個輪流用力頂進來！前面後面都要……快把濃燙精液全都射進我體內灌滿……嗯啊啊！」"
+      },
+      // Tier 4 (90-100): 極樂媚骨 — utterly carnal, dripping at a touch, ecstatic filthy begging & multi-wave climax
+      {
+        tierName: bTierObj.name,
+        bVal: bVal,
+        tTierName: tTierObj.name,
+        tVal: tVal,
+        foreplayReact: bName + "一身極樂媚骨早已浸透歡愉記憶，光聽見喘息聲便全身泛起妖冶桃紅、幽口春水直淌，毫無羞恥地自己扳開臀瓣催促插入。",
+        rhythmReact: bName + "雙眸徹底翻起極樂迷離水霧，紅腫濕滑的軟穴彷彿生出獨立神智般瘋狂吸絞吞吐，他放浪地挺起濕亮胸膛任汗水流淌，滿口香艷淫語浪叫不斷：「哈啊……不行了、好淫蕩的感覺……裡面一張一合咬死你了……再用力撞爛那一點……快把滾燙白濁全射進來……還要、再多灌幾股進來……啊——！」",
+        topTease: tName + "爽得頭皮發麻、喉間滾出野獸般低嘶：「天生媚骨的尤物……全身上下每處都這麼會咬人，看我今夜不把你頂到哭暈在榻上！」",
+        climaxCry: "「啊哈——要瘋了、又高潮了！精液好燙……再射深一點、全部流滿出來也沒關係……啊——！」",
+        npReact: "修成極樂媚骨的" + bName + "在鋪天蓋地的肉慾包圍中如登仙境，每一寸雪肌都泛起誘人春紅、幽口春水四溢，他竟放浪地反手按住上方攻方腰胯拼命向下坐吞，同時吐出濕熱丁香小舌舔弄身側硬熱，毫無保留地浪叫求歡：「啊哈啊——太爽了……好淫蕩、被這麼多根一起填滿要化掉了！誰也別停、輪流把我操穿……快把滾燙精液全灌進最深處流出來吧……啊啊！」"
+      }
+    ];
+    return profiles[bt] || profiles[0];
+  }
+
   // Deep Long-Form Intimate Dual-Cultivation Narrative Composer (>= 3000 Traditional Chinese chars)
   // Deep sensory literary 2P intimate scene (strictly tuned to 1500-2000 Traditional Chinese chars,
   // ultra-vivid steamy prose: skin heat, sweat, props, clear moans, explicit top/bottom penetration, dual climax & semen overflow)
@@ -514,6 +589,7 @@ window.XianApp = window.XianApp || {};
       ? app.INTIMATE_ARTIFACTS.find(function (a) { return a.id === opts.artifactId; }) : null;
     var physAddons = getPhysiologicalAddons(bottomPerson);
     var rScen = opts.rescueScenario || null;
+    var lewdProf = getLewdBedroomProfile(topPerson, bottomPerson);
 
     // Movement 1: Evocative Atmosphere (~165 chars)
     var envPool = [
@@ -522,7 +598,9 @@ window.XianApp = window.XianApp || {};
       "雲江畫舫輕晃於蘆花深處，暖黃船燈映照著軟錦大榻與傾倒的半壺百年靈釀。甜烈酒香隨江風在私密艙室裡發酵，每逢船身輕搖，滾燙肩背便貼得更緊，壓抑多日的暗流徹底決堤。"
     ];
     var p1 = "";
-    if (contextTag === "cauldron_captive") {
+    if (contextTag === "drunk_banquet") {
+      p1 = "生辰花廳紅燈徹夜長明，紫檀案上傾倒數隻青玉酒壺，甘醇桂花仙釀順著衣襟滲入單薄中衣，薰得整座暖閣酒香與體熱交融。散席後兩人早已微醺失衡，踉蹌跌進垂滿紅紗的軟錦暖榻，雙頰酡紅、眸光瀲灩，連吐出的熱氣都帶著勾魂醉意。";
+    } else if (contextTag === "cauldron_captive") {
       p1 = "幽暗密室四壁鎖靈符紋流轉猩紅微光，冰涼玄鐵玉鍊垂落暖玉榻畔，每一次輕扯便激起清脆冷響。空氣裡瀰漫著催情焚香與冷冽木氣，將" + botName + "困於這方無處可逃的私密囚籠，唯餘爐鼎禁紋在肌膚下幽幽發燙。";
     } else if (contextTag === "cauldron_extract") {
       p1 = "洞府靜室陣紋緊閉，緋紅燭火映亮白玉床榻與一旁擺滿靈露、玉器與赤繩的紫檀木案。合歡鎖靈紋在" + botName + "平坦小腹上透出妖冶淡粉光暈，催發著難以遏制的滾燙春潮，整間密室早已被濃郁肉香與靈氣徹底籠罩。";
@@ -542,7 +620,10 @@ window.XianApp = window.XianApp || {};
 
     // Movement 2: Dual Psychological Monologues & Direct Heated Dialogue (~250 chars)
     var p2 = "";
-    if (contextTag === "cauldron_captive" || contextTag === "cauldron_extract") {
+    if (contextTag === "drunk_banquet") {
+      p2 = "酒意徹底燒垮了平日裡的克制與禮數。" + topName + "望著懷中醉眼迷離、鎖骨沾著晶瑩酒液的" + botName + "，喉結急促滾動，滿心只想趁著這場芳辰酒醉將心上人徹底揉入懷中細細品嚐；" + botName + "被醇酒薰得腦中發熱發軟，往日矜持煙消雲散，鼻尖縈繞著對方滾燙的酒息與體香，身子先一步軟進了懷抱。" +
+        topName + "低頭舔去他唇角殘酒啞笑：「喝得這般醉醺醺的，今夜生辰可別想推開我……」" + botName + "醉紅著眼尾軟聲呢喃：「誰推開你了……酒好熱，快幫我解開衣帶……唔！」";
+    } else if (contextTag === "cauldron_captive" || contextTag === "cauldron_extract") {
       p2 = topName + "居高臨下盯著鎖靈紋下滿身泛粉、渾身輕顫的" + botName + "，眼底翻湧著近乎失控的佔有與貪婪：將昔日清貴高傲的仙門修士困於榻前採補，看他咬唇強撐卻終究在情潮裡哭喘失守，那股掌控欲令下腹硬脹得幾乎發痛。而" + botName + "只覺丹田禁紋灼燙如火，屈辱與羞憤在心口翻絞，身體卻不受控制地因禁紋催情變得濕熱發軟、渴望被狠狠填滿。" +
         topName + "捏起他汗濕的下顎低笑：「嘴上罵得這般凶，身下卻早已濕透了……乖乖敞開受著，今夜要把你這身純元徹底榨乾。」" + botName + "眼角泛紅咬牙低喘：「唔……別拿手揉那裡……你這無恥之徒……哈啊！」";
     } else if (contextTag === "forced_sacrifice") {
@@ -572,7 +653,7 @@ window.XianApp = window.XianApp || {};
     } else {
       propBit = topName + "緩緩褪去層層仙袍，帶繭溫熱的掌心沿著緊緻脊背與腰窩反覆揉按，熾熱唇舌撬開齒關深吻吮吸，一路向下舔走鎖骨與胸口滑落的鹹甜汗珠，含住泛紅乳尖細細啃咬揉弄。";
     }
-    var p3 = propBit + "滾燙汗珠沿著" + topName + "鎖骨滴落在" + botName + "白皙微顫的小腹上，" + topName + "倒出溫滑玉露塗滿指尖，分開那雙修長筆直的長腿，直接探向微縮發燙的幽口按揉擴張。手指一節節沒入滾燙緊緻的軟肉裡快速抽插摳弄，濕滑水聲滋滋響起，刻意刮過裡頭微凸的敏感軟點，登時惹得" + botName + "腳趾蜷緊、仰頸逸出又甜又膩的破碎呻吟：「啊……哈啊！手指別摳那裡……好酸、裡面好癢……快進來……唔嗯！」" +
+    var p3 = propBit + lewdProf.foreplayReact + "滾燙汗珠沿著" + topName + "鎖骨滴落在" + botName + "白皙微顫的小腹上，" + topName + "倒出溫滑玉露塗滿指尖，分開修長長腿探向微縮發燙的幽口按揉擴張。手指沒入滾燙軟肉快速摳弄，濕滑水聲滋滋響起，惹得" + botName + "腳趾蜷緊、仰頸逸出甜膩呻吟：「啊……哈啊！手指別摳那裡……好酸好癢……快進來……唔嗯！」" +
       (activeArtifact ? ("動用仙家靈器「" + activeArtifact.name + "」後，" + activeArtifact.sceneText) : "");
 
     // Movement 4: Explicit Core Penetration — Concrete Top & Bottom Sensations (~300 chars)
@@ -585,18 +666,18 @@ window.XianApp = window.XianApp || {};
       p4 = topName + "分開" + botName + "汗濕微顫的修長雙腿架上肩頭，扶著硬脹滾燙、頂端滲液的粗碩慾望，對準紅潤濕亮的後穴口沉腰一挺！滾燙粗硬順著滑液撐開層層褶皺，一寸寸徹底沒入最幽深處。" + topName + "登時發出銷魂悶哼，只覺濕熱緊緻的軟肉像無數張小嘴密不透風箍住自己瘋狂吸吮，每向深處研磨便帶來直衝天靈的極致快感；而" + botName + "雙眸迷離泛起水霧，清晰感受體內空虛被粗大熱燙完全撐實填滿，青筋稜角精準刮過柔嫩敏感的內壁軟點，脹滿痠麻瞬間炸遍全身，十指摳進" + topName + "汗濕背肌，忍不住放聲叫喊：「啊——哈啊！全進去了……好深、好燙……撐得好滿……別停，動一動……唔嗯！」";
     }
 
-    // Movement 5: Intense Rhythm, Posture/Play, Dripping Sweat & Clear Unrestrained Cries (~270 chars)
+    // Movement 5: Intense Rhythm, Posture/Play, Dripping Sweat & Lewdness-Tier Differentiated Cries (~270 chars)
     var postureLead = drawnPosture ? ("兩人順勢變換「" + drawnPosture.name + "」——" + drawnPosture.desc) : "";
     var playLead = drawnPlay ? ("更兼「" + drawnPlay.name + "」催動，" + drawnPlay.text) : "";
     var p5 = postureLead + playLead + (physAddons.texts.length ? physAddons.texts.join("") : "") +
-      topName + "扣緊" + botName + "捏出紅印的細腰大開大合加快抽插。每回抽出半截帶出大片瑩亮濕水，再對準裡頭敏感軟肉狠狠撞進最深，啪啪肉體拍擊聲與黏膩噗嗤水聲在靜室迴盪。滾燙汗珠沿著" + topName + "下顎砸在" + botName + "泛紅濕亮的胸膛上，又被滾燙舌尖舔去。" + botName + "端方清貴徹底碎散，修長小腿無力掛在對方腰側顛簸，雙頰緋紅、淚光閃爍，喉間迸出一聲高過一聲的媚軟叫床聲：「啊……哈啊！一直頂到那一點了……好酸、腰要斷了……慢點啊……唔嗯啊啊！」" + topName + "眼底赤紅啞聲逼問：「叫大聲些……裡面咬這麼緊，是不是爽得快化掉了？」";
+      topName + "扣緊" + botName + "捏出紅印的細腰大開大合加快抽插。每回抽出半截帶出大片瑩亮濕水，再對準裡頭敏感軟肉狠狠撞進最深，啪啪肉體拍擊聲與黏膩噗嗤水聲在靜室迴盪。滾燙汗珠沿著" + topName + "下顎砸在" + botName + "泛紅濕亮的胸膛上，又被滾燙舌尖舔去。" + lewdProf.rhythmReact + lewdProf.topTease;
 
     // Movement 6: Dual Climax, Ejaculation & Semen Spilling Out & Coating Body (~310 chars)
     var p6 = "";
     if (didCreampie) {
-      p6 = "快感如海嘯吞沒理智！" + topName + "將" + botName + "雙腿折壓向胸口狠命直搗軟心，同時濕滑大掌牢牢握住" + botName + "紅腫發燙、淚光淋漓的前端急促套弄。前後夾擊下，" + botName + "驟然弓起雪白脊背、腳趾死命蜷緊，失神迸出高亢泣喊：「啊——不行了！要去了……裡面好燙……啊哈啊！」劇烈痙攣中，" + botName + "率先攀上頂峰，滾燙濃白的精液自微顫前端一股股急促噴湧，濺滿自己汗濕起伏的小腹、胸口與" + topName + "的掌指！濕熱後穴隨即發瘋般死死絞緊吸吮，徹底點爆" + topName + "最後防線——他低吼著死死按住懷中人狠挺到底，將積蓄已久的滾燙濃稠精元一股股盡數噴射進" + botName + "體內最深處！滾燙白濁猛烈沖刷內壁，燙得" + botName + "哭喘連連。待" + topName + "緩緩抽出，啵的一聲清響，紅腫微張的後穴口再也兜不住滿滿精華，大量濃稠乳白精液混著春水" + (brokeRearVirgin ? "與淡紅初血" : "") + "汩汩湧流而出，順著光潔臀縫與顫抖大腿內側流淌，精液與晶瑩汗水佈滿" + botName + "泛粉胸腹、腰窩與素白雲錦，滿室香艷靡麗得教人窒息。";
+      p6 = "快感如海嘯吞沒理智！" + topName + "將" + botName + "雙腿折壓向胸口狠命直搗軟心，同時濕滑大掌牢牢握住" + botName + "紅腫發燙、淚光淋漓的前端急促套弄。前後夾擊下，" + botName + "驟然弓起雪白脊背、腳趾死命蜷緊，失神迸出高亢泣喊：" + lewdProf.climaxCry + "劇烈痙攣中，" + botName + "率先攀上頂峰，滾燙濃白的精液自微顫前端一股股急促噴湧，濺滿自己汗濕起伏的小腹、胸口與" + topName + "的掌指！濕熱後穴隨即發瘋般死死絞緊吸吮，徹底點爆" + topName + "最後防線——他低吼著死死按住懷中人狠挺到底，將積蓄已久的滾燙濃稠精元一股股盡數噴射進" + botName + "體內最深處！滾燙白濁猛烈沖刷內壁，燙得" + botName + "哭喘連連。待" + topName + "緩緩抽出，啵的一聲清響，紅腫微張的後穴口再也兜不住滿滿精華，大量濃稠乳白精液混著春水" + (brokeRearVirgin ? "與淡紅初血" : "") + "汩汩湧流而出，順著光潔臀縫與顫抖大腿內側流淌，精液與晶瑩汗水佈滿" + botName + "泛粉胸腹、腰窩與素白雲錦，滿室香艷靡麗得教人窒息。";
     } else {
-      p6 = "快感攀至最終極限！" + topName + "沉腰加快最後數十記重撞，同時伸手熟練套弄" + botName + "紅腫微顫的前端。雙重刺激逼得" + botName + "眼角掛滿晶瑩淚珠、脖頸無力後仰，脆軟高亢地泣叫：「啊……要到了、好酸好漲……快抱緊我……啊——！」伴隨劇烈痙攣，" + botName + "滾燙濃白的精液一股股噴濺在兩人相貼的胸口與雪白鎖骨上；高潮緊絞的後穴直把" + topName + "夾得額角青筋微跳。念及今夜斂息不欲受孕，" + topName + "在神魂顛倒之際咬牙抽身，退離紅腫微張穴口的剎那低吼釋放，數道滾燙濃稠白濁盡數澆灑在" + botName + "汗濕微顫的小腹、腰窩、泛粉臀瓣與修長大腿內側上，順著如玉肌膚滑落流淌，將雪白身軀與錦褥染得香艷狼藉。";
+      p6 = "快感攀至最終極限！" + topName + "沉腰加快最後數十記重撞，同時伸手熟練套弄" + botName + "紅腫微顫的前端。雙重刺激逼得" + botName + "眼角掛滿晶瑩淚珠、脖頸無力後仰，脆軟高亢地泣叫：" + lewdProf.climaxCry + "伴隨劇烈痙攣，" + botName + "滾燙濃白的精液一股股噴濺在兩人相貼的胸口與雪白鎖骨上；高潮緊絞的後穴直把" + topName + "夾得額角青筋微跳。念及今夜斂息不欲受孕，" + topName + "在神魂顛倒之際咬牙抽身，退離紅腫微張穴口的剎那低吼釋放，數道滾燙濃稠白濁盡數澆灑在" + botName + "汗濕微顫的小腹、腰窩、泛粉臀瓣與修長大腿內側上，順著如玉肌膚滑落流淌，將雪白身軀與錦褥染得香艷狼藉。";
     }
 
     // Movement 7: Intimate Afterglow (~120 chars)
@@ -608,8 +689,9 @@ window.XianApp = window.XianApp || {};
     }
     var styleObj = (app.INTIMATE_STYLES || []).find(function (s) { return s.id === style; });
     if (styleObj) {
-      aftermath.push("【雙修韻味】本次選用「" + styleObj.name + "」模式（" + styleObj.desc + "）。");
+      aftermath.push("【雙修韻味】本次" + (opts.styleWasRandom ? "隨機抽選" : "選用") + "「" + styleObj.name + "」模式（" + styleObj.desc + "）。");
     }
+    aftermath.push("【床第情態 · 淫蕩值】" + botName + "當前「" + lewdProf.tierName + "」（" + lewdProf.bVal + "/100" + (opts.lewdGainBot ? "，本次 +" + opts.lewdGainBot : "") + "）；" + topName + "當前「" + lewdProf.tTierName + "」（" + lewdProf.tVal + "/100" + (opts.lewdGainTop ? "，本次 +" + opts.lewdGainTop : "") + "）。");
     var poolTagBits = [];
     if (opts.poolScene) poolTagBits.push("景致：" + opts.poolScene.name);
     if (opts.poolMood) poolTagBits.push("情調：" + opts.poolMood.name);
@@ -644,7 +726,8 @@ window.XianApp = window.XianApp || {};
       aftermath.push("因選擇體外斂息未行內射，本次不會觸發懷孕。");
     }
 
-    var sceneSubtitle = contextTag === "cauldron_captive" ? ("淪為爐鼎 · 禁室強採" + (brokeRearVirgin ? "（初破處男膜）" : ""))
+    var sceneSubtitle = contextTag === "drunk_banquet" ? ("花廳醉歡 · 良宵沉淪" + (brokeRearVirgin ? "（初破處男膜）" : ""))
+      : (contextTag === "cauldron_captive" ? ("淪為爐鼎 · 禁室強採" + (brokeRearVirgin ? "（初破處男膜）" : ""))
       : (contextTag === "forced_sacrifice" ? ("被迫捨身 · 絕境合氣" + (brokeRearVirgin ? "（初破處男膜）" : ""))
       : (contextTag === "cauldron_extract" ? ("靜室採補 · 鎖靈汲元" + (brokeRearVirgin ? "（初破處男膜）" : ""))
       : (contextTag === "master_taboo" ? ("師徒禁忌 · 靜室破戒" + (brokeRearVirgin ? "（初破處男膜）" : ""))
@@ -652,12 +735,13 @@ window.XianApp = window.XianApp || {};
       : (brokeRearVirgin ? "初破處男膜 · 香艷長篇"
       : (alreadyPregnant ? "孕期溫存 · 香艷長篇"
       : (isImprisoned ? "禁室囚歡 · 香艷長篇"
-      : (isMarried ? "道侶洞房 · 香艷長篇" : "深度雙修 · 香艷長篇"))))))));
+      : (isMarried ? "道侶洞房 · 香艷長篇" : "深度雙修 · 香艷長篇")))))))));
 
     var sceneTags = [];
+    sceneTags.push("床第：" + lewdProf.tierName);
     if (drawnPosture) sceneTags.push(drawnPosture.name);
     if (drawnPlay) sceneTags.push(drawnPlay.name);
-    if (activeArtifact) sceneTags.push(activeArtifact.name);
+    if (activeArtifact) sceneTags.push((opts.artWasRandom ? "隨機靈器：" : "") + activeArtifact.name);
     if (physAddons.tags.length) sceneTags = sceneTags.concat(physAddons.tags);
 
     return {
@@ -982,22 +1066,31 @@ window.XianApp = window.XianApp || {};
       };
     }
 
-    // === DEEP LONG-FORM 3P ~ 6P NARRATIVE (>= 3,100 Traditional Chinese characters, supports Cauldron NP!) ===
+    // === DEEP LONG-FORM 3P ~ 6P NARRATIVE (>= 3,100 Traditional Chinese characters, supports Cauldron NP & Drunk Banquet NP!) ===
     var gContextTag = opts.contextTag || "";
     var isCauldronNpCaptive = gContextTag === "cauldron_np_captive";
     var isCauldronNpExtract = gContextTag === "cauldron_np_extract";
+    var isDrunkBanquetNp = gContextTag === "drunk_banquet_np";
+    var gLewdProf = getLewdBedroomProfile(leadTop, leadBot);
+
+    aftermath.push("【床第情態 · 淫蕩值】" + leadBot.name + "當前「" + gLewdProf.tierName + "」（" + gLewdProf.bVal + "/100" + (opts.lewdGain ? "，本次 +" + opts.lewdGain : "") + "）。");
 
     // Movement 1: Venue & Multi-Partner Tension (~460 chars)
-    var gp1 = isCauldronNpCaptive
+    var gp1 = isDrunkBanquetNp
+      ? ("生辰壽宴直飲至三更天明前夕，寬闊花廳內百盞紅燭火光搖曳，雕花紫檀長案上東倒西歪傾倒著十數隻青玉靈釀壺，甘醇炙熱的百年桂花仙釀灑落席間與眾人微敞的錦袍前襟，蒸騰出令人頭暈目眩的甜膩酒氣。外間雜役早已屏退，隔音靈陣不知何時被誰暗中悄然扣合，今夜留在花廳徹夜同醉的" + totalCount + "位絕色男修皆已面頰酡紅、眸光水霧迷離，往日在各宗維持的端方自持全被烈酒燒成飛灰。" + topNames + "與" + botNames + "跌坐成一團倒上舖滿軟錦狐裘的雕花大榻，酒杯滑落厚毯發出悶響，沾滿酒香的灼熱吐息近在咫尺，肌膚相貼處滾燙得幾乎要燒起火來，一場趁著生辰醉意失控爆發的多人合歡就此拉開香艷序幕。")
+      : (isCauldronNpCaptive
       ? ("幽暗地底密室四壁刻滿密不透風的鎖靈血紋，隨著陣眼緩緩啟動，暗室驟然流轉起令人窒息的猩紅微光，冰涼沉重的玄鐵玉鍊垂掛於寬闊玄玉榻四周，將" + botNames + "白皙修長的雙腕高高懸扣在錦枕上方，每一次細微掙動都牽動鎖鍊撞出冷冽刺耳的脆響。今夜負責看押採補的" + leadTop.name + "並未打算獨享這具極品爐鼎，反而推開石門召來了同門強敵" + tops.slice(1).map(function (p) { return p.name; }).join("、") + "一同踏入秘室圍獵共採！石案上早已擺滿各式浸滿玉露的溫熱靈玉勢、赤色捆仙繩與催情香丸，數道高大灼熱、充滿侵略性的身影很快將玄玉榻團團圍攏。濃烈到近乎發甜的迷情焚香混著酒氣、藥香與炙熱體息在封閉空間裡不斷蒸騰翻湧，烙印在" + leadBot.name + "平坦雪白小腹上的合歡鎖靈紋隨之泛起妖冶灼目的桃紅光暈，逼得整副修長身軀尚未真正被觸碰，便已從骨縫深處泛起無可抗拒的潮熱戰慄，連呼吸都燙得發抖凌亂。")
       : (isCauldronNpExtract
         ? ("洞府深處的靜室爐鼎閣四壁聚靈禁制全開，數十盞緋紅琉璃宮燈將中央寬闊的赤金雲錦大榻映照得香艷迷離，四周重重輕紗無風自動，將外間風雪與仙門規矩徹底隔絕。一旁的紫檀木長案上整齊排開溫潤發燙的雙頭靈玉勢、絲滑赤色捆仙紅繩、催情香膏與數瓶清潤合歡凝露，淡粉甜香隨著銅爐青煙在帳內嫋嫋散開，將整間靜室薰得炙熱潮濕。今夜" + topNames + "齊聚於此共採爐鼎，將身烙合歡鎖靈紋、肌膚早被藥氣催得透出誘人桃粉的" + botNames + "團團圍於鬆軟錦褥中央。數道強勢熾熱、毫無遮掩的滾燙目光細細掃過禁紋下劇烈起伏的雪白胸膛與微顫腰線，濃郁肉香與沸騰靈息交織升溫，逼得昔日在各宗端方高冷的絕色男修眼尾泛紅、呼吸急促，徹底退無可退。")
         : (getVenueAtmosphere(venueId, true) +
-          "為了容納今夜共赴雲雨的" + totalCount + "位修士，秘閣中央早已鋪開一張極為寬闊的赤金雲錦大榻，四周垂下重重半透明輕紗，連玉案上的雙修合歡陣紋都在幽幽流轉著暖色靈光。平日裡在修真界各自獨當一面、或清冷孤高或桀驁難馴的幾位絕色男修，此刻竟同處一室，彼此間的距離近得連對方呼吸起伏都清晰可聞。酒香、沉香與眾人身上迥異卻同樣令人心旌搖曳的體息交融在一起，空氣彷彿繃緊到極致的琴弦，暗地裡互相打量的目光早已暗火四濺、蓄勢待發。"));
+          "為了容納今夜共赴雲雨的" + totalCount + "位修士，秘閣中央早已鋪開一張極為寬闊的赤金雲錦大榻，四周垂下重重半透明輕紗，連玉案上的雙修合歡陣紋都在幽幽流轉著暖色靈光。平日裡在修真界各自獨當一面、或清冷孤高或桀驁難馴的幾位絕色男修，此刻竟同處一室，彼此間的距離近得連對方呼吸起伏都清晰可聞。酒香、沉香與眾人身上迥異卻同樣令人心旌搖曳的體息交融在一起，空氣彷彿繃緊到極致的琴弦，暗地裡互相打量的目光早已暗火四濺、蓄勢待發。")));
 
-    // Movement 2: Dual/Group Psychological Monologues (>=180 chars each) & Jealous/Captive Banter (~660 chars)
+    // Movement 2: Dual/Group Psychological Monologues (>=180 chars each) & Jealous/Captive/Drunk Banter (~660 chars)
     var gp2 = "";
-    if (isCauldronNpCaptive) {
+    if (isDrunkBanquetNp) {
+      gp2 = "濃烈仙釀在四肢百骸間化作滾燙春火，平日裡互相暗自較勁、誰都想獨佔一席的眾人，此刻在醉意催化下反而徹底卸下了所有顧忌。" + leadTop.name + "微瞇著泛起水光的鳳眸，望著榻上酒氣微醺、領口大敞露出雪白鎖骨與泛紅胸膛的" + leadBot.name + "，胸中既有生辰為心上人慶賀的滿腔溫柔，更被烈酒勾起難以遏制的熾烈欲火——今夜本就是普天同歡的良宵，既大家皆醉倒在這暖帳花廳裡，倒不如一併趁著酒興把這份炙熱愛意傾注到底！" + leadBot.name + "同樣被仙釀燒得神智飄忽、臉頰滾燙如霞，被數道熟悉而灼熱的懷抱前後夾擁，只覺胸口如擂鼓般狂跳，鼻尖滿是清甜桂花酒香與男修滾燙的體溫，一點兒也提不起推拒的念頭，反而貪戀地主動貼向滾燙胸膛蹭了蹭。" +
+        secTop.name + "端起最後半盞殘酒俯身飲了一口，隨即扣住" + leadBot.name + "下顎直接以唇渡酒，甘甜酒液順著唇角與雪白脖頸滑落胸前紅點，啞聲低笑：「壽星喝得雙眼都起霧了……這最後一杯生辰賀酒，大夥兒就留在榻上慢慢餵你。」" + leadTop.name + "笑著扯落對方早已鬆垮的玉帶，順手將身畔眾人一併攏近：「今夜不醉不歸，天明前誰都不許先下榻！」" + leadBot.name + "被酒意與親吻薰得滿身發軟，醉眼朦朧地軟聲嬌嗔：「唔……酒都灑身上了……黏糊糊的……你們別一起灌我……哈啊！」";
+    } else if (isCauldronNpCaptive) {
       gp2 = leadTop.name + "慢條斯理俯下身，修長微涼的指尖沿著" + leadBot.name + "平坦小腹上發燙的鎖靈禁紋緩緩畫圈，眼底閃爍著近乎病態而狂熱的興奮：這具精元醇厚、容貌絕美的極品爐鼎單由一人享樂哪裡夠盡興，唯有喚來" + secTop.name + (tops.length > 2 ? "與" + lastTop.name + "等人" : "") + "一同圍攻輪番採補，親眼看著昔日清艷高傲、曾讓無數仙門同道傾倒的" + leadBot.name + "被數雙滾燙大手肆意玩弄、在交替貫穿與道具刺激下徹底崩潰哭喘、連半點尊嚴都守不住，那股凌駕於對方身軀與神智之上的掌控快感，直燒得下腹硬脹發痛。而受困於玄鐵玉鍊與鎖靈禁紋之下的" + leadBot.name + "早已屈辱得眼眶通紅、齒關咬得死緊，心底瘋狂湧起憤怒與抗拒，發誓絕不向這群卑鄙強徒低頭求饒；然而丹田深處的鎖靈紋卻無情地將催情藥火催逼至頂峰，只要周圍數道滾燙體溫貼近、粗重炙熱的吐息噴灑在汗濕脖頸與耳根，緊繃如弓的身軀便背叛意志般泛起陣陣羞恥發軟的空虛戰慄，連雙腿根部都開始不受控地滲出濡濕熱意。" +
         secTop.name + "低笑著一把扯落" + leadBot.name + "早已凌亂的外袍，粗糙帶繭的大掌毫不客氣地捏起胸前敏感紅點反覆捻轉揉捏：「果然是名不虛傳的極品爐鼎，還沒真正動手便已紅透了身子……待會兒我們" + tops.length + "人輪番灌滿你這張小嘴與身下軟穴，看你還能硬撐幾時！」" + leadTop.name + "緊貼他汗濕耳後輕咬耳垂啞笑：「別死死咬著嘴唇不作聲，今夜這密室四壁封得密不透風，你越是哭叫掙扎，大夥兒只會頂得越深、疼你越狠。」" + leadBot.name + "被兩人前後夾揉得渾身劇顫，眼角滾落屈辱淚珠，卻偏偏自喉間逸出一聲帶著發顫哭腔與細軟喘息的低罵：「唔……放開我……別這麼多人一齊碰那裡……無恥之徒……哈啊！」";
     } else if (modeKind === "manyTopsOneBot") {
@@ -1046,10 +1139,10 @@ window.XianApp = window.XianApp || {};
       gp4 = virginSnippet + "寬闊大榻上，" + tops.length + "位攻方與" + bottoms.length + "位受方終於徹底合為一體！" + leadTop.name + "分開" + leadBot.name + "修長微顫的雙腿，穩穩扶住纖韌腰胯，將早已硬脹灼燙的渴望順著濕滑穴口一寸寸深深貫入到底；緊挨在身畔的" + secTop.name + "亦同步將" + secBot.name + "自後圈進滾燙懷中，沉腰沒入那處柔嫩溫熱的幽深秘境。" + (totalCount >= 5 ? "其餘同修亦在觸手可及的咫尺間緊密相貼，唇舌交纏與肌膚碰撞聲連成一片，甚至在換氣間隙交換起彼此的手掌、輕吻發燙的耳骨與鎖骨，連空氣裡都浮動著交融後的甜膩暖氣。" : "") + "攻方們清晰感受到被極致緊熱軟肉密密實實纏咬吞吸的銷魂實感，每一次向深處推進都像被濕暖浪潮層層裹挾，爽得脊背發麻、額角青筋微跳、呼吸粗重如火；而受方們則同時承受著被粗碩滾燙之物徹底撐開填滿、直抵最深敏感軟肉的滅頂脹麻，十指深陷身畔人的汗濕肌理，腰腹隨著每一次緩慢抽送泛起細密戰慄，口中接連溢出又脆又軟的破碎泣吟：「啊……唔嗯！好深、太漲了……別同時頂那裡……哈啊……腰要融化了……嗯啊！」彼此相鄰的急促喘息、衣褥摩挲與水滋滋的抽插聲相互催化，攻方們偶爾在視線交會間默契加快律動，令帳內氣氛瞬間攀升至前所未有的灼熱高潮。";
     }
 
-    // Movement 5: Escalating Group Rhythm, Chorus of Moans & Emotional Climax (~620 chars)
+    // Movement 5: Escalating Group Rhythm, Lewdness-Tier Chorus of Moans & Emotional Climax (~640 chars)
     var gp5 = (drawnFormation ? ("眾人隨即變換為「" + drawnFormation.name + "」——" + drawnFormation.desc) : "") +
       (groupPhys.texts.length ? groupPhys.texts.join("") : "") +
-      "隨著《上善訣》周天大陣徹底運轉開來，淡金與淺粉交織的靈韻在" + totalCount + "道緊密交纏的修長身影間奔騰不息。攻方們不再克制力道，雙手緊扣著泛紅微顫的腰臀加快了深淺衝刺的節奏，清脆響亮的肉體拍擊聲與黏膩水聲在寂靜秘閣裡交響不斷。晶瑩汗珠沿著凌厲下顎線與微弓脊背大顆大顆滾落，滴在彼此滾燙泛粉的胸膛、鎖骨與平坦小腹上，很快融作一片反光的薄濕。受方們早已被綿密如雨點的精準頂弄撞得神思俱醉、眼眸瀲灩含淚，平日裡的清冷端方與矜持傲骨徹底化作烏有，修長小腿無力地掛在攻方腰側隨著兇猛力道陣陣顛簸，喉間壓抑不住的叫床聲一浪高過一浪、高低錯落宛若絕美春曲：「啊……哈啊！不行了……那個地方被一直磨得好酸……唔啊！別這麼快……要壞掉了……嗯啊啊！」攻方們聽著耳畔如此直白動情的哭吟與急喚，理智徹底崩斷，一邊重重俯身吮吻著他們淚濕的眼角與發燙脖頸，一邊啞聲低喘著反覆逼問：「舒不舒服？記住了，今夜誰讓你這樣哭出來的……叫我的名字！」在鋪天蓋地的感官浪潮與靈氣共鳴中，原本殘存的一絲忌諱與醋意盡數燒成最熾烈純粹的愛欲，每一個相擁與換手都透著令人魂飛魄散的親密默契。";
+      "隨著《上善訣》周天大陣徹底運轉開來，淡金與淺粉交織的靈韻在" + totalCount + "道緊密交纏的修長身影間奔騰不息。攻方們不再克制力道，雙手緊扣著泛紅微顫的腰臀加快了深淺衝刺的節奏，清脆響亮的肉體拍擊聲與黏膩水聲在寂靜秘閣裡交響不斷。晶瑩汗珠沿著凌厲下顎線與微弓脊背大顆大顆滾落，滴在彼此滾燙泛粉的胸膛、鎖骨與平坦小腹上，很快融作一片反光的薄濕。" + gLewdProf.npReact + "攻方們聽著耳畔如此直白動情的哭吟與急喚，理智徹底崩斷，一邊重重俯身吮吻著他們淚濕的眼角與發燙脖頸，一邊啞聲低喘著反覆逼問：「舒不舒服？記住了，今夜誰讓你這樣哭出來的……叫我的名字！」在鋪天蓋地的感官浪潮與靈氣共鳴中，原本殘存的一絲忌諱與醋意盡數燒成最熾烈純粹的愛欲，每一個相擁與換手都透著令人魂飛魄散的親密默契。";
 
     // Movement 6: Synchronized Multi-Climax, Ejaculation & Creampie Overflow (~650 chars)
     var gp6 = "";
@@ -1065,16 +1158,19 @@ window.XianApp = window.XianApp || {};
       : ("狂風驟雨般的" + totalCount + "人合歡終於在滿室氤氳靈光中漸漸歸於平靜，秘閣內唯餘琉璃燈芯輕微的劈啪聲與寬大錦榻上此起彼伏的綿長喘息。攻方們誰也沒急著離榻，反而默契地一同扯過寬大軟被覆住眾人汗濕的肩背，又以靈氣烘熱數張細軟錦帕，輪流細心替癱軟得連手指都抬不起來的受方擦去額際汗珠、泛紅胸口與大腿內側仍在緩緩滴落的黏膩水漬。每當暖帕輕輕擦過尚且發燙敏感的腰腿處，受方都會低哼著輕顫一下，順勢把滾燙的臉頰埋進身旁寬厚胸膛裡，聽著四面八方沉穩有力的心跳與低聲呢喃。雖四肢酸軟無力，眾人丹田內的靈氣卻因這場周天大交融變得前所未有地圓潤澎湃，窗外月華柔和傾瀉，將這張十指交扣、滿室春色與溫情交織的大榻映照得如夢似幻。");
 
     var gTags = [];
+    gTags.push("床第：" + gLewdProf.tierName);
     if (drawnFormation) gTags.push(drawnFormation.name);
     if (drawnGroupPlay) gTags.push(drawnGroupPlay.name);
-    if (groupArtifact) gTags.push(groupArtifact.name);
+    if (groupArtifact) gTags.push((opts.artWasRandom ? "隨機靈器：" : "") + groupArtifact.name);
     if (groupPhys.tags.length) gTags = gTags.concat(groupPhys.tags);
 
-    var gpTitle = isCauldronNpCaptive
+    var gpTitle = isDrunkBanquetNp
+      ? ("醉酒花廳 · " + totalCount + "P 芳辰同歡（深度長篇）")
+      : (isCauldronNpCaptive
       ? ("淪為爐鼎 · " + totalCount + "P 密室群採（深度長篇）")
       : (isCauldronNpExtract
         ? ("靜室群採 · " + totalCount + "P 爐鼎共修（深度長篇）")
-        : (totalCount + "P 合歡共修 · " + modeLabel + "（深度長篇）"));
+        : (totalCount + "P 合歡共修 · " + modeLabel + "（深度長篇）")));
     return {
       title: gpTitle,
       roleSummary: "攻方：" + topNames + "　受方：" + botNames + (styleObj ? "　情趣：" + styleObj.name : "") + (venueObj ? "　場地：" + venueObj.name : "") + (drawnFormation ? "　陣型：" + drawnFormation.name : ""),

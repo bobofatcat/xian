@@ -171,7 +171,7 @@
           <button type="button" id="nav-map" class="btn-nav">九州圖</button>
           <button type="button" id="nav-expedition" class="btn-nav">歷練</button>
           <button type="button" id="nav-gazette" class="btn-nav has-dot">月報<span id="dot-gazette" class="nav-dot hidden"></span></button>
-          <button type="button" id="nav-slips" class="btn-nav has-dot">玉簡<span id="dot-slips" class="nav-dot hidden"></span></button>
+          <button type="button" id="nav-slips" class="btn-nav has-dot">玉簡<span id="badge-slips" class="nav-count-badge hidden">0</span></button>
           <button type="button" id="nav-immortal" class="btn-nav hidden" style="border-color:var(--gold-bright);color:var(--gold-bright);">仙域</button>
           <button type="button" id="nav-ranking" class="btn-nav">榜單</button>
           <button type="button" id="nav-memories" class="btn-nav">記憶冊</button>
@@ -204,6 +204,10 @@
             <div id="hud-demon-wanted-row" class="demon-wanted-row" title="心魔達 55 以上易引動心魔幻境 · 通緝達 40 以上會遭九州追捕伏擊">
               <span>心魔 <strong id="hud-hd-val">0</strong></span>
               <span>通緝 <strong id="hud-want-val">0</strong></span>
+            </div>
+            <div id="hud-lewd-row" class="lewd-row" title="隨親密與雙修經驗累積成長，不同階段將呈現截然不同的床第表現與對白，並小幅提升雙修靈氣效率">
+              <span>淫蕩 <strong id="hud-lewd-val">0</strong></span>
+              <span id="hud-lewd-tier" class="lewd-tier-pill">青澀純情</span>
             </div>
           </div>
         </div>
@@ -466,6 +470,9 @@
       </div>
     </div>
   </div>
+
+  <!-- Dynamic Floating Jade Slip Notification Card -->
+  <div id="slip-notify-banner" class="slip-notify-banner hidden" role="status" aria-live="polite"></div>
 
   <!-- Toast Stack -->
   <div id="toast-container" class="toast-container"></div>

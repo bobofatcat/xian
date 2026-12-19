@@ -106,6 +106,70 @@ window.XianApp = window.XianApp || {};
     }, 3200);
   }
 
+  // v20: Global Web UI Font Scale (md / lg [default] / xl)
+  function applyUiFontSize(sz) {
+    var mode = sz || (E.world && E.world.config && E.world.config.uiFontSize) || "lg";
+    document.documentElement.setAttribute("data-ui-font", mode);
+  }
+
+  // v20: Dynamic Floating Jade Slip Incoming Notification Card (clickable to reply immediately!)
+  var slipBannerTimer = null;
+  function showSlipNotifyBanner(slip) {
+    var banner = $("slip-notify-banner");
+    if (!banner || !slip) return;
+    var w = E.world;
+    if (w && w.config && w.config.notifyOnSlip === false) return;
+    var sender = E.getPerson(slip.senderId);
+    var isUrgent = slip.category === "urgent_rescue";
+    var avatarSrc = sender ? app.getPortraitSrc(sender) : "assets/portraits/protag_1.jpg";
+    var avatarFilter = sender ? app.getPortraitFilter(sender) : "";
+    var preview = String(slip.body || "").slice(0, 42) + (String(slip.body || "").length > 42 ? "……" : "");
+
+    banner.className = "slip-notify-banner" + (isUrgent ? " is-urgent" : "");
+    banner.innerHTML =
+      '<div class="slip-notify-inner">' +
+        '<img class="slip-notify-avatar" src="' + avatarSrc + '" style="filter:' + avatarFilter + '" alt="" />' +
+        '<div class="slip-notify-content">' +
+          '<div class="slip-notify-head">' +
+            '<span class="slip-notify-badge' + (isUrgent ? " urgent" : "") + '">' + escHtml(slip.tag || "傳訊玉簡") + "</span>" +
+            '<strong>' + escHtml(slip.senderName || "同道") + "</strong>" +
+            '<button type="button" class="slip-notify-close" id="btn-slip-notify-close" aria-label="關閉">×</button>' +
+          "</div>" +
+          '<div class="slip-notify-title">' + escHtml(slip.title || "飛簡來訊") + "</div>" +
+          '<div class="slip-notify-preview">' + escHtml(preview) + "</div>" +
+          '<div class="slip-notify-actions">' +
+            '<button type="button" class="btn ' + (isUrgent ? "btn-danger" : "btn-pink") + ' btn-xs" id="btn-slip-notify-open">立即查閱回覆</button>' +
+          "</div>" +
+        "</div>" +
+      "</div>";
+    banner.classList.remove("hidden");
+
+    if (isUrgent) app.Audio.alert();
+    else app.Audio.chime();
+
+    var openBtn = $("btn-slip-notify-open");
+    if (openBtn) {
+      openBtn.addEventListener("click", function () {
+        banner.classList.add("hidden");
+        if (slipBannerTimer) { clearTimeout(slipBannerTimer); slipBannerTimer = null; }
+        app.Audio.click();
+        openJadeSlipsModal();
+      });
+    }
+    var closeBtn = $("btn-slip-notify-close");
+    if (closeBtn) {
+      closeBtn.addEventListener("click", function () {
+        banner.classList.add("hidden");
+        if (slipBannerTimer) { clearTimeout(slipBannerTimer); slipBannerTimer = null; }
+      });
+    }
+    if (slipBannerTimer) clearTimeout(slipBannerTimer);
+    slipBannerTimer = setTimeout(function () {
+      banner.classList.add("hidden");
+      slipBannerTimer = null;
+    }, isUrgent ? 14000 : 9000);
+  }
+
   // ================= START SCREEN =================
 
   function rollDraftLinggen() {
@@ -497,7 +561,15 @@ window.XianApp = window.XianApp || {};
       var dots = E.getNotificationBadges();
       if ($("dot-abode")) $("dot-abode").classList.toggle("hidden", !dots.abode);
       if ($("dot-gazette")) $("dot-gazette").classList.toggle("hidden", !dots.gazette);
-      if ($("dot-slips")) $("dot-slips").classList.toggle("hidden", !dots.slips);
+      var unreadSlipCnt = E.getUnreadSlipCount ? E.getUnreadSlipCount() : 0;
+      var showSlipAlert = unreadSlipCnt > 0 && (!w.config || w.config.notifyOnSlip !== false);
+      if ($("badge-slips")) {
+        $("badge-slips").textContent = unreadSlipCnt > 9 ? "9+" : String(unreadSlipCnt);
+        $("badge-slips").classList.toggle("hidden", !showSlipAlert);
+      }
+      if ($("nav-slips")) {
+        $("nav-slips").classList.toggle("has-unread-pulse", showSlipAlert);
+      }
     }
     if ($("nav-immortal")) {
       $("nav-immortal").classList.toggle("hidden", !w.inImmortalRealm);
@@ -547,11 +619,19 @@ window.XianApp = window.XianApp || {};
     var pbEl = $("hud-protag-badges");
     if (pbEl) pbEl.innerHTML = pb.join("");
 
-    // Protagonist 3D reputation
+    // Protagonist 3D reputation & Lewdness HUD
     var rep = w.reputation || { righteous: 0, demonic: 0, allure: 0 };
     if ($("hud-rep-r")) $("hud-rep-r").textContent = rep.righteous || 0;
     if ($("hud-rep-d")) $("hud-rep-d").textContent = rep.demonic || 0;
     if ($("hud-rep-a")) $("hud-rep-a").textContent = rep.allure || 0;
+    var pLewdVal = Math.floor(p.lewdness || 0);
+    var pLewdTier = app.getLewdnessTier ? app.getLewdnessTier(pLewdVal) : { name: "青澀純情", color: "#90CDF4" };
+    if ($("hud-lewd-val")) $("hud-lewd-val").textContent = pLewdVal;
+    if ($("hud-lewd-tier")) {
+      $("hud-lewd-tier").textContent = pLewdTier.name;
+      $("hud-lewd-tier").style.color = pLewdTier.color;
+      $("hud-lewd-tier").style.borderColor = pLewdTier.color;
+    }
 
     // Mobile & Quick Urgent Bar (shows active rescue / imprisonment / cauldron captivity right inside Left Panel so phone players never miss it!)
     var urgBar = $("mobile-urgent-bar");
@@ -1564,6 +1644,11 @@ window.XianApp = window.XianApp || {};
             '<div><span class="muted">武力：</span>' + app.formatNum(p.atk) + " / " + app.formatNum(maxAtk) + "</div>" +
             '<div><span class="muted">修煉速率：</span>+' + app.formatNum(E.getDailyExp(p)) + "/日</div>" +
             '<div style="grid-column:1 / -1;"><span class="muted">後穴狀態：</span>' + rearStatusHtml + "</div>" +
+            (function () {
+              var lvVal = Math.floor(p.lewdness || 0);
+              var ltObj = app.getLewdnessTier ? app.getLewdnessTier(lvVal) : { name: "青澀純情", color: "#90CDF4", desc: "" };
+              return '<div style="grid-column:1 / -1;"><span class="muted">淫蕩程度：</span><strong style="color:' + ltObj.color + '">' + lvVal + "/100（" + escHtml(ltObj.name) + '）</strong> <span class="muted">' + escHtml(ltObj.desc) + "</span></div>";
+            })() +
             (!p.isProtagonist ? '<div><span class="muted">對你好感：</span><strong style="color:' + heart.color + '">' + Math.floor(p.love) + "/100 (" + heart.label + ")</strong></div>" : "") +
             (!p.isProtagonist ? '<div><span class="muted">獨佔欲：</span><strong>' + Math.floor(p.lust) + "/100</strong></div>" : "") +
             (!p.isProtagonist ? '<div><span class="muted">元陽狀態：</span>' + (p.lostYang ? '<span class="muted">已破身</span>' : '<span class="accent-gold">純淨元陽未失</span>') + "</div>" : "") +
@@ -2389,8 +2474,12 @@ window.XianApp = window.XianApp || {};
       "</div>";
 
       var venueHtml = '<div class="form-group">' +
-        '<label class="field-label">雙修場地景致</label>' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">' +
+          '<label class="field-label" style="margin-bottom:0;">雙修場地景致</label>' +
+          '<button type="button" id="btn-intimate-all-random" class="btn btn-outline btn-xs">一鍵全隨機（場地＋靈器＋情趣）</button>' +
+        "</div>" +
         '<div class="group-invite-list" id="intimate-venue-list">' +
+          '<button type="button" class="group-invite-chip' + (selectedIntimateVenue === "random" ? " active" : "") + '" data-ivenue="random" title="每回從七大絕美秘閣中隨機抽選場地">隨機秘境</button>' +
           (app.INTIMATE_VENUES || []).map(function (v) {
             return '<button type="button" class="group-invite-chip' + (selectedIntimateVenue === v.id ? " active" : "") + '" data-ivenue="' + v.id + '" title="' + escHtml(v.desc) + '">' + escHtml(v.name) + "</button>";
           }).join("") +
@@ -2402,9 +2491,10 @@ window.XianApp = window.XianApp || {};
       });
       var curArtSel = w.activeArtifactId || "";
       var artSelectHtml = '<div class="form-group">' +
-        '<label class="field-label">紅塵秘閣攜帶靈器（' + ownedArtList.length + ' / ' + (app.INTIMATE_ARTIFACTS || []).length + ' 已藏 · 可於「道具 → 紅塵秘閣」添購）</label>' +
+        '<label class="field-label">紅塵秘閣攜帶靈器／助興道具（' + ownedArtList.length + ' / ' + (app.INTIMATE_ARTIFACTS || []).length + ' 已藏 · 可選「隨機助興道具」）</label>' +
         '<div class="artifact-chip-row" id="intimate-artifact-list">' +
           '<button type="button" class="group-invite-chip' + (!curArtSel ? " active" : "") + '" data-iart="">不攜帶靈器</button>' +
+          '<button type="button" class="group-invite-chip' + (curArtSel === "random" ? " active" : "") + '" data-iart="random" title="隨機抽選已收藏靈器（尚未收藏時亦會隨機啟用房中助興道具描寫）">隨機助興道具</button>' +
           ownedArtList.map(function (a) {
             return '<button type="button" class="group-invite-chip' + (curArtSel === a.id ? " active" : "") + '" data-iart="' + a.id + '" title="' + escHtml(a.desc) + '">' + escHtml(a.name) + "</button>";
           }).join("") +
@@ -2413,7 +2503,7 @@ window.XianApp = window.XianApp || {};
 
       var html = pairOrGroupHeader + inviteHtml + venueHtml + artSelectHtml +
         '<div class="form-group">' +
-          '<label class="field-label">雙修情趣與助興道具</label>' +
+          '<label class="field-label">雙修情趣與助興玩法（可選「隨機情趣道具」每場驚喜）</label>' +
           '<div id="intimate-style-grid" class="intimate-style-grid">' +
             (app.INTIMATE_STYLES || []).map(function (st) {
               return '<button type="button" class="style-chip-card' + (selectedIntimateStyle === st.id ? " active" : "") + '" data-istyle="' + st.id + '">' +
@@ -2425,13 +2515,13 @@ window.XianApp = window.XianApp || {};
         "</div>" +
         '<div class="stat-card" style="margin-bottom:12px;">' +
           '<div style="display:flex;flex-direction:column;gap:8px;">' +
-            '<label class="toggle-inline" style="font-size:13px;color:var(--text-main);">' +
+            '<label class="toggle-inline" style="color:var(--text-main);">' +
               '<input type="checkbox" id="chk-intimate-creampie" checked />' +
               '<span><strong>親密內射交融</strong>（開啟時，每位受方被內射有 <strong class="accent-pink">15%</strong> 機率受孕；關閉則體外斂息）</span>' +
             "</label>" +
-            '<label class="toggle-inline" style="font-size:13px;color:var(--text-main);">' +
+            '<label class="toggle-inline" style="color:var(--text-main);">' +
               '<input type="checkbox" id="chk-intimate-long"' + ((w.config && w.config.intimateLength === "long") ? " checked" : "") + ' />' +
-              '<span><strong>深度長篇文學模式（3000字+）</strong>（完整環境鋪陳、百字心理獨白、情趣與攻受雙視角高潮描寫）</span>' +
+              '<span><strong>深度長篇文學模式（二人 1500–2000 字 / 多人 3000 字+）</strong>（濃烈香艷肉香文風、淫蕩度差異表現與攻受高潮描寫）</span>' +
             "</label>" +
           "</div>" +
         "</div>" +
@@ -2513,6 +2603,18 @@ window.XianApp = window.XianApp || {};
             if (obj) ensureDefaultRole(obj);
             state.partnerIds.push(pid);
           }
+          renderSetupBody();
+        });
+      }
+      if ($("btn-intimate-all-random")) {
+        $("btn-intimate-all-random").addEventListener("click", function () {
+          selectedIntimateVenue = "random";
+          selectedIntimateStyle = "random";
+          if (w.config) {
+            w.config.lastVenue = "random";
+            w.config.lastStyle = "random";
+          }
+          E.setActiveArtifact("random");
           renderSetupBody();
         });
       }
@@ -4052,7 +4154,18 @@ window.XianApp = window.XianApp || {};
         "</select></div>" +
 
       '<div class="config-row"><div><strong>雙修劇情預設篇幅</strong></div>' +
-        '<button type="button" class="btn btn-sm ' + (cfg.intimateLength === "long" ? "btn-pink" : "btn-outline") + '" id="cfg-intimate-len">' + (cfg.intimateLength === "long" ? "深度長篇 (3000字+)" : "精簡速覽") + "</button></div>" +
+        '<button type="button" class="btn btn-sm ' + (cfg.intimateLength === "long" ? "btn-pink" : "btn-outline") + '" id="cfg-intimate-len">' + (cfg.intimateLength === "long" ? "深度長篇 (2P 1500-2000 / NP 3000+)" : "精簡速覽") + "</button></div>" +
+
+      '<div class="config-row"><div><strong>網頁介面整體字體大小</strong></div>' +
+        '<select id="cfg-ui-font" style="width:160px;">' +
+          [
+            { id: "md", label: "標準字體" },
+            { id: "lg", label: "大字護眼（預設）" },
+            { id: "xl", label: "特大清晰字體" }
+          ].map(function (o) {
+            return '<option value="' + o.id + '"' + ((cfg.uiFontSize || "lg") === o.id ? " selected" : "") + ">" + o.label + "</option>";
+          }).join("") +
+        "</select></div>" +
 
       '<div class="config-row"><div><strong>四季飄景（春櫻／夏螢／秋楓／冬雪／仙域星塵）</strong></div>' +
         '<button type="button" class="btn btn-sm ' + (cfg.petals !== false ? "btn-gold" : "btn-ghost") + '" id="cfg-petals">' + (cfg.petals !== false ? "開" : "關") + "</button></div>" +
@@ -4146,6 +4259,14 @@ window.XianApp = window.XianApp || {};
       E.saveGame(true);
       openConfigModal();
     });
+    if ($("cfg-ui-font")) {
+      $("cfg-ui-font").addEventListener("change", function (ev) {
+        cfg.uiFontSize = ev.target.value || "lg";
+        applyUiFontSize(cfg.uiFontSize);
+        E.saveGame(true);
+        showToast("已切換網頁介面字體大小！");
+      });
+    }
     $("cfg-petals").addEventListener("click", function () {
       cfg.petals = cfg.petals === false ? true : false;
       E.saveGame(true);
@@ -5487,11 +5608,16 @@ window.XianApp = window.XianApp || {};
     // Engine callbacks
     E.onUpdate(function (type, payload) {
       if (type === "toast") { showToast(payload); }
+      else if (type === "newSlip" && payload) {
+        showSlipNotifyBanner(payload);
+        renderTopbar();
+      }
       else if (type === "worldInit") {
         lastRescueSig = "";
         lastUrgentSig = "";
         lastSkillsSig = "";
         lastRealmQuestSig = "";
+        applyUiFontSize();
         renderAll();
       } else if (type === "tick" || type === "actionChanged" || type === "configChanged" || type === "pauseChanged") {
         renderAll();
@@ -5615,6 +5741,7 @@ window.XianApp = window.XianApp || {};
   }
 
   document.addEventListener("DOMContentLoaded", function () {
+    applyUiFontSize("lg");
     initStartScreen();
     bindEvents();
     initPetalCanvas();

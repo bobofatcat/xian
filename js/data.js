@@ -260,8 +260,9 @@ window.XianApp = window.XianApp || {};
     };
   };
 
-  // Intimate dual-cultivation styles & props
+  // Intimate dual-cultivation styles & props (includes random option resolved at runtime)
   app.INTIMATE_STYLES = [
+    { id: "random",       name: "隨機情趣道具", short: "隨機", desc: "由天意隨機抽選本場情趣或助興道具，每次共赴雲雨皆有驚喜" },
     { id: "tender",       name: "溫柔纏綿",     short: "溫柔", desc: "細水長流、唇舌溫存，好感額外 +3" },
     { id: "dominant",     name: "強勢霸道",     short: "強勢", desc: "扣腕壓制、深抵掠奪，獨佔欲額外 +6" },
     { id: "prop_rope",    name: "赤色捆仙紅繩", short: "紅繩", desc: "靈絲縛腕束腰，感官倍增，獨佔欲 +4、好感 +2" },
@@ -2170,6 +2171,24 @@ window.XianApp = window.XianApp || {};
         { id: "q8_legacy", title: "結識 18 人且累計雙修 10 次", metric: "ascendLegacy8", target: 1, rewardText: "靈石 +8000 · 延壽丹 ×1", reward: { money: 8000, danId: 13, danQty: 1 } }
       ]
     }
+  };
+
+  // Lewdness / Carnal Experience Tiers (0..100, dynamically shapes bedroom behavior, dialogue & dual efficiency)
+  app.LEWDNESS_TIERS = [
+    { tier: 0, min: 0,  max: 19,  name: "青澀純情", color: "#90CDF4", desc: "初涉情事、極易羞赧發抖，床第間常咬唇忍聲、雙頰薄紅。" },
+    { tier: 1, min: 20, max: 44,  name: "漸解風情", color: "#FBB6CE", desc: "初嚐雲雨滋味，會含羞回抱並逸出軟膩細喘，漸漸貪戀溫存。" },
+    { tier: 2, min: 45, max: 69,  name: "諳熟情事", color: "#F687B3", desc: "熟稔自身與伴侶敏感處，懂得主動迎合擺腰，叫床動聽且善用助興靈器。" },
+    { tier: 3, min: 70, max: 89,  name: "浪蕩嬌纏", color: "#ED64A6", desc: "情慾奔放直白，床第間浪叫討歡、主動勾腰索求深頂與滾燙內射。" },
+    { tier: 4, min: 90, max: 100, name: "極樂媚骨", color: "#FC8181", desc: "骨髓深處已烙滿歡愉記憶，一觸即軟春水難抑，放浪淫語渴求連番灌滿與多人共歡。" }
+  ];
+
+  app.getLewdnessTier = function (val) {
+    var v = Math.max(0, Math.min(100, Math.floor(val || 0)));
+    var list = app.LEWDNESS_TIERS;
+    for (var i = list.length - 1; i >= 0; i--) {
+      if (v >= list[i].min) return list[i];
+    }
+    return list[0];
   };
 
   // Format large numbers cleanly
