@@ -545,7 +545,11 @@ window.XianApp = window.XianApp || {};
     { id: "ghost_market_regular",    name: "九幽常客",   desc: "踏足「九幽鬼市黑拍」購買易容幻形丹、殘卷、迷香或鬼棺賭匣累計達 2 次",       reward: { money: 1800, dust: 4 }, rewardText: "1800 靈石、器魂石 +4" },
     { id: "sect_demon_slayer",       name: "護道伏魔",   desc: "應師門恩師或同門之邀完成「師門聯手除魔」雙人護道任務累計達 2 次",           reward: { money: 2200, dust: 4, yang: 1 }, rewardText: "2200 靈石、器魂石 +4、陽氣 +1" },
     { id: "celestial_peach_host",    name: "蟠桃仙宴",   desc: "飛升太虛仙域後執掌上界仙脈、收服仙獸坐騎或親辦一場「九天蟠桃盛會」",         reward: { money: 3000, yang: 3 }, rewardText: "3000 靈石、陽氣 +3" },
-    { id: "immortal_vein_lord",      name: "九天仙主",   desc: "於太虛仙域執掌 2 座以上太古仙脈，或成功收服玉麒麟／五爪金龍仙獸坐騎",        reward: { money: 4000, dust: 8, yang: 3 }, rewardText: "4000 靈石、器魂石 +8、陽氣 +3" }
+    { id: "immortal_vein_lord",      name: "九天仙主",   desc: "於太虛仙域執掌 2 座以上太古仙脈，或成功收服玉麒麟／五爪金龍仙獸坐騎",        reward: { money: 4000, dust: 8, yang: 3 }, rewardText: "4000 靈石、器魂石 +8、陽氣 +3" },
+    { id: "era_calamity_savior",     name: "大世平劫",   desc: "於天地紀元大勢中主動出面「應劫平亂」或乘勢破局累計達 2 次",                reward: { money: 2400, dust: 4, yang: 2 }, rewardText: "2400 靈石、器魂石 +4、陽氣 +2" },
+    { id: "auction_shadow_king",     name: "包廂暗戰",   desc: "於地下拍賣行運用「神識窺底」或「靈壓鎮場」掌控競拍暗戰累計達 2 次",        reward: { money: 2000, dust: 4 }, rewardText: "2000 靈石、器魂石 +4" },
+    { id: "soul_seizure_slayer",     name: "逆吞殘魂",   desc: "直面上古殘魂奪舍死劫並成功「逆轉吞噬」或「祭陣煉化為太古殘識」累計達 2 次",  reward: { money: 2600, dust: 5, yang: 2 }, rewardText: "2600 靈石、器魂石 +5、陽氣 +2" },
+    { id: "karma_fate_weaver",       name: "竊天改命",   desc: "於天機因果壇施展「氣運截胡」或「窺劫續命」推演天機累計達 3 次",            reward: { money: 2200, dust: 4, yang: 1 }, rewardText: "2200 靈石、器魂石 +4、陽氣 +1" }
   ];
 
   // 10-Sect Affinity Perks (3 tiers based on total love sum across living known members of each sect)
@@ -638,7 +642,9 @@ window.XianApp = window.XianApp || {};
     spirit_tide:    { id: "spirit_tide",    name: "百年靈氣潮汐", color: "#68D391", desc: "地脈仙泉大開，全修仙界每日自然修煉速率 +35%！" },
     blood_moon:     { id: "blood_moon",     name: "紅鸞血月天象", color: "#F687B3", desc: "紅鸞星動情絲沸騰，雙修默契增幅 +50%，親密內射受孕機率升至 22%！" },
     flower_banquet: { id: "flower_banquet", name: "合歡花朝盛會", color: "#F6AD55", desc: "十方俊傑齊赴花朝夜宴，結緣與好感增幅大幅提升！" },
-    demon_tide:     { id: "demon_tide",     name: "魔潮湧動之年", color: "#FC8181", desc: "魔域異動頻頻，通緝魔修賞格翻倍，正道除魔名望大增！" }
+    demon_tide:     { id: "demon_tide",     name: "魔潮湧動之年", color: "#FC8181", desc: "魔域異動頻頻，通緝魔修賞格翻倍，正道除魔名望大增！" },
+    qi_drought:     { id: "qi_drought",     name: "靈氣枯竭之年", color: "#A0AEC0", desc: "天地靈脈暫歇，每日自然修煉速率 -20%、坊市物價 +25%，寄賣奇珍可趁勢溢價！" },
+    void_rift:      { id: "void_rift",      name: "古域天裂之年", color: "#D6BCFA", desc: "上古界壁撕裂湧出太古靈潮，自然修煉 +10% 並可親赴天裂鎮壓或奪寶！" }
   };
 
   // 10-Sect Exclusive Grand Festivals (unlocked when sect affinity tier >= 1, or Hehuan default)
@@ -4306,6 +4312,49 @@ window.XianApp = window.XianApp || {};
       atkPct: 32,
       dualPct: 15,
       desc: "九天帝王龍駕：總武力永久 +32%、雙修 +15%，威震四大仙庭！"
+    }
+  ];
+
+  // v54 System 3: Ancient Remnant Soul Seizure Adversaries (上古殘魂奪舍死劫)
+  app.SOUL_SEIZURE_SPIRITS = [
+    {
+      id: "blood_sea_elder",
+      title: "血海魔尊殘魂",
+      color: "#FC8181",
+      powerBias: 1.08,
+      intro: "一枚沾染乾涸魔血的太古骨戒陡然炸裂，一縷猩紅殘魂化作獰笑老魔虛影直衝你眉心泥丸宮：「好一副天生修道肉身！待本尊奪舍重活一世，必再掌血海！」"
+    },
+    {
+      id: "taixu_sword_remnant",
+      title: "太古劍尊殘念",
+      color: "#90CDF4",
+      powerBias: 1.00,
+      intro: "斷劍秘匣中一道凌厲無匹的青鋒魂影驟然甦醒，化作白髮古劍修撲入你識海：「小輩根骨清奇，借你軀殼與靈根一用，他日吾必為你名揚九州！」"
+    },
+    {
+      id: "nether_alchemy_sage",
+      title: "九幽丹聖殘魂",
+      color: "#D6BCFA",
+      powerBias: 0.94,
+      intro: "古丹爐底浮出一縷幽紫丹火化作枯槁魂靈，順著靈氣經脈逆湧識海：「區區晚輩也敢窺伺老夫藥鼎？正好以你神魂作引，成全老夫奪舍重生！」"
+    }
+  ];
+
+  // v54 System 4: Heavenly Karma Deduction Modes (天機因果推演壇)
+  app.KARMA_MODES = [
+    {
+      id: "snatch_fortune",
+      name: "截胡氣運機緣",
+      color: "#F6DF87",
+      costMoney: 260,
+      desc: "推算當世氣運之子即將墜崖或探洞拾得的秘寶坐標，搶先一步設局暗算或無聲偷天換日！"
+    },
+    {
+      id: "divine_lifespan",
+      name: "窺劫改命續壽",
+      color: "#68D391",
+      costMoney: 260,
+      desc: "以天機盤推演紅塵劫數：提早化解 1 名仇敵暗算隱患、庇護摯愛，並換取延壽 +4 年與突破率 +5%！"
     }
   ];
 

@@ -3520,7 +3520,40 @@ window.XianApp = window.XianApp || {};
           : '<div class="muted" style="margin-top:6px;">本季九州演武台休市。</div>') +
       "</div>";
 
-      body = ghostCard + treasureCard + divineCard + arenaCard;
+      var eraCurObj = (app.WORLD_ERAS && app.WORLD_ERAS[w.worldEra]) || { name: "仙界安瀾", color: "#C8D6E5", desc: "天地靈氣平穩流轉。" };
+      var canEraInt = w.lastEraInterveneYear !== w.year;
+      var canSoulSz = protag.levelL >= 1 && (w.year - (w.lastSoulSeizureYear || -99)) >= 2;
+      var xjTierK = E.getSectAffinity ? E.getSectAffinity(5, w).tier : 0;
+      var karmaCost = xjTierK >= 2 ? 180 : 260;
+      var canKarma = protag.levelL >= 1 && w.lastKarmaQuarter !== curQT && w.money >= karmaCost;
+
+      var v54WorldOpsCard = '<div class="abode-grid" style="margin-bottom:12px;">' +
+        '<div class="abode-card" style="border-left:3px solid ' + (eraCurObj.color || "#F6DF87") + ';">' +
+          '<div><div class="stat-row"><strong style="color:' + (eraCurObj.color || "#F6DF87") + ';">天地大勢 · ' + escHtml(eraCurObj.name) + '（每年一次）</strong>' +
+            '<span class="abode-lv-badge">' + (canEraInt ? "可出手應劫" : "本年已應劫") + '</span></div>' +
+          '<div class="item-card-desc" style="margin-top:4px;">' + escHtml(eraCurObj.desc) + ' 可主動出面平劫奪寶、趁亂牟利或濟世聚氣！</div></div>' +
+          '<div class="item-card-actions"><button type="button" id="btn-era-intervene" class="btn btn-gold btn-sm"' + (!canEraInt ? " disabled" : "") + '>' + (canEraInt ? "出手應對本年天地大勢" : "本年已應劫平亂") + '</button></div>' +
+        '</div>' +
+        '<div class="abode-card" style="border-left:3px solid #FC8181;">' +
+          '<div><div class="stat-row"><strong style="color:#FC8181;">太古殘玉 · 奪舍反殺試煉（築基期 · 每 2 年一次）</strong>' +
+            '<span class="abode-lv-badge">殘識 ' + (w.ancientSoulSeals || 0) + '/3 · 底蘊 +' + Math.min(18, (w.soulDevourCount || 0) * 3) + '%</span></div>' +
+          '<div class="item-card-desc" style="margin-top:4px;">探查古玉中沉睡的太古殘魂：憑道心逆吞奪舍者獲永久武力底蘊、祭鎖魂陣煉成太古殘識助煉丹繪符，或割壽換取重寶！</div></div>' +
+          '<div class="item-card-actions"><button type="button" id="btn-soul-seizure" class="btn btn-danger btn-sm"' + (!canSoulSz ? " disabled" : "") + '>' + (protag.levelL < 1 ? "需達築基期" : (canSoulSz ? "直面太古殘魂奪舍死劫" : "神識沉澱冷卻中")) + '</button></div>' +
+        '</div>' +
+      '</div>';
+
+      var karmaCard = '<div class="stat-card" style="margin-bottom:12px;border-left:3px solid #68D391;">' +
+        '<div class="stat-row"><strong style="color:#68D391;">天機因果推演壇（築基期 · 每季一次 · ' + karmaCost + ' 靈石' + (xjTierK >= 2 ? " · 星機閣折讓" : "") + '）</strong>' +
+          '<span class="abode-lv-badge">' + (protag.levelL < 1 ? "需築基期" : (w.lastKarmaQuarter === curQT ? "本季已推演" : "星盤就緒")) + '</span></div>' +
+        '<div class="abode-grid" style="margin-top:8px;">' + (app.KARMA_MODES || []).map(function (km) {
+          return '<div class="abode-card" style="border-left:3px solid ' + km.color + ';">' +
+            '<div><strong style="color:' + km.color + ';">' + escHtml(km.name) + '</strong>' +
+            '<div class="item-card-desc" style="margin-top:4px;">' + escHtml(km.desc) + '</div></div>' +
+            '<div class="item-card-actions"><button type="button" class="btn btn-gold btn-sm" data-karma-cast="' + km.id + '"' + (!canKarma ? " disabled" : "") + '>' + (protag.levelL < 1 ? "需達築基期" : (w.lastKarmaQuarter === curQT ? "本季已推演" : (w.money < karmaCost ? "靈石不足" : ("啟壇推演 (" + karmaCost + "石)")))) + '</button></div>' +
+          '</div>';
+        }).join("") + '</div></div>';
+
+      body = v54WorldOpsCard + karmaCard + ghostCard + treasureCard + divineCard + arenaCard;
     }
 
     openSheet("秘境歷練與暗林算計", tabs + body, "expedition");
@@ -6059,12 +6092,18 @@ window.XianApp = window.XianApp || {};
 
     var next12 = lot && lot.highestBidderId === null ? lot.basePrice : (lot ? Math.round(lot.currentBid * 1.12) : 0);
     var next25 = lot && lot.highestBidderId === null ? Math.round(lot.basePrice * 1.15) : (lot ? Math.round(lot.currentBid * 1.25) : 0);
+    var hasWarnAuc = (w.divineWarnUntilDay || 0) > E.getTotalDays(w);
+    var peekCostAuc = hasWarnAuc ? 0 : 60;
+    var canPeekAuc = !!(lot && !lot.sold && !lot.peeked && w.money >= peekCostAuc);
+    var canIntimAuc = !!(lot && !lot.sold && !auc.intimidated && w.protagonist && w.protagonist.levelL >= 1);
 
     var ctrlHtml = auc.finished
       ? '<div style="display:flex;justify-content:flex-end;margin-bottom:10px;"><button type="button" class="btn btn-gold" id="btn-auc-close">離開拍賣行</button></div>'
       : '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">' +
           '<button type="button" class="btn btn-gold" data-auc-bid="0.12"' + (w.money < next12 ? " disabled" : "") + '>舉牌出價 (' + next12 + ' 靈石)</button>' +
           '<button type="button" class="btn btn-pink" data-auc-bid="0.25"' + (w.money < next25 ? " disabled" : "") + '>豪擲加價 (' + next25 + ' 靈石)</button>' +
+          '<button type="button" class="btn btn-outline btn-sm" id="btn-auc-peek"' + (!canPeekAuc ? " disabled" : "") + '>' + (lot && lot.peeked ? "已窺明底價" : ("神識窺底 (" + (peekCostAuc === 0 ? "預警免費" : "60石") + ")")) + '</button>' +
+          '<button type="button" class="btn btn-danger btn-sm" id="btn-auc-intimidate"' + (!canIntimAuc ? " disabled" : "") + '>' + (auc.intimidated ? "本場已施靈壓" : (w.protagonist && w.protagonist.levelL < 1 ? "靈壓鎮場 (需築基)" : "包廂靈壓鎮場 (限1次)")) + '</button>' +
           '<button type="button" class="btn btn-ghost" id="btn-auc-pass">放棄此件拍品</button>' +
         "</div>";
 
@@ -6078,6 +6117,7 @@ window.XianApp = window.XianApp || {};
         '<div class="auction-lot-card">' +
           '<div class="stat-row"><strong class="accent-gold" style="font-size:17px;">' + escHtml(lot.name) + '</strong><span class="abode-lv-badge">當前最高：' + escHtml(lot.highestBidderName) + "</span></div>" +
           '<div class="item-card-desc" style="margin-top:6px;">' + escHtml(lot.desc) + "</div>" +
+          (lot.peeked ? ('<div class="accent-jade" style="margin-top:6px;font-size:12.5px;">神識窺底結果：對手心理極限約 ' + lot.maxRivalBid + ' 靈石（已受靈識干擾壓低）</div>') : "") +
           '<div style="margin-top:10px;display:flex;align-items:baseline;gap:10px;"><span class="muted">當前拍價</span><span class="auction-bid-price">' + lot.currentBid + " 靈石</span></div>" +
         "</div>"
       ) : "") +
@@ -7497,6 +7537,16 @@ window.XianApp = window.XianApp || {};
         return;
       }
 
+      if (ev.target.id === "btn-auc-peek") {
+        if (E.auctionSpiritPeek) E.auctionSpiritPeek();
+        return;
+      }
+
+      if (ev.target.id === "btn-auc-intimidate") {
+        if (E.auctionIntimidate) E.auctionIntimidate();
+        return;
+      }
+
       var rThemeBtn = ev.target.closest("[data-read-theme]");
       if (rThemeBtn) {
         var rth = rThemeBtn.getAttribute("data-read-theme");
@@ -7927,6 +7977,24 @@ window.XianApp = window.XianApp || {};
       var immMountBtn = ev.target.closest("[data-imm-mount]");
       if (immMountBtn) {
         if (E.tameImmortalMount && E.tameImmortalMount(immMountBtn.getAttribute("data-imm-mount")) && currentSheetMode === "immortal") openImmortalModal();
+        return;
+      }
+      // v54 Delegated Controls: World Era Intervention, Ancient Soul Seizure & Karma Deduction
+      if (ev.target.id === "btn-era-intervene") {
+        if (E.interveneWorldCalamity && E.interveneWorldCalamity()) closeSheet();
+        return;
+      }
+      if (ev.target.id === "btn-soul-seizure") {
+        if (E.triggerAncientSoulSeizure && E.triggerAncientSoulSeizure(false)) closeSheet();
+        return;
+      }
+      var karmaBtn = ev.target.closest("[data-karma-cast]");
+      if (karmaBtn) {
+        var kMode = karmaBtn.getAttribute("data-karma-cast");
+        if (E.castKarmaDeduction && E.castKarmaDeduction(kMode)) {
+          if (E.world && E.world.pendingModals && E.world.pendingModals.length > 0) closeSheet();
+          else if (currentSheetMode === "expedition") openExpeditionModal();
+        }
         return;
       }
       if (ev.target.id === "btn-attend-fest") {
