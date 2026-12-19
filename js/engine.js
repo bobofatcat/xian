@@ -3377,7 +3377,8 @@ window.XianApp = window.XianApp || {};
         // Fallback lightweight gift log when no high-love guests yet (exclude abducted, cauldrons & resentful NPCs)
         var curDayB = this.getTotalDays(w);
         var starred = this.getStarredPersons().filter(function (x) {
-          return x.live && !x.fly && x.love >= 45 && !this.isNpcAbducted(x) && !x.isCauldron &&
+          return x.live && (Boolean(x.fly) === Boolean(w.inImmortalRealm)) && x.love >= 45 && !this.isNpcAbducted(x) && !x.isCauldron &&
+            this.getSectRank(x) !== 11 &&
             !(x.enemyIds && x.enemyIds.indexOf(0) !== -1) && !(protag.enemyIds && protag.enemyIds.indexOf(x.id) !== -1) &&
             curDayB >= (x.resentmentUntilDay || 0);
         }.bind(this));
@@ -3399,8 +3400,8 @@ window.XianApp = window.XianApp || {};
             giftName = app.ORES[oIdx].name;
           }
           giver.love = clamp(giver.love + 2, 0, 100);
-          var giverMsg = this.isMarriedToOther(giver)
-            ? ("已婚故交" + app.pLink(giver) + "與道侶商議後，遣靈鶴致贈「" + giftName + "」賀你生辰安康。")
+          var giverMsg = (this.isMarriedToOther(giver) || giver.blessedMarriage)
+            ? ("故交" + app.pLink(giver) + "遣靈鶴致贈「" + giftName + "」賀你生辰安康。")
             : (app.pLink(giver) + "記得" + app.pLink(protag) + "的生辰，特地將「" + giftName + "」作為生日禮物獻上。");
           this.addLog(giverMsg, {
             aboutProtag: true,
@@ -3409,12 +3410,13 @@ window.XianApp = window.XianApp || {};
           });
         }
       } else if (p.starred && p.love >= 35 && !protag.fly && !w.inImmortalRealm && !this.isProtagRestricted(w) && !this.isNpcAbducted(p) && !p.isCauldron &&
+          this.getSectRank(p) !== 11 &&
           this.getTotalDays(w) >= (p.resentmentUntilDay || 0) &&
           !(p.enemyIds && p.enemyIds.indexOf(0) !== -1) && !(protag.enemyIds && protag.enemyIds.indexOf(p.id) !== -1) &&
           Math.random() < 0.6) {
         p.love = clamp(p.love + 3, 0, 100);
-        var bNote = this.isMarriedToOther(p)
-          ? (app.pLink(protag) + "遣鶴致贈生辰賀禮予故交" + app.pLink(p) + "，" + app.pLink(p) + "與道侶欣然致謝。")
+        var bNote = (this.isMarriedToOther(p) || p.blessedMarriage)
+          ? (app.pLink(protag) + "遣鶴致贈生辰賀禮予故交" + app.pLink(p) + "，" + app.pLink(p) + "欣然回禮致謝。")
           : (app.pLink(protag) + "為" + app.pLink(p) + "慶賀生辰，" + app.pLink(p) + "眉眼柔和，心中暖洋洋的。");
         this.addLog(bNote, {
           aboutProtag: true,
@@ -3434,7 +3436,9 @@ window.XianApp = window.XianApp || {};
         } else if (p.age === 6) {
           this.queueModal({
             type: "sectPicker",
-            title: "愛子六歲測靈 · 拜師典禮",
+            bypassCooldown: true,
+            dedupKey: "child_sect_" + p.id,
+            title: "愛子六歲測靈 · " + p.name + "拜師典禮",
             body: "愛子「" + p.name + "」（" + app.ROLES[p.role].name + " · 資質：" + this.getLinggenText(p) + "）已年滿六歲，靈脈初開！\n請為愛子擇一仙門拜師學藝（十五歲成年後將解鎖主角愛子專屬容貌，亦可隨時切換為所選宗門仙袍）：",
             targetPersonId: p.id
           });
@@ -10223,14 +10227,18 @@ window.XianApp = window.XianApp || {};
       return 43;
     },
 
-    // Multi-Cause Self-Sacrifice Rescue Event with non-repeating scenarios, 50/50 random Top/Bottom & full intimate scene modal
+    // Multi-Cause Self-Sacrifice Rescue Event with non-repeating scenarios, strict role compatibility & full intimate scene modal
     triggerLovePoisonRescue: function (victim) {
       var w = this.world;
       var protag = w.protagonist;
-      if (!victim || !victim.live || victim.fly || victim.age < 16) return;
-      if (this.isProtagRestricted(w) || this.isNpcAbducted(victim) || victim.isCauldron || this.isBloodKin(protag, victim) || victim.blessedMarriage) return;
+      if (!victim || !victim.live || victim.fly || victim.age < 16 || protag.fly || w.inImmortalRealm) return;
+      if (this.isProtagRestricted(w) || this.isNpcAbducted(victim) || victim.isCauldron || this.isBloodKin(protag, victim) ||
+          this.isMarriedToOther(victim) || victim.blessedMarriage || this.getSectRank(victim) === 11) return;
       if ((victim.enemyIds && victim.enemyIds.indexOf(0) !== -1) || (protag.enemyIds && protag.enemyIds.indexOf(victim.id) !== -1)) return;
       if (this.isPostpartum(protag) || this.isPostpartum(victim)) return;
+      if (this.getDestinyConfig(w).pureLoveOnly && protag.partnerId !== null && victim.id !== protag.partnerId) return;
+      var pairEvalR = this.evaluatePairRoles(protag, victim, false);
+      if (!pairEvalR.allowed) return;
       victim.known = true;
       var pn = app.pLink(protag);
       var scenario = this.drawFromPool("rescue", app.RESCUE_SCENARIOS || []) || {
@@ -10239,17 +10247,23 @@ window.XianApp = window.XianApp || {};
       };
       var rulePregRateR = (w.worldRules && w.worldRules.pregnancyRate !== undefined) ? w.worldRules.pregnancyRate : app.PREGNANCY_CHANCE;
       var dispPregPctR = Math.round((w.worldEra === "blood_moon" && rulePregRateR > 0 ? Math.min(0.85, rulePregRateR + 0.07) : rulePregRateR) * 100);
+      var roleHintR = pairEvalR.canSwitch ? "危急迷亂間攻受將隨機決定" : (pairEvalR.forcedTopId === 0 ? "將由你居上主導解毒" : ("將由" + victim.name + "居上主導解毒"));
       this.queueModal({
         type: "confirm",
         title: scenario.title,
-        body: "你在秘境深處遇見了" + this.getSectJobText(victim) + "「" + victim.name + "」（" + app.ROLES[victim.role].name + "），他" + scenario.promptText + "\n是否以" + (protag.fami === 0 ? "合歡宗心法" : "陰陽雙修心法") + "捨身為他雙修化險？（危急迷亂間攻受將隨機決定" + (dispPregPctR > 0 ? ("，且內射交融時受方有 " + dispPregPctR + "% 機率懷孕") : "") + "）",
+        body: "你在秘境深處遇見了" + this.getSectJobText(victim) + "「" + victim.name + "」（" + app.ROLES[victim.role].name + "），他" + scenario.promptText + "\n是否以" + (protag.fami === 0 ? "合歡宗心法" : "陰陽雙修心法") + "捨身為他雙修化險？（" + roleHintR + (dispPregPctR > 0 ? ("，且內射交融時受方有 " + dispPregPctR + "% 機率懷孕") : "") + "）",
         yesText: "捨身雙修相救",
         noText: "猶豫離開",
         onYes: function () {
-          // Pure 50/50 random top/bottom during chaotic self-sacrifice rescue
-          var pos = Math.random() < 0.5
-            ? { top: protag, bottom: victim }
-            : { top: victim, bottom: protag };
+          // Respect strict top/bottom role compatibility; only randomize 50/50 when switchable
+          var pos;
+          if (!pairEvalR.canSwitch && pairEvalR.forcedTopId !== undefined && pairEvalR.forcedTopId !== null) {
+            pos = pairEvalR.forcedTopId === 0 ? { top: protag, bottom: victim } : { top: victim, bottom: protag };
+          } else {
+            pos = Math.random() < 0.5
+              ? { top: protag, bottom: victim }
+              : { top: victim, bottom: protag };
+          }
           var isFirst = !victim.lostYang;
           var botHadYangR = !pos.bottom.lostYang;
           var botLewdBeforeR = Math.floor(pos.bottom.lewdness || 0);
@@ -17242,6 +17256,23 @@ window.XianApp = window.XianApp || {};
           });
           continue;
         }
+        if (br.partnerId === 0 || br.isConsortOfProtag) {
+          var famRep = Math.round(ln.principal * 1.1);
+          w.money += famRep;
+          var lgFam = this.adjustLove(br, 3);
+          this.addLog("【一家人和美銷契】" + app.pLink(br) + "既已與你結為" + (br.partnerId === 0 ? "正室道侶" : "側君道伴") + "，笑著將當初所借靈石連同些許添頭（" + famRep + " 靈石）一併歸入洞府公帳（好感 +" + lgFam + "）。", {
+            aboutProtag: true, highlight: "pink", personIds: [0, br.id]
+          });
+          continue;
+        }
+        if (this.getSectRank(br) === 11) {
+          var ancRep = Math.round(ln.principal * (ln.fullLoan ? 1.42 : 1.25));
+          w.money += ancRep;
+          this.addLog("【老祖門徒代還】閉死關的太上老祖" + app.pLink(br) + "未忘昔日借石之誼，特命座下門徒奉上 " + ancRep + " 靈石結清舊據。", {
+            aboutProtag: true, highlight: "gold", personIds: [0, br.id]
+          });
+          continue;
+        }
         var repayOdds = 0.72 + (br.love >= 50 ? 0.14 : 0) - (br.fami === 20 ? 0.18 : 0);
         if (Math.random() < clamp(repayOdds, 0.35, 0.94)) {
           var repayG = Math.round(ln.principal * (ln.fullLoan ? 1.42 : 1.25));
@@ -17477,6 +17508,7 @@ window.XianApp = window.XianApp || {};
       var fmt = function (s) { return String(s || "").replace(/\{A\}/g, a.name).replace(/\{B\}/g, b.name); };
       this.queueModal({
         type: "choices",
+        bypassCooldown: !!manualTrigger,
         title: ev.title,
         body: fmt(ev.body) + "\n\n（當前洞府後宮和睦度：" + Math.round(w.haremHarmony || 50) + " / 100 · 達 70 解鎖「後宮和睦」3P–6P 共修效率 +25% 加成）",
         choices: ev.choices.map(function (c, i) {
@@ -17544,7 +17576,9 @@ window.XianApp = window.XianApp || {};
 
       this.queueModal({
         type: "choices",
-        title: cfg.title,
+        bypassCooldown: true,
+        dedupKey: "child_ms_" + child.id + "_" + ageStage,
+        title: cfg.title + " · " + child.name,
         body: fmt(cfg.body),
         choices: cfg.choices.map(function (c, i) { return { label: c.label, desc: c.desc, idx: i }; }),
         onChoice: function (picked) {
@@ -18024,6 +18058,7 @@ window.XianApp = window.XianApp || {};
       var fmt = function (s) { return String(s || "").replace(/\{TARGET\}/g, tName); };
       this.queueModal({
         type: "choices",
+        bypassCooldown: true,
         title: ev.title,
         body: fmt(ev.body),
         choices: ev.choices.map(function (c, i) { return { label: fmt(c.label), desc: fmt(c.desc), cfg: c, idx: i }; }),
@@ -22164,7 +22199,7 @@ window.XianApp = window.XianApp || {};
     triggerDiscipleShuraba: function (force) {
       var w = this.world;
       var protag = w && w.protagonist;
-      if (!w || !protag || !protag.live || protag.fly || this.isProtagRestricted(w)) {
+      if (!w || !protag || !protag.live || protag.fly || w.inImmortalRealm || this.isProtagRestricted(w)) {
         if (force) this.emit("toast", "當前狀態無法召集門徒夜話！");
         return false;
       }
@@ -22181,12 +22216,18 @@ window.XianApp = window.XianApp || {};
         return false;
       }
       w.lastDiscipleShurabaQuarter = curQ;
+      var pureLoveD = this.getDestinyConfig(w).pureLoveOnly;
       var pair = activeD.slice(0, 2);
       var leadD = pair[0];
       var secondD = pair.length > 1 ? pair[1] : null;
       var canIntimateAll = !this.isPostpartum(protag) && pair.every(function (d) {
         return d.age >= 16 && !this.isPostpartum(d) && !this.isMarriedToOther(d) && !d.blessedMarriage;
       }.bind(this));
+      // Enforce pureLoveOnly: never allow 3P disciple orgy, and never cheat on existing spouse
+      if (pureLoveD) {
+        if (secondD) canIntimateAll = false;
+        else if (protag.partnerId !== null && leadD.id !== protag.partnerId) canIntimateAll = false;
+      }
       var roleCheckOk = false;
       if (canIntimateAll) {
         if (pair.length === 1) {
@@ -27673,8 +27714,8 @@ window.XianApp = window.XianApp || {};
       for (var k in w.persons) {
         if (!Object.prototype.hasOwnProperty.call(w.persons, k)) continue;
         var p = w.persons[k];
-        // Strictly filter adult active mortal NPCs (age >= 16) so toddlers/minors never duel, break engagements or fall to demons!
-        if (p.live && !p.fly && p.age >= 16 && !this.isNpcAbducted(p) && !p.isCauldron) alive.push(p);
+        // Strictly filter adult active mortal NPCs (age >= 16, exclude rank-11 secluded grand ancestors) so toddlers/minors/ancestors never duel, marry or fall to demons!
+        if (p.live && !p.fly && p.age >= 16 && !this.isNpcAbducted(p) && !p.isCauldron && this.getSectRank(p) !== 11) alive.push(p);
       }
       if (alive.length < 4) return null;
       var a = pick(alive);
@@ -36395,82 +36436,101 @@ window.XianApp = window.XianApp || {};
     triggerExLoverEvent: function (force) {
       var w = this.world;
       var protag = w && w.protagonist;
-      if (!w || !protag || !protag.live || protag.fly || w.cauldronMasterId !== null || w.imprisonedBy !== null) return false;
+      if (!w || !protag || !protag.live || protag.fly || w.inImmortalRealm || w.cauldronMasterId !== null || w.imprisonedBy !== null) return false;
       var curM = w.year * 12 + w.month;
       if (!force && (w.lastExLoverMonth === curM || this.modalPaused)) return false;
       var cands = (w.exLoverIds || []).map(function (id) { return this.getPerson(id); }.bind(this)).filter(function (x) {
         return x && x.live && !x.fly && x.partnerId !== 0 && !x.isConsortOfProtag && !x.isCauldron &&
+          this.getSectRank(x) !== 11 &&
           !this.isNpcAbducted(x) && !this.isMarriedToOther(x) && !x.blessedMarriage && !this.isBloodKin(protag, x);
       }.bind(this));
       if (!cands.length) return false;
       var ex = pick(cands);
       w.lastExLoverMonth = curM;
       var isObsessive = (ex.lust || 0) >= 65 || ex.fami === 20;
+      var pureLockedEx = this.getDestinyConfig(w).pureLoveOnly && protag.partnerId !== null;
+      var canExIntimate = !pureLockedEx && this.evaluatePairRoles(protag, ex, false).allowed;
+      var exChoices = [
+        {
+          label: "心軟破鏡重圓 · 迎他回府小住重續前緣",
+          desc: "好感 +25 · 消除敵意 · " + ex.name + " 來洞府小住 30 日並移出舊愛名單",
+          onPick: function () {
+            Engine.removeMutualEnemy(protag, ex);
+            var lgEx1 = Engine.adjustLove(ex, 25);
+            if (!Engine.isAbodePermanentResident(ex, w)) ex.guestUntilDay = Engine.getTotalDays(w) + 30;
+            w.exLoverIds = (w.exLoverIds || []).filter(function (id) { return id !== ex.id; });
+            Engine.addLog("【破鏡重圓】" + app.pLink(protag) + "終是心軟迎回雨夜守候的舊愛" + app.pLink(ex) + "，二人冰釋前嫌重續仙緣（好感 +" + lgEx1 + "）！", {
+              aboutProtag: true, highlight: "pink", personIds: [0, ex.id]
+            });
+            Engine.addMemory({
+              type: "milestone",
+              title: "破鏡重圓 · 迎回" + ex.name,
+              subtitle: "前嫌盡釋 · 舊情復燃",
+              paragraphs: ["雨絲落滿石階，你望著眼眶微紅的" + ex.name + "終究歎了一口氣，伸手牽住他微涼的指尖拉進洞府。歷經離合方知心底最放不下的始終是彼此。"],
+              results: [ex.name + " 好感 +" + lgEx1 + " · 留駐洞府 30 日"],
+              personIds: [0, ex.id]
+            });
+            app.Audio.heart();
+          }
+        }
+      ];
+      if (canExIntimate) {
+        exChoices.push({
+          label: "邀入帳中溫存一夜以解心結（不復名分）",
+          desc: "展開深度長篇帳中舊情重燃劇情 · 雙方修為精進、好感回升",
+          onPick: function () {
+            var lgEx2 = Engine.adjustLove(ex, 12);
+            ex.exp1 = Math.max(ex.exp1, 40);
+            if (Engine.isPostpartum(protag) || Engine.isPostpartum(ex)) {
+              Engine.addLog("【舊情夜話】因一方尚處產後靜養期，二人僅擁被長談互訴衷腸至天明（好感 +" + lgEx2 + "）。", { aboutProtag: true, highlight: "pink", personIds: [0, ex.id] });
+              return;
+            }
+            var sc = Engine.performImmediateIntimacy(ex.id, undefined, true, { lengthMode: (w.config && w.config.intimateLength) || "long", style: "tender", allowSwitch: true });
+            if (sc) Engine.emit("openIntimateStory", { partnerId: ex.id, scene: sc });
+          }
+        });
+      } else {
+        exChoices.push({
+          label: "奉茶長談寬慰前塵 · 和平道別釋懷",
+          desc: "好感 +6 · 和平化解舊怨並移出舊愛名單（恪守純愛本心，不越界留宿）",
+          onPick: function () {
+            var lgExCalm = Engine.adjustLove(ex, 6);
+            w.exLoverIds = (w.exLoverIds || []).filter(function (id) { return id !== ex.id; });
+            Engine.addLog("【溫言釋懷】" + app.pLink(protag) + "烹茶溫言寬慰舊愛" + app.pLink(ex) + "，二人相視釋然道別、各自珍重（好感 +" + lgExCalm + "）。", {
+              aboutProtag: true, highlight: "gold", personIds: [0, ex.id]
+            });
+            app.Audio.chime();
+          }
+        });
+      }
+      exChoices.push({
+        label: "絕情閉門謝客 · 徹底斬斷過往情絲",
+        desc: "移出舊愛名單（若對方偏執過深，45% 機率當場翻臉偷襲令你負傷！）",
+        onPick: function () {
+          w.exLoverIds = (w.exLoverIds || []).filter(function (id) { return id !== ex.id; });
+          if (isObsessive && Math.random() < 0.45) {
+            Engine.addMutualEnemy(protag, ex);
+            protag.atk = Math.max(1, Math.round(protag.atk * 0.78));
+            protag.meridianInjuryDays = Math.max(protag.meridianInjuryDays || 0, 12);
+            Engine.addLog("【舊愛反目】見你絕情拒見，偏執的" + app.pLink(ex) + "因愛生恨暴起出劍震傷" + app.pLink(protag) + "（暗傷 12 日），從此結為不死血仇！", {
+              aboutProtag: true, highlight: "danger", personIds: [0, ex.id]
+            });
+            app.Audio.alert();
+          } else {
+            ex.love = Math.max(0, ex.love - 15);
+            Engine.addLog("【斬斷舊緣】" + app.pLink(protag) + "冷言謝絕舊愛" + app.pLink(ex) + "挽回，對方黯然轉身消失於雨幕之中。", {
+              aboutProtag: true, personIds: [0, ex.id]
+            });
+          }
+        }
+      });
       this.queueModal({
         type: "choices",
         title: isObsessive ? ("舊愛堵門 · " + ex.name + "紅眼對質") : ("破鏡重圓 · " + ex.name + "雨夜叩門求複合"),
         body: isObsessive
           ? ("夜色森寒，曾與你情深難斷的舊愛「" + ex.name + "」（" + this.getSectJobText(ex) + "）竟攔在你的洞府山門前！他雙眸微紅、靈壓翻湧，嗓音沙啞質問：「昔日山盟海誓你說斷便斷，難道在我身上留下的痕跡你全忘了麼？」")
           : ("微雨淅瀝，曾與你相伴的舊愛「" + ex.name + "」（" + this.getSectJobText(ex) + "）撐著油紙傘獨自立在洞府石階外已逾兩個時辰。見你推門而出，他收傘低聲請求：「" + protag.name + "，分離這些日子我日夜難安……可否再給我一次回到你身邊的機會？」"),
-        choices: [
-          {
-            label: "心軟破鏡重圓 · 迎他回府小住重續前緣",
-            desc: "好感 +25 · 消除敵意 · " + ex.name + " 來洞府小住 30 日並移出舊愛名單",
-            onPick: function () {
-              Engine.removeMutualEnemy(protag, ex);
-              var lgEx1 = Engine.adjustLove(ex, 25);
-              if (!Engine.isAbodePermanentResident(ex, w)) ex.guestUntilDay = Engine.getTotalDays(w) + 30;
-              w.exLoverIds = (w.exLoverIds || []).filter(function (id) { return id !== ex.id; });
-              Engine.addLog("【破鏡重圓】" + app.pLink(protag) + "終是心軟迎回雨夜守候的舊愛" + app.pLink(ex) + "，二人冰釋前嫌重續仙緣（好感 +" + lgEx1 + "）！", {
-                aboutProtag: true, highlight: "pink", personIds: [0, ex.id]
-              });
-              Engine.addMemory({
-                type: "milestone",
-                title: "破鏡重圓 · 迎回" + ex.name,
-                subtitle: "前嫌盡釋 · 舊情復燃",
-                paragraphs: ["雨絲落滿石階，你望著眼眶微紅的" + ex.name + "終究歎了一口氣，伸手牽住他微涼的指尖拉進洞府。歷經離合方知心底最放不下的始終是彼此。"],
-                results: [ex.name + " 好感 +" + lgEx1 + " · 留駐洞府 30 日"],
-                personIds: [0, ex.id]
-              });
-              app.Audio.heart();
-            }
-          },
-          {
-            label: "邀入帳中溫存一夜以解心結（不復名分）",
-            desc: "展開深度長篇帳中舊情重燃劇情 · 雙方修為精進、好感回升",
-            onPick: function () {
-              var lgEx2 = Engine.adjustLove(ex, 12);
-              ex.exp1 = Math.max(ex.exp1, 40);
-              if (Engine.isPostpartum(protag) || Engine.isPostpartum(ex)) {
-                Engine.addLog("【舊情夜話】因一方尚處產後靜養期，二人僅擁被長談互訴衷腸至天明（好感 +" + lgEx2 + "）。", { aboutProtag: true, highlight: "pink", personIds: [0, ex.id] });
-                return;
-              }
-              var sc = Engine.performImmediateIntimacy(ex.id, undefined, true, { lengthMode: (w.config && w.config.intimateLength) || "long", style: "tender", allowSwitch: true });
-              if (sc) Engine.emit("openIntimateStory", { partnerId: ex.id, scene: sc });
-            }
-          },
-          {
-            label: "絕情閉門謝客 · 徹底斬斷過往情絲",
-            desc: "移出舊愛名單（若對方偏執過深，45% 機率當場翻臉偷襲令你負傷！）",
-            onPick: function () {
-              w.exLoverIds = (w.exLoverIds || []).filter(function (id) { return id !== ex.id; });
-              if (isObsessive && Math.random() < 0.45) {
-                Engine.addMutualEnemy(protag, ex);
-                protag.atk = Math.max(1, Math.round(protag.atk * 0.78));
-                protag.meridianInjuryDays = Math.max(protag.meridianInjuryDays || 0, 12);
-                Engine.addLog("【舊愛反目】見你絕情拒見，偏執的" + app.pLink(ex) + "因愛生恨暴起出劍震傷" + app.pLink(protag) + "（暗傷 12 日），從此結為不死血仇！", {
-                  aboutProtag: true, highlight: "danger", personIds: [0, ex.id]
-                });
-                app.Audio.alert();
-              } else {
-                ex.love = Math.max(0, ex.love - 15);
-                Engine.addLog("【斬斷舊緣】" + app.pLink(protag) + "冷言謝絕舊愛" + app.pLink(ex) + "挽回，對方黯然轉身消失於雨幕之中。", {
-                  aboutProtag: true, personIds: [0, ex.id]
-                });
-              }
-            }
-          }
-        ],
+        choices: exChoices,
         onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); Engine.emit("tick", w); }
       });
       return true;
@@ -37974,6 +38034,7 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var protag = w && w.protagonist;
       if (!w || !protag || !protag.live || protag.fly || w.inImmortalRealm || protag.fami === 9) return false;
+      if (this.isProtagRestricted(w)) { this.emit("toast", this.getProtagRestrictedMsg("切換長老職能路線", w)); return false; }
       if (this.getSectRank(protag) !== 8) { this.emit("toast", "僅於第 9 階「外門長老／客卿長老」期間可切換兩大長老路線！"); return false; }
       if (branch !== "outer_elder" && branch !== "guest_elder") return false;
       w.elderBranch = branch;
@@ -38006,7 +38067,8 @@ window.XianApp = window.XianApp || {};
         juniors[i].exp = Math.min(this.getMaxExp(juniors[i]), juniors[i].exp + Math.round(this.getMaxExp(juniors[i]) * 0.08));
       }
       var foreignPeer = this.getAllPersons().find(function (x) {
-        return !x.isProtagonist && x.live && !x.fly && x.age >= 18 && x.fami !== protag.fami && x.fami !== 9 && this.getSectRank(x) >= 6 && this.getSectRank(x) < 11;
+        return !x.isProtagonist && x.live && !x.fly && x.age >= 18 && x.fami !== protag.fami && x.fami !== 9 &&
+          !this.isNpcAbducted(x) && !x.isCauldron && this.getSectRank(x) >= 6 && this.getSectRank(x) < 11;
       }.bind(this));
       if (foreignPeer) { foreignPeer.known = true; this.adjustLove(foreignPeer, 8); }
       w.sectContribution = (w.sectContribution || 0) + 110;
