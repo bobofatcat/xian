@@ -2902,9 +2902,10 @@ window.XianApp = window.XianApp || {};
         } else if (!pairEval.canSwitch) {
           var lockedTop = pairEval.forcedTopId === 0 ? protag : npc;
           var lockedBot = lockedTop.id === 0 ? npc : protag;
+          var lockedEffPct = Math.round((E.getEffectivePregnancyRate ? E.getEffectivePregnancyRate(lockedTop, lockedBot, w) : app.PREGNANCY_CHANCE) * 100);
           var lockedRateTxt = lockedBot.contraceptiveBuff > 0
             ? "0%（避子茶生效）"
-            : ((lockedTop.fertilityBuff > 0 || lockedBot.fertilityBuff > 0) ? "45%（送子香生效）" : "15%");
+            : (lockedEffPct + "%" + (lockedEffPct > 0 && (lockedTop.fertilityBuff > 0 || lockedBot.fertilityBuff > 0) ? "（送子香生效）" : ""));
           roleSection2P = '<div class="form-group">' +
             '<label class="field-label">本次雙修攻受體位（依角色攻受定位自動鎖定）</label>' +
             '<div class="role-lock-banner">' +
@@ -2915,19 +2916,21 @@ window.XianApp = window.XianApp || {};
             "</div>" +
           "</div>";
         } else {
+          var pTopPct = Math.round((E.getEffectivePregnancyRate ? E.getEffectivePregnancyRate(protag, npc, w) : app.PREGNANCY_CHANCE) * 100);
+          var nTopPct = Math.round((E.getEffectivePregnancyRate ? E.getEffectivePregnancyRate(npc, protag, w) : app.PREGNANCY_CHANCE) * 100);
           roleSection2P = '<div class="form-group">' +
             '<label class="field-label">本次雙修攻受體位（' + escHtml(pairEval.reason) + "）</label>" +
             '<div class="role-cards" style="grid-template-columns:1fr 1fr;">' +
               '<button type="button" class="role-card' + (state.roleAssign[0] === "top" ? " active" : "") + '" id="btn-pos-protag-top">' +
                 '<span class="role-title" style="color:#5FA8D3">' + escHtml(protag.name) + '（攻） × ' + escHtml(npc.name) + '（受）</span>' +
                 '<span class="role-desc">內射時 ' + escHtml(npc.name) + ' 受孕率 ' +
-                  (npc.contraceptiveBuff > 0 ? "0%（避子茶生效）" : ((protag.fertilityBuff > 0 || npc.fertilityBuff > 0) ? "45%（送子香生效）" : "15%")) +
+                  (npc.contraceptiveBuff > 0 ? "0%（避子茶生效）" : (pTopPct + "%" + (pTopPct > 0 && (protag.fertilityBuff > 0 || npc.fertilityBuff > 0) ? "（送子香生效）" : ""))) +
                   (npc.rearVirgin ? " · 將初破對方後穴處男膜！" : "") + "</span>" +
               "</button>" +
               '<button type="button" class="role-card' + (state.roleAssign[0] !== "top" ? " active" : "") + '" id="btn-pos-npc-top">' +
                 '<span class="role-title" style="color:#E07A9A">' + escHtml(npc.name) + '（攻） × ' + escHtml(protag.name) + '（受）</span>' +
                 '<span class="role-desc">內射時 ' + escHtml(protag.name) + ' 受孕率 ' +
-                  (protag.contraceptiveBuff > 0 ? "0%（避子茶生效）" : ((protag.fertilityBuff > 0 || npc.fertilityBuff > 0) ? "45%（送子香生效）" : "15%")) +
+                  (protag.contraceptiveBuff > 0 ? "0%（避子茶生效）" : (nTopPct + "%" + (nTopPct > 0 && (protag.fertilityBuff > 0 || npc.fertilityBuff > 0) ? "（送子香生效）" : ""))) +
                   (protag.rearVirgin ? " · 將初破你的後穴處男膜！" : "") + "</span>" +
               "</button>" +
             "</div>" +
@@ -2980,6 +2983,7 @@ window.XianApp = window.XianApp || {};
           "</div>" +
           roleSection2P;
 
+      var isPureLoveInt = !!(E.getDestinyConfig && E.getDestinyConfig(w).pureLoveOnly);
       var distantHint = nearbyInfo.distantCount > 0
         ? '<div class="muted" style="margin-top:6px;">另有 ' + nearbyInfo.distantCount + ' 位紅心男修身在他宗，無法遠距參與；可至其個人資訊頁點選「飛鴿邀至洞府小住」或冊封側君同居靈峰！</div>'
         : "";
@@ -2988,22 +2992,24 @@ window.XianApp = window.XianApp || {};
         '<button type="button" id="btn-save-squad" class="btn btn-outline btn-xs">儲存目前夥伴為常用小隊</button>' +
         '<button type="button" id="btn-load-squad" class="btn btn-secondary btn-xs"' + (!savedSquad.length ? " disabled" : "") + '>一鍵載入常用小隊 (' + savedSquad.length + "人)</button>" +
       "</div>";
-      var inviteHtml = '<div class="form-group">' +
-        '<label class="field-label">邀請附近同修夥伴 · 場地：' + escHtml(nearbyInfo.sceneLocName) + '（當前 ' + totalP + 'P / 最高 6P，僅限身處附近、同居側君、隨身靈伴或小住洞府之紅心男修）</label>' +
-        squadPresetBar +
-        (extraEligible.length > 0
-          ? '<div class="group-invite-list" id="group-invite-list">' +
-              extraEligible.slice(0, 14).map(function (ex) {
-                var picked = state.partnerIds.indexOf(ex.id) !== -1;
-                var badge = ex.partnerId === 0 ? "正室·" : (ex.isConsortOfProtag ? "側君·" : (ex.specialType ? "靈伴·" : (ex.guestUntilDay >= E.getTotalDays(w) ? "小住·" : "")));
-                return '<button type="button" class="group-invite-chip' + (picked ? " active" : "") + '" data-invite-pid="' + ex.id + '">' +
-                  (picked ? "已選 · " : "+ ") + badge + escHtml(ex.name) + "（" + app.ROLES[ex.role].name + "）" +
-                "</button>";
-              }).join("") +
-            "</div>"
-          : '<div class="muted">目前「' + escHtml(nearbyInfo.sceneLocName) + '」附近暫無其他紅心可雙修男修。</div>') +
-        distantHint +
-      "</div>";
+      var inviteHtml = isPureLoveInt
+        ? '<div class="stat-card" style="margin-bottom:12px;border-color:rgba(246,223,135,0.4);"><div class="muted">「一生一世」純愛單線模式：專情二人雙修（與正室道侶雙修效率 +60%），不開放 3P 以上多人共修。</div></div>'
+        : '<div class="form-group">' +
+            '<label class="field-label">邀請附近同修夥伴 · 場地：' + escHtml(nearbyInfo.sceneLocName) + '（當前 ' + totalP + 'P / 最高 6P，僅限身處附近、同居側君、隨身靈伴或小住洞府之紅心男修）</label>' +
+            squadPresetBar +
+            (extraEligible.length > 0
+              ? '<div class="group-invite-list" id="group-invite-list">' +
+                  extraEligible.slice(0, 14).map(function (ex) {
+                    var picked = state.partnerIds.indexOf(ex.id) !== -1;
+                    var badge = ex.partnerId === 0 ? "正室·" : (ex.isConsortOfProtag ? "側君·" : (ex.specialType ? "靈伴·" : (ex.guestUntilDay >= E.getTotalDays(w) ? "小住·" : "")));
+                    return '<button type="button" class="group-invite-chip' + (picked ? " active" : "") + '" data-invite-pid="' + ex.id + '">' +
+                      (picked ? "已選 · " : "+ ") + badge + escHtml(ex.name) + "（" + app.ROLES[ex.role].name + "）" +
+                    "</button>";
+                  }).join("") +
+                "</div>"
+              : '<div class="muted">目前「' + escHtml(nearbyInfo.sceneLocName) + '」附近暫無其他紅心可雙修男修。</div>') +
+            distantHint +
+          "</div>";
 
       var venueHtml = '<div class="form-group">' +
         '<label class="field-label">雙修場地景致</label>' +
@@ -3045,7 +3051,7 @@ window.XianApp = window.XianApp || {};
           '<div style="display:flex;flex-direction:column;gap:8px;">' +
             '<label class="toggle-inline" style="color:var(--text-main);">' +
               '<input type="checkbox" id="chk-intimate-creampie" checked />' +
-              '<span><strong>親密內射交融</strong>（開啟時，每位受方被內射有 <strong class="accent-pink">15%</strong> 機率受孕；關閉則體外斂息）</span>' +
+              '<span><strong>親密內射交融</strong>（開啟時，每位受方被內射有 <strong class="accent-pink">' + Math.round((E.getEffectivePregnancyRate ? E.getEffectivePregnancyRate(null, null, w) : app.PREGNANCY_CHANCE) * 100) + '%</strong> 基礎機率受孕；關閉則體外斂息）</span>' +
             "</label>" +
             '<label class="toggle-inline" style="color:var(--text-main);">' +
               '<input type="checkbox" id="chk-intimate-long"' + ((w.config && w.config.intimateLength === "long") ? " checked" : "") + ' />' +

@@ -2074,6 +2074,9 @@ window.XianApp = window.XianApp || {};
 
     createNewWorld: function (setup) {
       setup = setup || {};
+      this.activeAuction = null;
+      this.activeDuel = null;
+      this.activeSecretRealm = null;
       var world = {
         version: "1.0",
         year: 1,
@@ -2728,9 +2731,12 @@ window.XianApp = window.XianApp || {};
           }
         }
       }
-      // Seed 3 initial Dao-partner male couples (exclude Buddhist sect & master-disciple pairs)
+      // Seed 3 initial Dao-partner male couples (exclude Buddhist sect, minors, ruthless-dao, broken-engagement & master-disciple pairs)
       for (var c = 0; c < 3; c++) {
-        var singles = npcs.filter(function (x) { return x.partnerId === null && x.fami !== 6; });
+        var singles = npcs.filter(function (x) {
+          return x.partnerId === null && x.fami !== 6 && x.age >= 16 &&
+            (!x.tags || (x.tags.indexOf(13) === -1 && x.tags.indexOf(14) === -1));
+        });
         if (singles.length >= 2) {
           var p1 = pick(singles);
           var compatibles = singles.filter(function (x) {
@@ -3304,6 +3310,17 @@ window.XianApp = window.XianApp || {};
       if (w.customSect && w.customSect.discipleIds && w.customSect.discipleIds.length) {
         w.customSect.discipleIds = remapArr(w.customSect.discipleIds).filter(function (id) { return id !== 0; });
       }
+      if (w.customSect && w.customSect.officers) {
+        for (var oskInh in w.customSect.officers) {
+          if (Object.prototype.hasOwnProperty.call(w.customSect.officers, oskInh) && w.customSect.officers[oskInh] !== null && w.customSect.officers[oskInh] !== undefined) {
+            var remOff = remap(w.customSect.officers[oskInh]);
+            w.customSect.officers[oskInh] = remOff === 0 ? null : remOff;
+          }
+        }
+      }
+      if (Array.isArray(w.fatedProdigyIds)) {
+        w.fatedProdigyIds = remapArr(w.fatedProdigyIds).filter(function (id) { return id !== 0; });
+      }
       if (w.customSect && w.customSect.halls) {
         var cHKeys = ["tradeHall", "scoutHall", "craftHall"];
         for (var chi = 0; chi < cHKeys.length; chi++) {
@@ -3437,6 +3454,18 @@ window.XianApp = window.XianApp || {};
       w.lastStipendMonth = -99;
       w.lastLectureQuarter = -99;
       w.lastDecreeYear = -99;
+      w.lastHeirBlessMonth = -99;
+      w.lastMortalAvatarMonth = -99;
+      w.lastIntroQuarter = -99;
+      w.lastHaremDramaMonth = -99;
+      w.lastTowerMonth = -99;
+      w.realmRunsThisMonth = 0;
+      w.caravanBought = {};
+      w.ghostMarketBought = {};
+      w.pendingVisitor = null;
+      w.pendingModals = [];
+      this.activeSecretRealm = null;
+      this.modalPaused = false;
       // Preserve half of prior generation's devoured soul foundation & mortal dao enlightenment as ancestral heritage
       w.soulDevourCount = Math.floor((w.soulDevourCount || 0) / 2);
       w.mortalDaoFruits = Math.floor((w.mortalDaoFruits || 0) / 2);
@@ -4545,6 +4574,11 @@ window.XianApp = window.XianApp || {};
       if (partnerIds.length === 1) {
         var soloTopId = (topIds && topIds.length) ? topIds[0] : undefined;
         return this.performImmediateIntimacy(partnerIds[0], soloTopId, creampie, opts);
+      }
+
+      if (this.getDestinyConfig(w).pureLoveOnly) {
+        this.emit("toast", "「一生一世」純愛單線模式下不可發起 3P 以上多人共修！");
+        return null;
       }
 
       var partners = [];
@@ -5995,6 +6029,10 @@ window.XianApp = window.XianApp || {};
       var protag = w.protagonist;
       var child = this.getPerson(childId);
       var spouse = this.getPerson(spouseNpcId);
+      if (protag && (protag.fly || w.inImmortalRealm)) {
+        this.emit("toast", "你已飛升太虛仙域，凡間愛子婚事交由下界族中自行作主！");
+        return false;
+      }
       if (!child || !spouse || !child.live || !spouse.live || child.fly || spouse.fly) return false;
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("主持愛子聯姻", w));
@@ -10206,7 +10244,11 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var protag = w.protagonist;
       var npc = this.getPerson(npcId);
-      if (!npc || !npc.live || npc.fly) return false;
+      if (!npc || !npc.live) return false;
+      if (Boolean(npc.fly) !== Boolean(w.inImmortalRealm)) {
+        this.emit("toast", w.inImmortalRealm ? (npc.name + " 尚在凡間九州，仙凡相隔無法直接結契道侶！") : (npc.name + " 已飛升太虛仙域，凡塵難以求婚結契！"));
+        return false;
+      }
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("登門求婚結契", w));
         return false;
@@ -12168,6 +12210,11 @@ window.XianApp = window.XianApp || {};
         });
       } else if (kind === "lifespan") {
         if (!npc.live) { this.emit("toast", "已隕落之修須以「九轉還魂丹」喚回，延壽丹無法起死回生！"); return; }
+        if (npc.fly) { this.emit("toast", npc.name + " 已破界飛升證得不朽仙軀，壽元無盡無須再服延壽丹！"); return; }
+        if (Boolean(npc.fly) !== Boolean(w.inImmortalRealm)) {
+          this.emit("toast", npc.name + " 尚在凡間九州，仙凡相隔無法親手賜藥（請於太虛仙域改用「跨界賜福」）！");
+          return;
+        }
         if (this.isNpcAbducted(npc)) { this.emit("toast", npc.name + " 正遭擄走囚禁，請先破陣營救方可賜藥！"); return; }
         if (w.dans[13] <= 0) { this.emit("toast", "未持有仙靈延壽丹，可前往離線商店兌換。"); return; }
         w.dans[13]--;
@@ -16174,6 +16221,7 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       if (!w || !w.protagonist) return false;
       var protag = w.protagonist;
+      if (w.inImmortalRealm && protag.fly) return false;
       protag.levelL = 9;
       protag.levelS = 0;
       protag.fly = true;
@@ -16182,6 +16230,12 @@ window.XianApp = window.XianApp || {};
       w.imprisonedBy = null;
       w.cauldronMasterId = null;
       w.cauldronVigilance = 0;
+      w.pendingVisitor = null;
+      this.activeAuction = null;
+      this.activeDuel = null;
+      this.activeSecretRealm = null;
+      if (w.action && w.action.targetId !== null) this.setAction("journey");
+      protag.atk = this.getMaxAtk(protag, w);
       w.immortalMerit = (w.immortalMerit || 0) + 100;
       if (protag.job >= 2 && protag.fami !== 100) this.handleSectSuccession(protag);
 
@@ -16196,13 +16250,9 @@ window.XianApp = window.XianApp || {};
           dp.isCauldron = false;
           if (w.activeRescues) w.activeRescues = w.activeRescues.filter(function (r) { return r.victimId !== dp.id && r.captorId !== dp.id; });
           if (this.resolveAbductionSlips) this.resolveAbductionSlips(dp.id, "【道契共飛 · 已結案】" + dp.name + "感應道契仙光隨你共赴太虛仙域，脫離凡塵危困。");
+          this.releaseDependentsAndSeatsOnExit(dp, "ascend");
           this.cleanupMasterDiscipleOnExit(dp, "ascend");
           this.handleSectSuccession(dp);
-          if (w.customSect && w.customSect.officers) {
-            for (var oskD in w.customSect.officers) {
-              if (Object.prototype.hasOwnProperty.call(w.customSect.officers, oskD) && w.customSect.officers[oskD] === dp.id) w.customSect.officers[oskD] = 0;
-            }
-          }
           dp.levelL = 9;
           dp.levelS = 0;
           dp.exp1 = this.getMaxExp1(dp);
@@ -16289,6 +16339,10 @@ window.XianApp = window.XianApp || {};
         if (manualTrigger && w && this.isProtagRestricted(w)) {
           this.emit("toast", this.getProtagRestrictedMsg("召開洞府後宮調停", w));
         }
+        return false;
+      }
+      if (this.getDestinyConfig(w).pureLoveOnly) {
+        if (manualTrigger) this.emit("toast", "「一生一世」純愛單線模式下並無多角後宮紛爭！");
         return false;
       }
       var curM = w.year * 12 + w.month;
@@ -18999,6 +19053,12 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var protag = w && w.protagonist;
       if (!w || !w.pendingVisitor) return false;
+      if (protag && (protag.fly || w.inImmortalRealm)) {
+        w.pendingVisitor = null;
+        this.emit("toast", "你已飛升太虛仙域，凡間山門訪客已自行離去！");
+        this.emit("tick", w);
+        return false;
+      }
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("親自前往山門接待訪客", w));
         return false;
@@ -28577,6 +28637,10 @@ window.XianApp = window.XianApp || {};
         this.emit("toast", "請先於元嬰期以上凝練本命身外化身！");
         return false;
       }
+      if (this.isProtagRestricted(w)) {
+        this.emit("toast", this.getProtagRestrictedMsg("調遣本命身外化身職責", w));
+        return false;
+      }
       var tObj = (app.AVATAR_TASKS || []).find(function (t) { return t.id === taskId; });
       if (!tObj) return false;
       var oldMax = this.getMaxAtk(protag, w);
@@ -30337,7 +30401,10 @@ window.XianApp = window.XianApp || {};
       eqP.spiritMark = true;
       eqP.spiritMarkName = pick(["蟠桃長生紋", "九天仙帝紋", "太虛星河紋"]);
       w.equips.push(eqP);
-      var guestsP = this.getAllPersons().filter(function (x) { return !x.isProtagonist && x.live && x.fly; });
+      var guestsP = this.getAllPersons().filter(function (x) {
+        return !x.isProtagonist && x.live && x.fly &&
+          !(x.enemyIds && x.enemyIds.indexOf(0) !== -1) && !(protag.enemyIds && protag.enemyIds.indexOf(x.id) !== -1);
+      });
       for (var gi = 0; gi < guestsP.length; gi++) {
         guestsP[gi].extraAge = (guestsP[gi].extraAge || 0) + 50;
         this.adjustLove(guestsP[gi], 12);
@@ -33057,7 +33124,20 @@ window.XianApp = window.XianApp || {};
         this.emit("toast", "僅可冊封已共登太虛仙域之非血親未婚故人或正室道侶！");
         return false;
       }
+      if ((npc.enemyIds && npc.enemyIds.indexOf(0) !== -1) || (protag.enemyIds && protag.enemyIds.indexOf(npc.id) !== -1)) {
+        this.emit("toast", npc.name + " 與你尚有血仇宿怨，不可冊封入太虛行宮！");
+        return false;
+      }
+      if ((npc.love || 0) < 75 && npc.partnerId !== 0 && !npc.isConsortOfProtag) {
+        this.emit("toast", "冊封上界行宮尊號需對方好感達 75 以上（目前 " + Math.floor(npc.love || 0) + "）！");
+        return false;
+      }
+      var isPureLoveImm = !!this.getDestinyConfig(w).pureLoveOnly;
       if (rankType === "empress") {
+        if (isPureLoveImm && protag.partnerId !== null && protag.partnerId !== npc.id) {
+          this.emit("toast", "「一生一世」純愛單線模式下僅可冊封你的本命正室道侶為太虛仙后！");
+          return false;
+        }
         if (w.immortalEmpressId && w.immortalEmpressId !== npc.id) {
           var prevEmp = this.getPerson(w.immortalEmpressId);
           if (prevEmp) prevEmp.immortalRankTitle = "";
@@ -33078,6 +33158,10 @@ window.XianApp = window.XianApp || {};
           personIds: [0, npc.id]
         });
       } else {
+        if (isPureLoveImm) {
+          this.emit("toast", "「一生一世」純愛單線模式下不可冊封多位「九天仙君」側位！");
+          return false;
+        }
         if (w.immortalEmpressId === npc.id) {
           this.emit("toast", npc.name + " 已貴為「太虛仙后」！");
           return false;
@@ -36702,6 +36786,9 @@ window.XianApp = window.XianApp || {};
         this.paused = false;
         this.modalPaused = false;
         this.uiPaused = false;
+        this.activeAuction = null;
+        this.activeDuel = null;
+        this.activeSecretRealm = null;
         app.Audio.setMusic(parsed.config.music);
         app.Audio.setSfx(parsed.config.sfx);
         this.emit("worldInit", parsed);
@@ -36738,6 +36825,9 @@ window.XianApp = window.XianApp || {};
         this.paused = false;
         this.modalPaused = false;
         this.uiPaused = false;
+        this.activeAuction = null;
+        this.activeDuel = null;
+        this.activeSecretRealm = null;
         this.saveToSlot(parsed.activeSlot || 1, true);
         this.emit("worldInit", parsed);
         return true;
