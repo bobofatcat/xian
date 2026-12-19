@@ -1050,6 +1050,7 @@ input:focus, select:focus { border-color: var(--gold-bright); }
 .modal-lg { width: min(920px, 94vw); }
 .modal-md { width: min(680px, 92vw); }
 .modal-sm { width: min(490px, 92vw); z-index: 60; }
+#modal-intimate { z-index: 70; }
 
 .modal-header {
   display: flex;

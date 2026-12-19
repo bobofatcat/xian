@@ -599,19 +599,19 @@ window.XianApp = window.XianApp || {};
       return after - before;
     },
 
-    // v20: Resolve random intimate style, venue & booster prop/artifact cleanly for 2P & NP
+    // v20/v22: Always resolve random intimate style, venue & booster prop/artifact cleanly for 2P & NP
     resolveIntimateOptions: function (opts, w) {
       opts = opts || {};
       var concreteStyles = ["tender", "dominant", "prop_rope", "prop_jade", "prop_incense"];
-      var style = opts.style || "tender";
+      var style = (opts.style !== undefined && opts.style !== "") ? opts.style : "random";
       var styleWasRandom = false;
       if (style === "random" || concreteStyles.indexOf(style) === -1) {
         style = pick(concreteStyles);
         styleWasRandom = true;
       }
 
-      var reqArtId = (opts.artifactId !== undefined) ? opts.artifactId : (w.activeArtifactId || "");
-      var ownedIds = w.intimateArtifacts || [];
+      var reqArtId = (opts.artifactId !== undefined && opts.artifactId !== "") ? opts.artifactId : "random";
+      var ownedIds = (w && w.intimateArtifacts) || [];
       var artObj = null;
       var flavorArtObj = null;
       var artWasRandom = false;
@@ -621,7 +621,6 @@ window.XianApp = window.XianApp || {};
           var pickedOwnedId = pick(ownedIds);
           artObj = (app.INTIMATE_ARTIFACTS || []).find(function (a) { return a.id === pickedOwnedId; }) || null;
         } else if (app.INTIMATE_ARTIFACTS && app.INTIMATE_ARTIFACTS.length > 0) {
-          // Even before buying Red-Dust artifacts, random prop mode picks a playful flavor prop for sensory richness!
           flavorArtObj = pick(app.INTIMATE_ARTIFACTS);
         }
       } else if (reqArtId && ownedIds.indexOf(reqArtId) !== -1) {
@@ -2535,6 +2534,8 @@ window.XianApp = window.XianApp || {};
 
       var pos = this.resolveTopBottom(protag, npc, effectiveTopId);
       var isFirstTime = !npc.lostYang;
+      var botHadYang = !pos.bottom.lostYang;
+      var botLewdBefore = Math.floor(pos.bottom.lewdness || 0);
       var wasAlreadyPregnant = !!pos.bottom.pregnant;
       var yangGained = 0;
       if (isFirstTime) {
@@ -2606,6 +2607,8 @@ window.XianApp = window.XianApp || {};
 
       var scene = app.buildIntimateScene(w, pos.top, pos.bottom, creampie, becamePregnant, yangGained, expGain, isFirstTime, {
         brokeRearVirgin: brokeRearVirgin,
+        hadUnbrokenYang: botHadYang,
+        lewdBefore: botLewdBefore,
         isImprisoned: w.imprisonedBy === npc.id,
         wasAlreadyPregnant: wasAlreadyPregnant,
         effectiveRate: effectiveRate,
@@ -2771,6 +2774,8 @@ window.XianApp = window.XianApp || {};
       var totalCount = allIds.length;
       var dCfgG = this.getDestinyConfig(w);
       var artObjG = resolvedOptG.artObj;
+      var leadBotLewdBefore = bottoms[0] ? Math.floor(bottoms[0].lewdness || 0) : 0;
+      var leadBotHadYang = bottoms[0] ? !bottoms[0].lostYang : false;
       var npLewdStep = 8 + Math.min(4, partners.length) + (style !== "tender" ? 2 : 0) + (resolvedOptG.effectiveArtifactId ? 2 : 0);
       var protagNpLewdGain = this.gainLewdness(protag, npLewdStep);
       for (var gl = 0; gl < partners.length; gl++) {
@@ -2860,6 +2865,8 @@ window.XianApp = window.XianApp || {};
         venue: venue,
         artifactId: resolvedOptG.effectiveArtifactId,
         artWasRandom: resolvedOptG.artWasRandom,
+        lewdBefore: leadBotLewdBefore,
+        hadUnbrokenYang: leadBotHadYang,
         lewdGain: protagNpLewdGain,
         isTrueLover: partners.every(function (x) { return x.partnerId === 0 || x.isConsortOfProtag; })
       });
@@ -11090,8 +11097,8 @@ window.XianApp = window.XianApp || {};
       var constObj = npc.constitution && app.CONSTITUTIONS && app.CONSTITUTIONS[npc.constitution];
       var yieldMult = (constObj && constObj.cauldronYield) || 1;
       var cResOpt = this.resolveIntimateOptions({
-        style: mode === "gentle" ? "tender" : pick(["dominant", "prop_rope", "prop_jade"]),
-        artifactId: w.activeArtifactId || "",
+        style: mode === "gentle" ? pick(["tender", "prop_incense", "prop_jade"]) : pick(["dominant", "prop_rope", "prop_jade", "prop_incense"]),
+        artifactId: "random",
         venue: "demon_palace"
       }, w);
       var artObj = cResOpt.artObj;
@@ -11100,6 +11107,8 @@ window.XianApp = window.XianApp || {};
         ? { top: npc, bottom: protag }
         : { top: protag, bottom: npc };
       var isFirst = !npc.lostYang;
+      var botHadYangC = !pos.bottom.lostYang;
+      var botLewdBeforeC = Math.floor(pos.bottom.lewdness || 0);
       var wasPreg = !!pos.bottom.pregnant;
       var yangG = isFirst ? this.extractYuanYang(protag, npc) : 0;
       protag.lostYang = true;
@@ -11135,12 +11144,16 @@ window.XianApp = window.XianApp || {};
       }
       var scene = app.buildIntimateScene(w, pos.top, pos.bottom, true, preg, yangG, expGain, isFirst, {
         brokeRearVirgin: brokeV,
+        hadUnbrokenYang: botHadYangC,
+        lewdBefore: botLewdBeforeC,
         isImprisoned: true,
         wasAlreadyPregnant: wasPreg,
         style: cResOpt.style,
+        styleWasRandom: true,
         lengthMode: "long",
         venue: "demon_palace",
         artifactId: cResOpt.effectiveArtifactId,
+        artWasRandom: cResOpt.artWasRandom,
         lewdGainTop: pos.top.isProtagonist ? lGainCP : lGainCN,
         lewdGainBot: pos.bottom.isProtagonist ? lGainCP : lGainCN,
         contextTag: "cauldron_extract",
@@ -11232,6 +11245,9 @@ window.XianApp = window.XianApp || {};
       var brokeRearList = [];
       var pregnantResults = [];
       var totalExpGain = 0;
+      var cLeadBotLewdBefore = bottoms[0] ? Math.floor(bottoms[0].lewdness || 0) : 0;
+      var cLeadBotHadYang = bottoms[0] ? !bottoms[0].lostYang : false;
+      var cNpOpt = this.resolveIntimateOptions({ style: "random", artifactId: "random", venue: "demon_palace" }, w);
       protag.lostYang = true;
       this.gainLewdness(protag, 11);
       for (var pIdx = 0; pIdx < allP.length; pIdx++) {
@@ -11291,10 +11307,15 @@ window.XianApp = window.XianApp || {};
       }
 
       var sceneG = app.buildGroupIntimateScene(w, tops, bottoms, true, pregnantResults, brokeRearList, yangGained, totalExpGain, {
-        style: mode === "gentle" ? "prop_incense" : pick(["dominant", "prop_rope", "prop_jade"]),
+        style: cNpOpt.style,
+        styleWasRandom: true,
         lengthMode: "long",
         venue: "demon_palace",
-        artifactId: w.activeArtifactId || "",
+        artifactId: cNpOpt.effectiveArtifactId,
+        artWasRandom: cNpOpt.artWasRandom,
+        lewdBefore: cLeadBotLewdBefore,
+        hadUnbrokenYang: cLeadBotHadYang,
+        lewdGain: 12,
         contextTag: "cauldron_np_extract"
       });
       sceneG.bannerKey = "demon";
@@ -11522,12 +11543,22 @@ window.XianApp = window.XianApp || {};
       return true;
     },
 
-    // v19: Full steamy long-form captive extraction when protagonist is held as another's cauldron (2P 1500-2000 chars OR 38% NP 3000+ chars!)
+    // v19/v22: Full steamy long-form captive extraction when protagonist is held as another's cauldron (2P 1500-2000 chars OR 38% NP 3000+ chars!)
     runCaptiveProtagExtraction: function (master, triggerKind, forceNp) {
       var w = this.world;
       var protag = w && w.protagonist;
       if (!w || !protag || !master || !master.live) return null;
       if (this.isPostpartum(protag)) return null;
+
+      // Snapshot virgin / unbroken Yuan Yang / lewdness state BEFORE extraction so psychology reflects true shock!
+      var protagHadYang = !protag.lostYang;
+      var protagLewdBefore = Math.floor(protag.lewdness || 0);
+      var isCaptureMoment = (triggerKind === "capture");
+      var capOpt = this.resolveIntimateOptions({
+        style: pick(["dominant", "prop_rope", "prop_jade", "prop_incense"]),
+        artifactId: "random",
+        venue: "demon_palace"
+      }, w);
 
       var drain = Math.round(this.getMaxExp(protag) * (triggerKind === "punish" ? 0.09 : 0.06));
       protag.exp = Math.max(0, protag.exp - drain);
@@ -11535,8 +11566,8 @@ window.XianApp = window.XianApp || {};
       master.lust = clamp((master.lust || 0) + 5, 0, 100);
       protag.lostYang = true;
       master.lostYang = true;
-      this.gainLewdness(protag, triggerKind === "punish" ? 11 : 8);
-      this.gainLewdness(master, 7);
+      var pLewdG = this.gainLewdness(protag, triggerKind === "punish" ? 11 : 8);
+      var mLewdG = this.gainLewdness(master, 7);
 
       // 38% chance captor summons 1-2 sect brothers / demonic peers for captive NP gang-extraction (3P-4P, 3000+ chars!)
       var doNp = forceNp || (Math.random() < 0.38);
@@ -11578,16 +11609,24 @@ window.XianApp = window.XianApp || {};
           if (brokeList.length) w.stats.brokeAnyRear = true;
         }
         var sceneNp = app.buildGroupIntimateScene(w, tops, bottoms, true, pregRes, brokeList, 0, 0, {
-          style: pick(["dominant", "prop_rope", "prop_jade", "prop_incense"]),
+          style: capOpt.style,
+          styleWasRandom: true,
+          artifactId: capOpt.effectiveArtifactId,
+          artWasRandom: capOpt.artWasRandom,
           lengthMode: "long",
           venue: "demon_palace",
+          hadUnbrokenYang: protagHadYang,
+          isCaptureMoment: isCaptureMoment,
+          lewdBefore: protagLewdBefore,
+          lewdGain: pLewdG,
           contextTag: "cauldron_np_captive"
         });
         sceneNp.bannerKey = "demon";
         var capNames = tops.map(function (x) { return app.pLink(x); }).join("、");
         this.addLog(
-          "【淪為爐鼎 · " + (tops.length + 1) + "P 密室群採】" + capNames + "踏入禁室聯手強採被鎖靈紋壓制的" + app.pLink(protag) +
+          (isCaptureMoment ? "【初淪爐鼎 · " : "【淪為爐鼎 · ") + (tops.length + 1) + "P 密室群採】" + capNames + "踏入禁室聯手強採被鎖靈紋壓制的" + app.pLink(protag) +
           "，修為倒退 -" + app.formatNum(drain) +
+          (protagHadYang ? "，苦守多年的純淨元陽遭強行榨奪" : "") +
           (brokeList.length ? "，後穴處男膜亦遭強奪" : "") +
           (pregRes.length ? "，且竟在輪番內射中意外受孕！" : "！"),
           { aboutProtag: true, highlight: pregRes.length ? "pregnant" : "danger", personIds: [0].concat(tops.map(function (x) { return x.id; })) }
@@ -11595,7 +11634,7 @@ window.XianApp = window.XianApp || {};
         this.addMemory({
           type: brokeList.length ? "firstRear" : (pregRes.length ? "pregnant" : "intimate"),
           title: sceneNp.title,
-          subtitle: "受困第 " + (w.cauldronCaptivityDays || 1) + " 日 · " + sceneNp.roleSummary,
+          subtitle: (isCaptureMoment ? "初陷魔掌淪為爐鼎" : ("受困第 " + (w.cauldronCaptivityDays || 1) + " 日")) + " · " + sceneNp.roleSummary,
           paragraphs: sceneNp.paragraphs,
           results: sceneNp.results,
           tags: sceneNp.tags || [],
@@ -11617,9 +11656,17 @@ window.XianApp = window.XianApp || {};
       }
       var sceneC = app.buildIntimateScene(w, posC.top, posC.bottom, true, pregC, 0, 0, false, {
         brokeRearVirgin: brokeC,
+        hadUnbrokenYang: protagHadYang,
+        isCaptureMoment: isCaptureMoment,
+        lewdBefore: protagLewdBefore,
+        lewdGainTop: mLewdG,
+        lewdGainBot: pLewdG,
         isImprisoned: true,
         wasAlreadyPregnant: wasPregC,
-        style: pick(["dominant", "prop_rope", "prop_jade", "prop_incense"]),
+        style: capOpt.style,
+        styleWasRandom: true,
+        artifactId: capOpt.effectiveArtifactId,
+        artWasRandom: capOpt.artWasRandom,
         lengthMode: "long",
         venue: "demon_palace",
         contextTag: "cauldron_captive",
@@ -11627,14 +11674,15 @@ window.XianApp = window.XianApp || {};
       });
       sceneC.bannerKey = "demon";
       this.addLog(
-        "【爐鼎被採】" + app.pLink(master) + "步入密室強行採補" + app.pLink(protag) + "，你的靈氣倒退 -" + app.formatNum(drain) +
-        (brokeC ? "，後穴處男膜亦遭強破" : "") + (pregC ? "，且" + app.pLink(posC.bottom) + "竟意外受孕！" : "（已受困 " + (w.cauldronCaptivityDays || 1) + " 日）。"),
+        (isCaptureMoment ? "【初淪爐鼎 · 即時強採】" : "【爐鼎被採】") + app.pLink(master) + "步入密室強行採補" + app.pLink(protag) + "，你的靈氣倒退 -" + app.formatNum(drain) +
+        (protagHadYang ? "，苦守的純淨元陽遭硬生生汲走" : "") +
+        (brokeC ? "，後穴處男膜亦遭強破" : "") + (pregC ? "，且" + app.pLink(posC.bottom) + "竟意外受孕！" : "（受困第 " + (w.cauldronCaptivityDays || 1) + " 日）。"),
         { aboutProtag: true, highlight: pregC ? "pregnant" : "danger", personIds: [0, master.id] }
       );
       this.addMemory({
         type: brokeC ? "firstRear" : (pregC ? "pregnant" : "intimate"),
         title: sceneC.title,
-        subtitle: "淪為爐鼎受困第 " + (w.cauldronCaptivityDays || 1) + " 日 · " + sceneC.roleSummary,
+        subtitle: (isCaptureMoment ? "初陷魔掌淪為爐鼎" : ("淪為爐鼎受困第 " + (w.cauldronCaptivityDays || 1) + " 日")) + " · " + sceneC.roleSummary,
         paragraphs: sceneC.paragraphs,
         results: sceneC.results,
         tags: sceneC.tags || [],

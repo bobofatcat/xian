@@ -1824,22 +1824,18 @@ window.XianApp = window.XianApp || {};
       }).join("")) + "</div>";
     } else if (itemsTab === "artifacts") {
       var ownedArts = w.intimateArtifacts || [];
-      var curArtId = w.activeArtifactId || "";
       body = '<div style="margin-bottom:12px;">紅塵秘閣珍藏共 <strong>' + ownedArts.length + ' / ' + (app.INTIMATE_ARTIFACTS || []).length + '</strong> 款（持有靈石：<strong class="accent-gold">' + app.formatNum(w.money) + '</strong>）' +
-        ' · 攜帶靈器進行親密雙修／多人共修將自動觸發專屬感官劇情與修煉加成！</div>' +
+        ' · 收藏後將自動納入「雙修隨機助興道具池」，每回雙修／多人共修自動隨機啟用一款觸發專屬感官劇情與修煉加成！</div>' +
         '<div class="item-grid">' + (app.INTIMATE_ARTIFACTS || []).map(function (art) {
           var isOwned = ownedArts.indexOf(art.id) !== -1;
-          var isActive = curArtId === art.id;
-          return '<div class="item-card" style="' + (isActive ? "border-color:var(--rose);" : (isOwned ? "border-color:var(--border-gold);" : "")) + '">' +
-            '<div class="item-card-top"><strong class="' + (isActive ? "accent-pink" : "accent-gold") + '">' + escHtml(art.name) + '</strong>' +
-              '<span class="' + (isActive ? "accent-pink" : (isOwned ? "accent-jade" : "muted")) + '">' + (isActive ? "攜帶中" : (isOwned ? "已收藏" : (art.price + " 靈石"))) + "</span></div>" +
+          return '<div class="item-card" style="' + (isOwned ? "border-color:var(--border-gold-strong);" : "") + '">' +
+            '<div class="item-card-top"><strong class="' + (isOwned ? "accent-pink" : "accent-gold") + '">' + escHtml(art.name) + '</strong>' +
+              '<span class="' + (isOwned ? "accent-jade" : "muted") + '">' + (isOwned ? "已入隨機池" : (art.price + " 靈石")) + "</span></div>" +
             '<div class="item-card-desc">' + escHtml(art.desc) + "</div>" +
             '<div class="item-card-actions">' +
               (!isOwned
                 ? '<button type="button" class="btn btn-gold btn-sm" data-buy-art="' + art.id + '">購入珍藏 (' + art.price + '靈石)</button>'
-                : (isActive
-                    ? '<button type="button" class="btn btn-ghost btn-sm" data-equip-art="">卸下靈器</button>'
-                    : '<button type="button" class="btn btn-pink btn-sm" data-equip-art="' + art.id + '">設為雙修攜帶</button>')) +
+                : '<span class="rel-pill rel-pill-near">雙修自動隨機啟用</span>') +
             "</div></div>";
         }).join("") + "</div>";
     } else if (itemsTab === "shop") {
@@ -2474,10 +2470,7 @@ window.XianApp = window.XianApp || {};
       "</div>";
 
       var venueHtml = '<div class="form-group">' +
-        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">' +
-          '<label class="field-label" style="margin-bottom:0;">雙修場地景致</label>' +
-          '<button type="button" id="btn-intimate-all-random" class="btn btn-outline btn-xs">一鍵全隨機（場地＋靈器＋情趣）</button>' +
-        "</div>" +
+        '<label class="field-label">雙修場地景致</label>' +
         '<div class="group-invite-list" id="intimate-venue-list">' +
           '<button type="button" class="group-invite-chip' + (selectedIntimateVenue === "random" ? " active" : "") + '" data-ivenue="random" title="每回從七大絕美秘閣中隨機抽選場地">隨機秘境</button>' +
           (app.INTIMATE_VENUES || []).map(function (v) {
@@ -2489,30 +2482,12 @@ window.XianApp = window.XianApp || {};
       var ownedArtList = (app.INTIMATE_ARTIFACTS || []).filter(function (a) {
         return w.intimateArtifacts && w.intimateArtifacts.indexOf(a.id) !== -1;
       });
-      var curArtSel = w.activeArtifactId || "";
-      var artSelectHtml = '<div class="form-group">' +
-        '<label class="field-label">紅塵秘閣攜帶靈器／助興道具（' + ownedArtList.length + ' / ' + (app.INTIMATE_ARTIFACTS || []).length + ' 已藏 · 可選「隨機助興道具」）</label>' +
-        '<div class="artifact-chip-row" id="intimate-artifact-list">' +
-          '<button type="button" class="group-invite-chip' + (!curArtSel ? " active" : "") + '" data-iart="">不攜帶靈器</button>' +
-          '<button type="button" class="group-invite-chip' + (curArtSel === "random" ? " active" : "") + '" data-iart="random" title="隨機抽選已收藏靈器（尚未收藏時亦會隨機啟用房中助興道具描寫）">隨機助興道具</button>' +
-          ownedArtList.map(function (a) {
-            return '<button type="button" class="group-invite-chip' + (curArtSel === a.id ? " active" : "") + '" data-iart="' + a.id + '" title="' + escHtml(a.desc) + '">' + escHtml(a.name) + "</button>";
-          }).join("") +
-        "</div>" +
+      var autoRandomBanner = '<div class="stat-card" style="margin-bottom:12px;border-color:rgba(224,122,154,0.45);background:rgba(224,122,154,0.08);">' +
+        '<div class="stat-row"><strong class="accent-pink">雙修情趣與助興道具 · 全自動隨機抽選</strong><span class="accent-gold">已藏秘閣靈器 ' + ownedArtList.length + ' / ' + (app.INTIMATE_ARTIFACTS || []).length + '</span></div>' +
+        '<div class="muted" style="margin-top:4px;">本場情趣韻味（溫柔／強勢／紅繩／靈玉／迷香）與房中助興靈器將由系統自動隨機搭配，無須手動點選；於「道具 → 紅塵秘閣」收藏愈多靈器，隨機觸發之修煉與默契加成愈豐厚！</div>' +
       "</div>";
 
-      var html = pairOrGroupHeader + inviteHtml + venueHtml + artSelectHtml +
-        '<div class="form-group">' +
-          '<label class="field-label">雙修情趣與助興玩法（可選「隨機情趣道具」每場驚喜）</label>' +
-          '<div id="intimate-style-grid" class="intimate-style-grid">' +
-            (app.INTIMATE_STYLES || []).map(function (st) {
-              return '<button type="button" class="style-chip-card' + (selectedIntimateStyle === st.id ? " active" : "") + '" data-istyle="' + st.id + '">' +
-                '<span class="style-chip-title">' + escHtml(st.name) + "</span>" +
-                '<span class="style-chip-desc">' + escHtml(st.desc) + "</span>" +
-              "</button>";
-            }).join("") +
-          "</div>" +
-        "</div>" +
+      var html = pairOrGroupHeader + inviteHtml + venueHtml + autoRandomBanner +
         '<div class="stat-card" style="margin-bottom:12px;">' +
           '<div style="display:flex;flex-direction:column;gap:8px;">' +
             '<label class="toggle-inline" style="color:var(--text-main);">' +
@@ -2521,7 +2496,7 @@ window.XianApp = window.XianApp || {};
             "</label>" +
             '<label class="toggle-inline" style="color:var(--text-main);">' +
               '<input type="checkbox" id="chk-intimate-long"' + ((w.config && w.config.intimateLength === "long") ? " checked" : "") + ' />' +
-              '<span><strong>深度長篇文學模式（二人 1500–2000 字 / 多人 3000 字+）</strong>（濃烈香艷肉香文風、淫蕩度差異表現與攻受高潮描寫）</span>' +
+              '<span><strong>深度長篇文學模式（二人 1500–2000 字 / 多人 3000 字+）</strong>（濃烈香艷肉香文風、出身情韻、淫蕩度差異與攻受高潮描寫）</span>' +
             "</label>" +
           "</div>" +
         "</div>" +
@@ -2606,18 +2581,6 @@ window.XianApp = window.XianApp || {};
           renderSetupBody();
         });
       }
-      if ($("btn-intimate-all-random")) {
-        $("btn-intimate-all-random").addEventListener("click", function () {
-          selectedIntimateVenue = "random";
-          selectedIntimateStyle = "random";
-          if (w.config) {
-            w.config.lastVenue = "random";
-            w.config.lastStyle = "random";
-          }
-          E.setActiveArtifact("random");
-          renderSetupBody();
-        });
-      }
       if ($("intimate-venue-list")) {
         $("intimate-venue-list").addEventListener("click", function (ev) {
           var btn = ev.target.closest("[data-ivenue]");
@@ -2625,27 +2588,6 @@ window.XianApp = window.XianApp || {};
           selectedIntimateVenue = btn.getAttribute("data-ivenue");
           if (w.config) w.config.lastVenue = selectedIntimateVenue;
           $("intimate-venue-list").querySelectorAll("[data-ivenue]").forEach(function (b) {
-            b.classList.toggle("active", b === btn);
-          });
-        });
-      }
-      if ($("intimate-artifact-list")) {
-        $("intimate-artifact-list").addEventListener("click", function (ev) {
-          var btn = ev.target.closest("[data-iart]");
-          if (!btn) return;
-          E.setActiveArtifact(btn.getAttribute("data-iart") || "");
-          $("intimate-artifact-list").querySelectorAll("[data-iart]").forEach(function (b) {
-            b.classList.toggle("active", b === btn);
-          });
-        });
-      }
-      if ($("intimate-style-grid")) {
-        $("intimate-style-grid").addEventListener("click", function (ev) {
-          var btn = ev.target.closest("[data-istyle]");
-          if (!btn) return;
-          selectedIntimateStyle = btn.getAttribute("data-istyle");
-          if (w.config) w.config.lastStyle = selectedIntimateStyle;
-          $("intimate-style-grid").querySelectorAll("[data-istyle]").forEach(function (b) {
             b.classList.toggle("active", b === btn);
           });
         });
@@ -2667,7 +2609,7 @@ window.XianApp = window.XianApp || {};
         var creampie = $("chk-intimate-creampie").checked;
         var lengthMode = $("chk-intimate-long") && $("chk-intimate-long").checked ? "long" : "standard";
         if (w.config) w.config.intimateLength = lengthMode;
-        var opts = { style: selectedIntimateStyle, lengthMode: lengthMode, venue: selectedIntimateVenue, artifactId: w.activeArtifactId || "" };
+        var opts = { style: "random", lengthMode: lengthMode, venue: selectedIntimateVenue, artifactId: "random" };
         var scene;
         if (state.partnerIds.length === 1) {
           var soloTopId = (state.roleAssign[0] === "top") ? 0 : npc.id;
@@ -2712,8 +2654,9 @@ window.XianApp = window.XianApp || {};
     var sz = (E.world && E.world.config && E.world.config.storyFontSize) || "md";
     var rth = (E.world && E.world.config && E.world.config.readingTheme) || "dark";
     var totalChars = (scene.paragraphs || []).join("").length;
+    var isProtagCaptive = !!(E.world && E.world.cauldronMasterId !== null);
     var pillowHtml = "";
-    if (scene.pillowChoices && scene.pillowChoices.length) {
+    if (!isProtagCaptive && scene.pillowChoices && scene.pillowChoices.length) {
       pillowHtml = '<div id="pillow-talk-box" class="pillow-choices-box">' +
         '<div class="accent-pink" style="font-weight:700;font-size:13px;">枕邊私語 · 事後互動抉擇</div>' +
         '<div class="choice-stack">' +
@@ -2748,8 +2691,8 @@ window.XianApp = window.XianApp || {};
       "</div>" +
       pillowHtml +
       '<div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px;">' +
-        '<button type="button" class="btn btn-outline" id="btn-intimate-again">再續前緣</button>' +
-        '<button type="button" class="btn btn-gold" id="btn-intimate-done">收整衣衫</button>' +
+        (!isProtagCaptive ? '<button type="button" class="btn btn-outline" id="btn-intimate-again">再續前緣</button>' : "") +
+        '<button type="button" class="btn btn-gold" id="btn-intimate-done">' + (isProtagCaptive ? "咬牙忍辱退回暗室" : "收整衣衫") + "</button>" +
       "</div>";
 
     $("modal-intimate-title").textContent = scene.title;
@@ -2771,7 +2714,7 @@ window.XianApp = window.XianApp || {};
       });
     }
 
-    $("btn-intimate-again").addEventListener("click", function () { openIntimateModal(primaryNpcId); });
+    if ($("btn-intimate-again")) $("btn-intimate-again").addEventListener("click", function () { openIntimateModal(primaryNpcId); });
     $("btn-intimate-done").addEventListener("click", closeIntimateModal);
     renderAll();
   }
