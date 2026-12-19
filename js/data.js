@@ -61,17 +61,17 @@ window.XianApp = window.XianApp || {};
   app.BASE_ELEMENTS = ["金", "水", "木", "火", "土"];
   app.MUTANT_ELEMENTS = ["冰", "風", "雷"];
 
-  // 10 Sects / Factions mirroring APK fami0..8 + fami20
+  // 10 Sects / Factions mirroring APK fami0..8 + fami20 (complete 0->1->2->3 rank ladders for all formal sects!)
   app.SECTS = {
-    0:  { id: 0,  name: "合歡宗",   type: "法修", yangBonus: 0, act1Days: 14, feelNeed: 25, desc: "以雙修采補之法聞名於世的風流仙宗，門中盡是絕色男修。", jobs: { 0: "弟子", 1: "長老", 3: "宗主" }, portraitKey: "sect_hehuan", accent: "#E07A9A" },
+    0:  { id: 0,  name: "合歡宗",   type: "法修", yangBonus: 0, act1Days: 14, feelNeed: 25, desc: "以雙修采補之法聞名於世的風流仙宗，門中盡是絕色男修。", jobs: { 0: "弟子", 1: "長老", 2: "護法長老", 3: "宗主" }, portraitKey: "sect_hehuan", accent: "#E07A9A" },
     1:  { id: 1,  name: "凌霄宗",   type: "法修", yangBonus: 2, act1Days: 22, feelNeed: 45, desc: "天下正道領袖，道風清正，門下修士多守禮克己。", jobs: { 0: "弟子", 1: "長老", 2: "峰主", 3: "掌門" }, portraitKey: "sect_lingxiao", accent: "#7CB9E8" },
-    2:  { id: 2,  name: "藥王谷",   type: "丹修", yangBonus: 1, act1Days: 18, feelNeed: 35, desc: "精通岐黃丹道之宗，谷中醫修溫潤如玉，卻也常拉人試藥。", jobs: { 0: "弟子", 1: "長老", 3: "谷主" }, portraitKey: "sect_yaowang", accent: "#68D391" },
-    3:  { id: 3,  name: "妙音門",   type: "音修", yangBonus: 1, act1Days: 18, feelNeed: 35, desc: "以琴笛音律入道的風雅仙門，一曲可懾心魄亦可牽情絲。", jobs: { 0: "弟子", 1: "長老", 3: "門主" }, portraitKey: "sect_miaoyin", accent: "#B794F4" },
+    2:  { id: 2,  name: "藥王谷",   type: "丹修", yangBonus: 1, act1Days: 18, feelNeed: 35, desc: "精通岐黃丹道之宗，谷中醫修溫潤如玉，卻也常拉人試藥。", jobs: { 0: "弟子", 1: "長老", 2: "丹堂首座", 3: "谷主" }, portraitKey: "sect_yaowang", accent: "#68D391" },
+    3:  { id: 3,  name: "妙音門",   type: "音修", yangBonus: 1, act1Days: 18, feelNeed: 35, desc: "以琴笛音律入道的風雅仙門，一曲可懾心魄亦可牽情絲。", jobs: { 0: "弟子", 1: "長老", 2: "護法音主", 3: "門主" }, portraitKey: "sect_miaoyin", accent: "#B794F4" },
     4:  { id: 4,  name: "萬劍山",   type: "劍修", yangBonus: 3, act1Days: 26, feelNeed: 55, desc: "天下劍修聖地，人皆清冷孤傲，心中唯劍，然一旦動情便至死不渝。", jobs: { 0: "弟子", 1: "長老", 2: "峰主", 3: "掌門", 4: "劍尊" }, portraitKey: "sect_wanjian", accent: "#A0AEC0" },
-    5:  { id: 5,  name: "星機閣",   type: "符修", yangBonus: 2, act1Days: 24, feelNeed: 50, desc: "擅長觀星卜卦與符篆陣法，凡事皆依卦象行事，心思莫測。", jobs: { 0: "弟子", 1: "長老", 3: "閣主" }, portraitKey: "sect_xingji", accent: "#63B3ED" },
-    6:  { id: 6,  name: "大自在殿", type: "佛修", yangBonus: 5, act1Days: 32, feelNeed: 70, desc: "紅塵清修的古剎佛宗，高僧佛子皆具殊勝金身，破戒元陽尤為珍貴。", jobs: { 0: "弟子", 1: "長老", 3: "住持", 4: "佛子" }, portraitKey: "sect_fozi", accent: "#F6E05E" },
+    5:  { id: 5,  name: "星機閣",   type: "符修", yangBonus: 2, act1Days: 24, feelNeed: 50, desc: "擅長觀星卜卦與符篆陣法，凡事皆依卦象行事，心思莫測。", jobs: { 0: "弟子", 1: "長老", 2: "首席星官", 3: "閣主" }, portraitKey: "sect_xingji", accent: "#63B3ED" },
+    6:  { id: 6,  name: "大自在殿", type: "佛修", yangBonus: 5, act1Days: 32, feelNeed: 70, desc: "紅塵清修的古剎佛宗，高僧佛子皆具殊勝金身，破戒元陽尤為珍貴。", jobs: { 0: "弟子", 1: "長老", 2: "護法首座", 3: "住持", 4: "佛子" }, portraitKey: "sect_fozi", accent: "#F6E05E" },
     7:  { id: 7,  name: "十萬大山", type: "妖修", yangBonus: 3, act1Days: 20, feelNeed: 40, desc: "萬妖聚居之靈山，化形妖修直率野性，需心法達30級方可與之雙修。", jobs: { 0: "住民", 1: "長老", 2: "族長", 3: "妖王" }, portraitKey: "sect_yaoxiu", accent: "#4FD1C5", skill0Req: 30 },
-    8:  { id: 8,  name: "修仙世家", type: "法修", yangBonus: 1, act1Days: 18, feelNeed: 38, desc: "底蘊深厚的修真望族，府中貴公子出手闊綽、風流倜儻。", jobs: { 0: "子弟", 1: "長老", 2: "家主" }, portraitKey: "sect_shijia", accent: "#F6AD55" },
+    8:  { id: 8,  name: "修仙世家", type: "法修", yangBonus: 1, act1Days: 18, feelNeed: 38, desc: "底蘊深厚的修真望族，府中貴公子出手闊綽、風流倜儻。", jobs: { 0: "子弟", 1: "長老", 2: "大長老", 3: "家主" }, portraitKey: "sect_shijia", accent: "#F6AD55" },
     9:  { id: 9,  name: "散修",     type: "散修", yangBonus: 1, act1Days: 16, feelNeed: 32, desc: "不隸屬任何仙門的江湖游方修士，行蹤飄忽、見多識廣，其中既有寒門苦修，亦不乏奇遇之輩。", jobs: { 0: "游方散修", 1: "散修客卿", 2: "散修宿老" }, portraitKey: "sect_sanxiu", accent: "#CBD5E0" },
     20: { id: 20, name: "魔域",     type: "魔修", yangBonus: 4, act1Days: 25, feelNeed: 55, desc: "幽冥血海之畔的魔道疆土，魔修桀驁危險，需心法達60級方可雙修。", jobs: { 0: "魔人", 1: "魔將", 2: "城主", 3: "魔皇" }, portraitKey: "sect_moyu", accent: "#FC8181", skill0Req: 60 }
   };
@@ -2230,11 +2230,18 @@ window.XianApp = window.XianApp || {};
       baseMoney: 120, baseContrib: 22, boldContrib: 35, rewardKind: "meet_sect", repType: "righteous"
     },
     {
-      id: "st_incense_trial", name: "合歡秘閣調香驗方", tier: "乙級", minRealm: 0, category: "本宗秘務",
+      id: "st_incense_trial", name: "合歡秘閣調香驗方", tier: "乙級", minRealm: 0, category: "本宗秘務", onlySects: [0],
       desc: "秘閣長老研製新款紅塵催靈香，急需熟悉靈脈流轉的弟子協助試藥校準火候。",
       safeChoice: { label: "依古方穩火慢燉校準藥性", desc: "穩妥完成 · 貢獻 +26 · 艷名 +5 · 獲還春丹 ×1", risk: 0.06 },
       boldChoice: { label: "以自身真元催化九轉秘香", desc: "貢獻 +42 · 純粹陽氣 +1 · 艷名 +8（20% 遭香霧嗆傷）", risk: 0.20 },
       baseMoney: 170, baseContrib: 26, boldContrib: 42, rewardKind: "yang_or_dan", repType: "allure"
+    },
+    {
+      id: "st_sect_elixir", name: "秘堂煉製養脈靈膏", tier: "乙級", minRealm: 0, category: "宗門秘務", excludeSects: [0],
+      desc: "堂內長老研製新款養脈凝元靈膏，急需根基穩固的修士協助把控文武火候並校準藥性。",
+      safeChoice: { label: "依古方穩火慢煉校準藥性", desc: "穩妥完成 · 貢獻 +26 · 清譽 +3 · 獲還春丹 ×1", risk: 0.06 },
+      boldChoice: { label: "以自身真元溫養提純九轉靈膏", desc: "貢獻 +42 · 純粹陽氣 +1 · 清譽 +6（20% 遭丹氣反震）", risk: 0.20 },
+      baseMoney: 170, baseContrib: 26, boldContrib: 42, rewardKind: "yang_or_dan", repType: "righteous"
     },
     {
       id: "st_vein_calm", name: "鎮壓後山靈脈異動", tier: "乙級", minRealm: 0, category: "護山陣務",
@@ -2272,11 +2279,18 @@ window.XianApp = window.XianApp || {};
       baseMoney: 260, baseContrib: 36, boldContrib: 58, rewardKind: "scout_exp", repType: "righteous"
     },
     {
-      id: "st_spy_hunt", name: "暗查魔淵潛伏暗樁", tier: "甲級", minRealm: 1, category: "執法緝拿",
+      id: "st_spy_hunt", name: "暗查魔淵潛伏暗樁", tier: "甲級", minRealm: 1, category: "執法緝拿", excludeSects: [20],
       desc: "執法堂密報坊市中藏有刺探本宗靈脈與竊擄弟子的魔修暗樁，命精銳暗中揪出斬草除根。",
       safeChoice: { label: "暗中尾隨查清名單回報執法長老", desc: "穩妥 · 貢獻 +38 · 靈石 · 清譽 +8", risk: 0.12 },
       boldChoice: { label: "趁夜單刀直入窩點當場擒殺暗樁", desc: "貢獻 +64 · 器魂石 +3 · 陽氣 +1（36% 遭伏暗傷！）", risk: 0.36 },
       baseMoney: 280, baseContrib: 38, boldContrib: 64, rewardKind: "dust_yang", repType: "righteous"
+    },
+    {
+      id: "st_demon_purge", name: "血淵清剿正道細作", tier: "甲級", minRealm: 1, category: "魔域鎮壓", onlySects: [20],
+      desc: "魔宮密報外圍黑市混入數名窺伺血海靈脈的正道細作，魔將下令精銳速速揪出立威。",
+      safeChoice: { label: "設下迷霧魔陣圍捕並押交城主發落", desc: "穩妥 · 貢獻 +38 · 靈石 · 魔威 +8", risk: 0.12 },
+      boldChoice: { label: "孤身殺入據點強奪細作隨身仙寶", desc: "貢獻 +64 · 器魂石 +3 · 陽氣 +1（36% 激戰暗傷！）", risk: 0.36 },
+      baseMoney: 280, baseContrib: 38, boldContrib: 64, rewardKind: "dust_yang", repType: "demonic"
     },
     {
       id: "st_traitor_bounty", name: "九州追緝叛門盜寶賊", tier: "甲級", minRealm: 2, category: "高階追緝",

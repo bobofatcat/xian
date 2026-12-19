@@ -1084,7 +1084,7 @@ window.XianApp = window.XianApp || {};
         } else if (npcLoc === 0) {
           relPills.push('<span class="rel-pill">合歡宗境內</span>');
         } else if (app.SECTS[npcLoc]) {
-          relPills.push('<span class="rel-pill">' + escHtml(app.SECTS[npcLoc].name) + "</span>");
+          relPills.push('<span class="rel-pill">' + escHtml(E.getLocationName(npcLoc)) + "</span>");
         }
       }
       if (npc.age < 15 && app.getAgeStageLabel) {
@@ -2863,7 +2863,8 @@ window.XianApp = window.XianApp || {};
     var w = E.world;
     var protag = w.protagonist;
     if (!w.sectTasks || w.sectTasks.length === 0) E.refreshMonthlySectTasks(false);
-    var sectName = (app.SECTS[protag.fami] && app.SECTS[protag.fami].name) || "本宗";
+    var sectName = protag.fami === 9 ? "九州江湖" : ((app.SECTS[protag.fami] && app.SECTS[protag.fami].name) || "本宗");
+    var modalTitleST = protag.fami === 9 ? "散修 · 九州江湖委託榜" : (sectName + " · 宗門任務堂");
     var rankTitle = E.getSectJobText(protag);
     var contrib = Math.floor(w.sectContribution || 0);
     var totalDone = (w.stats && w.stats.sectTaskCount) || 0;
@@ -2951,7 +2952,7 @@ window.XianApp = window.XianApp || {};
         }).join("") + "</div>";
     }
 
-    openSheet(sectName + " · 宗門任務堂", tabs + body, "sectTasks");
+    openSheet(modalTitleST, tabs + body, "sectTasks");
   }
 
   // --- 6d. Child Matchmaking & Targeted Sect Marriage Modal ---
@@ -2966,7 +2967,9 @@ window.XianApp = window.XianApp || {};
         E.areRolesNaturalPair(child.role, x.role);
     }).sort(function (a, b) { return (b.levelL * 10 + b.levelS) - (a.levelL * 10 + a.levelS); });
 
-    var sectOpts = '<option value="all">全部宗門（共 ' + allCands.length + ' 人）</option>' + app.SECT_LIST.map(function (sid) {
+    var mmSectList = app.SECT_LIST.slice();
+    if (E.world && E.world.customSectName && app.SECTS[100]) mmSectList.push(100);
+    var sectOpts = '<option value="all">全部宗門（共 ' + allCands.length + ' 人）</option>' + mmSectList.map(function (sid) {
       var cnt = allCands.filter(function (x) { return x.fami === sid; }).length;
       if (cnt === 0) return "";
       return '<option value="' + sid + '"' + (String(matchmakeSectFilter) === String(sid) ? " selected" : "") + '>' + escHtml(app.SECTS[sid].name) + " (" + cnt + "人 · 聯姻漲該宗好感)</option>";
@@ -3345,36 +3348,51 @@ window.XianApp = window.XianApp || {};
       var protagH = w.protagonist;
       var curMonthH = w.year * 12 + w.month;
       var curQuarterH = w.year * 4 + Math.floor((w.month - 1) / 3);
-      var canStipend = w.lastStipendMonth !== curMonthH;
-      var isElder = protagH.job >= 1;
+      var isRogueH = protagH.fami === 9;
+      var isDemonH = protagH.fami === 20;
+      var canStipend = !isRogueH && w.lastStipendMonth !== curMonthH;
+      var isElder = !isRogueH && protagH.job >= 1;
+      var isCoreElder = !isRogueH && protagH.job === 2;
       var canLecture = isElder && w.lastLectureQuarter !== curQuarterH;
-      var isLeader = protagH.job >= 3;
+      var isLeader = !isRogueH && protagH.job >= 3;
       var canDecree = isLeader && w.lastDecreeYear !== w.year;
-      var stipendDesc = isLeader
-        ? "宗主供奉：1200 靈石 ＋ 本境破境丹 ×1 ＋ 純粹陽氣 +1"
-        : (isElder ? "長老俸祿：450 靈石 ＋ 本境靈草 ×1 ＋ 還春丹 ×1" : "內門弟子月俸：120 靈石");
-      var decreeOpts = app.SECT_LIST.filter(function (fid) { return fid !== 0; }).map(function (fid) {
+      var stipendDesc = isRogueH
+        ? "自由散修無所屬宗門月俸，可透過九州江湖委託榜、秘境與靈脈自給自足。"
+        : (isLeader
+          ? "宗主供奉：1200 靈石 ＋ 本境破境丹 ×1 ＋ 純粹陽氣 +1"
+          : (isCoreElder
+            ? "核心長老歲俸：780 靈石 ＋ 高階靈草 ×2 ＋ 器魂石 ×1 ＋ 還春丹 ×1"
+            : (isElder ? "長老俸祿：450 靈石 ＋ 本境靈草 ×1 ＋ 還春丹 ×1" : "內門弟子月俸：120 靈石")));
+      var decreeSects = app.SECT_LIST.filter(function (fid) { return fid !== protagH.fami && fid !== 9; });
+      if (w.customSectName && app.SECTS[100] && protagH.fami !== 100) decreeSects.push(100);
+      var decreeOpts = decreeSects.map(function (fid) {
         return '<option value="' + fid + '">' + escHtml(app.SECTS[fid].name) + "（" + escHtml(app.SECTS[fid].type) + "）</option>";
       }).join("");
 
       var curSectNameH = protagH.fami === 100 ? (w.customSectName || "自創仙宗") : (app.SECTS[protagH.fami] ? app.SECTS[protagH.fami].name : "合歡宗");
-      var transferOpts = app.SECT_LIST.filter(function (fid) { return fid !== protagH.fami; }).map(function (fid) {
+      var transferIds = app.SECT_LIST.filter(function (fid) { return fid !== protagH.fami; });
+      if (w.customSectName && app.SECTS[100] && protagH.fami !== 100) transferIds.unshift(100);
+      var transferOpts = transferIds.map(function (fid) {
+        if (fid === 100) {
+          return '<option value="100">' + escHtml(w.customSectName) + "（自創仙宗 · 隨時可重返執掌）</option>";
+        }
         var afT = E.getSectAffinity(fid, w);
         return '<option value="' + fid + '">' + escHtml(app.SECTS[fid].name) + "（交好 Lv." + afT.tier + (fid === 9 ? " · 隨時可歸隱散修" : " · 需金丹期+Lv.2") + "）</option>";
       }).join("");
       var ownSectSection = "";
       if (w.customSectName) {
         var cs = w.customSect || { arrayLv: 1, veinLv: 1, hallLv: 1, discipleIds: [], lastRecruitMonth: -99, lastTourneyYear: -99 };
+        var inOwnSect = protagH.fami === 100;
         var cElders = (w.customSectElders || []).map(function (id) { return E.getPerson(id); }).filter(function (x) { return x && x.live; });
         var cDiscs = (cs.discipleIds || []).map(function (id) { return E.getPerson(id); }).filter(function (x) { return x && x.live && !x.fly && x.fami === 100; });
         var vMult = (app.CUSTOM_SECT_UPGRADES && app.CUSTOM_SECT_UPGRADES.vein.tributeMult[Math.min(4, Math.max(0, (cs.veinLv || 1) - 1))]) || 1.0;
         var maxDisc = (app.CUSTOM_SECT_UPGRADES && app.CUSTOM_SECT_UPGRADES.hall.maxDisciples[Math.min(4, Math.max(0, (cs.hallLv || 1) - 1))]) || 6;
         var estGold = Math.round((700 + cElders.length * 360 + cDiscs.length * 110) * vMult);
-        var canCustomTrib = w.lastCustomTributeMonth !== curMonthH && protagH.fami === 100;
-        var canRecruitCs = cs.lastRecruitMonth !== curMonthH && protagH.fami === 100 && cDiscs.length < maxDisc;
-        var canTourneyCs = cs.lastTourneyYear !== w.year && protagH.fami === 100;
+        var canCustomTrib = w.lastCustomTributeMonth !== curMonthH && inOwnSect;
+        var canRecruitCs = cs.lastRecruitMonth !== curMonthH && inOwnSect && cDiscs.length < maxDisc;
+        var canTourneyCs = cs.lastTourneyYear !== w.year && inOwnSect;
         var elderCands = E.getAllPersons().filter(function (x) {
-          return !x.isProtagonist && x.live && !x.fly && x.known && !x.isCauldron && (w.customSectElders || []).indexOf(x.id) === -1 &&
+          return !x.isProtagonist && x.live && !x.fly && x.known && !x.isCauldron && !E.isNpcAbducted(x) && (w.customSectElders || []).indexOf(x.id) === -1 &&
             (x.partnerId === 0 || x.isConsortOfProtag || x.love >= 70 || (x.parents && x.parents.indexOf(0) !== -1));
         }).sort(function (a, b) { return b.atk - a.atk; });
         var csUpHtml = ["array", "vein", "hall"].map(function (part) {
@@ -3385,29 +3403,29 @@ window.XianApp = window.XianApp || {};
             '<div><div class="stat-row"><strong class="accent-gold">' + escHtml(cfgU.name) + '</strong><span class="abode-lv-badge">Lv.' + lv + '/5</span></div>' +
             '<div class="item-card-desc" style="margin-top:4px;">' + escHtml(cfgU.desc) + "</div></div>" +
             '<div class="item-card-actions">' +
-              (lv < 5 ? '<button type="button" class="btn btn-gold btn-sm" data-up-csect="' + part + '">升級 (' + nextC + '靈石)</button>' : '<span class="accent-jade" style="font-size:12px;">已滿級</span>') +
+              (lv < 5 ? '<button type="button" class="btn btn-gold btn-sm" data-up-csect="' + part + '"' + (!inOwnSect ? " disabled" : "") + '>升級 (' + nextC + '靈石)</button>' : '<span class="accent-jade" style="font-size:12px;">已滿級</span>') +
             "</div></div>";
         }).join("");
-        var csDipOpts = app.SECT_LIST.map(function (fid) {
+        var csDipOpts = app.SECT_LIST.filter(function (fid) { return fid !== 9; }).map(function (fid) {
           return '<option value="' + fid + '">' + escHtml(app.SECTS[fid].name) + "</option>";
         }).join("");
-        ownSectSection = '<div class="profile-section"><h4>自創仙宗 · ' + escHtml(w.customSectName) + '（長老 ' + cElders.length + '/4 · 門下弟子 ' + cDiscs.length + '/' + maxDisc + '）</h4>' +
+        ownSectSection = '<div class="profile-section"><h4>自創仙宗 · ' + escHtml(w.customSectName) + '（長老 ' + cElders.length + '/4 · 門下弟子 ' + cDiscs.length + '/' + maxDisc + (inOwnSect ? "" : " · 目前已暫離，須重返本宗後方可管理") + '）</h4>' +
           '<div class="bulk-qol-bar">' +
             '<span>月度靈脈供奉預估：靈石 +' + estGold + '、器魂石 +' + (2 + cElders.length + Math.floor(cDiscs.length / 3)) + "</span>" +
             '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
-              '<button type="button" id="btn-custom-tribute" class="btn btn-gold btn-sm"' + (!canCustomTrib ? " disabled" : "") + '>' + (canCustomTrib ? "徵收本月供奉" : "本月已徵收") + "</button>" +
-              '<button type="button" id="btn-csect-recruit" class="btn btn-outline btn-sm"' + (!canRecruitCs ? " disabled" : "") + '>' + (canRecruitCs ? "開山招徒 (260靈石)" : "本月已招／滿員") + "</button>" +
-              '<button type="button" id="btn-csect-tourney" class="btn btn-secondary btn-sm"' + (!canTourneyCs ? " disabled" : "") + '>' + (canTourneyCs ? "主辦山門大比 (600靈石)" : "今年已舉辦") + "</button>" +
+              '<button type="button" id="btn-custom-tribute" class="btn btn-gold btn-sm"' + (!canCustomTrib ? " disabled" : "") + '>' + (!inOwnSect ? "須重返本宗" : (canCustomTrib ? "徵收本月供奉" : "本月已徵收")) + "</button>" +
+              '<button type="button" id="btn-csect-recruit" class="btn btn-outline btn-sm"' + (!canRecruitCs ? " disabled" : "") + '>' + (!inOwnSect ? "須重返本宗" : (canRecruitCs ? "開山招徒 (260靈石)" : "本月已招／滿員")) + "</button>" +
+              '<button type="button" id="btn-csect-tourney" class="btn btn-secondary btn-sm"' + (!canTourneyCs ? " disabled" : "") + '>' + (!inOwnSect ? "須重返本宗" : (canTourneyCs ? "主辦山門大比 (600靈石)" : "今年已舉辦")) + "</button>" +
             "</div>" +
           "</div>" +
           '<div class="abode-grid" style="margin-bottom:10px;">' + csUpHtml + "</div>" +
           '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">' +
             '<span class="muted">本宗外交：</span><select id="sel-csect-dip" style="max-width:200px;">' + csDipOpts + "</select>" +
-            '<button type="button" id="btn-csect-ally" class="btn btn-gold btn-sm">締結仙盟 (500靈石)</button>' +
-            '<button type="button" id="btn-csect-war" class="btn btn-danger btn-sm">下戰書宣戰</button>' +
+            '<button type="button" id="btn-csect-ally" class="btn btn-gold btn-sm"' + (!inOwnSect ? " disabled" : "") + '>締結仙盟 (500靈石)</button>' +
+            '<button type="button" id="btn-csect-war" class="btn btn-danger btn-sm"' + (!inOwnSect ? " disabled" : "") + '>下戰書宣戰</button>' +
           "</div>" +
           (cElders.length ? '<div style="margin-bottom:8px;">現任護法長老：' + cElders.map(function (el) { return '<span class="p-link" data-pid="' + el.id + '">' + escHtml(el.name) + "</span>"; }).join("、") + "</div>" : "") +
-          (cElders.length < 4 && elderCands.length
+          (inOwnSect && cElders.length < 4 && elderCands.length
             ? '<div class="muted" style="margin-bottom:5px;">任命摯愛、愛子或心腹為護法長老（協助護山攻防並提升每月供奉）：</div><div class="group-invite-list">' +
                 elderCands.slice(0, 10).map(function (ec) {
                   return '<button type="button" class="group-invite-chip" data-appoint-elder="' + ec.id + '">任命 ' + escHtml(ec.name) + "（武力 " + app.formatNum(ec.atk) + "）</button>";
@@ -3446,7 +3464,7 @@ window.XianApp = window.XianApp || {};
 
       body = '<div class="stat-card" style="margin-bottom:12px;">' +
           '<div class="stat-row"><span>當前所屬勢力與職銜</span><strong class="accent-gold">' + escHtml(E.getSectJobText(protagH)) + '（' + escHtml(curSectNameH) + "）</strong></div>" +
-          '<div class="muted" style="margin-top:4px;">晉升路徑：築基以前為弟子 → 金丹期長老解鎖開壇講道 → 分神期宗主執掌政令；亦可拜師大能、改投他宗、歸隱散修或自立開山建宗！</div>' +
+          '<div class="muted" style="margin-top:4px;">晉升路徑：於「宗門任務堂 → 職位晉升」累積任務與貢獻，依序晉升長老（解鎖開壇講道）→ 核心長老（高階歲俸）→ 宗主（執掌政令）；亦可拜師大能、改投他宗、歸隱散修或開山建宗！</div>' +
         "</div>" +
         daoStatusBar +
         masterQuickCard +
@@ -3454,35 +3472,35 @@ window.XianApp = window.XianApp || {};
           '<div class="abode-card">' +
             '<div>' +
               '<div class="stat-row"><strong class="accent-gold">每月宗門俸祿</strong><span class="abode-lv-badge">每月一次</span></div>' +
-              '<div class="item-card-desc" style="margin-top:6px;">依職銜按月於合歡宗大殿支領供奉資源。</div>' +
+              '<div class="item-card-desc" style="margin-top:6px;">' + (isRogueH ? "目前為自由散修，無所屬宗門大殿可支領月俸。" : ("依職銜按月於" + escHtml(curSectNameH) + "大殿支領供奉資源。")) + '</div>' +
               '<div style="margin-top:8px;font-size:12.5px;color:var(--gold-bright);">' + stipendDesc + "</div>" +
             "</div>" +
             '<div class="item-card-actions">' +
-              '<button type="button" id="btn-claim-stipend" class="btn btn-gold btn-sm"' + (!canStipend ? " disabled" : "") + '>' + (canStipend ? "領取本月俸祿" : "本月已領取") + "</button>" +
+              '<button type="button" id="btn-claim-stipend" class="btn btn-gold btn-sm"' + (!canStipend ? " disabled" : "") + '>' + (isRogueH ? "散修無月俸" : (canStipend ? "領取本月俸祿" : "本月已領取")) + "</button>" +
             "</div>" +
           "</div>" +
 
           '<div class="abode-card">' +
             '<div>' +
               '<div class="stat-row"><strong class="accent-jade">大殿開壇講道</strong><span class="abode-lv-badge">長老以上 · 每季一次</span></div>' +
-              '<div class="item-card-desc" style="margin-top:6px;">登壇講授合歡大道：合歡宗全體在世同門好感 +6 並精進修為，主角獲靈氣 +10%、突破 +2%、清譽 +6、艷名 +6。</div>' +
-              (!isElder ? '<div class="muted" style="margin-top:6px;">尚未解鎖（需晉升金丹期長老以上）</div>' : "") +
+              '<div class="item-card-desc" style="margin-top:6px;">' + (isRogueH ? "目前為自由散修，無所屬宗門大殿可開壇講道；拜入宗門晉升長老或開山立派後即可解鎖。" : ("登壇演道傳法：" + escHtml(curSectNameH) + "全體在世同門好感 +6 並精進修為，主角獲靈氣 +10%、突破 +2%、清譽 +6、艷名 +6。")) + '</div>' +
+              (!isElder ? '<div class="muted" style="margin-top:6px;">' + (isRogueH ? "散修無所屬宗門大殿" : "尚未解鎖（請於宗門任務堂晉升長老以上）") + '</div>' : "") +
             "</div>" +
             '<div class="item-card-actions">' +
-              '<button type="button" id="btn-hold-lecture" class="btn btn-gold btn-sm"' + (!canLecture ? " disabled" : "") + '>' + (!isElder ? "需長老職銜" : (canLecture ? "開壇講道演法" : "本季已講道")) + "</button>" +
+              '<button type="button" id="btn-hold-lecture" class="btn btn-gold btn-sm"' + (!canLecture ? " disabled" : "") + '>' + (isRogueH ? "需先入宗" : (!isElder ? "需長老職銜" : (canLecture ? "開壇講道演法" : "本季已講道"))) + "</button>" +
             "</div>" +
           "</div>" +
 
           '<div class="abode-card">' +
             '<div>' +
               '<div class="stat-row"><strong class="accent-pink">宗主外交政令</strong><span class="abode-lv-badge">宗主專屬 · 每年一次</span></div>' +
-              '<div class="item-card-desc" style="margin-top:6px;">號令合歡宗與他宗締結正式仙門盟約（該宗全員好感 +10 並引薦特使），或號召正道向魔域頒布聯合討伐令（魔修賞格 +50% 並暴露行蹤）。</div>' +
+              '<div class="item-card-desc" style="margin-top:6px;">' + (isRogueH ? "目前為自由散修，無一宗之主外交權柄；拜入宗門登臨宗主或自立開山建宗後即可號令仙門。" : ("號令" + escHtml(curSectNameH) + "與他宗締結正式仙門盟約（該宗全員好感 +10 並引薦特使），或" + (isDemonH ? "號令血淵諸部向正道頒布征伐令。" : "號召正道向魔域頒布聯合討伐令（魔修賞格 +50% 並暴露行蹤）。"))) + '</div>' +
               '<div style="margin-top:8px;"><select id="sel-decree-sect" style="width:100%;">' + decreeOpts + "</select></div>" +
-              (!isLeader ? '<div class="muted" style="margin-top:6px;">尚未解鎖（需突破分神期登臨宗主）</div>' : "") +
+              (!isLeader ? '<div class="muted" style="margin-top:6px;">' + (isRogueH ? "散修無一宗之主權柄" : "尚未解鎖（請於宗門任務堂晉升宗主或開山立派）") + '</div>' : "") +
             "</div>" +
             '<div class="item-card-actions" style="display:flex;gap:6px;flex-wrap:wrap;">' +
               '<button type="button" id="btn-decree-ally" class="btn btn-gold btn-sm"' + (!canDecree ? " disabled" : "") + '>締結仙門盟約</button>' +
-              '<button type="button" id="btn-decree-crusade" class="btn btn-danger btn-sm"' + (!canDecree ? " disabled" : "") + '>頒布魔域討伐令</button>' +
+              '<button type="button" id="btn-decree-crusade" class="btn btn-danger btn-sm"' + (!canDecree ? " disabled" : "") + '>' + (isDemonH ? "頒布血海征伐令" : "頒布魔域討伐令") + '</button>' +
             "</div>" +
           "</div>" +
         "</div>" +

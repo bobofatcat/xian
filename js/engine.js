@@ -348,7 +348,8 @@ window.XianApp = window.XianApp || {};
       for (var k in w.persons) {
         if (!Object.prototype.hasOwnProperty.call(w.persons, k)) continue;
         var p = w.persons[k];
-        if (!p.live || p.fly || !p.known || p.fami !== sectId || p.specialType) continue;
+        if (!p.live || p.fly || !p.known || p.fami !== sectId || p.specialType || p.isCauldron) continue;
+        if (p.enemyIds && p.enemyIds.indexOf(0) !== -1) continue;
         if (p.love > 0) {
           totalLove += Math.floor(p.love);
           if (p.love >= 30) friendCount++;
@@ -832,6 +833,49 @@ window.XianApp = window.XianApp || {};
       return "你正被囚禁於密室之中，暫無法" + actionTxt + "！";
     },
 
+    // Keep dynamic Custom Sect (id 100) cleanly synced with active world across New Game / Load / Import
+    syncCustomSectRegistry: function (world) {
+      var w = world || this.world;
+      if (w && w.customSectName) {
+        var sName = w.customSectName;
+        app.SECTS[100] = {
+          id: 100, name: sName, type: "自創仙宗", yangBonus: 2, act1Days: 14, feelNeed: 25,
+          desc: "由主角親手開山創立的九州新興仙門。",
+          jobs: { 0: "門下弟子", 1: "護法長老", 2: "副宗主", 3: "開山宗主" },
+          portraitKey: "sect_hehuan", accent: "#F6DF87"
+        };
+        if (app.SECT_MAP_COORDS) {
+          app.SECT_MAP_COORDS[100] = {
+            x: 50, y: 36, region: sName + "主峰 · 自創仙門",
+            landmark: "由你親手開闢的護山大陣與主峰靈脈所在，九州新銳道統。",
+            specialties: [{ cat: "dan", idx: 14, disc: 0.78 }, { cat: "ore", idx: 1, disc: 0.80 }]
+          };
+        }
+      } else {
+        if (app.SECTS && app.SECTS[100]) delete app.SECTS[100];
+        if (app.SECT_MAP_COORDS && app.SECT_MAP_COORDS[100]) delete app.SECT_MAP_COORDS[100];
+      }
+    },
+
+    // Protagonist's home sect coordinate (Cave Abode moves with protagonist upon sect transfer / custom sect founding)
+    getHomeLocFami: function (world) {
+      var w = world || this.world;
+      var protag = w && w.protagonist;
+      if (!protag) return 0;
+      if (protag.fami === 100 && w.customSectName && app.SECTS[100]) return 100;
+      if (app.SECTS[protag.fami]) return protag.fami;
+      return 0;
+    },
+
+    getProtagSectName: function (world) {
+      var w = world || this.world;
+      var protag = w && w.protagonist;
+      if (!protag) return "合歡宗";
+      if (protag.fami === 100 && w.customSectName) return w.customSectName;
+      if (protag.fami === 9) return "散修洞府";
+      return (app.SECTS[protag.fami] && app.SECTS[protag.fami].name) || "本宗";
+    },
+
     getPersonLocation: function (p, world) {
       var w = world || this.world;
       if (!p || !w) return 0;
@@ -844,7 +888,7 @@ window.XianApp = window.XianApp || {};
           var cap = this.getPerson(w.imprisonedBy);
           if (cap && cap.live) return cap.locFami !== undefined ? cap.locFami : cap.fami;
         }
-        return p.locFami !== undefined ? p.locFami : 0;
+        return p.locFami !== undefined ? p.locFami : this.getHomeLocFami(w);
       }
       if (p.specialType) {
         return this.getPersonLocation(w.protagonist, w);
@@ -853,12 +897,14 @@ window.XianApp = window.XianApp || {};
         var capLoc = this.getPerson(p.abductedBy);
         return (capLoc && capLoc.live) ? (capLoc.locFami !== undefined ? capLoc.locFami : capLoc.fami) : p.fami;
       }
-      if (this.isAbodePermanentResident(p, w) || this.isAbodeGuest(p, w)) return 0;
+      if (this.isAbodePermanentResident(p, w) || this.isAbodeGuest(p, w)) return this.getHomeLocFami(w);
       return p.locFami !== undefined ? p.locFami : p.fami;
     },
 
     getLocationName: function (locFami) {
       if (locFami === 0) return "合歡宗境內";
+      if (locFami === 100 && this.world && this.world.customSectName) return this.world.customSectName + "境內";
+      if (locFami === 9) return "雲夢散修坊";
       var sect = app.SECTS[locFami];
       return sect ? sect.name : "修真界遊歷中";
     },
@@ -942,7 +988,7 @@ window.XianApp = window.XianApp || {};
       npc.lastContactDay = curDay;
       npc.love = clamp(npc.love + 3, 0, 100);
       this.addLog(
-        "【飛鴿邀客 · 洞府小住】" + app.pLink(protag) + "飛鴿傳書相邀，" + app.pLink(npc) + "欣然御劍前來合歡宗洞府小住三十日，期間可就近朝夕相伴或共修！",
+        "【飛鴿邀客 · 洞府小住】" + app.pLink(protag) + "飛鴿傳書相邀，" + app.pLink(npc) + "欣然御劍前來" + this.getProtagSectName(w) + "洞府小住三十日，期間可就近朝夕相伴或共修！",
         { aboutProtag: true, highlight: "pink", personIds: [0, npc.id] }
       );
       app.Audio.chime();
@@ -1391,6 +1437,7 @@ window.XianApp = window.XianApp || {};
       });
 
       world.action.maxProgress = this.getJourneyDays(world);
+      this.syncCustomSectRegistry(world);
       this.refreshMonthlyBounties();
       this.refreshMonthlySectTasks(false);
       this.compileMonthlyGazette(true);
@@ -1410,8 +1457,8 @@ window.XianApp = window.XianApp || {};
         var fid = sectIds[i];
         var sect = app.SECTS[fid];
 
-        // 1. Sect Leader (Noble Clan & Rogue Cultivators use job=2)
-        var leaderJob = (fid === 8 || fid === 9) ? 2 : 3;
+        // 1. Sect Leader (all formal sects use job=3; Rogue Cultivators use job=2 散修宿老)
+        var leaderJob = (fid === 9) ? 2 : 3;
         var leaderTags = [4, 2];
         if (fid === 20) leaderTags.push(28, 15); // 魔皇: 真魔之血, 修魔
         var leader = createPerson(world, {
@@ -1441,9 +1488,9 @@ window.XianApp = window.XianApp || {};
           world.persons[buddhaSon.id] = buddhaSon;
         }
 
-        // 3. 2 Elders / Peak Masters
+        // 3. 2 Elders / Peak Masters (never duplicate leaderJob!)
         for (var e = 0; e < 2; e++) {
-          var elderJob = (sect.jobs[2] && e === 0) ? 2 : 1;
+          var elderJob = (sect.jobs[2] && leaderJob !== 2 && e === 0) ? 2 : 1;
           var elder = createPerson(world, {
             fami: fid,
             job: elderJob,
@@ -1747,7 +1794,8 @@ window.XianApp = window.XianApp || {};
       // Expire temporary Cave Abode guest stay cleanly when guestUntilDay passes
       if (!p.isProtagonist && p.guestUntilDay && totalDays > p.guestUntilDay) {
         p.guestUntilDay = 0;
-        if (!this.isAbodePermanentResident(p, w) && p.locFami === 0 && p.fami !== 0) {
+        var homeLocExp = this.getHomeLocFami(w);
+        if (!this.isAbodePermanentResident(p, w) && p.locFami === homeLocExp && p.fami !== homeLocExp) {
           p.locFami = p.fami;
         }
         if (p.known && p.live && !p.fly && !this.isAbodePermanentResident(p, w)) {
@@ -1981,6 +2029,12 @@ window.XianApp = window.XianApp || {};
       }
       if (w.sword.spiritId !== null) w.sword.spiritId = remap(w.sword.spiritId);
       if (w.egg.petId !== null) w.egg.petId = remap(w.egg.petId);
+      if (w.customSectElders && w.customSectElders.length) {
+        w.customSectElders = remapArr(w.customSectElders).filter(function (id) { return id !== 0; });
+      }
+      if (w.customSect && w.customSect.discipleIds && w.customSect.discipleIds.length) {
+        w.customSect.discipleIds = remapArr(w.customSect.discipleIds).filter(function (id) { return id !== 0; });
+      }
 
       // Update map & protagonist slot
       delete w.persons[heirOldId];
@@ -2013,6 +2067,16 @@ window.XianApp = window.XianApp || {};
       w.generation = (w.generation || 1) + 1;
       w.gameEnded = false;
       w.imprisonedBy = null;
+      w.cauldronMasterId = null;
+      if (oldProtag.fami === 100 && heir.fami === 100) {
+        heir.job = 3;
+        oldProtag.job = 1;
+      }
+      heir.locFami = this.getHomeLocFami(w);
+      if (heir.fami !== oldProtag.fami) {
+        w.sectTaskRefreshMonth = -99;
+        this.refreshMonthlySectTasks(false);
+      }
       w.action = { type: "journey", targetId: null, progress: 0, maxProgress: this.getJourneyDays(w), topId: null, creampie: true };
       heir.atk = this.getMaxAtk(heir, w);
 
@@ -3457,7 +3521,7 @@ window.XianApp = window.XianApp || {};
       protag.exp = Math.min(this.getMaxExp(protag), protag.exp + expAdd);
       this.addReputation("allure", 5);
       this.addLog(
-        "【靈峰溫泉夜宴】" + app.pLink(protag) + "在合歡宗洞府設下百花靈釀夜宴，與同處靈峰的" + names.join("、") + "共飲泡湯談笑至深夜（在場全員好感 +" + banquetLove + "、默契 +4、精氣恢復、艷名 +5）！",
+        "【靈峰溫泉夜宴】" + app.pLink(protag) + "在" + this.getProtagSectName(w) + "洞府設下百花靈釀夜宴，與同處靈峰的" + names.join("、") + "共飲泡湯談笑至深夜（在場全員好感 +" + banquetLove + "、默契 +4、精氣恢復、艷名 +5）！",
         { aboutProtag: true, highlight: "pink", personIds: pids }
       );
       app.Audio.chime();
@@ -3632,7 +3696,7 @@ window.XianApp = window.XianApp || {};
                 }
               },
               {
-                label: "留守合歡宗護山大陣支援後方",
+                label: "留守" + this.getProtagSectName(w) + "護山大陣支援後方",
                 desc: "無損傷 · 獲得靈石補給與靈氣小幅精進",
                 onPick: function () {
                   var g = 250 * (protag.levelL + 1);
@@ -4458,8 +4522,20 @@ window.XianApp = window.XianApp || {};
       }
 
       var lv = protag.levelL || 0;
-      var eligible = app.SECT_TASK_CATALOG.filter(function (t) { return (t.minRealm || 0) <= lv; });
-      if (eligible.length < 5) eligible = app.SECT_TASK_CATALOG.slice();
+      var pFami = protag.fami;
+      var eligible = app.SECT_TASK_CATALOG.filter(function (t) {
+        if ((t.minRealm || 0) > lv) return false;
+        if (t.onlySects && t.onlySects.indexOf(pFami) === -1) return false;
+        if (t.excludeSects && t.excludeSects.indexOf(pFami) !== -1) return false;
+        return true;
+      });
+      if (eligible.length < 5) {
+        eligible = app.SECT_TASK_CATALOG.filter(function (t) {
+          if (t.onlySects && t.onlySects.indexOf(pFami) === -1) return false;
+          if (t.excludeSects && t.excludeSects.indexOf(pFami) !== -1) return false;
+          return true;
+        });
+      }
       var shuffled = eligible.slice().sort(function () { return Math.random() - 0.5; });
       var chosen = shuffled.slice(0, 5);
       w.sectTasks = chosen.map(function (tpl, idx) {
@@ -4504,14 +4580,14 @@ window.XianApp = window.XianApp || {};
         this.emit("toast", "該宗門任務已完成或已失效！");
         return false;
       }
-      var sectName = (app.SECTS[protag.fami] && app.SECTS[protag.fami].name) || "本宗";
+      var sectName = protag.fami === 9 ? "九州江湖" : ((app.SECTS[protag.fami] && app.SECTS[protag.fami].name) || "本宗");
       var maxAtk = this.getMaxAtk(protag, w);
       var atkRatio = protag.atk / Math.max(1, maxAtk);
       var boldSuccPct = Math.round(clamp((1 - (task.boldChoice.risk || 0.25)) + (atkRatio >= 0.85 ? 0.12 : -0.10), 0.35, 0.94) * 100);
 
       this.queueModal({
         type: "choices",
-        title: sectName + "任務 · 【" + task.tier + "】" + task.name,
+        title: sectName + (protag.fami === 9 ? "委託 · 【" : "任務 · 【") + task.tier + "】" + task.name,
         body: "【" + task.category + "】" + task.desc + "\n穩妥報酬：靈石 +" + task.moneySafe + " · 宗門貢獻 +" + task.contribSafe +
           "\n冒險報酬：靈石 +" + task.moneyBold + " · 宗門貢獻 +" + task.contribBold + "（當前戰力估算成功率約 " + boldSuccPct + "%）",
         choices: [
@@ -4549,7 +4625,7 @@ window.XianApp = window.XianApp || {};
 
       task.done = true;
       var pn = app.pLink(protag);
-      var sectName = (app.SECTS[protag.fami] && app.SECTS[protag.fami].name) || "本宗";
+      var sectName = protag.fami === 9 ? "九州江湖" : ((app.SECTS[protag.fami] && app.SECTS[protag.fami].name) || "本宗");
 
       if (!succeeded) {
         task.failed = true;
@@ -4735,9 +4811,22 @@ window.XianApp = window.XianApp || {};
       protag.lvupBonus = (protag.lvupBonus || 0) + 5;
       this.addReputation("righteous", 10);
       var newTitle = this.getSectJobText(protag);
-      this.addLog("【宗門晉升大典】" + app.pLink(protag) + "憑赫赫宗門功勳正式晉升為「" + newTitle + "」（突破率 +5%、清譽 +10）！", {
+      var retireMsg = "";
+      // When protagonist ascends to Sect Leader (job=3) in an existing sect, retire the previous living NPC leader gracefully to job=2 so there are never two leaders!
+      if (protag.job === 3 && protag.fami !== 100) {
+        var oldLeaders = this.getAllPersons().filter(function (x) {
+          return !x.isProtagonist && x.live && !x.fly && x.fami === protag.fami && x.job === 3;
+        });
+        for (var ol = 0; ol < oldLeaders.length; ol++) {
+          oldLeaders[ol].job = 2;
+          oldLeaders[ol].love = clamp((oldLeaders[ol].love || 0) + 6, 0, 100);
+          retireMsg = "，原任宗首" + app.pLink(oldLeaders[ol]) + "欣然退居太上護法並傳下掌門玉印";
+        }
+      }
+      this.addLog("【宗門晉升大典】" + app.pLink(protag) + "憑赫赫宗門功勳正式晉升為「" + newTitle + "」" + retireMsg + "（突破率 +5%、清譽 +10）！", {
         aboutProtag: true, highlight: "gold", personIds: [0]
       });
+      this.evaluateAndUnlockEndings();
       app.Audio.chime();
       this.emit("toast", "恭喜榮升「" + newTitle + "」！每月俸祿與威望大漲！");
       this.emit("tick", w);
@@ -6881,7 +6970,7 @@ window.XianApp = window.XianApp || {};
 
       var verb = wasConsort ? "冊立扶正為正室道侶" : "主動求婚並盛大結為正室道侶";
       this.addLog(
-        "【主動求婚 · 道侶大典】" + app.pLink(protag) + "捧出定情靈玉向" + app.pLink(npc) + verb + "，合歡宗張燈結綵，雙雙突破機率上升 10%！",
+        "【主動求婚 · 道侶大典】" + app.pLink(protag) + "捧出定情靈玉向" + app.pLink(npc) + verb + "，" + this.getProtagSectName(w) + "張燈結綵，雙雙突破機率上升 10%！",
         { aboutProtag: true, highlight: "pink", personIds: [0, npc.id] }
       );
       this.addMemory({
@@ -7632,7 +7721,7 @@ window.XianApp = window.XianApp || {};
           npc.lvupBonus += 10;
           protag.lvupBonus += 10;
           Engine.addLog(
-            "【道侶大典】" + app.pLink(protag) + "與" + app.pLink(npc) + "結為道侶，合歡宗張燈結綵，雙雙突破機率上升 10%！",
+            "【道侶大典】" + app.pLink(protag) + "與" + app.pLink(npc) + "結為道侶，" + Engine.getProtagSectName(w) + "張燈結綵，雙雙突破機率上升 10%！",
             { aboutProtag: true, highlight: "pink", personIds: [0, npc.id] }
           );
           Engine.addMemory({
@@ -7970,10 +8059,19 @@ window.XianApp = window.XianApp || {};
           });
         }
 
-        // Protagonist sect rank promotion
+        // Protagonist seniority / rank unlock hint (formal sects promote via Sect Task Hall contributions; rogues advance seniority 0->1->2 naturally, never job=3)
         if (p.isProtagonist) {
-          if (p.levelL >= 2 && p.job < 1) p.job = 1; // 長老
-          if (p.levelL >= 5 && p.job < 3) p.job = 3; // 宗主
+          if (p.fami === 9) {
+            if (p.levelL >= 2 && p.job < 1) p.job = 1;
+            if (p.levelL >= 5 && p.job < 2) p.job = 2;
+          } else if (isMajor && app.SECT_RANK_PROMOTIONS) {
+            var unlockP = app.SECT_RANK_PROMOTIONS.find(function (pr) { return pr.targetJob === (p.job || 0) + 1 && p.levelL >= pr.minRealm; });
+            if (unlockP) {
+              this.addLog("【宗門晉升資格開啟】" + app.pLink(p) + "境界已達「" + unlockP.title + "」門檻，可前往「宗門任務堂 → 職位晉升」以貢獻點榮升職銜！", {
+                aboutProtag: true, highlight: "gold", personIds: [0]
+              });
+            }
+          }
           this.evaluateAndUnlockEndings();
         }
 
@@ -8394,10 +8492,14 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var protag = w.protagonist;
       var rivalPool = this.getAllPersons().filter(function (x) {
-        return !x.isProtagonist && x.live && !x.fly && x.age >= 18 && !x.specialType && Math.abs(x.levelL - protag.levelL) <= 1;
-      });
+        return !x.isProtagonist && x.live && !x.fly && x.age >= 18 && !x.specialType &&
+          !this.isNpcAbducted(x) && !x.isCauldron && Math.abs(x.levelL - protag.levelL) <= 1;
+      }.bind(this));
       if (rivalPool.length < 3) {
-        rivalPool = this.getAllPersons().filter(function (x) { return !x.isProtagonist && x.live && !x.fly && x.age >= 16 && !x.specialType; });
+        rivalPool = this.getAllPersons().filter(function (x) {
+          return !x.isProtagonist && x.live && !x.fly && x.age >= 16 && !x.specialType &&
+            !this.isNpcAbducted(x) && !x.isCauldron;
+        }.bind(this));
       }
       rivalPool.sort(function (a, b) { return a.atk - b.atk; });
       var tRivals = [];
@@ -8475,13 +8577,15 @@ window.XianApp = window.XianApp || {};
 
       var fid = (forceSectId !== undefined && forceSectId !== null) ? forceSectId : null;
       if (fid === null) {
-        var eligible = [0];
+        var eligible = [];
+        if (app.SECT_FESTIVALS && app.SECT_FESTIVALS[protag.fami]) eligible.push(protag.fami);
         for (var si = 0; si < app.SECT_LIST.length; si++) {
           var sId = app.SECT_LIST[si];
-          if (sId !== 0 && this.getSectAffinity(sId, w).tier >= 1) {
+          if (eligible.indexOf(sId) === -1 && this.getSectAffinity(sId, w).tier >= 1) {
             eligible.push(sId);
           }
         }
+        if (eligible.length === 0) eligible.push(w.expelledFromHehuan ? 9 : 0);
         fid = pick(eligible);
       }
 
@@ -8573,7 +8677,9 @@ window.XianApp = window.XianApp || {};
                 Engine.addReputation("demonic", 10);
                 resLines.push("陽氣 +2 · " + app.EQUIP_GRADES[eqD.grade].name + "法寶「" + eqD.name + "」· 魔威 +10");
               }
-              var friends = Engine.getAllPersons().filter(function (x) { return !x.isProtagonist && x.live && !x.fly && x.known && x.fami === fid; });
+              var friends = Engine.getAllPersons().filter(function (x) {
+                return !x.isProtagonist && x.live && !x.fly && x.known && x.fami === fid && !Engine.isNpcAbducted(x) && !x.isCauldron;
+              });
               for (var fi = 0; fi < friends.length; fi++) friends[fi].love = clamp(friends[fi].love + 6, 0, 100);
               Engine.addLog("【宗門盛會奪魁 · " + fest.name + "】" + pn + "於盛會試煉技驚四座：" + resLines.join("；") + "，並令" + sectName + "熟人好感皆增！", {
                 aboutProtag: true, highlight: "gold", personIds: [0]
@@ -8592,7 +8698,9 @@ window.XianApp = window.XianApp || {};
             label: "藉盛會與熟人敘舊並結交該宗新友",
             desc: "熟人好感 +8 · 順勢結識 1 位尚未謀面的該宗修士（好感 +18）",
             onPick: function () {
-              var knownF = Engine.getAllPersons().filter(function (x) { return !x.isProtagonist && x.live && !x.fly && x.known && x.fami === fid; });
+              var knownF = Engine.getAllPersons().filter(function (x) {
+                return !x.isProtagonist && x.live && !x.fly && x.known && x.fami === fid && !Engine.isNpcAbducted(x) && !x.isCauldron;
+              });
               for (var ki = 0; ki < Math.min(2, knownF.length); ki++) knownF[ki].love = clamp(knownF[ki].love + 8, 0, 100);
               var newcomer = Engine.pickEncounterCandidate(w, [fid], false);
               if (newcomer) {
@@ -8635,8 +8743,11 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       if (!w) return null;
       if (!w.sectDiplomacy) w.sectDiplomacy = [];
-      var sA = pick(app.SECT_LIST);
-      var others = app.SECT_LIST.filter(function (id) { return id !== sA; });
+      // Formal inter-sect diplomacy excludes unorganized wandering rogues (fami === 9) and includes player's custom sect (100) if founded
+      var dipSects = app.SECT_LIST.filter(function (id) { return id !== 9; });
+      if (w.customSectName && app.SECTS[100]) dipSects.push(100);
+      var sA = pick(dipSects);
+      var others = dipSects.filter(function (id) { return id !== sA; });
       var sB = pick(others);
       var nameA = app.SECTS[sA].name;
       var nameB = app.SECTS[sB].name;
@@ -8680,8 +8791,9 @@ window.XianApp = window.XianApp || {};
       w.sectDiplomacy.unshift(entry);
       if (w.sectDiplomacy.length > 6) w.sectDiplomacy.length = 6;
 
+      var pFamiDip = w.protagonist ? w.protagonist.fami : 0;
       this.addLog("【仙門外交】" + title + "。", {
-        aboutProtag: (sA === 0 || sB === 0),
+        aboutProtag: (sA === pFamiDip || sB === pFamiDip),
         highlight: type === "conflict" ? "danger" : "gold",
         personIds: []
       });
@@ -8793,6 +8905,13 @@ window.XianApp = window.XianApp || {};
         w.dans[dIdx]++;
         w.yang += 1;
         rewardTxt = "宗主供奉 1200 靈石、「" + app.DANS[dIdx].name + "」×1、純粹陽氣 +1";
+      } else if (protag.job === 2) {
+        var hIdx2 = clamp(protag.levelL + 1, 0, 7);
+        w.money += 780;
+        w.herbs[hIdx2] = (w.herbs[hIdx2] || 0) + 2;
+        w.spiritDust = (w.spiritDust || 0) + 1;
+        w.dans[0]++;
+        rewardTxt = "核心長老歲俸 780 靈石、「" + app.HERBS[hIdx2].name + "」×2、器魂石 ×1、「還春丹」×1";
       } else if (protag.job >= 1) {
         var hIdx = clamp(protag.levelL, 0, 7);
         w.money += 450;
@@ -8883,8 +9002,8 @@ window.XianApp = window.XianApp || {};
 
       if (kind === "alliance") {
         var fid = parseInt(targetSectId, 10);
-        if (isNaN(fid) || fid === mySectId || !app.SECTS[fid]) {
-          this.emit("toast", "請選擇欲締結盟約之其他宗門！");
+        if (isNaN(fid) || fid === mySectId || fid === 9 || !app.SECTS[fid]) {
+          this.emit("toast", "請選擇欲締結盟約之其他正式宗門！");
           return false;
         }
         var sName = app.SECTS[fid].name;
@@ -8937,33 +9056,47 @@ window.XianApp = window.XianApp || {};
       if (kind === "crusade") {
         w.lastDecreeYear = w.year;
         w.issuedDecreeCount = (w.issuedDecreeCount || 0) + 1;
+        var enemySectId = (mySectId === 20) ? 1 : 20;
+        var enemySectName = app.SECTS[enemySectId] ? app.SECTS[enemySectId].name : "魔域";
         w.sectDiplomacy = w.sectDiplomacy.filter(function (d) {
-          return !((d.sectA === mySectId && d.sectB === 20) || (d.sectA === 20 && d.sectB === mySectId));
+          return !((d.sectA === mySectId && d.sectB === enemySectId) || (d.sectA === enemySectId && d.sectB === mySectId));
         });
         w.sectDiplomacy.unshift({
           id: "dip_decree_crusade_" + w.year,
-          sectA: mySectId, sectB: 20, type: "conflict",
-          title: mySectName + "宗主號召正道向魔域頒布聯合討伐令",
+          sectA: mySectId, sectB: enemySectId, type: "conflict",
+          title: mySectId === 20
+            ? (mySectName + "魔皇頒布血海征伐令，向" + enemySectName + "正道聯軍宣戰")
+            : (mySectName + "宗主號召正道向魔域頒布聯合討伐令"),
           sinceYear: w.year
         });
         if (w.sectDiplomacy.length > 6) w.sectDiplomacy.length = 6;
-        var demons = this.getAllPersons().filter(function (x) { return !x.isProtagonist && x.live && !x.fly && x.fami === 20; });
+        var targets = this.getAllPersons().filter(function (x) { return !x.isProtagonist && x.live && !x.fly && x.fami === enemySectId; });
         var revealed = 0;
-        for (var j = 0; j < demons.length; j++) {
-          var dm = demons[j];
-          dm.wantedBounty = dm.wantedBounty > 0 ? Math.round(dm.wantedBounty * 1.5) : (500 * (dm.levelL + 1));
+        for (var j = 0; j < targets.length; j++) {
+          var dm = targets[j];
+          if (enemySectId === 20) {
+            dm.wantedBounty = dm.wantedBounty > 0 ? Math.round(dm.wantedBounty * 1.5) : (500 * (dm.levelL + 1));
+          }
           if (!dm.known && revealed < 2) {
             dm.known = true;
             revealed++;
           }
         }
-        this.addReputation("righteous", 12);
-        this.addLog("【宗主政令 · 聯合討伐】" + app.pLink(protag) + "高舉" + mySectName + "宗主令牌號召正道討伐魔域！天下魔修通緝賞格飆升 50%，並探明 " + revealed + " 名魔修藏身蹤跡（正道清譽 +12）！", {
-          aboutProtag: true, highlight: "danger", personIds: [0]
-        });
+        if (mySectId === 20) {
+          this.addReputation("demonic", 14);
+          this.addLog("【魔皇政令 · 血海征伐】" + app.pLink(protag) + "高舉魔皇令牌號令血淵諸部進犯" + enemySectName + "，探明 " + revealed + " 名正道強者行蹤（魔威 +14）！", {
+            aboutProtag: true, highlight: "danger", personIds: [0]
+          });
+          this.emit("toast", "血海征伐令已頒布！魔威大漲並探明多名正道強者蹤跡！");
+        } else {
+          this.addReputation("righteous", 12);
+          this.addLog("【宗主政令 · 聯合討伐】" + app.pLink(protag) + "高舉" + mySectName + "宗主令牌號召正道討伐魔域！天下魔修通緝賞格飆升 50%，並探明 " + revealed + " 名魔修藏身蹤跡（正道清譽 +12）！", {
+            aboutProtag: true, highlight: "danger", personIds: [0]
+          });
+          this.emit("toast", "聯合討伐令已頒布！魔修通緝賞格大幅提升並暴露多名魔修行蹤！");
+        }
         app.Audio.chime();
         this.evaluateAndUnlockEndings();
-        this.emit("toast", "聯合討伐令已頒布！魔修通緝賞格大幅提升並暴露多名魔修行蹤！");
         this.emit("tick", w);
         return true;
       }
@@ -9817,6 +9950,9 @@ window.XianApp = window.XianApp || {};
       if (!w || !protag || !protag.live || protag.fly) return null;
       w.lastWarYear = w.year;
       var pn = app.pLink(protag);
+      var mySectName = this.getProtagSectName(w);
+      var isDemonFami = protag.fami === 20;
+      var myDipId = (protag.fami !== 9 && app.SECTS[protag.fami]) ? protag.fami : 0;
 
       this.queueModal({
         type: "choices",
@@ -9824,7 +9960,7 @@ window.XianApp = window.XianApp || {};
         body: "血霧遮蔽天穹！魔域大軍傾巢而出進犯中州，凌霄宗與萬劍山吹響正道聚賢號角，十宗戰火全面點燃。\n身處風暴眼的你，決定在這場生死未卜的曠世大戰中採取何種立場（戰場兇險，實力不足恐遭重創甚至被擒！）：",
         choices: [
           {
-            label: "高舉合歡旗幟助正道守界除魔",
+            label: isDemonFami ? "反戈暗助正道守界退魔" : ("高舉" + mySectName + "旗幟助正道守界除魔"),
             desc: "勝則獲正道重賞與清譽 +25 · 敗則重傷掉修為甚至遭魔將生擒為爐鼎！",
             onPick: function () {
               var winRate = clamp(0.42 + protag.levelL * 0.07 + (protag.atk / Math.max(1, Engine.getMaxAtk(protag, w))) * 0.16, 0.38, 0.86);
@@ -9835,10 +9971,17 @@ window.XianApp = window.XianApp || {};
                 var prize = 600 * (protag.levelL + 1);
                 w.money += prize;
                 protag.lvupBonus += 8;
-                var allies = Engine.getAllPersons().filter(function (x) { return !x.isProtagonist && x.live && x.known && (x.fami === 1 || x.fami === 4 || x.fami === 6); });
+                var allies = Engine.getAllPersons().filter(function (x) {
+                  return !x.isProtagonist && x.live && !x.fly && x.known && !Engine.isNpcAbducted(x) && !x.isCauldron && (x.fami === 1 || x.fami === 4 || x.fami === 6);
+                });
                 for (var i = 0; i < allies.length; i++) allies[i].love = clamp(allies[i].love + 12, 0, 100);
-                w.sectDiplomacy.unshift({ id: "dip_war_r_" + w.year, sectA: 0, sectB: 1, type: "alliance", title: "正魔大戰功成，合歡宗與凌霄正道結為生死盟友", sinceYear: w.year });
-                if (w.sectDiplomacy.length > 6) w.sectDiplomacy.length = 6;
+                if (myDipId !== 1 && myDipId !== 20) {
+                  w.sectDiplomacy = (w.sectDiplomacy || []).filter(function (d) {
+                    return !((d.sectA === myDipId && d.sectB === 1) || (d.sectA === 1 && d.sectB === myDipId));
+                  });
+                  w.sectDiplomacy.unshift({ id: "dip_war_r_" + w.year, sectA: myDipId, sectB: 1, type: "alliance", title: "正魔大戰功成，" + mySectName + "與凌霄正道結為生死盟友", sinceYear: w.year });
+                  if (w.sectDiplomacy.length > 6) w.sectDiplomacy.length = 6;
+                }
                 Engine.addLog("【正魔大戰 · 正道功臣】" + pn + "於正魔大戰力斬魔將立下赫赫戰功，獲贈 " + prize + " 靈石、" + app.EQUIP_GRADES[eq.grade].name + "法寶「" + eq.name + "」且突破 +8%！", { aboutProtag: true, highlight: "gold", personIds: [0] });
                 Engine.addMemory({ type: "milestone", title: "正魔大戰 · 護界立功", subtitle: "第 " + w.year + " 年正魔浩劫", paragraphs: ["十宗血戰三日三夜，你率眾馳援正道防線擊潰魔潮，贏得九州正道一致敬仰與豐厚戰功賞賜。"], results: ["正道清譽 +25 · 突破 +8%", "獲法寶「" + eq.name + "」與 " + prize + " 靈石"], personIds: [0] });
               } else {
@@ -9882,7 +10025,7 @@ window.XianApp = window.XianApp || {};
             }
           },
           {
-            label: "與魔域暗通款曲，聯手掠奪名門寶庫",
+            label: isDemonFami ? "率魔域諸部鐵蹄直搗正道寶庫" : "與魔域暗通款曲，聯手掠奪名門寶庫",
             desc: "成則獲魔威 +25、陽氣 +4 與高階丹藥 · 敗則遭正道長老圍堵重創損譽！",
             onPick: function () {
               var raidRate = clamp(0.46 + protag.levelL * 0.06, 0.42, 0.84);
@@ -9891,10 +10034,17 @@ window.XianApp = window.XianApp || {};
                 w.yang += 4;
                 var dLoot = clamp(protag.levelL + 2, 2, 9);
                 w.dans[dLoot] += 2;
-                var demons = Engine.getAllPersons().filter(function (x) { return !x.isProtagonist && x.live && x.known && x.fami === 20; });
+                var demons = Engine.getAllPersons().filter(function (x) {
+                  return !x.isProtagonist && x.live && !x.fly && x.known && !Engine.isNpcAbducted(x) && !x.isCauldron && x.fami === 20;
+                });
                 for (var i = 0; i < demons.length; i++) demons[i].love = clamp(demons[i].love + 15, 0, 100);
-                w.sectDiplomacy.unshift({ id: "dip_war_d_" + w.year, sectA: 0, sectB: 20, type: "alliance", title: "合歡宗於正魔大戰與魔域暗結血盟，威震天下", sinceYear: w.year });
-                if (w.sectDiplomacy.length > 6) w.sectDiplomacy.length = 6;
+                if (myDipId !== 20) {
+                  w.sectDiplomacy = (w.sectDiplomacy || []).filter(function (d) {
+                    return !((d.sectA === myDipId && d.sectB === 20) || (d.sectA === 20 && d.sectB === myDipId));
+                  });
+                  w.sectDiplomacy.unshift({ id: "dip_war_d_" + w.year, sectA: myDipId, sectB: 20, type: "alliance", title: mySectName + "於正魔大戰與魔域暗結血盟，威震天下", sinceYear: w.year });
+                  if (w.sectDiplomacy.length > 6) w.sectDiplomacy.length = 6;
+                }
                 Engine.addLog("【正魔大戰 · 魔道稱尊】" + pn + "攜手魔域強者突襲靈脈庫房，奪得純粹陽氣 +4 與「" + app.DANS[dLoot].name + "」×2，魔威震懾九州！", { aboutProtag: true, highlight: "danger", personIds: [0] });
               } else {
                 Engine.addReputation("righteous", -20);
@@ -10276,13 +10426,15 @@ window.XianApp = window.XianApp || {};
       if (!w || !w.protagonist) return { abode: false, gazette: false, slips: false };
       var curM = w.year * 12 + w.month;
       var curQ = w.year * 4 + Math.floor((w.month - 1) / 3);
-      var canStipend = w.lastStipendMonth !== curM;
-      var canLecture = w.protagonist.job >= 1 && w.lastLectureQuarter !== curQ;
-      var canDecree = w.protagonist.job >= 3 && w.lastDecreeYear !== w.year;
-      var canCustomT = !!(w.customSectName && w.protagonist.fami === 100 && w.lastCustomTributeMonth !== curM);
+      var restricted = this.isProtagRestricted(w);
+      var inFormalSect = w.protagonist.fami !== 9;
+      var canStipend = !restricted && inFormalSect && w.lastStipendMonth !== curM;
+      var canLecture = !restricted && inFormalSect && w.protagonist.job >= 1 && w.lastLectureQuarter !== curQ;
+      var canDecree = !restricted && inFormalSect && w.protagonist.job >= 3 && w.lastDecreeYear !== w.year;
+      var canCustomT = !restricted && !!(w.customSectName && w.protagonist.fami === 100 && w.lastCustomTributeMonth !== curM);
       var showSlipDot = (!w.config || w.config.notifyOnSlip !== false) && this.getUnreadSlipCount() > 0;
       return {
-        abode: canStipend || canLecture || canDecree || canCustomT || !!w.pendingVisitor,
+        abode: canStipend || canLecture || canDecree || canCustomT || (!restricted && !!w.pendingVisitor),
         gazette: !!w.unreadGazette,
         slips: showSlipDot
       };
@@ -13246,6 +13398,7 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var protag = w && w.protagonist;
       var fid = parseInt(targetSectId, 10);
+      if (fid === 100 && w && w.customSectName) this.syncCustomSectRegistry(w);
       if (!w || !protag || !protag.live || protag.fly || !app.SECTS[fid]) return false;
       if (w.cauldronMasterId !== null || w.imprisonedBy !== null) {
         this.emit("toast", "身陷受困狀態，無法辦理轉宗事宜！");
@@ -13255,7 +13408,7 @@ window.XianApp = window.XianApp || {};
         this.emit("toast", "你目前本就身屬「" + app.SECTS[fid].name + "」。");
         return false;
       }
-      if (fid !== 9) {
+      if (fid !== 9 && fid !== 100) {
         if (protag.levelL < 2) {
           this.emit("toast", "申請轉投仙道大宗需達金丹期（含）以上境界！");
           return false;
@@ -13269,12 +13422,21 @@ window.XianApp = window.XianApp || {};
       }
       var oldName = protag.fami === 100 ? (w.customSectName || "自創仙宗") : (app.SECTS[protag.fami] ? app.SECTS[protag.fami].name : "原宗");
       protag.fami = fid;
-      protag.job = fid === 9 ? (protag.levelL >= 5 ? 2 : (protag.levelL >= 2 ? 1 : 0)) : (protag.levelL >= 5 ? 2 : (protag.levelL >= 2 ? 1 : 0));
+      if (fid === 100) {
+        protag.job = 3;
+      } else if (fid === 9) {
+        protag.job = protag.levelL >= 5 ? 2 : (protag.levelL >= 2 ? 1 : 0);
+      } else {
+        protag.job = protag.levelL >= 4 ? 1 : 0;
+      }
+      protag.locFami = this.getHomeLocFami(w);
+      w.sectTaskRefreshMonth = -99;
+      this.refreshMonthlySectTasks(false);
       var newName = app.SECTS[fid].name;
       if (fid === 20) this.addReputation("demonic", 20);
       else if (fid >= 1 && fid <= 6) this.addReputation("righteous", 12);
 
-      this.addLog("【改換門庭 · 轉投" + newName + "】" + app.pLink(protag) + "告別" + oldName + "正式拜入「" + newName + "」，獲封「" + this.getSectJobText(protag) + "」！", {
+      this.addLog("【改換門庭 · " + (fid === 100 ? "重返" : "轉投") + newName + "】" + app.pLink(protag) + "告別" + oldName + "正式入駐「" + newName + "」，獲封「" + this.getSectJobText(protag) + "」！", {
         aboutProtag: true, highlight: "gold", personIds: [0]
       });
       this.addMemory({
@@ -13313,8 +13475,11 @@ window.XianApp = window.XianApp || {};
             desc: "平安離宗改為「散修」身分，清譽 -15",
             onPick: function () {
               protag.fami = 9;
+              protag.locFami = 9;
               protag.job = protag.levelL >= 5 ? 2 : (protag.levelL >= 2 ? 1 : 0);
               w.expelledFromHehuan = true;
+              w.sectTaskRefreshMonth = -99;
+              Engine.refreshMonthlySectTasks(false);
               Engine.addReputation("righteous", -15);
               Engine.addLog("【逐出師門】" + app.pLink(protag) + "因魔行敗露遭" + curSectName + "除名，自此淪為不屬任何仙門的游方散修！", {
                 aboutProtag: true, highlight: "danger", personIds: [0]
@@ -13329,14 +13494,22 @@ window.XianApp = window.XianApp || {};
                 w.money += 800;
                 Engine.addReputation("demonic", 25);
                 protag.fami = 9;
+                protag.locFami = 9;
                 protag.job = 2;
+                w.expelledFromHehuan = true;
+                w.sectTaskRefreshMonth = -99;
+                Engine.refreshMonthlySectTasks(false);
                 Engine.addLog("【血戰叛宗】" + app.pLink(protag) + "重創" + curSectName + "執法團並席捲 800 靈石揚長而去，化身威震九州的散修宿老！", {
                   aboutProtag: true, highlight: "gold", personIds: [0]
                 });
                 app.Audio.chime();
               } else {
                 protag.fami = 9;
+                protag.locFami = 9;
                 protag.job = 0;
+                w.expelledFromHehuan = true;
+                w.sectTaskRefreshMonth = -99;
+                Engine.refreshMonthlySectTasks(false);
                 protag.atk = Math.max(1, Math.round(protag.atk * 0.42));
                 protag.exp = Math.max(0, protag.exp - Math.round(Engine.getMaxExp(protag) * 0.15));
                 protag.meridianInjuryDays = Math.max(protag.meridianInjuryDays || 0, 20);
@@ -13385,21 +13558,12 @@ window.XianApp = window.XianApp || {};
       w.customSectName = sName;
       w.customSectElders = [];
       w.customSect = { arrayLv: 1, veinLv: 1, hallLv: 1, discipleIds: [], lastRecruitMonth: -99, lastTourneyYear: -99, lastRaidYear: -99 };
-      app.SECTS[100] = {
-        id: 100, name: sName, type: "自創仙宗", yangBonus: 2, act1Days: 14, feelNeed: 25,
-        desc: "由主角親手開山創立的九州新興仙門。",
-        jobs: { 0: "門下弟子", 1: "護法長老", 2: "副宗主", 3: "開山宗主" },
-        portraitKey: "sect_hehuan", accent: "#F6DF87"
-      };
-      if (app.SECT_MAP_COORDS) {
-        app.SECT_MAP_COORDS[100] = {
-          x: 50, y: 36, region: sName + "主峰 · 自創仙門",
-          landmark: "由你親手開闢的護山大陣與主峰靈脈所在，九州新銳道統。",
-          specialties: [{ cat: "dan", idx: 14, disc: 0.78 }, { cat: "ore", idx: 1, disc: 0.80 }]
-        };
-      }
+      this.syncCustomSectRegistry(w);
       protag.fami = 100;
+      protag.locFami = 100;
       protag.job = 3;
+      w.sectTaskRefreshMonth = -99;
+      this.refreshMonthlySectTasks(false);
       this.addReputation("righteous", 25);
       this.addReputation("allure", 20);
       this.addLog("【開山立派 · " + sName + "】" + app.pLink(protag) + "耗資 5000 靈石聚山河龍脈開山建宗，自立「" + sName + "」並登臨開山宗主之位，九州諸宗紛紛遣使賀喜！", {
@@ -13421,7 +13585,12 @@ window.XianApp = window.XianApp || {};
 
     appointCustomSectElder: function (npcId) {
       var w = this.world;
-      if (!w || !w.customSectName) return false;
+      if (!w || !w.customSectName || w.protagonist.fami !== 100) {
+        if (w && w.customSectName && w.protagonist.fami !== 100) {
+          this.emit("toast", "須先重返自創仙宗「" + w.customSectName + "」方可任命護法長老！");
+        }
+        return false;
+      }
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("任命護法長老", w));
         return false;
@@ -13441,11 +13610,16 @@ window.XianApp = window.XianApp || {};
         this.emit("toast", "任命護法長老需好感 ≥ 70 或為正室、側君、親生愛子！");
         return false;
       }
+      var oldFamiE = npc.fami;
+      var oldJobE = npc.job;
       w.customSectElders.push(npc.id);
       npc.fami = 100;
       npc.job = 1;
-      npc.locFami = 0;
+      npc.locFami = 100;
       npc.love = clamp(npc.love + 10, 0, 100);
+      if (oldFamiE !== 100 && oldJobE >= 2) {
+        this.handleSectSuccession({ id: npc.id, name: npc.name, fami: oldFamiE, job: oldJobE });
+      }
       this.addLog("【封授長老】" + app.pLink(w.protagonist) + "正式任命" + app.pLink(npc) + "為「" + w.customSectName + "護法長老」，從此同鎮山門共享供奉！", {
         aboutProtag: true, highlight: "gold", personIds: [0, npc.id]
       });
@@ -13550,7 +13724,7 @@ window.XianApp = window.XianApp || {};
         known: true,
         love: randInt(28, 46)
       });
-      disc.locFami = 0;
+      disc.locFami = 100;
       disc.portraitKey = app.pickNpcPortrait(pick([0, 1, 4, 8, 9]), null, disc.age, w).key;
       w.persons[disc.id] = disc;
       w.customSect.discipleIds.push(disc.id);
@@ -13606,19 +13780,29 @@ window.XianApp = window.XianApp || {};
         return false;
       }
       var sid = parseInt(targetSectId, 10);
-      if (!app.SECTS[sid] || sid === 100) return false;
+      if (!app.SECTS[sid] || sid === 100 || sid === 9) {
+        if (sid === 9) this.emit("toast", "游方散修並無固定山門，無法作為正式外交對象！");
+        return false;
+      }
+      if (!w.sectDiplomacy) w.sectDiplomacy = [];
       var sName = app.SECTS[sid].name;
       if (mode === "alliance") {
         if (w.money < 500) { this.emit("toast", "與「" + sName + "」結盟備禮需 500 靈石！"); return false; }
         w.money -= 500;
+        w.sectDiplomacy = w.sectDiplomacy.filter(function (d) {
+          return !((d.sectA === 100 && d.sectB === sid) || (d.sectA === sid && d.sectB === 100));
+        });
         w.sectDiplomacy.unshift({ id: "dip_cs_" + Date.now(), sectA: 100, sectB: sid, type: "alliance", title: w.customSectName + "與" + sName + "締結攻守仙盟", sinceYear: w.year });
         if (w.sectDiplomacy.length > 12) w.sectDiplomacy.pop();
-        var members = this.getAllPersons().filter(function (x) { return x.live && x.known && x.fami === sid; });
+        var members = this.getAllPersons().filter(function (x) { return x.live && !x.fly && x.known && x.fami === sid && !this.isNpcAbducted(x) && !x.isCauldron; }.bind(this));
         for (var i = 0; i < members.length; i++) members[i].love = clamp(members[i].love + 6, 0, 100);
         this.addReputation("righteous", 8);
         this.addLog("【仙門外交 · 結盟】" + w.customSectName + "遣使備禮與「" + sName + "」正式締結攻守仙盟，該派熟人好感皆增！", { aboutProtag: true, highlight: "gold", personIds: [0] });
         this.emit("toast", "已與 " + sName + " 締結攻守仙盟！");
       } else {
+        w.sectDiplomacy = w.sectDiplomacy.filter(function (d) {
+          return !((d.sectA === 100 && d.sectB === sid) || (d.sectA === sid && d.sectB === 100));
+        });
         w.sectDiplomacy.unshift({ id: "dip_cs_" + Date.now(), sectA: 100, sectB: sid, type: "conflict", title: w.customSectName + "向" + sName + "下戰書爭奪靈脈", sinceYear: w.year });
         if (w.sectDiplomacy.length > 12) w.sectDiplomacy.pop();
         this.addReputation("demonic", 12);
@@ -14854,13 +15038,18 @@ window.XianApp = window.XianApp || {};
     // --- Autonomous World Simulation (Living All-Male Xianxia World) ---
 
     handleSectSuccession: function (departed) {
-      if (departed.job < 2) return;
+      if (!departed || departed.job < 2) return;
       var w = this.world;
+      if (!w) return;
+      // Never elect a second competing leader if protagonist already holds >= that rank in the same sect (or custom sect founder slot)
+      if (departed.fami === 100 && departed.job === 3) return;
+      if (w.protagonist && w.protagonist.live && w.protagonist.fami === departed.fami && (w.protagonist.job || 0) >= departed.job) return;
       var candidates = [];
       for (var k in w.persons) {
         if (!Object.prototype.hasOwnProperty.call(w.persons, k)) continue;
         var p = w.persons[k];
-        if (p.live && !p.fly && p.fami === departed.fami && p.job < departed.job) {
+        if (p.live && !p.fly && p.age >= 16 && !p.specialType && !p.isCauldron && !this.isNpcAbducted(p) &&
+            p.fami === departed.fami && p.job < departed.job) {
           candidates.push(p);
         }
       }
@@ -15650,7 +15839,7 @@ window.XianApp = window.XianApp || {};
             adm.guestUntilDay = curDayNow + 14;
             adm.love = clamp(adm.love + 4, 0, 100);
             adm.lastContactDay = curDayNow;
-            this.addLog("【傾心來訪 · 洞府小住】" + app.pLink(adm) + "思念" + app.pLink(protag) + "難耐，主動御劍前來合歡宗洞府小住十五日（現已身處附近，好感 +4）！", {
+            this.addLog("【傾心來訪 · 洞府小住】" + app.pLink(adm) + "思念" + app.pLink(protag) + "難耐，主動御劍前來" + this.getProtagSectName(w) + "洞府小住十五日（現已身處附近，好感 +4）！", {
               aboutProtag: true, highlight: "pink", personIds: [0, adm.id]
             });
             return;
@@ -15720,7 +15909,7 @@ window.XianApp = window.XianApp || {};
           var dLord = pick(demonLovers);
           if (curPartner.atk >= dLord.atk) {
             dLord.atk = Math.max(1, Math.round(dLord.atk * 0.65));
-            this.addLog("【魔修搶親】魔域" + app.pLink(dLord) + "竟攜眾打上合歡宗宣稱" + app.pLink(protag) + "是其道侶！幸得道侶" + app.pLink(curPartner) + "挺身力戰將魔修擊退。", {
+            this.addLog("【魔修搶親】魔域" + app.pLink(dLord) + "竟攜眾打上" + this.getProtagSectName(w) + "宣稱" + app.pLink(protag) + "是其道侶！幸得道侶" + app.pLink(curPartner) + "挺身力戰將魔修擊退。", {
               aboutProtag: true, highlight: "danger", personIds: [0, dLord.id, curPartner.id]
             });
           } else {
@@ -15965,9 +16154,9 @@ window.XianApp = window.XianApp || {};
         this.triggerAdultChildEvent(false);
       }
       // v17 Monthly Pulse: Ex-Lover Reunion/Confrontation & Abode Spirit-Child Auto-Steward
-      if (w.abode && w.abode.autoStipend && (w.abode.spiritVeinLv || 1) >= 2) {
+      if (w.abode && w.abode.autoStipend && (w.abode.spiritVeinLv || 1) >= 2 && !this.isProtagRestricted(w)) {
         var curMAuto = w.year * 12 + w.month;
-        if (w.lastStipendMonth !== curMAuto && w.protagonist.fami === 0) {
+        if (w.lastStipendMonth !== curMAuto && w.protagonist.fami !== 9) {
           this.claimSectStipend();
         }
         if (w.customSectName && w.protagonist.fami === 100 && w.lastCustomTributeMonth !== curMAuto) {
@@ -16388,6 +16577,7 @@ window.XianApp = window.XianApp || {};
           }
         }
       }
+      this.syncCustomSectRegistry(parsed);
       return parsed;
     },
 
