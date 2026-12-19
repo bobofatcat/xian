@@ -503,7 +503,9 @@ window.XianApp = window.XianApp || {};
     { id: "dao_heart_free",      name: "斬枷自在",   desc: "道心境階踏入最高境界「逆天自在」，初窺絕對自由",    reward: { yang: 3, money: 1800, ageBonus: 25 }, rewardText: "陽氣 +3、1800 靈石、壽元 +25 年" },
     { id: "dark_forest_master",  name: "暗林老狐",   desc: "在資源稀缺的修仙世界成功施展「仙途算計」達 3 次",   reward: { money: 1500, realmKeys: 2, dust: 4 }, rewardText: "1500 靈石、上古秘鑰 ×2、器魂石 +4" },
     { id: "cheat_death_once",    name: "向天奪壽",   desc: "完成燃燒壽元衝關、古窟奪壽或如期償清天道血契",      reward: { money: 1200, danId: 13, danQty: 1 }, rewardText: "1200 靈石、仙靈延壽丹 ×1" },
-    { id: "story_cg_collector",  name: "浮世仙途卷", desc: "收錄或鑑賞全部 6 張原創修仙劇情 CG 畫卷",          reward: { yang: 2, money: 1000 }, rewardText: "陽氣 +2、1000 靈石" }
+    { id: "story_cg_collector",  name: "浮世仙途卷", desc: "收錄或鑑賞全部 6 張原創修仙劇情 CG 畫卷",          reward: { yang: 2, money: 1000 }, rewardText: "陽氣 +2、1000 靈石" },
+    { id: "sect_sovereign",      name: "登臨宗首",   desc: "憑宗門晉升大典、問劍奪權或開山立派榮登一宗之主大位", reward: { yang: 3, money: 2200 }, rewardText: "陽氣 +3、2200 靈石" },
+    { id: "grand_lineage",       name: "薪火相傳",   desc: "完成一次「青出於藍」出師大典，且親手將座下弟子培養出師", reward: { money: 1800, dust: 5 }, rewardText: "1800 靈石、器魂石 +5" }
   ];
 
   // 10-Sect Affinity Perks (3 tiers based on total love sum across living known members of each sect)
@@ -1177,7 +1179,7 @@ window.XianApp = window.XianApp || {};
       stages: {
         40: {
           stageTitle: "魔焰灼目 · 獵物入網",
-          body: "赤霧翻湧的山崖上，殺伐果斷的{NPC}忽地從暗影現身，修長指節輕挑起你一縷長髮，暗紅眼眸鎖死你的唇角低笑：「正道那些偽君子配不上你，合歡宗的小美人，倒不如早些跟本座回魔域。」",
+          body: "赤霧翻湧的山崖上，殺伐果斷的{NPC}忽地從暗影現身，修長指節輕挑起你一縷長髮，暗紅眼眸鎖死你的唇角低笑：「正道那些偽君子配不上你，合歡宗的玉面小郎君，倒不如早些跟本座回魔域。」",
           choices: [
             { label: "不退反進拍開他的手，反笑問他魔域拿得出什麼聘禮", desc: "好感 +9 · 獨佔欲 +10", love: 9, lust: 10, lvup: 2, reply: "{NPC}朗聲大笑，眼底興致更濃，竟當場把一枚稀有魔玉塞進你懷中當作定金。" },
             { label: "神色從容與他對酌一盞魔域烈酒", desc: "好感 +7 · 魔威微增", love: 7, lust: 6, lvup: 3, reply: "{NPC}欣賞你的膽識，望著你飲酒微紅的臉頰，眼神暗得幾乎要將你吞入腹中。" }
@@ -2561,25 +2563,25 @@ window.XianApp = window.XianApp || {};
   // v40: Xianxia Carnal Spirit Marks (小腹合歡靈紋／淫紋 — engravable on protagonist or high-bond partners!)
   app.CARNAL_MARKS = {
     lotus_mark: {
-      id: "lotus_mark", name: "紅蓮合歡紋", minLewd: 25, price: 380, color: "#F687B3",
+      id: "lotus_mark", name: "紅蓮合歡紋", minLewd: 20, price: 380, color: "#F687B3",
       dualPct: 12, groupPct: 0, feelReduce: 0, allureAdd: 2, sdayAdd: 2, zoneRate: 1.35, healPct: 0,
       desc: "小腹丹田浮現淡粉紅蓮靈紋：雙修靈氣 +12%、全敏感帶開發速度 ×1.35、默契 +2，高潮時紅蓮泛起妖冶暖光。",
       sceneBit: "小腹處那朵「紅蓮合歡紋」隨著深重撞擊驟然透出妖冶粉光，陣陣暖流順著丹田直湧敏感深處，逼得腰腹不受控地劇烈輕顫、春水直淌。"
     },
     fox_mark: {
-      id: "fox_mark", name: "九尾媚骨靈紋", minLewd: 50, price: 780, color: "#ED64A6",
+      id: "fox_mark", name: "九尾媚骨靈紋", minLewd: 40, price: 780, color: "#ED64A6",
       dualPct: 10, groupPct: 6, feelReduce: 6, allureAdd: 4, sdayAdd: 4, zoneRate: 1.25, healPct: 0,
       desc: "尾椎至小腹綻放九尾狐影靈紋：雙修靈氣 +10%、所有男修好感雙修門檻 -6、每次雙修艷名 +4、默契 +4！",
       sceneBit: "雪白腰腹間蔓延的「九尾媚骨靈紋」在高熱汗水浸潤下愈發赤艷如活物，散發出令高冷仙修亦徹底失控的勾魂甜香，每一寸相貼皆撩撥得對方雙眸赤紅。"
     },
     milk_mark: {
-      id: "milk_mark", name: "靈泉玉露乳紋", minLewd: 65, price: 960, color: "#FBD38D",
+      id: "milk_mark", name: "靈泉玉露乳紋", minLewd: 55, price: 960, color: "#FBD38D",
       dualPct: 14, groupPct: 4, feelReduce: 2, allureAdd: 3, sdayAdd: 3, zoneRate: 1.30, healPct: 0.20, autoLactateText: true,
       desc: "胸口鎖骨與小腹共鳴玉露靈紋：雙修靈氣 +14%、事後回補 20% 氣血與精氣，並於非產後禁房期解鎖專屬「胸前微溢甘乳」香艷描寫！",
       sceneBit: "胸膛鎖骨下隱隱流轉的「靈泉玉露乳紋」受滾燙唇舌激發，令胸前紅腫發燙的茱萸竟滲出縷縷溫熱清甜的晶瑩乳汁，順著泛粉肌理滑落並被攻方悉數貪婪吮盡，羞恥酥麻直衝天靈！"
     },
     emperor_mark: {
-      id: "emperor_mark", name: "極樂無雙仙紋", minLewd: 85, price: 1600, color: "#FC8181",
+      id: "emperor_mark", name: "極樂無雙仙紋", minLewd: 75, price: 1600, color: "#FC8181",
       dualPct: 24, groupPct: 18, feelReduce: 8, allureAdd: 6, sdayAdd: 6, zoneRate: 1.50, healPct: 0.15, doubleClimax: true,
       desc: "紫金合歡大陣烙印小腹與腰眼：雙修靈氣 +24%、3P–6P 額外 +18%、雙修門檻 -8、敏感開發 ×1.5，高潮觸發「雙重連射噴潮」絕景！",
       sceneBit: "橫貫小腹與纖細腰眼的「極樂無雙仙紋」轟然亮起紫金粉霞，將兩人四肢百骸的每一縷快感盡數串聯倍增，高潮接連不斷湧來、教人連神魂都在無邊極樂中徹底融化！"
@@ -2673,13 +2675,13 @@ window.XianApp = window.XianApp || {};
     }
   ];
 
-  // v41: Progressive Permanent Carnal Cultivation Titles (情慾稱號 · 依敏感帶／靈紋／雙修次數／秘閣收藏自動晉升！)
+  // v41/v43: Progressive Permanent Carnal Cultivation Titles (tuned for gradual slow-burn lewdness curve!)
   app.CARNAL_TITLES = [
-    { id: "ct_0", name: "青澀初涉",   minScore: 0,   color: "#90CDF4", dualPct: 0,  allurePct: 0,  feelReduce: 0, desc: "初入紅塵情海，尚在摸索雙修之妙。" },
-    { id: "ct_1", name: "紅塵風流客", minScore: 25,  color: "#FBB6CE", dualPct: 4,  allurePct: 8,  feelReduce: 1, desc: "風流韻事漸傳坊間：雙修效率 +4%、艷名收穫 +8%、雙修門檻 -1。" },
-    { id: "ct_2", name: "合歡秘閣主", minScore: 55,  color: "#F687B3", dualPct: 8,  allurePct: 14, feelReduce: 2, desc: "深諳房中秘術與靈器之妙：雙修效率 +8%、艷名收穫 +14%、雙修門檻 -2。" },
-    { id: "ct_3", name: "極樂仙紋尊", minScore: 95,  color: "#ED64A6", dualPct: 12, allurePct: 20, feelReduce: 3, desc: "靈軀開發近乎圓滿、仙紋耀世：雙修效率 +12%、艷名收穫 +20%、雙修門檻 -3。" },
-    { id: "ct_4", name: "萬界魅骨情帝", minScore: 145, color: "#FC8181", dualPct: 18, allurePct: 30, feelReduce: 5, desc: "紅塵大道登峰造極，一顰一笑皆教仙魔俯首：雙修效率 +18%、艷名收穫 +30%、雙修門檻 -5！" }
+    { id: "ct_0", name: "青澀初涉",     minScore: 0,   color: "#90CDF4", dualPct: 0,  allurePct: 0,  feelReduce: 0, desc: "初入紅塵情海，尚在摸索雙修之妙。" },
+    { id: "ct_1", name: "紅塵風流客",   minScore: 22,  color: "#FBB6CE", dualPct: 4,  allurePct: 8,  feelReduce: 1, desc: "風流韻事漸傳坊間：雙修效率 +4%、艷名收穫 +8%、雙修門檻 -1。" },
+    { id: "ct_2", name: "合歡秘閣主",   minScore: 48,  color: "#F687B3", dualPct: 8,  allurePct: 14, feelReduce: 2, desc: "深諳房中秘術與靈器之妙：雙修效率 +8%、艷名收穫 +14%、雙修門檻 -2。" },
+    { id: "ct_3", name: "極樂仙紋尊",   minScore: 85,  color: "#ED64A6", dualPct: 12, allurePct: 20, feelReduce: 3, desc: "靈軀開發近乎圓滿、仙紋耀世：雙修效率 +12%、艷名收穫 +20%、雙修門檻 -3。" },
+    { id: "ct_4", name: "萬界魅骨情帝", minScore: 130, color: "#FC8181", dualPct: 18, allurePct: 30, feelReduce: 5, desc: "紅塵大道登峰造極，一顰一笑皆教仙魔俯首：雙修效率 +18%、艷名收穫 +30%、雙修門檻 -5！" }
   ];
 
   // v42: Dao Heart States (道心境階 — core mortality & spiritual will vs heart demon balance!)
@@ -2941,9 +2943,9 @@ window.XianApp = window.XianApp || {};
 
   // v23: Sect Rank Promotion Ladder (消耗宗門貢獻與境界晉升宗門職位)
   app.SECT_RANK_PROMOTIONS = [
-    { targetJob: 1, title: "晉升內門執事／長老", minRealm: 1, costContrib: 120, minTasks: 3,  stipendNote: "每月宗門俸祿大幅提升，並獲宗門長老敬重與外派優先權。" },
-    { targetJob: 2, title: "晉升護法核心長老",   minRealm: 3, costContrib: 320, minTasks: 8,  stipendNote: "享有高階宗門歲俸、突破率額外庇佑與同門敬仰。" },
-    { targetJob: 3, title: "登臨本宗宗主大位",   minRealm: 5, costContrib: 680, minTasks: 15, stipendNote: "執掌山門大權，可頒布宗主政令、主持論道大典並領取最高俸祿！" }
+    { targetJob: 1, title: "晉升內門執事／長老", minRealm: 1, costContrib: 120, minTasks: 3,  shopDisc: 10, stipendNote: "歷經內門小比或恩師舉薦晉升：月俸大增、藏寶閣兌換九折（-10%），解鎖山門傳道講學！" },
+    { targetJob: 2, title: "晉升護法核心長老",   minRealm: 3, costContrib: 320, minTasks: 8,  shopDisc: 18, stipendNote: "經長老議事開峰立威晉升：高額歲俸與高階靈草、藏寶閣八二折（-18%），執掌宗門重權！" },
+    { targetJob: 3, title: "登臨本宗宗主大位",   minRealm: 5, costContrib: 680, minTasks: 15, shopDisc: 25, stipendNote: "憑禪讓問道或問劍逼宮登基：享宗主供奉、藏寶閣七五折（-25%），可頒布宗主政令與執掌山門！" }
   ];
 
   // v19/v23: Realm-Tiered Mandatory Breakthrough Quests — EVERY realm includes explicit Expedition/Tower + Sect Task trials!

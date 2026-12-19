@@ -1588,13 +1588,11 @@ window.XianApp = window.XianApp || {};
           p.masterId === null && p.id !== w.protagonist.masterId && p.job < 2 && activeNpcDiscs.length === 0 &&
           !(E.isMarriedToOther && E.isMarriedToOther(p)) && p.levelL < w.protagonist.levelL && p.partnerId !== 0 && !p.isConsortOfProtag &&
           !p.isCauldron && !isAbd && !p.specialType && !isBloodKinP && !isFoeOfProtag && p.love >= 40;
-        var curMasterAlive = (w.protagonist.masterId !== null && w.protagonist.masterId !== undefined) ? E.getPerson(w.protagonist.masterId) : null;
-        var hasActiveMaster = !!(curMasterAlive && curMasterAlive.live && !curMasterAlive.fly && !curMasterAlive.isCauldron);
-        var canApprentice = p.live && !p.fly && p.age >= 18 && !p.specialType && !hasActiveMaster &&
-          !p.isCauldron && !isAbd && !isFoeOfProtag && !isBloodKinP && p.partnerId !== 0 && !p.isConsortOfProtag &&
-          (p.levelL > w.protagonist.levelL || p.job >= 1) &&
-          (w.protagonist.discipleIds || []).indexOf(p.id) === -1;
-        var appPct = (canApprentice && E.getApprenticeChance) ? Math.round(E.getApprenticeChance(p, w) * 100) : 0;
+        var appElig = E.canApprenticeTarget ? E.canApprenticeTarget(p, w) : { ok: false };
+        var canApprentice = !!(appElig && appElig.ok);
+        var appBd = (canApprentice && E.getApprenticeBreakdown) ? E.getApprenticeBreakdown(p, w) : { chance: 0, notes: [] };
+        var appPct = Math.round((appBd.chance || 0) * 100);
+        var appTitleTip = appBd.notes && appBd.notes.length ? ("基礎評估：" + appBd.notes.join(" · ")) : "";
         var isProtagMaster = p.live && !p.fly && !isAbd && w.protagonist.masterId === p.id;
         var isProtagDisciple = p.live && !p.fly && !isAbd && !p.isCauldron && p.masterId === 0;
         var atkLabel = isWantedDemon ? ("誅魔領賞 (" + p.wantedBounty + "靈石)") : (isFoeOfProtag ? "血仇襲擊" : "襲擊奪寶");
@@ -1609,7 +1607,7 @@ window.XianApp = window.XianApp || {};
             (canInviteAbode ? '<button type="button" class="btn btn-secondary" data-invite-abode="' + p.id + '">飛鴿邀至洞府小住</button>' : "") +
             (!isAbd && p.age >= 16 && !isBloodKinP && !p.isCauldron && !E.isMarriedToOther(p) && !p.blessedMarriage && !(p.enemyIds && p.enemyIds.indexOf(0) !== -1) && (p.partnerId === 0 || p.isConsortOfProtag || p.love >= 55) ? '<button type="button" class="btn btn-outline" data-travel-comp="' + p.id + '">攜手同遊名山</button>' : "") +
             (E.canTriggerPartnerTribulation && E.canTriggerPartnerTribulation(p, w) ? '<button type="button" class="btn btn-pink" data-partner-trib="' + p.id + '">共渡情劫心魔支線</button>' : "") +
-            (canApprentice ? '<button type="button" class="btn btn-gold" data-apprentice="' + p.id + '">行禮拜師求藝（成功率 ' + appPct + '%）</button>' : "") +
+            (canApprentice ? '<button type="button" class="btn btn-gold" data-apprentice="' + p.id + '" title="' + escHtml(appTitleTip) + '">行禮拜師求藝（基礎 ' + appPct + '%）</button>' : "") +
             (canRecruit ? '<button type="button" class="btn btn-gold" data-recruit-disciple="' + p.id + '">收為親傳弟子</button>' : "") +
             (p.age >= 16 && !isAbd && !isBloodKinP ? '<button type="button" class="btn btn-pink" data-npc-act="intimate" data-nid="' + p.id + '">親密雙修 / 多人共修</button>' : "") +
             (p.pregnant && !isAbd ? '<button type="button" class="btn btn-pink" data-npc-act="prenatal" data-nid="' + p.id + '">撫腹安胎</button>' : "") +
@@ -1641,10 +1639,11 @@ window.XianApp = window.XianApp || {};
           var hasLearnedMstArt = !!(mstArt && (w.learnedSectArts || []).indexOf(mstArt.id) !== -1);
           var hasFellowsP = E.getMasterFellowDisciples && E.getMasterFellowDisciples(w.protagonist, w).length > 0;
           actionsBar += '<div class="master-action-bar">' +
-            '<h4>師門專屬互動 · 恩師 ' + escHtml(p.name) + '（請益考校每月一次 · 調解血仇每半年一次）</h4>' +
+            '<h4>師門專屬互動 · 恩師 ' + escHtml(p.name) + '（請益考校每月 · 資源扶持每季 · 調解每半年）</h4>' +
             '<div style="display:flex;flex-wrap:wrap;gap:8px;">' +
               '<button type="button" class="btn btn-outline btn-sm" data-master-act="tea">奉茶請安 (80靈石)</button>' +
               '<button type="button" class="btn btn-gold btn-sm" data-master-act="guidance">求師傳功點撥</button>' +
+              '<button type="button" class="btn btn-gold btn-sm" data-master-act="ask_resource">懇求師門資源扶持（好感≥55 · 每季）</button>' +
               '<button type="button" class="btn btn-outline btn-sm" data-master-act="exam">' + (w.protagonist.levelL >= p.levelL ? "參加出師大典" : "接受師門考校") + "</button>" +
               '<button type="button" class="btn btn-secondary btn-sm" data-master-act="mediate">請師尊調解血仇（好感≥75）</button>' +
               (mstArt && !hasLearnedMstArt ? '<button type="button" class="btn btn-gold btn-sm" data-learn-art="1">領悟恩師絕學 ' + escHtml(mstArt.name) + '（好感≥75）</button>' : (mstArt ? '<span class="rel-pill">已習得 ' + escHtml(mstArt.name) + '</span>' : "")) +
@@ -3379,6 +3378,8 @@ window.XianApp = window.XianApp || {};
     var rankTitle = E.getSectJobText(protag);
     var contrib = Math.floor(w.sectContribution || 0);
     var totalDone = (w.stats && w.stats.sectTaskCount) || 0;
+    var promoInfo = E.getSectPromotionInfo ? E.getSectPromotionInfo(w) : null;
+    var curSectTasks = promoInfo ? promoInfo.curTasks : totalDone;
     var curM = w.year * 12 + w.month;
     var freeRefLeft = w.sectTaskManualRefreshMonth !== curM;
 
@@ -3389,12 +3390,13 @@ window.XianApp = window.XianApp || {};
         '<button type="button" class="tab-btn' + (sectTaskTab === "exchange" ? " active" : "") + '" data-sttab="exchange">貢獻藏寶閣</button>' +
       "</div>";
 
+    var shopDiscPct = (protag.fami !== 9) ? ((protag.job || 0) >= 3 ? 25 : ((protag.job || 0) === 2 ? 18 : ((protag.job || 0) === 1 ? 10 : 0))) : 0;
     var headCard = '<div class="stat-card" style="margin-bottom:12px;">' +
       '<div class="stat-row" style="flex-wrap:wrap;gap:8px;">' +
         '<span>所屬宗門：<strong class="accent-gold">' + escHtml(sectName) + '</strong> · 當前職銜：<strong class="accent-pink">' + escHtml(rankTitle) + '</strong></span>' +
-        '<span>宗門貢獻：<strong class="accent-gold">' + contrib + ' 點</strong> · 累計宗門任務：<strong class="accent-jade">' + totalDone + ' 次</strong></span>' +
+        '<span>宗門貢獻：<strong class="accent-gold">' + contrib + ' 點</strong> · 本宗任務：<strong class="accent-jade">' + curSectTasks + ' 次</strong>' + (totalDone !== curSectTasks ? (' <span class="muted">（生涯 ' + totalDone + '）</span>') : "") + '</span>' +
       "</div>" +
-      '<div class="muted" style="margin-top:4px;">完成宗門任務可累積宗門貢獻點、推動各境界破境試煉進度，並於藏寶閣兌換仙丹、突破靈符、法寶匣或晉升宗門高位！</div>' +
+      '<div class="muted" style="margin-top:4px;">完成宗門任務可累積貢獻點並推動破境試煉；晉升宗門職階除提升年俸與實權外，藏寶閣兌換更享職階折扣' + (shopDiscPct > 0 ? ('（當前已享 -' + shopDiscPct + '% 職階折讓）') : '（外門暫無折扣，晉升內門起享 -10% 至 -25%）') + '！</div>' +
     "</div>";
 
     var body = "";
@@ -3425,26 +3427,51 @@ window.XianApp = window.XianApp || {};
       var curJob = protag.job || 0;
       var isRogue = protag.fami === 9;
       var promos = app.SECT_RANK_PROMOTIONS || [];
+      var endorseBanner = "";
+      if (!isRogue && promoInfo) {
+        var endorseBits = [];
+        if (promoInfo.masterEndorser) {
+          endorseBits.push("同宗恩師「" + escHtml(promoInfo.masterEndorser.name) + "」舉薦（貢獻 -25% · 考核享免試保送／開峰力保）");
+        }
+        if (promoInfo.affTier >= 2) {
+          endorseBits.push("門內人脈 Lv." + promoInfo.affTier + "（貢獻 -10%）");
+        }
+        if (endorseBits.length > 0) {
+          endorseBanner += '<div class="stat-card" style="margin-bottom:10px;border-color:rgba(104,211,145,0.45);"><strong class="accent-jade">晉升助力生效（合計貢獻減免 -' + promoInfo.discPct + '%）</strong><div class="muted" style="margin-top:4px;">' + endorseBits.join("；") + "</div></div>";
+        }
+        if (promoInfo.nextPromo && promoInfo.nextPromo.targetJob === 3 && promoInfo.incumbentLeader) {
+          var incL = promoInfo.incumbentLeader;
+          var isFoeL = (incL.enemyIds && incL.enemyIds.indexOf(0) !== -1) || (protag.enemyIds && protag.enemyIds.indexOf(incL.id) !== -1);
+          var canPeaceL = !isFoeL && ((incL.love || 0) >= 70 || protag.levelL > incL.levelL);
+          endorseBanner += '<div class="stat-card" style="margin-bottom:10px;border-color:rgba(246,223,135,0.45);"><strong class="accent-gold">現任掌門動向：' + escHtml(incL.name) + '（' + app.getRealmText(incL.levelL, incL.levelS) + ' · 好感 ' + Math.floor(incL.love || 0) + '）</strong><div class="muted" style="margin-top:4px;">' +
+            (canPeaceL ? "對方對你頗為賞識（或修為不及你），發起晉升時可選擇「和平禪讓」無血登基，亦可選擇問劍逼宮或政變。" : "對方尚掌大權且無主動讓位之意（和平禪讓須好感 ≥ 70 且非仇敵，或境界反超），若此時強推晉升須直面「問劍逼宮」或「暗林政變」！") +
+          "</div></div>";
+        }
+      }
       body = headCard +
-        (isRogue ? '<div class="stat-card" style="margin-bottom:12px;border-color:rgba(246,223,135,0.45);"><strong class="accent-gold">散修身分說明</strong><div class="muted" style="margin-top:4px;">你目前為自由散修，無所屬宗門職位可晉升；仍可照常承接懸賞委託累積貢獻點與於藏寶閣兌換仙丹靈寶，待於「洞府 · 宗門堂」拜入正統宗門或開山立派後即可晉升長老與宗主！</div></div>' : "") +
+        (isRogue ? '<div class="stat-card" style="margin-bottom:12px;border-color:rgba(246,223,135,0.45);"><strong class="accent-gold">散修身分說明</strong><div class="muted" style="margin-top:4px;">你目前為自由散修，無所屬宗門職位可晉升；除於「洞府 · 宗門堂」申請入宗或開山立派外，亦可在人脈中拜入正統宗門高階前輩門下順勢入門！</div></div>' : endorseBanner) +
         '<div class="abode-grid">' + promos.map(function (pr) {
           var reached = !isRogue && curJob >= pr.targetJob;
           var isNext = !isRogue && curJob + 1 === pr.targetJob;
-          var canDo = isNext && protag.levelL >= pr.minRealm && totalDone >= pr.minTasks && contrib >= pr.costContrib;
+          var reqCost = (isNext && promoInfo) ? promoInfo.effectiveCost : pr.costContrib;
+          var hasDisc = isNext && promoInfo && promoInfo.discPct > 0 && reqCost < pr.costContrib;
+          var onCd = isNext && promoInfo && promoInfo.onCooldown;
+          var canDo = isNext && promoInfo ? promoInfo.canAttempt : false;
+          var btnTxt = isRogue ? "散修不可晉升" : (!isNext ? "未解鎖" : (onCd ? "本月已考核（下月再試）" : "開啟晉升考核大典"));
           return '<div class="abode-card">' +
             '<div>' +
               '<div class="stat-row"><strong class="accent-gold">' + escHtml(pr.title) + '</strong><span class="abode-lv-badge">' + (isRogue ? "需先入宗" : (reached ? "已晉升" : (isNext ? "可晉升階段" : "需先升前階"))) + "</span></div>" +
               '<div class="item-card-desc" style="margin-top:6px;">' + escHtml(pr.stipendNote) + "</div>" +
               '<div style="margin-top:8px;font-size:12.5px;line-height:1.7;">' +
                 '境界門檻：<strong style="color:' + (protag.levelL >= pr.minRealm ? "#68d391" : "#fc8181") + '">' + app.REALMS[pr.minRealm].name + '期以上</strong><br/>' +
-                '累計宗門任務：<strong style="color:' + (totalDone >= pr.minTasks ? "#68d391" : "#fc8181") + '">' + totalDone + ' / ' + pr.minTasks + ' 次</strong><br/>' +
-                '消耗宗門貢獻：<strong style="color:' + (contrib >= pr.costContrib ? "#f6df87" : "#fc8181") + '">' + pr.costContrib + ' 點</strong>' +
+                '本宗任務門檻：<strong style="color:' + (curSectTasks >= pr.minTasks ? "#68d391" : "#fc8181") + '">' + curSectTasks + ' / ' + pr.minTasks + ' 次</strong><br/>' +
+                '考核宗門貢獻：<strong style="color:' + (contrib >= reqCost ? "#f6df87" : "#fc8181") + '">' + reqCost + ' 點</strong>' + (hasDisc ? (' <span class="muted" style="text-decoration:line-through;">' + pr.costContrib + '</span> <span class="accent-jade">(-' + promoInfo.discPct + '%)</span>') : "") +
               "</div>" +
             "</div>" +
             '<div class="item-card-actions">' +
               (reached
-                ? '<span class="accent-jade" style="font-size:12.5px;">已榮登此階</span>'
-                : '<button type="button" class="btn ' + (canDo ? "btn-gold" : "btn-ghost") + ' btn-sm"' + (isNext ? ' id="btn-promote-sect-rank"' : "") + (!canDo ? " disabled" : "") + '>' + (isRogue ? "散修不可晉升" : (isNext ? "立即晉升職位" : "未解鎖")) + "</button>") +
+                ? '<span class="accent-jade" style="font-size:12.5px;">已榮登此階（藏寶閣 -' + (pr.shopDisc || 10) + '%）</span>'
+                : '<button type="button" class="btn ' + (canDo ? "btn-gold" : "btn-ghost") + ' btn-sm"' + (isNext ? ' id="btn-promote-sect-rank"' : "") + (!canDo ? " disabled" : "") + '>' + btnTxt + "</button>") +
             "</div>" +
           "</div>";
         }).join("") + "</div>";
@@ -3452,9 +3479,11 @@ window.XianApp = window.XianApp || {};
       var shop = app.SECT_CONTRIBUTION_SHOP || [];
       body = headCard +
         '<div class="item-grid">' + shop.map(function (it) {
-          var canBuy = contrib >= it.cost;
+          var effShopCost = E.getSectShopCost ? E.getSectShopCost(it.cost, w) : it.cost;
+          var hasShopDisc = effShopCost < it.cost;
+          var canBuy = contrib >= effShopCost;
           return '<div class="item-card">' +
-            '<div class="item-card-top"><strong>' + escHtml(it.name) + '</strong><span class="accent-gold">' + it.cost + " 貢獻</span></div>" +
+            '<div class="item-card-top"><strong>' + escHtml(it.name) + '</strong><span class="accent-gold">' + effShopCost + ' 貢獻' + (hasShopDisc ? (' <span class="muted" style="text-decoration:line-through;font-size:11px;">' + it.cost + '</span>') : "") + "</span></div>" +
             '<div class="item-card-desc">' + escHtml(it.desc) + "</div>" +
             '<div class="item-card-actions">' +
               '<button type="button" class="btn ' + (canBuy ? "btn-gold" : "btn-ghost") + ' btn-sm" data-redeem-sect="' + escHtml(it.id) + '"' + (!canBuy ? " disabled" : "") + '>' + (canBuy ? "消耗貢獻兌換" : "貢獻不足") + "</button>" +
@@ -4336,6 +4365,7 @@ window.XianApp = window.XianApp || {};
               : '<div style="display:flex;flex-wrap:wrap;gap:8px;">' +
                   '<button type="button" class="btn btn-outline btn-sm" data-master-act="tea">奉茶請安 (80靈石)</button>' +
                   '<button type="button" class="btn btn-gold btn-sm" data-master-act="guidance">求師傳功點撥</button>' +
+                  '<button type="button" class="btn btn-gold btn-sm" data-master-act="ask_resource">師門資源扶持（每季）</button>' +
                   '<button type="button" class="btn btn-outline btn-sm" data-master-act="exam">' + (protagH.levelL >= myMasterObj.levelL ? "參加出師大典" : "接受師門考校") + "</button>" +
                   '<button type="button" class="btn btn-secondary btn-sm" data-master-act="mediate">請師尊調解血仇</button>' +
                   (myMstArtH && !hasMstArtH ? '<button type="button" class="btn btn-gold btn-sm" data-learn-art="1">領悟絕學 ' + escHtml(myMstArtH.name) + "</button>" : "") +
@@ -4477,7 +4507,7 @@ window.XianApp = window.XianApp || {};
             '<select id="sel-transfer-sect" style="max-width:340px;">' + transferOpts + "</select>" +
             '<button type="button" id="btn-transfer-sect" class="btn btn-outline btn-sm">正式轉投該勢力</button>' +
           "</div>" +
-          '<div class="muted" style="margin-top:4px;">註：魔威過高且私藏爐鼎敗露時，亦可能遭宗門執法堂問責逐出師門淪為散修！</div>' +
+          '<div class="muted" style="margin-top:4px;">註：轉投新宗僅折算保留 20% 舊宗貢獻、本宗任務歸零，高階客卿至多以內門執事起步（須憑新宗功勳重啟考核晉升）；魔威過高且私藏爐鼎敗露時亦可能遭逐出師門！</div>' +
         "</div>" +
         '<div class="profile-section"><h4>九州高階靈脈爭奪戰（長老以上／自創宗主／金丹大能解鎖 · 每月 1 日自動收成）</h4>' +
           '<div class="abode-grid">' + (app.SPIRIT_VEINS || []).map(function (vn) {
@@ -7006,15 +7036,15 @@ window.XianApp = window.XianApp || {};
       var appBtn = ev.target.closest("[data-apprentice]");
       if (appBtn) {
         var aPid = parseInt(appBtn.getAttribute("data-apprentice"), 10);
-        E.requestApprenticeship(aPid);
-        if (currentSheetMode === "person") openPersonModal(aPid);
+        if (E.requestApprenticeship(aPid)) closeSheet();
         return;
       }
       var mstAct = ev.target.closest("[data-master-act]");
       if (mstAct) {
         var mKind = mstAct.getAttribute("data-master-act");
         E.interactWithMaster(mKind);
-        if (currentSheetMode === "person") openPersonModal(currentSheetArg);
+        if (E.world && E.world.pendingModals && E.world.pendingModals.length > 0) closeSheet();
+        else if (currentSheetMode === "person") openPersonModal(currentSheetArg);
         else if (currentSheetMode === "abode") openAbodeModal();
         return;
       }
@@ -7079,7 +7109,7 @@ window.XianApp = window.XianApp || {};
         return;
       }
       if (ev.target.closest("[data-fellow-act]")) {
-        E.interactFellowDisciple();
+        if (E.interactFellowDisciple()) closeSheet();
         return;
       }
       var evoBtn = ev.target.closest("[data-evolve-spirit]");
@@ -7446,7 +7476,7 @@ window.XianApp = window.XianApp || {};
         return;
       }
       if (ev.target.id === "btn-promote-sect-rank") {
-        if (E.promoteSectRank()) openSectTasksModal();
+        if (E.promoteSectRank()) closeSheet();
         return;
       }
     });
