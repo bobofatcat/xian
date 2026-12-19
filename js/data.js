@@ -513,7 +513,11 @@ window.XianApp = window.XianApp || {};
     { id: "auction_predator",    name: "懷璧奪寶",   desc: "於拍賣散場護寶反殺或暗林截胡肥羊中全身而退並奪得戰利", reward: { money: 1800, dust: 4 }, rewardText: "1800 靈石、器魂石 +4" },
     { id: "soul_vanquisher",     name: "斬滅奪舍",   desc: "於古修遺府深處力抗上古殘魂奪舍並反噬煉化老怪傳承", reward: { yang: 2, money: 2200, realmKeys: 1 }, rewardText: "陽氣 +2、2200 靈石、上古秘鑰 ×1" },
     { id: "sword_soul_eternal",  name: "人劍合一",   desc: "以神識溫養本命劍靈劍魄至極境 Lv.5，神魂永世相連", reward: { yang: 3, dust: 6 }, rewardText: "陽氣 +3、器魂石 +6" },
-    { id: "ally_vanguard",       name: "生死護道",   desc: "召喚道侶、恩師、本命劍靈或門徒千里馳援退敵或代擊仇敵達 2 次", reward: { money: 1600, dust: 3 }, rewardText: "1600 靈石、器魂石 +3" }
+    { id: "ally_vanguard",       name: "生死護道",   desc: "召喚道侶、恩師、本命劍靈或門徒千里馳援退敵或代擊仇敵達 2 次", reward: { money: 1600, dust: 3 }, rewardText: "1600 靈石、器魂石 +3" },
+    { id: "thunder_forged_body", name: "雷劫淬體",   desc: "於大境界渡劫中引九霄神雷入體淬煉並成功破境，鑄就雷體", reward: { yang: 2, money: 1800 }, rewardText: "陽氣 +2、1800 靈石" },
+    { id: "kyushu_tycoon",       name: "九州靈商",   desc: "透過九州商會拋售或仙坊奇珍寄賣累計商道進帳達 8,000 靈石", reward: { money: 2200, dust: 4 }, rewardText: "2200 靈石、器魂石 +4" },
+    { id: "patriarch_scripture", name: "開宗道統",   desc: "將自創本命絕學融合宗門絕學或推演至地階以上並刻玉傳授門人", reward: { yang: 2, dust: 5 }, rewardText: "陽氣 +2、器魂石 +5" },
+    { id: "immortal_reunion",    name: "仙凡重圓",   desc: "飛升太虛仙域後降下萬丈仙橋接引凡間摯愛或血脈親眷上界團圓", reward: { yang: 3, money: 2500 }, rewardText: "陽氣 +3、2500 靈石" }
   ];
 
   // 10-Sect Affinity Perks (3 tiers based on total love sum across living known members of each sect)

@@ -2108,11 +2108,13 @@ window.XianApp = window.XianApp || {};
       '<div class="item-grid">' + (w.equips.length === 0 ? '<div class="empty-state">儲物戒中尚無未穿戴的法寶。</div>' : w.equips.map(function (eq, idx) {
         var gr = app.EQUIP_GRADES[eq.grade];
         var ef = app.EFFECT_LABELS[eq.effectType];
+        var sellV = E.getEquipSellPrice ? E.getEquipSellPrice(eq, w) : Math.round(eq.price * 0.6);
         return '<div class="item-card"><div class="item-card-top"><strong style="color:' + gr.color + '">' + escHtml(eq.name) + '</strong><span style="color:' + gr.color + '">' + gr.name + '</span></div>' +
           '<div class="item-card-desc">' + app.EQUIP_SLOTS[eq.slot].name + " · " + ef.name + " +" + eq.value + ef.suffix + '</div>' +
           '<div class="item-card-actions">' +
             '<button type="button" class="btn btn-gold btn-sm" data-use-item="equip:' + idx + '">裝備</button>' +
-            '<button type="button" class="btn btn-ghost btn-sm" data-sell-equip="' + idx + '">賣出 (' + Math.round(eq.price * 0.6) + '靈石)</button>' +
+            '<button type="button" class="btn btn-ghost btn-sm" data-sell-equip="' + idx + '">賣出 (' + sellV + '靈石)</button>' +
+            (eq.grade >= 3 ? '<button type="button" class="btn btn-pink btn-sm" data-consign-equip="' + idx + '">高價寄賣</button>' : "") +
           "</div></div>";
       }).join("")) + "</div>";
     } else if (itemsTab === "artifacts") {
@@ -2189,12 +2191,24 @@ window.XianApp = window.XianApp || {};
       var mktBannerHtml = (app.SCENE_BANNERS && app.SCENE_BANNERS.spirit_market)
         ? renderSceneBannerHtml(app.SCENE_BANNERS.spirit_market, "九州商會行市 · 低買高賣套利")
         : "";
+      var curMMkt = w.year * 12 + w.month;
+      var consignLeftM = w.lastConsignMonth === curMMkt ? Math.max(0, 2 - (w.consignCountThisMonth || 0)) : 2;
+      var barterReadyM = w.lastBarterMonth !== curMMkt;
+      var mktProfM = (w.stats && w.stats.marketProfitTotal) || 0;
+      var barterBoxHtml = '<div class="stat-card" style="margin-bottom:12px;border-left:3px solid #f6df87;">' +
+        '<div class="stat-row" style="flex-wrap:wrap;gap:6px;"><strong class="accent-gold">九州暗市 · 以物易物（每月一次）</strong>' +
+          '<span class="muted">本月高價寄賣剩餘 ' + consignLeftM + '/2（於「法寶」頁寄拍玄階以上）· 商道累計進帳 ' + app.formatNum(mktProfM) + ' 靈石</span></div>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;">' +
+          '<button type="button" class="btn btn-outline btn-xs" data-barter="herbs_to_dust"' + (!barterReadyM ? " disabled" : "") + '>任意 3 靈草 → 器魂石 ×2</button>' +
+          '<button type="button" class="btn btn-outline btn-xs" data-barter="ores_to_key"' + (!barterReadyM ? " disabled" : "") + '>任意 4 靈材 → 上古秘鑰 ×1 ＋ 200 靈石</button>' +
+          '<button type="button" class="btn btn-gold btn-xs" data-barter="dans_to_highdan"' + (!barterReadyM ? " disabled" : "") + '>任意 2 中低階丹 → 高階破境丹 ×1</button>' +
+        "</div></div>";
       body = mktBannerHtml + '<div class="stat-card" style="margin-bottom:12px;">' +
           '<div class="stat-row"><strong class="accent-gold">本月九州行市 · ' + escHtml(tObj.name) + '</strong>' +
             '<span>持有靈石 <strong class="accent-gold">' + app.formatNum(w.money) + "</strong></span></div>" +
           '<div class="muted" style="margin-top:4px;">' + escHtml(tObj.desc) + '（靈草指數 ' + hPctM + '% · 靈材指數 ' + oPctM + '% ｜ 熱銷溢價 +25%：' +
             escHtml(app.HERBS[ms.hotHerbIdx || 0].name) + "、" + escHtml(app.ORES[ms.hotOreIdx || 0].name) + "）</div>" +
-        "</div>" +
+        "</div>" + barterBoxHtml +
         '<div class="profile-section" style="margin-top:0;border-top:none;padding-top:0;"><h4>靈草行市（低買高賣囤貨套利）</h4><div class="item-grid">' +
         app.HERBS.map(function (h, i) {
           var buyP = E.getMarketPrice ? E.getMarketPrice("herb", i, "buy", w) : h.price;
@@ -4085,14 +4099,31 @@ window.XianApp = window.XianApp || {};
           "</div></div>";
       } else {
         var curP = cPathMap[cArt.path] || cPathMap.sword;
+        var fusedList = cArt.fusedArts || [];
+        var fuseableArts = (w.learnedSectArts || []).filter(function (aid) { return fusedList.indexOf(aid) === -1; });
+        var fuseBtnsHtml = (fusedList.length < 3 && fuseableArts.length > 0)
+          ? '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center;"><span class="muted" style="font-size:12px;">熔鑄鎮派絕學（+20%/門 · 600靈石+2器魂石）：</span>' +
+              fuseableArts.map(function (aid) {
+                var aObjF = app.getSectArtById ? app.getSectArtById(aid) : null;
+                return '<button type="button" class="btn btn-outline btn-xs" data-fuse-art="' + escHtml(aid) + '">融合「' + escHtml(aObjF ? aObjF.name : aid) + '」</button>';
+              }).join("") + "</div>"
+          : "";
+        var recastOpts = Object.keys(cPathMap).filter(function (pk) { return pk !== cArt.path; }).map(function (pk) {
+          return '<option value="' + pk + '">' + escHtml(cPathMap[pk].name) + "</option>";
+        }).join("");
         customArtBox = '<div class="stat-card" style="margin-bottom:14px;border-left:3px solid #f6df87;">' +
-          '<div class="stat-row"><strong class="accent-gold">自創本命絕學 · 《' + escHtml(cArt.name) + '》（' + escHtml(curP.name) + '）</strong><span class="abode-lv-badge">' + escHtml(cTiers[cArt.tier] || ("Lv." + cArt.tier)) + ' · Lv.' + cArt.tier + '/5</span></div>' +
-          '<div class="muted" style="margin-top:4px;">' + escHtml(curP.desc) + ' · 鬥法絕招已自動升級為「自創絕學 · 《' + escHtml(cArt.name) + '》」</div>' +
+          '<div class="stat-row"><strong class="accent-gold">自創本命絕學 · 《' + escHtml(cArt.name) + '》（' + escHtml(curP.name) + '）</strong><span class="abode-lv-badge">' + escHtml(cTiers[cArt.tier] || ("Lv." + cArt.tier)) + ' · Lv.' + cArt.tier + '/5 · 已融絕學 ' + fusedList.length + '/3</span></div>' +
+          '<div class="muted" style="margin-top:4px;">' + escHtml(curP.desc) + (fusedList.length ? (' · 融匯絕學加成 +' + (fusedList.length * 20) + '%') : "") + ' · 鬥法絕招已自動升級為「自創絕學 · 《' + escHtml(cArt.name) + '》」</div>' +
           '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center;">' +
             (cArt.tier < 5
               ? '<button type="button" id="btn-create-custom-art" class="btn btn-gold btn-sm"' + (w.protagonist.levelL < reqLvArt ? " disabled" : "") + '>' + (w.protagonist.levelL < reqLvArt ? ("推演 Lv." + nextT + " 需達" + app.REALMS[reqLvArt].name + "期") : ("推演進階至 " + escHtml(cTiers[nextT]) + " (" + goldArt + "靈石+" + dustArt + "器魂石+" + yangArt + "陽氣)")) + "</button>"
               : '<span class="accent-jade" style="font-size:12.5px;font-weight:700;">已推演至仙品大道極境！</span>') +
             '<button type="button" id="btn-imprint-custom-art" class="btn btn-pink btn-sm">玉簡傳授摯愛／弟子／自創全宗 (400靈石)</button>' +
+          "</div>" + fuseBtnsHtml +
+          '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center;">' +
+            '<span class="muted" style="font-size:12px;">散功重鑄道途（保留階位與融合絕學）：</span>' +
+            '<select id="sel-recast-art-path" style="width:auto;min-width:130px;">' + recastOpts + '</select>' +
+            '<button type="button" id="btn-recast-custom-art" class="btn btn-ghost btn-xs">散功重鑄 (800靈石+15%修為)</button>' +
           "</div></div>";
       }
       var daoCertBox = '<div class="profile-section" style="margin-top:0;margin-bottom:14px;border-top:none;padding-top:0;"><h4>九州多元道途宗師認證（丹道／器道／商聖／情聖 · 永久宗師光環）</h4>' +
@@ -5263,9 +5294,15 @@ window.XianApp = window.XianApp || {};
         "</div>" +
         (function () {
           var canEmpTrial = (w.immortalMerit || 0) >= 400 && w.lastEmperorTrialYear !== w.year;
+          var curImmQ = w.year * 4 + Math.floor((w.month - 1) / 3);
+          var canImmWar = w.lastImmortalWarSeason !== curImmQ;
           return '<div class="abode-card">' +
             '<div><strong class="accent-gold">九重天 · 仙帝問道劫（每年一次 · 需仙功 ≥ 400）</strong><div class="item-card-desc" style="margin-top:6px;">登九重問道台直面仙帝大道拷問，可證位「紅塵仙帝／太虛劍帝／長生道帝」，永鑄仙體與史詩尊號！</div></div>' +
             '<div class="item-card-actions"><button type="button" class="btn btn-gold btn-sm" id="btn-immortal-emperor-trial"' + (!canEmpTrial ? " disabled" : "") + '>' + (w.lastEmperorTrialYear === w.year ? "今年已問道" : ((w.immortalMerit || 0) < 400 ? "需 400 仙功" : "登台證仙帝果位")) + "</button></div>" +
+          "</div>" +
+          '<div class="abode-card">' +
+            '<div><strong class="accent-pink">四大仙庭 · 星河靈脈爭霸（每季一次）</strong><div class="item-card-desc" style="margin-top:6px;">代表本方仙庭與對立勢力爭奪太古星河靈脈：獨戰金仙、攜仙后仙侶雙仙合璧破陣，或暗約分贓！</div></div>' +
+            '<div class="item-card-actions"><button type="button" class="btn btn-pink btn-sm" id="btn-imm-faction-war"' + (!canImmWar ? " disabled" : "") + '>' + (canImmWar ? "出征星河靈脈爭霸" : "本季爭霸已落幕") + "</button></div>" +
           "</div>";
         })() +
         (function () {
@@ -6495,6 +6532,18 @@ window.XianApp = window.XianApp || {};
         return;
       }
 
+      var consignEq = ev.target.closest("[data-consign-equip]");
+      if (consignEq) {
+        if (E.consignEquipToMarket && E.consignEquipToMarket(parseInt(consignEq.getAttribute("data-consign-equip"), 10))) openItemsModal();
+        return;
+      }
+
+      var barterBtn = ev.target.closest("[data-barter]");
+      if (barterBtn) {
+        if (E.barterAtBlackMarket && E.barterAtBlackMarket(barterBtn.getAttribute("data-barter"))) openItemsModal();
+        return;
+      }
+
       if (ev.target.id === "btn-forge-sword") {
         E.checkForgeNatalSword();
         openItemsModal();
@@ -6952,7 +7001,15 @@ window.XianApp = window.XianApp || {};
 
       var sumImmBtn = ev.target.closest("[data-summon-immortal]");
       if (sumImmBtn) {
-        if (E.summonLoverToImmortal(parseInt(sumImmBtn.getAttribute("data-summon-immortal"), 10))) openImmortalModal();
+        if (E.summonLoverToImmortal(parseInt(sumImmBtn.getAttribute("data-summon-immortal"), 10))) {
+          if (E.world && E.world.pendingModals && E.world.pendingModals.length > 0) closeSheet();
+          else openImmortalModal();
+        }
+        return;
+      }
+
+      if (ev.target.id === "btn-imm-faction-war") {
+        if (E.triggerImmortalFactionWar && E.triggerImmortalFactionWar()) closeSheet();
         return;
       }
 
@@ -7309,6 +7366,16 @@ window.XianApp = window.XianApp || {};
       }
       if (ev.target.id === "btn-imprint-custom-art") {
         if (E.imprintCustomArtToDisciples && E.imprintCustomArtToDisciples()) openAbodeModal();
+        return;
+      }
+      var fuseArtBtn = ev.target.closest("[data-fuse-art]");
+      if (fuseArtBtn) {
+        if (E.fuseSectArtIntoCustomArt && E.fuseSectArtIntoCustomArt(fuseArtBtn.getAttribute("data-fuse-art"))) openAbodeModal();
+        return;
+      }
+      if (ev.target.id === "btn-recast-custom-art") {
+        var rSel = $("sel-recast-art-path");
+        if (rSel && E.recastCustomArtPath && E.recastCustomArtPath(rSel.value)) openAbodeModal();
         return;
       }
       var veinBtn = ev.target.closest("[data-contest-vein]");
