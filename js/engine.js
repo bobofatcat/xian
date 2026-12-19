@@ -889,7 +889,8 @@ window.XianApp = window.XianApp || {};
       if (p.originDebuffCured && origExpPct < 0) origExpPct = 0;
       var origExpMult = origExpPct ? Math.max(0.5, 1 + origExpPct / 100) : 1;
       var dhExpMult = (p.isProtagonist && this.getDaoHeartState) ? Math.max(0.7, 1 + ((this.getDaoHeartState(this.world).expPct || 0) / 100)) : 1;
-      return Math.max(2, base * lg.expMult * tagMult * equipMult * sectMult * manualMult * eraMult * studyMult * rogueVeinMult * artExpMult * injuryMult * origExpMult * dhExpMult);
+      var toxExpMult = (p.isProtagonist && this.world && (this.world.pillToxicity || 0) >= 75) ? 0.85 : 1;
+      return Math.max(2, base * lg.expMult * tagMult * equipMult * sectMult * manualMult * eraMult * studyMult * rogueVeinMult * artExpMult * injuryMult * origExpMult * dhExpMult * toxExpMult);
     },
 
     getYangLvupCost: function (p) {
@@ -924,6 +925,9 @@ window.XianApp = window.XianApp || {};
         else if (w.sword.forged) swordMult = 2;
         if (w.sword && w.sword.forged && (w.sword.temperLv || 0) > 0) {
           swordMult *= (1 + (w.sword.temperLv || 0) * 0.05);
+        }
+        if (w.sword && w.sword.forged && (w.sword.thunderRank || 0) > 0) {
+          swordMult *= (1 + (w.sword.thunderRank || 0) * 0.08);
         }
         if (w.sword && w.sword.spiritId !== null && (w.sword.spiritBondLv || 0) > 0) {
           swordMult *= (1 + (w.sword.spiritBondLv || 0) * 0.04);
@@ -983,7 +987,8 @@ window.XianApp = window.XianApp || {};
       var ancLvAdd = (p.isProtagonist && this.world && this.world.ancestorTribBuff) ? 4 : 0;
       var arrLvAdd = p.isProtagonist ? ((this.getAbodeArrayBonuses(this.world).lvupAdd || 0) + (this.getSpiritBeastBonuses(this.world).lvupAdd || 0) + (this.getReincarnationBonuses().lvupAdd || 0) + flameLvAdd + cxLvAdd + sgLvAdd + ancLvAdd) : 0;
       var dhLvAdd = (p.isProtagonist && this.getDaoHeartState) ? (this.getDaoHeartState(this.world).lvupAdd || 0) : 0;
-      var total = base + (p.lvupBonus || 0) + sectLvAdd + manualLvAdd + constLvAdd + origLvAdd + artLvAdd + resLvAdd + setLvAdd + spLvAdd + arrLvAdd + dhLvAdd + this.getTagStat(p, "lvupAdd") + this.getEquipBonus(p, "lvupAdd");
+      var toxLvPen = (p.isProtagonist && this.world) ? ((this.world.pillToxicity || 0) >= 75 ? -15 : ((this.world.pillToxicity || 0) >= 40 ? -6 : 0)) : 0;
+      var total = base + (p.lvupBonus || 0) + sectLvAdd + manualLvAdd + constLvAdd + origLvAdd + artLvAdd + resLvAdd + setLvAdd + spLvAdd + arrLvAdd + dhLvAdd + toxLvPen + this.getTagStat(p, "lvupAdd") + this.getEquipBonus(p, "lvupAdd");
       return clamp(Math.round(total * 10) / 10, 1, 100);
     },
 
@@ -1012,7 +1017,8 @@ window.XianApp = window.XianApp || {};
       var cxDeathSub = (p.isProtagonist && this.getSpiritCodexBonuses) ? (this.getSpiritCodexBonuses(this.world).deathSub || 0) : 0;
       var sgDeathSub = (p.isProtagonist && this.getCustomSectGovernanceBonuses) ? (this.getCustomSectGovernanceBonuses(this.world).deathSub || 0) : 0;
       var ancDeathSub = (p.isProtagonist && this.world && this.world.ancestorTribBuff) ? 5 : 0;
-      var arrDeathSub = p.isProtagonist ? ((this.getAbodeArrayBonuses(this.world).deathSub || 0) + (this.getSpiritBeastBonuses(this.world).deathSub || 0) + (this.getReincarnationBonuses().deathSub || 0) + flameDeathSub + cxDeathSub + sgDeathSub + ancDeathSub) : 0;
+      var swThunderSub = (p.isProtagonist && this.world && this.world.sword && this.world.sword.forged) ? ((this.world.sword.thunderRank || 0) * 4) : 0;
+      var arrDeathSub = p.isProtagonist ? ((this.getAbodeArrayBonuses(this.world).deathSub || 0) + (this.getSpiritBeastBonuses(this.world).deathSub || 0) + (this.getReincarnationBonuses().deathSub || 0) + flameDeathSub + cxDeathSub + sgDeathSub + ancDeathSub + swThunderSub) : 0;
       var dhDeathAdd = (p.isProtagonist && this.getDaoHeartState) ? (this.getDaoHeartState(this.world).deathAdd || 0) : 0;
       var rate = realm.deathRate + origDeathDelta + destinyDelta + dhDeathAdd - (p.fuBonus || 0) - buddhistSub - artDeathSub - setDeathSub - arrDeathSub - this.getTagStat(p, "deathReduce") - this.getEquipBonus(p, "deathSub");
       return clamp(Math.round(rate * 10) / 10, 0, 95);
@@ -2170,6 +2176,11 @@ window.XianApp = window.XianApp || {};
         ancientSoulSeals: 0,
         soulDevourCount: 0,
         lastKarmaQuarter: -99,
+        pillToxicity: 0,
+        lastDetoxQuarter: -99,
+        gardenPlot: null,
+        lastAssassinHalfYear: -99,
+        lastSwordThunderYear: -99,
         legacyLineageIds: [],
         sectTasks: [],
         sectTaskRefreshMonth: -99,
@@ -2230,10 +2241,14 @@ window.XianApp = window.XianApp || {};
           eraCalamityCount: 0,
           auctionShadowWinCount: 0,
           soulSeizureWinCount: 0,
-          karmaCastCount: 0
+          karmaCastCount: 0,
+          detoxCount: 0,
+          gardenHarvestCount: 0,
+          assassinWinCount: 0,
+          thunderTemperCount: 0
         },
         achievements: {},
-        sword: { forged: false, exp: 0, expMax: 18000, spiritId: null, temperLv: 0, spiritBondLv: 0, lastNurtureQuarter: -99 },
+        sword: { forged: false, exp: 0, expMax: 18000, spiritId: null, temperLv: 0, thunderRank: 0, spiritBondLv: 0, lastNurtureQuarter: -99 },
         egg: { owned: false, species: null, exp: 0, expMax: 14000, petId: null },
         realmKeys: (this.getReincarnationBonuses().startKeys || 0),
         realmPhenomenon: null,
@@ -2666,6 +2681,12 @@ window.XianApp = window.XianApp || {};
       this.tickPersonPassive(protag, totalDays, newYear);
       if (!protag.live) return;
 
+      // v55 Daily pill toxicity natural dissipation (accelerated by Yaowang Valley affinity)
+      if ((w.pillToxicity || 0) > 0) {
+        var toxDecay = 0.4 + (this.getSectPerkVal(2, w) / 100) * 0.6;
+        w.pillToxicity = Math.max(0, Math.round((w.pillToxicity - toxDecay) * 10) / 10);
+      }
+
       // 1b. v42: Heavenly Blood-Pact overdue enforcement & mortal lifespan crisis warnings
       if (w.bloodPact && totalDays >= w.bloodPact.dueDay) {
         this.enforceBloodPactDefault();
@@ -2776,20 +2797,21 @@ window.XianApp = window.XianApp || {};
         this.rollAnnualWorldEra();
       }
 
-      // Scheduled World Events: Sect Festivals (M4 & M10 D15), Sect Tournament (every 3 years, M6 D15), Grand Auction (every 2 years, M11 D15)
-      if ((w.month === 4 || w.month === 10) && w.day === 15 && !this.isProtagRestricted(w) && !this.isPostpartum(protag)) {
+      // Scheduled World Events: only auto-trigger mortal realm events when protagonist has NOT ascended to Taixu Immortal Domain
+      var isMortalProtag = !protag.fly && !w.inImmortalRealm;
+      if (isMortalProtag && (w.month === 4 || w.month === 10) && w.day === 15 && !this.isProtagRestricted(w) && !this.isPostpartum(protag)) {
         this.triggerSectFestival();
       }
-      if (w.month === 6 && w.day === 15 && w.year % 3 === 0 && !this.isProtagRestricted(w) && !this.isPostpartum(protag)) {
+      if (isMortalProtag && w.month === 6 && w.day === 15 && w.year % 3 === 0 && !this.isProtagRestricted(w) && !this.isPostpartum(protag)) {
         this.triggerSectTournament();
       }
-      if (w.month === 8 && w.day === 15 && w.year % 5 === 0 && !this.isProtagRestricted(w)) {
+      if (isMortalProtag && w.month === 8 && w.day === 15 && w.year % 5 === 0 && !this.isProtagRestricted(w)) {
         this.triggerKyushuRankingCeremony(false);
       }
-      if (w.month === 11 && w.day === 15 && w.year % 2 === 0 && !this.isProtagRestricted(w)) {
+      if (isMortalProtag && w.month === 11 && w.day === 15 && w.year % 2 === 0 && !this.isProtagRestricted(w)) {
         this.triggerGrandAuction();
       }
-      if (w.month === 9 && w.day === 15 && w.year % 8 === 0 && !this.isProtagRestricted(w) && !this.isPostpartum(protag)) {
+      if (isMortalProtag && w.month === 9 && w.day === 15 && w.year % 8 === 0 && !this.isProtagRestricted(w) && !this.isPostpartum(protag)) {
         this.triggerRighteousDemonWar();
       }
       // v44: High-realm Sect Calamity Crisis (Year 5+, Nascent Soul+, formal/custom sect, min 4-year interval)
@@ -3223,6 +3245,10 @@ window.XianApp = window.XianApp || {};
       w.lastEraInterveneYear = -99;
       w.lastSoulSeizureYear = -99;
       w.lastKarmaQuarter = -99;
+      w.pillToxicity = 0;
+      w.lastDetoxQuarter = -99;
+      w.lastAssassinHalfYear = -99;
+      w.lastSwordThunderYear = -99;
       if (!w.ancestors) w.ancestors = [];
       w.ancestors.push({
         id: oldId,
@@ -4203,6 +4229,10 @@ window.XianApp = window.XianApp || {};
         if (npc.fami === 6) w.stats.buddhaDual = true;
         if (npc.fami === 4) w.stats.swordDual = true;
         if (npc.fami === 20) w.stats.demonDual = true;
+      }
+      if ((w.pillToxicity || 0) > 0) {
+        var dualDetox = (npc.fami === 2 || !!npc.constitution) ? 20 : 12;
+        w.pillToxicity = Math.max(0, Math.round((w.pillToxicity - dualDetox) * 10) / 10);
       }
 
       this.addLog(
@@ -5584,7 +5614,7 @@ window.XianApp = window.XianApp || {};
         for (var i = 0; i < Math.min(4, demons.length); i++) {
           demons[i].wantedBounty = Math.max(demons[i].wantedBounty || 0, 800 * (demons[i].levelL + 1));
         }
-        if (!this.isProtagRestricted(w) && !this.isLatePregnant(protag) && !this.isPostpartum(protag)) {
+        if (!protag.fly && !w.inImmortalRealm && !this.isProtagRestricted(w) && !this.isLatePregnant(protag) && !this.isPostpartum(protag)) {
           this.queueModal({
             type: "choices",
             title: "天下大勢 · 魔潮攻山保衛戰",
@@ -5621,7 +5651,7 @@ window.XianApp = window.XianApp || {};
             onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); app.Audio.chime(); }
           });
         }
-      } else if (nextEra === "flower_banquet" && !this.isProtagRestricted(w)) {
+      } else if (nextEra === "flower_banquet" && !protag.fly && !w.inImmortalRealm && !this.isProtagRestricted(w)) {
         var curDay = this.getTotalDays(w);
         var homeLocFB = this.getHomeLocFami(w);
         this.queueModal({
@@ -7615,7 +7645,11 @@ window.XianApp = window.XianApp || {};
         era_calamity_savior:     (st.eraCalamityCount || 0) >= 2,
         auction_shadow_king:     (st.auctionShadowWinCount || 0) >= 2,
         soul_seizure_slayer:     (st.soulSeizureWinCount || 0) >= 2,
-        karma_fate_weaver:       (st.karmaCastCount || 0) >= 3
+        karma_fate_weaver:       (st.karmaCastCount || 0) >= 3,
+        pure_meridian_dao:       (st.detoxCount || 0) >= 2,
+        spirit_garden_master:    (st.gardenHarvestCount || 0) >= 2,
+        shadow_contract_lord:    (st.assassinWinCount || 0) >= 2,
+        thunder_forged_blade:    !!(w.sword && w.sword.forged && ((w.sword.thunderRank || 0) >= 1 || (st.thunderTemperCount || 0) >= 1))
       };
 
       var newly = [];
@@ -9422,9 +9456,9 @@ window.XianApp = window.XianApp || {};
         if (sp && sp.live) {
           var spMaxE = this.getMaxExp(sp);
           sp.exp = Math.min(spMaxE, (sp.exp || 0) + Math.round(spMaxE * 0.2));
-          sp.love = clamp(sp.love + 8, 0, 100);
+          var spLg = this.adjustLove(sp, 8);
           sp.atk = this.getMaxAtk(sp, w);
-          extraMsg = "，劍靈" + sp.name + "靈氣精進 20% 且好感 +8";
+          extraMsg = "，劍靈" + sp.name + "靈氣精進 20% 且好感 +" + spLg;
         }
       } else {
         var expAddS = 450 + eq.grade * 180;
@@ -9457,6 +9491,9 @@ window.XianApp = window.XianApp || {};
         starred: true,
         love: 75,
         lust: 55,
+        rearVirgin: true,
+        lostYang: false,
+        lewdness: 0,
         tags: [6, 9, 29]
       });
       spirit.spiritTier = 1;
@@ -9498,6 +9535,9 @@ window.XianApp = window.XianApp || {};
         starred: true,
         love: 80,
         lust: 60,
+        rearVirgin: true,
+        lostYang: false,
+        lewdness: 0,
         tags: sp === "dragon" ? [5, 22, 9] : [4, 23, 9]
       });
       pet.spiritTier = 1;
@@ -9999,6 +10039,17 @@ window.XianApp = window.XianApp || {};
         if (pickedIdx >= 3) {
           this.addLog("【洞府靈田】靈藥仙田成熟，自動收成高階靈草「" + herbName + "」×" + qty + "！", {
             aboutProtag: true, personIds: [0]
+          });
+        }
+      }
+      // v55 System 2: Active Spirit Garden custom seed growth progression
+      if (w.gardenPlot && !w.gardenPlot.ready) {
+        w.gardenPlot.daysGrown = (w.gardenPlot.daysGrown || 0) + yaoStep;
+        if (w.gardenPlot.daysGrown >= w.gardenPlot.growDays) {
+          w.gardenPlot.daysGrown = w.gardenPlot.growDays;
+          w.gardenPlot.ready = true;
+          this.addLog("【靈田仙種熟成】洞府靈藥仙田栽種的「" + w.gardenPlot.name + "」已成熟散發霞光，請至洞府採收或趁勢高價變現！", {
+            aboutProtag: true, highlight: "gold", personIds: [0]
           });
         }
       }
@@ -11418,19 +11469,26 @@ window.XianApp = window.XianApp || {};
           protag.atk = Math.min(maxA, protag.atk + Math.max(50, Math.round(maxA * 0.25)));
           var curedM = protag.meridianInjuryDays > 0;
           protag.meridianInjuryDays = 0;
-          this.emit("toast", curedM ? "服用還春丹，傷勢恢復且經脈暗傷痊癒！" : "服用還春丹，傷勢恢復！");
+          w.pillToxicity = clamp((w.pillToxicity || 0) + 3, 0, 100);
+          this.emit("toast", curedM ? "服用還春丹，傷勢恢復且經脈暗傷痊癒！（丹毒 +3）" : "服用還春丹，傷勢恢復！（丹毒 +3）");
         } else if (dan.type === "lvup") {
           if (protag.levelL > dan.targetLv) { this.emit("toast", "此丹僅適用於 " + app.REALMS[dan.targetLv].name + " 期及之前。"); return; }
           if (this.getBreakthroughRate(protag) >= 100) { this.emit("toast", "突破機率已滿，無需服藥。"); return; }
+          var pillMultL = (w.pillToxicity || 0) >= 75 ? 0.50 : ((w.pillToxicity || 0) >= 40 ? 0.75 : 1.0);
+          var effLvBonus = Math.max(1, Math.round(dan.bonus * pillMultL));
           w.dans[idx]--;
-          protag.lvupBonus += dan.bonus;
-          this.emit("toast", "服用" + dan.name + "，突破機率 +" + dan.bonus + "%！");
+          protag.lvupBonus += effLvBonus;
+          w.pillToxicity = clamp((w.pillToxicity || 0) + 10, 0, 100);
+          this.emit("toast", "服用" + dan.name + "，突破機率 +" + effLvBonus + "%（丹毒 +10" + (pillMultL < 1 ? (" · 丹毒鬱結藥效折為" + Math.round(pillMultL * 100) + "%") : "") + "）！");
         } else if (dan.type === "wash") {
           if (protag.linggen <= 3) { this.emit("toast", "已是單靈根或天靈根，無需洗髓。"); return; }
+          var oldMaxWash = this.getMaxAtk(protag, w);
           w.dans[idx]--;
           protag.linggen--;
           if (protag.lgElements.length > 1) protag.lgElements.pop();
-          this.addLog(app.pLink(protag) + "服用洗髓丹伐毛洗髓，蛻變為「" + this.getLinggenText(protag) + "」！", { aboutProtag: true, highlight: "gold", personIds: [0] });
+          w.pillToxicity = Math.max(0, (w.pillToxicity || 0) - 25);
+          this.syncAtkPreserveRatio(protag, oldMaxWash, w);
+          this.addLog(app.pLink(protag) + "服用洗髓丹伐毛洗髓，蛻變為「" + this.getLinggenText(protag) + "」（體內丹毒順勢滌淨 -25）！", { aboutProtag: true, highlight: "gold", personIds: [0] });
         } else if (dan.type === "fu") {
           if (this.getDeathRate(protag) <= 0) { this.emit("toast", "目前無渡劫死亡風險，可留待渡劫時使用。"); return; }
           w.dans[idx]--;
@@ -11439,7 +11497,8 @@ window.XianApp = window.XianApp || {};
         } else if (dan.type === "lifespan") {
           w.dans[idx]--;
           protag.ageBonus += 100;
-          this.emit("toast", "服用仙靈延壽丹，壽元 +100 年！");
+          w.pillToxicity = clamp((w.pillToxicity || 0) + 8, 0, 100);
+          this.emit("toast", "服用仙靈延壽丹，壽元 +100 年（丹毒 +8）！");
         } else if (dan.type === "prenatal") {
           if (!protag.pregnant) { this.emit("toast", "目前未有身孕，可留待懷孕時服用或贈予有孕道侶。"); return; }
           w.dans[idx]--;
@@ -11464,9 +11523,12 @@ window.XianApp = window.XianApp || {};
         var maxExpH = this.getMaxExp(protag);
         if (protag.exp >= maxExpH) { this.emit("toast", "當前境界靈氣已圓滿，請先突破再服用靈草以免浪費。"); return; }
         var herb = app.HERBS[idx];
+        var pillMultH = (w.pillToxicity || 0) >= 75 ? 0.50 : ((w.pillToxicity || 0) >= 40 ? 0.75 : 1.0);
+        var effHerbExp = Math.max(10, Math.round(herb.expGain * pillMultH));
         w.herbs[idx]--;
-        protag.exp = Math.min(maxExpH, protag.exp + herb.expGain);
-        this.emit("toast", "服用「" + herb.name + "」，獲得靈氣 +" + app.formatNum(herb.expGain) + "！");
+        protag.exp = Math.min(maxExpH, protag.exp + effHerbExp);
+        w.pillToxicity = clamp((w.pillToxicity || 0) + 4, 0, 100);
+        this.emit("toast", "生吞「" + herb.name + "」，獲得靈氣 +" + app.formatNum(effHerbExp) + "（丹毒 +4" + (pillMultH < 1 ? (" · 藥效折為" + Math.round(pillMultH * 100) + "%") : "") + "）！");
       } else if (category === "equip") {
         var eq = w.equips[idx];
         if (!eq) return;
@@ -11662,16 +11724,26 @@ window.XianApp = window.XianApp || {};
         if (w.dans[12] <= 0) { this.emit("toast", "未持有九轉還魂丹，可前往離線商店兌換。"); return; }
         w.dans[12]--;
         npc.live = true;
+        npc.known = true;
         npc.abductedBy = null;
         npc.longTermCaptive = false;
         npc.isCauldron = false;
         npc.cauldronOwnerId = null;
+        // v55 fix: Prevent dangling one-way spouse link if former partner remarried while deceased
+        if (npc.partnerId !== null && npc.partnerId !== undefined) {
+          var oldPartner = this.getPerson(npc.partnerId);
+          if (!oldPartner || oldPartner.partnerId !== npc.id) {
+            npc.partnerId = null;
+          }
+        }
+        // Life-saving resurrection resolves blood-feud with protagonist
+        this.removeMutualEnemy(w.protagonist, npc);
         if (!this.isAbodePermanentResident(npc, w)) npc.locFami = npc.fami;
         var defRev = npc.age - this.getMaxAge(npc);
         if (defRev >= 0) npc.ageBonus += (defRev + 50);
         npc.atk = this.getMaxAtk(npc, w);
-        npc.love = clamp(npc.love + 35, 0, 100);
-        this.addLog(app.pLink(w.protagonist) + "以九轉還魂丹將" + app.pLink(npc) + "自鬼門關喚回，" + app.pLink(npc) + "睜眼看見你的剎那淚濕眼眶，緊緊將你擁入懷中。", {
+        var revLg = this.adjustLove(npc, 35);
+        this.addLog(app.pLink(w.protagonist) + "以九轉還魂丹將" + app.pLink(npc) + "自鬼門關喚回，" + app.pLink(npc) + "睜眼看見你的剎那淚濕眼眶，緊緊將你擁入懷中（好感 +" + revLg + "）。", {
           aboutProtag: true, highlight: "gold", personIds: [0, npc.id]
         });
       } else if (kind === "lifespan") {
@@ -11680,8 +11752,8 @@ window.XianApp = window.XianApp || {};
         if (w.dans[13] <= 0) { this.emit("toast", "未持有仙靈延壽丹，可前往離線商店兌換。"); return; }
         w.dans[13]--;
         npc.ageBonus += 100;
-        npc.love = clamp(npc.love + 25, 0, 100);
-        this.addLog(app.pLink(w.protagonist) + "賜予" + app.pLink(npc) + "仙靈延壽丹，為其增添百年壽元！", {
+        var extLg = this.adjustLove(npc, 25);
+        this.addLog(app.pLink(w.protagonist) + "賜予" + app.pLink(npc) + "仙靈延壽丹，為其增添百年壽元（好感 +" + extLg + "）！", {
           aboutProtag: true, highlight: "gold", personIds: [0, npc.id]
         });
       }
@@ -29902,6 +29974,413 @@ window.XianApp = window.XianApp || {};
       }
     },
 
+    // =========================================================================
+    // v55 System 1: Pill Toxicity Detoxification (丹毒洗髓排毒)
+    // =========================================================================
+    detoxPillToxicity: function (mode) {
+      var w = this.world;
+      var protag = w && w.protagonist;
+      if (!w || !protag || !protag.live) return false;
+      if (this.isProtagRestricted(w)) {
+        this.emit("toast", this.getProtagRestrictedMsg("閉關洗髓排毒", w));
+        return false;
+      }
+      var curTox = w.pillToxicity || 0;
+      if (curTox <= 0) {
+        this.emit("toast", "你此刻經脈清淨無垢，體內並無累積丹毒！");
+        return false;
+      }
+      var curQ = w.year * 4 + Math.floor((w.month - 1) / 3);
+      if (mode === "yaowang") {
+        if ((w.yang || 0) < 1) {
+          this.emit("toast", "催動「藥王清毒秘法」需耗費 1 點純粹陽氣！");
+          return false;
+        }
+        w.yang -= 1;
+        w.pillToxicity = Math.max(0, Math.round((curTox - 60) * 10) / 10);
+        var expDet = Math.round(this.getMaxExp(protag) * 0.06);
+        protag.exp = Math.min(this.getMaxExp(protag), (protag.exp || 0) + expDet);
+        if (w.stats) w.stats.detoxCount = (w.stats.detoxCount || 0) + 1;
+        this.addLog("【藥王清毒秘法】" + app.pLink(protag) + "引純粹陽氣行經百脈洗髓伐垢，體內丹毒驟減 -60（餘 " + Math.round(w.pillToxicity) + "），靈氣同步精進 +" + app.formatNum(expDet) + "！", {
+          aboutProtag: true, highlight: "gold", personIds: [0]
+        });
+        app.Audio.chime();
+        this.checkAchievements();
+        this.emit("toast", "藥王清毒成功！丹毒 -60、靈氣 +6%！");
+        this.emit("tick", w);
+        return true;
+      } else {
+        if (w.lastDetoxQuarter === curQ) {
+          this.emit("toast", "洞府靈泉本季已引水洗髓一次，請待下季泉眼復充（或施展藥王清毒秘法）！");
+          return false;
+        }
+        if (w.money < 120) {
+          this.emit("toast", "開啟洞府靈泉洗髓需靈石 120 枚！");
+          return false;
+        }
+        w.money -= 120;
+        w.lastDetoxQuarter = curQ;
+        w.pillToxicity = Math.max(0, Math.round((curTox - 35) * 10) / 10);
+        this.adjustDaoWill(2);
+        if (w.stats) w.stats.detoxCount = (w.stats.detoxCount || 0) + 1;
+        this.addLog("【靈泉洗髓排毒】" + app.pLink(protag) + "引洞府靈泉溫泡伐脈，清出體內積鬱丹毒 -35（餘 " + Math.round(w.pillToxicity) + "），道心澄明 +2！", {
+          aboutProtag: true, highlight: "gold", personIds: [0]
+        });
+        app.Audio.chime();
+        this.checkAchievements();
+        this.emit("toast", "靈泉洗髓完成！體內丹毒 -35、道心 +2！");
+        this.emit("tick", w);
+        return true;
+      }
+    },
+
+    // =========================================================================
+    // v55 System 2: Abode Spirit Garden Active Planting & Acceleration (靈藥仙田自主栽種)
+    // =========================================================================
+    plantGardenSeed: function (seedId) {
+      var w = this.world;
+      var protag = w && w.protagonist;
+      if (!w || !protag || !protag.live || !w.abode) return false;
+      if (this.isProtagRestricted(w)) {
+        this.emit("toast", this.getProtagRestrictedMsg("於洞府仙田播種靈藥", w));
+        return false;
+      }
+      if (w.gardenPlot) {
+        this.emit("toast", "仙田藥圃目前尚有「" + w.gardenPlot.name + "」正在生長，請先催熟或採收！");
+        return false;
+      }
+      var seed = (app.GARDEN_SEEDS || []).find(function (s) { return s.id === seedId; });
+      if (!seed) return false;
+      var gLv = (w.abode && w.abode.gardenLv) || 1;
+      if (gLv < seed.minGardenLv) {
+        this.emit("toast", "栽種「" + seed.name + "」須先將靈藥仙田升級至 Lv." + seed.minGardenLv + "！");
+        return false;
+      }
+      if (w.money < seed.costMoney) {
+        this.emit("toast", "購入靈種「" + seed.name + "」需靈石 " + seed.costMoney + " 枚！");
+        return false;
+      }
+      w.money -= seed.costMoney;
+      w.gardenPlot = {
+        seedId: seed.id,
+        name: seed.name,
+        growDays: seed.growDays,
+        daysGrown: 0,
+        ready: false
+      };
+      this.addLog("【仙田播種】" + app.pLink(protag) + "於洞府靈藥仙田親手播下珍稀靈種「" + seed.name + "」（需 " + seed.growDays + " 日熟成，亦可以陽氣／靈石催熟）。", {
+        aboutProtag: true, highlight: "gold", personIds: [0]
+      });
+      app.Audio.chime();
+      this.emit("toast", "播種成功！「" + seed.name + "」已在靈藥仙田生根發芽！");
+      this.emit("tick", w);
+      return true;
+    },
+
+    accelerateGardenPlot: function (useYang) {
+      var w = this.world;
+      var protag = w && w.protagonist;
+      if (!w || !protag || !protag.live) return false;
+      if (!w.gardenPlot) {
+        this.emit("toast", "仙田目前空置，請先播種靈種！");
+        return false;
+      }
+      if (w.gardenPlot.ready) {
+        this.emit("toast", "「" + w.gardenPlot.name + "」已經熟成，直接採收即可！");
+        return false;
+      }
+      if (useYang) {
+        if ((w.yang || 0) < 1) {
+          this.emit("toast", "以純粹陽氣澆灌催熟需 1 點陽氣！");
+          return false;
+        }
+        w.yang -= 1;
+      } else {
+        if (w.money < 240) {
+          this.emit("toast", "以聚靈石粉催熟需靈石 240 枚！");
+          return false;
+        }
+        w.money -= 240;
+      }
+      w.gardenPlot.daysGrown = Math.min(w.gardenPlot.growDays, (w.gardenPlot.daysGrown || 0) + 25);
+      if (w.gardenPlot.daysGrown >= w.gardenPlot.growDays) w.gardenPlot.ready = true;
+      app.Audio.chime();
+      this.emit("toast", w.gardenPlot.ready ? ("催熟成功！「" + w.gardenPlot.name + "」已完全熟成可採收！") : ("催熟進度 +25 日（" + Math.floor(w.gardenPlot.daysGrown) + "/" + w.gardenPlot.growDays + " 日）！"));
+      this.emit("tick", w);
+      return true;
+    },
+
+    harvestGardenPlot: function (sellForGold) {
+      var w = this.world;
+      var protag = w && w.protagonist;
+      if (!w || !protag || !protag.live || !w.gardenPlot) return false;
+      if (!w.gardenPlot.ready) {
+        this.emit("toast", "「" + w.gardenPlot.name + "」尚未熟成（進度 " + Math.floor(w.gardenPlot.daysGrown) + "/" + w.gardenPlot.growDays + " 日）！");
+        return false;
+      }
+      var plot = w.gardenPlot;
+      var seed = (app.GARDEN_SEEDS || []).find(function (s) { return s.id === plot.seedId; });
+      w.gardenPlot = null;
+      if (w.stats) w.stats.gardenHarvestCount = (w.stats.gardenHarvestCount || 0) + 1;
+
+      if (sellForGold && seed) {
+        var droughtMult = w.worldEra === "qi_drought" ? 1.40 : 1.0;
+        var payout = Math.round(seed.sellGold * droughtMult);
+        w.money += payout;
+        this.addLog("【仙田高價變現】" + app.pLink(protag) + "將熟成的「" + seed.name + "」送往九州靈市出售，淨賺 " + payout + " 靈石" + (droughtMult > 1 ? "（靈氣枯竭年溢價 +40%！）" : "") + "！", {
+          aboutProtag: true, highlight: "gold", personIds: [0]
+        });
+        app.Audio.chime();
+        this.checkAchievements();
+        this.emit("toast", "仙田收成變現成功！進帳靈石 +" + payout + "！");
+        this.emit("tick", w);
+        return true;
+      }
+
+      var hIdxG = clamp(protag.levelL + 1, 0, 7);
+      var msgH = "";
+      if (plot.seedId === "azure_lotus_seed") {
+        w.herbs[hIdxG] = (w.herbs[hIdxG] || 0) + 3;
+        var expA = Math.round(this.getMaxExp(protag) * 0.08);
+        protag.exp = Math.min(this.getMaxExp(protag), (protag.exp || 0) + expA);
+        msgH = "獲「" + app.HERBS[hIdxG].name + "」×3、靈氣 +" + app.formatNum(expA);
+      } else if (plot.seedId === "pure_detox_seed") {
+        w.pillToxicity = Math.max(0, Math.round(((w.pillToxicity || 0) - 40) * 10) / 10);
+        w.herbs[hIdxG] = (w.herbs[hIdxG] || 0) + 2;
+        w.spiritDust = (w.spiritDust || 0) + 2;
+        msgH = "立清丹毒 -40、獲「" + app.HERBS[hIdxG].name + "」×2、器魂石 +2";
+      } else if (plot.seedId === "dragon_blood_seed") {
+        var dIdxG = clamp(protag.levelL + 1, 1, 9);
+        w.dans[dIdxG] = (w.dans[dIdxG] || 0) + 1;
+        var expDr = Math.round(this.getMaxExp(protag) * 0.12);
+        protag.exp = Math.min(this.getMaxExp(protag), (protag.exp || 0) + expDr);
+        w.yang = (w.yang || 0) + 1;
+        msgH = "獲「" + app.DANS[dIdxG].name + "」×1、靈氣 +" + app.formatNum(expDr) + "、陽氣 +1";
+      } else {
+        protag.extraAge = (protag.extraAge || 0) + 8;
+        w.spiritDust = (w.spiritDust || 0) + 4;
+        w.herbs[hIdxG] = (w.herbs[hIdxG] || 0) + 3;
+        msgH = "延壽 +8 年、器魂石 +4、「" + app.HERBS[hIdxG].name + "」×3";
+      }
+      this.addLog("【仙田豐收 · " + plot.name + "】" + app.pLink(protag) + "親手採收熟成靈藥「" + plot.name + "」：" + msgH + "！", {
+        aboutProtag: true, highlight: "gold", personIds: [0]
+      });
+      app.Audio.chime();
+      this.checkAchievements();
+      this.emit("toast", "採收成功！" + msgH + "！");
+      this.emit("tick", w);
+      return true;
+    },
+
+    // =========================================================================
+    // v55 System 3: Nine-Nether Shadow Assassin Contract (暗網殺手榜 · 匿名買兇)
+    // =========================================================================
+    hireShadowAssassin: function (targetId, tierId) {
+      var w = this.world;
+      var protag = w && w.protagonist;
+      if (!w || !protag || !protag.live) return false;
+      if (this.isProtagRestricted(w)) {
+        this.emit("toast", this.getProtagRestrictedMsg("赴九幽暗網發佈暗殺懸賞", w));
+        return false;
+      }
+      if (protag.levelL < 1) {
+        this.emit("toast", "九幽殺手組織不接凡俗散單，至少須達築基期以上方可下單！");
+        return false;
+      }
+      var curHY = w.year * 2 + (w.month > 6 ? 1 : 0);
+      if (w.lastAssassinHalfYear === curHY) {
+        this.emit("toast", "半年內九幽暗網僅受理一筆匿名買兇委託，以免引來仙門圍剿！");
+        return false;
+      }
+      var tier = (app.ASSASSIN_TIERS || []).find(function (t) { return t.id === tierId; });
+      var target = this.getPerson(parseInt(targetId, 10));
+      if (!tier || !target || target.isProtagonist || !target.live || target.fly || target.specialType || target.isCauldron || this.isNpcAbducted(target)) {
+        this.emit("toast", "目標不存在、已飛升或身處囚禁之中，無法承接此暗殺單！");
+        return false;
+      }
+      if (this.isBloodKin(protag, target) || target.partnerId === 0 || target.isConsortOfProtag) {
+        this.emit("toast", "血脈至親與洞府正側道侶不可列入暗網買兇名單！");
+        return false;
+      }
+      var useBreakTfA = false;
+      if (tier.lethal) {
+        if (w.talismans && (w.talismans.break_armor || 0) >= 1) useBreakTfA = true;
+        else if ((w.spiritDust || 0) < tier.costDust) {
+          this.emit("toast", "聘請金牌絕殺老怪須備妥器魂石 ×" + tier.costDust + " 或破甲天雷符 ×1！");
+          return false;
+        }
+      }
+      if (w.money < tier.costMoney) {
+        this.emit("toast", "聘請「" + tier.name + "」需靈石 " + tier.costMoney + " 枚！");
+        return false;
+      }
+
+      w.money -= tier.costMoney;
+      if (tier.lethal) {
+        if (useBreakTfA) w.talismans.break_armor--;
+        else w.spiritDust -= tier.costDust;
+      }
+      w.lastAssassinHalfYear = curHY;
+      this.addReputation("demonic", tier.lethal ? 12 : 6);
+      this.adjustHeartDemon(tier.lethal ? 4 : 2);
+
+      var baseHit = tier.lethal ? 0.86 : 0.72;
+      var lvDiff = (protag.levelL || 0) - (target.levelL || 0);
+      var hitRate = clamp(baseHit + lvDiff * 0.05, tier.lethal ? 0.62 : 0.45, 0.94);
+
+      if (Math.random() < hitRate) {
+        if (w.stats) w.stats.assassinWinCount = (w.stats.assassinWinCount || 0) + 1;
+        var lootA = (tier.lethal ? 480 : 280) * (target.levelL + 1);
+        w.money += lootA;
+        if (tier.lethal) {
+          var eqAss = app.createRandomEquipment(clamp(target.levelL + 1, 2, 7));
+          w.equips.push(eqAss);
+          this.cleanupOnNpcDeath(target, "遭九幽殺手暗殺伏誅");
+          this.addLog("【九幽絕殺成單】九幽金牌殺手月夜突襲「" + target.name + "」一劍封喉，徹底除患！事後暗線送回其儲物法寶「" + eqAss.name + "」與靈石 +" + lootA + "（不留明面痕跡）！", {
+            aboutProtag: true, highlight: "gold", personIds: [0, target.id]
+          });
+          this.emit("toast", "金牌絕殺成單！" + target.name + " 已伏誅，繳回「" + eqAss.name + "」與 " + lootA + " 靈石！");
+        } else {
+          target.atk = Math.max(1, Math.round(target.atk * 0.35));
+          target.meridianInjuryDays = Math.max(target.meridianInjuryDays || 0, 20);
+          this.addLog("【暗網截傷得手】九幽銀牌殺手半路重創「" + target.name + "」（武力銳減、經脈暗傷 20 日），並順手掠回靈石 +" + lootA + " 交付暗箱！", {
+            aboutProtag: true, highlight: "gold", personIds: [0, target.id]
+          });
+          this.emit("toast", "暗殺截傷得手！" + target.name + " 重傷 20 日，回收 " + lootA + " 靈石！");
+        }
+        app.Audio.chime();
+        this.checkAchievements();
+      } else {
+        var exposed = Math.random() < (tier.lethal ? 0.45 : 0.35);
+        if (exposed) {
+          this.addMutualEnemy(protag, target);
+          this.adjustProtagWanted(tier.lethal ? 40 : 25);
+          this.addLog("【買兇失手敗露！】派去暗殺" + app.pLink(target) + "的九幽殺手失手遭擒並供出暗號！" + app.pLink(target) + "盛怒立下血仇，九州通緝度暴升 +" + (tier.lethal ? 40 : 25) + "！", {
+            aboutProtag: true, highlight: "danger", personIds: [0, target.id]
+          });
+          this.emit("toast", "暗殺失手且身份敗露！與 " + target.name + " 結血仇、通緝暴增！");
+        } else {
+          this.addLog("【暗殺未果】九幽殺手刺殺" + app.pLink(target) + "時被護身玉佩擋下，殺手果斷自毀退走未洩露買主，訂金付諸東流。", {
+            aboutProtag: true, personIds: [0, target.id]
+          });
+          this.emit("toast", "暗殺失手訂金折損，幸未洩露買主身份！");
+        }
+        app.Audio.alert();
+      }
+      this.emit("tick", w);
+      return true;
+    },
+
+    // =========================================================================
+    // v55 System 4: Natal Sword Heavenly Lightning Tempering (本命神劍 · 九霄淬雷鍛鋒)
+    // =========================================================================
+    temperSwordWithLightning: function () {
+      var w = this.world;
+      var protag = w && w.protagonist;
+      if (!w || !protag || !protag.live) return false;
+      if (this.isProtagRestricted(w)) {
+        this.emit("toast", this.getProtagRestrictedMsg("引九霄劫雷淬鍛本命神劍", w));
+        return false;
+      }
+      if (!w.sword || !w.sword.forged) {
+        this.emit("toast", "尚未集齊八大靈材鑄成本命神劍，無法引雷淬鋒！");
+        return false;
+      }
+      var curRank = w.sword.thunderRank || 0;
+      if (curRank >= 3) {
+        this.emit("toast", "本命神劍已淬至「九霄雷紋劍境 Lv.3」極境，雷威冠絕三界！");
+        return false;
+      }
+      if (w.lastSwordThunderYear === w.year) {
+        this.emit("toast", "本年已引動過一次天劫雷雲淬劍，請待來年劍身靈紋穩固後再淬！");
+        return false;
+      }
+      w.lastSwordThunderYear = w.year;
+      var hasFu = (w.dans && (w.dans[11] || 0) >= 1);
+      var rawRate = clamp(Math.round(50 + protag.levelL * 5 + (w.sword.temperLv || 0) * 4 + (hasFu ? 18 : 0) - curRank * 8), 35, 92);
+
+      function applyThunderSuccess(modeTag) {
+        var oldMaxT = Engine.getMaxAtk(protag, w);
+        w.sword.thunderRank = curRank + 1;
+        Engine.syncAtkPreserveRatio(protag, oldMaxT, w);
+        protag.lvupBonus = (protag.lvupBonus || 0) + 5;
+        if (w.stats) w.stats.thunderTemperCount = (w.stats.thunderTemperCount || 0) + 1;
+        var spNote = "";
+        if (w.sword.spiritId !== null) {
+          var swSp = Engine.getPerson(w.sword.spiritId);
+          if (swSp && swSp.live) {
+            var spMax = Engine.getMaxExp(swSp);
+            swSp.exp = Math.min(spMax, (swSp.exp || 0) + Math.round(spMax * 0.25));
+            var spLgT = Engine.adjustLove(swSp, 8);
+            swSp.atk = Engine.getMaxAtk(swSp, w);
+            spNote = "；本命劍靈「" + swSp.name + "」人劍合一沐浴紫雷，靈氣 +25%、好感 +" + spLgT;
+            Engine.addMemory({
+              type: "milestone",
+              title: "九霄淬雷 · 與劍靈" + swSp.name + "同承天劫",
+              subtitle: "本命神劍雷紋升至 Lv." + w.sword.thunderRank,
+              paragraphs: ["烏雲壓頂、九霄紫電如瀑垂落之際，本命劍靈" + swSp.name + "主動化作清光與你掌中神劍合一。你二人於萬道雷弧間心意相通，生生將天劫紫電鍛作劍脊永恆雷紋。"],
+              results: ["本命神劍雷紋 Lv." + w.sword.thunderRank + "（總武力 +" + (w.sword.thunderRank * 8) + "% · 渡劫死亡率 -" + (w.sword.thunderRank * 4) + "%）", swSp.name + " 靈氣 +25% · 好感 +" + spLgT],
+              personIds: [0, swSp.id]
+            });
+          }
+        }
+        Engine.addLog("【九霄雷劍成紋 · Lv." + w.sword.thunderRank + "】" + app.pLink(protag) + modeTag + "成功將天劫紫電熔入本命神劍（總武力上限永久 +" + (w.sword.thunderRank * 8) + "%、渡劫死亡率 -" + (w.sword.thunderRank * 4) + "%、突破 +5%）" + spNote + "！", {
+          aboutProtag: true, highlight: "gold", personIds: [0]
+        });
+        app.Audio.chime();
+        Engine.checkAchievements();
+        Engine.emit("toast", "九霄淬雷成功！本命神劍升至雷紋 Lv." + w.sword.thunderRank + "！");
+      }
+
+      this.queueModal({
+        type: "choices",
+        bypassCooldown: true,
+        bannerKey: "cg_tribulation",
+        bannerTag: "九霄淬雷 · 本命神劍進階",
+        title: "本命神劍 · 引九霄紫雷鍛紋（當前 Lv." + curRank + " / 3）",
+        body: "你立於靈峰之巔高舉本命神劍勾動天穹劫雲，萬丈雷蛇轟然翻湧！若能成功鍛入九霄雷紋，每層可令主角總武力永久 +8%、渡劫死亡率永久 -4%！請抉擇淬雷之法：",
+        choices: [
+          {
+            label: "以身御劍硬引九霄紫雷！（成功率 " + rawRate + "%" + (hasFu ? " · 辟雷符加成" : "") + "）",
+            desc: "零靈石耗費 · 成則神劍雷紋 +1 並突破 +5%；敗則雷罡反噬經脈暗傷 10 日、武力暫損 25%",
+            onPick: function () {
+              if (hasFu && w.dans[11] > 0) w.dans[11]--;
+              if (Math.random() * 100 < rawRate) {
+                applyThunderSuccess("以劍心硬抗九霄紫雷，");
+              } else {
+                protag.atk = Math.max(1, Math.round(protag.atk * 0.75));
+                protag.meridianInjuryDays = Math.max(protag.meridianInjuryDays || 0, 10);
+                Engine.addLog("【引雷淬劍反噬】九霄劫雷威勢難測，" + app.pLink(protag) + "未能壓住狂暴雷元，遭電弧震傷（經脈暗傷 10 日、武力暫損 25%）。", {
+                  aboutProtag: true, highlight: "danger", personIds: [0]
+                });
+                app.Audio.alert();
+                Engine.emit("toast", "淬雷反噬受創（暗傷 10 日），本年淬雷未能成紋！");
+              }
+              Engine.emit("tick", w);
+            }
+          },
+          {
+            label: "布避雷古陣＋器魂石穩步引雷（耗 300 靈石＋器魂石 ×4 · 100% 穩成）",
+            desc: "以陣法分散狂雷，必成「九霄雷紋 Lv." + (curRank + 1) + "」並同享劍靈人劍合一獎勵！",
+            onPick: function () {
+              if (w.money < 300 || (w.spiritDust || 0) < 4) {
+                Engine.emit("toast", "靈石不足 300 或器魂石不足 4 顆，陣法未能成型！");
+                w.lastSwordThunderYear = -99;
+                return;
+              }
+              w.money -= 300;
+              w.spiritDust -= 4;
+              applyThunderSuccess("藉避雷古陣與器魂石穩妥導引天雷，");
+              Engine.emit("tick", w);
+            }
+          }
+        ],
+        onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); }
+      });
+      this.emit("tick", w);
+      return true;
+    },
+
     // v36: Self-Created Signature Ultimate Art Deduction (本命道統 · 自創絕學推演 Lv.1 -> Lv.5)
     createOrUpgradeCustomArt: function (rawName, pathId) {
       var w = this.world;
@@ -33052,11 +33531,21 @@ window.XianApp = window.XianApp || {};
       if (parsed.ancientSoulSeals === undefined) parsed.ancientSoulSeals = 0;
       if (parsed.soulDevourCount === undefined) parsed.soulDevourCount = 0;
       if (parsed.lastKarmaQuarter === undefined) parsed.lastKarmaQuarter = -99;
+      if (parsed.pillToxicity === undefined) parsed.pillToxicity = 0;
+      if (parsed.lastDetoxQuarter === undefined) parsed.lastDetoxQuarter = -99;
+      if (parsed.gardenPlot === undefined) parsed.gardenPlot = null;
+      if (parsed.lastAssassinHalfYear === undefined) parsed.lastAssassinHalfYear = -99;
+      if (parsed.lastSwordThunderYear === undefined) parsed.lastSwordThunderYear = -99;
+      if (parsed.sword && parsed.sword.thunderRank === undefined) parsed.sword.thunderRank = 0;
       if (parsed.stats) {
         if (parsed.stats.eraCalamityCount === undefined) parsed.stats.eraCalamityCount = 0;
         if (parsed.stats.auctionShadowWinCount === undefined) parsed.stats.auctionShadowWinCount = 0;
         if (parsed.stats.soulSeizureWinCount === undefined) parsed.stats.soulSeizureWinCount = 0;
         if (parsed.stats.karmaCastCount === undefined) parsed.stats.karmaCastCount = 0;
+        if (parsed.stats.detoxCount === undefined) parsed.stats.detoxCount = 0;
+        if (parsed.stats.gardenHarvestCount === undefined) parsed.stats.gardenHarvestCount = 0;
+        if (parsed.stats.assassinWinCount === undefined) parsed.stats.assassinWinCount = 0;
+        if (parsed.stats.thunderTemperCount === undefined) parsed.stats.thunderTemperCount = 0;
       }
       this.ensureFatedProdigies(parsed);
       // Repair any legacy urgent_rescue blood-letter slips from older saves so reply buttons appear cleanly!

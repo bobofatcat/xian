@@ -549,7 +549,11 @@ window.XianApp = window.XianApp || {};
     { id: "era_calamity_savior",     name: "大世平劫",   desc: "於天地紀元大勢中主動出面「應劫平亂」或乘勢破局累計達 2 次",                reward: { money: 2400, dust: 4, yang: 2 }, rewardText: "2400 靈石、器魂石 +4、陽氣 +2" },
     { id: "auction_shadow_king",     name: "包廂暗戰",   desc: "於地下拍賣行運用「神識窺底」或「靈壓鎮場」掌控競拍暗戰累計達 2 次",        reward: { money: 2000, dust: 4 }, rewardText: "2000 靈石、器魂石 +4" },
     { id: "soul_seizure_slayer",     name: "逆吞殘魂",   desc: "直面上古殘魂奪舍死劫並成功「逆轉吞噬」或「祭陣煉化為太古殘識」累計達 2 次",  reward: { money: 2600, dust: 5, yang: 2 }, rewardText: "2600 靈石、器魂石 +5、陽氣 +2" },
-    { id: "karma_fate_weaver",       name: "竊天改命",   desc: "於天機因果壇施展「氣運截胡」或「窺劫續命」推演天機累計達 3 次",            reward: { money: 2200, dust: 4, yang: 1 }, rewardText: "2200 靈石、器魂石 +4、陽氣 +1" }
+    { id: "karma_fate_weaver",       name: "竊天改命",   desc: "於天機因果壇施展「氣運截胡」或「窺劫續命」推演天機累計達 3 次",            reward: { money: 2200, dust: 4, yang: 1 }, rewardText: "2200 靈石、器魂石 +4、陽氣 +1" },
+    { id: "pure_meridian_dao",       name: "無垢金身",   desc: "透過洞府靈泉洗髓或藥王清毒秘法滌淨體內累積丹毒累計達 2 次",                reward: { money: 1800, dust: 3, yang: 1 }, rewardText: "1800 靈石、器魂石 +3、陽氣 +1" },
+    { id: "spirit_garden_master",    name: "仙田藥主",   desc: "於洞府「靈藥仙田」自主栽種並親手採收或趁勢變現珍稀靈種累計達 2 次",        reward: { money: 2000, dust: 4 }, rewardText: "2000 靈石、器魂石 +4" },
+    { id: "shadow_contract_lord",    name: "九幽雇主",   desc: "透過九幽暗網殺手榜匿名買兇重創或暗殺目標成功累計達 2 次",                  reward: { money: 2400, dust: 4 }, rewardText: "2400 靈石、器魂石 +4" },
+    { id: "thunder_forged_blade",    name: "九霄雷劍",   desc: "引九霄劫雷淬鍛本命神劍成功鍍上「九霄雷紋」至少達 Lv.1 以上",              reward: { money: 3000, dust: 6, yang: 2 }, rewardText: "3000 靈石、器魂石 +6、陽氣 +2" }
   ];
 
   // 10-Sect Affinity Perks (3 tiers based on total love sum across living known members of each sect)
@@ -4355,6 +4359,72 @@ window.XianApp = window.XianApp || {};
       color: "#68D391",
       costMoney: 260,
       desc: "以天機盤推演紅塵劫數：提早化解 1 名仇敵暗算隱患、庇護摯愛，並換取延壽 +4 年與突破率 +5%！"
+    }
+  ];
+
+  // v55 System 2: Abode Spirit Garden Active Planting Seeds (洞府靈藥仙田自主靈種)
+  app.GARDEN_SEEDS = [
+    {
+      id: "azure_lotus_seed",
+      name: "青蓮凝氣種",
+      color: "#68D391",
+      minGardenLv: 1,
+      costMoney: 160,
+      growDays: 30,
+      sellGold: 420,
+      desc: "30 日熟成：自採獲當前高階靈草 ×3 與靈氣 +8%；或趁坊市高價變現（靈氣枯竭年再 +40% 暴利）！"
+    },
+    {
+      id: "pure_detox_seed",
+      name: "九葉清毒芝",
+      color: "#90CDF4",
+      minGardenLv: 1,
+      costMoney: 220,
+      growDays: 30,
+      sellGold: 540,
+      desc: "30 日熟成：自採立清體內丹毒 -40、獲靈草 ×2 與器魂石 +2；亦適合枯竭年高價出售！"
+    },
+    {
+      id: "dragon_blood_seed",
+      name: "龍血破境果",
+      color: "#F687B3",
+      minGardenLv: 2,
+      costMoney: 360,
+      growDays: 45,
+      sellGold: 860,
+      desc: "需仙田 Lv.2 · 45 日熟成：自採獲本境突破丹 ×1、修為 +12% 與純粹陽氣 +1！"
+    },
+    {
+      id: "immortal_peach_seed",
+      name: "赤霞長生桃核",
+      color: "#F6DF87",
+      minGardenLv: 3,
+      costMoney: 520,
+      growDays: 60,
+      sellGold: 1350,
+      desc: "需仙田 Lv.3 · 60 日熟成：自採延壽 +8 年、器魂石 +4 與高階靈草 ×3；變現可得巨額靈石！"
+    }
+  ];
+
+  // v55 System 3: Nine-Nether Shadow Assassin Tiers (暗網殺手榜 · 匿名買兇)
+  app.ASSASSIN_TIERS = [
+    {
+      id: "silver_blade",
+      name: "銀牌暗殺者 · 血影截傷",
+      color: "#90CDF4",
+      costMoney: 500,
+      costDust: 0,
+      lethal: false,
+      desc: "耗 500 靈石：匿蹤重創目標（武力銳減、暗傷 20 日並掠回儲物靈石）；失手則 35% 敗露增通緝 +25 並結血仇。"
+    },
+    {
+      id: "gold_reaper",
+      name: "金牌絕殺老怪 · 一劍封喉",
+      color: "#FC8181",
+      costMoney: 1300,
+      costDust: 3,
+      lethal: true,
+      desc: "耗 1300 靈石＋器魂石 ×3（或破甲符 ×1）：極高勝率當場暗殺目標伏誅並繳回其法寶靈石；極低機率敗露遭通緝 +40！"
     }
   ];
 

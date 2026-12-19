@@ -2100,7 +2100,13 @@ window.XianApp = window.XianApp || {};
 
     var body = "";
     if (itemsTab === "dan") {
-      body = '<div class="bulk-qol-bar">' +
+      var curToxD = Math.round(w.pillToxicity || 0);
+      var toxLabelD = curToxD >= 75 ? '<span class="accent-red">丹毒攻心（突破 -15% · 藥效 50% · 修煉 -15%）</span>' : (curToxD >= 40 ? '<span class="accent-pink">丹毒鬱結（突破 -6% · 藥效 75%）</span>' : '<span class="accent-jade">經脈清淨（藥效 100%）</span>');
+      body = '<div class="stat-card" style="margin-bottom:10px;border-left:3px solid ' + (curToxD >= 75 ? "#fc8181" : (curToxD >= 40 ? "#f687b3" : "#68d391")) + ';">' +
+        '<div class="stat-row"><span>體內丹毒累積：<strong>' + curToxD + ' / 100</strong></span>' + toxLabelD + '</div>' +
+        '<div class="muted" style="margin-top:3px;">是藥三分毒：連服丹藥與生吞靈草會累積丹毒，可透過自然代謝、雙修、洗髓丹或至「洞府 → 靈泉洗髓／藥王清毒」滌淨經脈。</div>' +
+      "</div>" +
+      '<div class="bulk-qol-bar">' +
         '<span class="muted">快捷減負：一鍵服用當前大境界對應的所有破境丹，快速疊滿突破加成。</span>' +
         '<button type="button" id="btn-bulk-break-pills" class="btn btn-gold btn-sm">一鍵服用本境所有破境丹</button>' +
       "</div>" +
@@ -3553,7 +3559,39 @@ window.XianApp = window.XianApp || {};
           '</div>';
         }).join("") + '</div></div>';
 
-      body = v54WorldOpsCard + karmaCard + ghostCard + treasureCard + divineCard + arenaCard;
+      var curHYA = w.year * 2 + (w.month > 6 ? 1 : 0);
+      var canAssHY = protag.levelL >= 1 && w.lastAssassinHalfYear !== curHYA;
+      var assTargets = E.getAllPersons().filter(function (x) {
+        return !x.isProtagonist && x.live && !x.fly && !x.specialType && !x.isCauldron && !(E.isNpcAbducted && E.isNpcAbducted(x)) &&
+          !(E.isBloodKin && E.isBloodKin(protag, x)) && x.partnerId !== 0 && !x.isConsortOfProtag && x.age >= 18;
+      }).sort(function (a, b) {
+        var aFoe = (a.enemyIds && a.enemyIds.indexOf(0) !== -1) ? 1 : 0;
+        var bFoe = (b.enemyIds && b.enemyIds.indexOf(0) !== -1) ? 1 : 0;
+        if (bFoe !== aFoe) return bFoe - aFoe;
+        return (b.known ? 1 : 0) - (a.known ? 1 : 0) || b.levelL - a.levelL;
+      }).slice(0, 20);
+      var assOpts = assTargets.map(function (t) {
+        var isF = (t.enemyIds && t.enemyIds.indexOf(0) !== -1);
+        return '<option value="' + t.id + '">' + (isF ? "【血仇】" : "") + escHtml(t.name) + '（' + escHtml(E.getSectJobText(t)) + ' · ' + app.getRealmText(t.levelL, t.levelS) + '）</option>';
+      }).join("");
+      var assassinCard = '<div class="stat-card" style="margin-bottom:12px;border-left:3px solid #fc8181;">' +
+        '<div class="stat-row"><strong class="accent-red">九幽暗網殺手榜 · 匿名買兇委託（築基期 · 每半年一次）</strong>' +
+          '<span class="abode-lv-badge">' + (protag.levelL < 1 ? "需築基期" : (canAssHY ? "暗網接單中" : "本半年已下單")) + '</span></div>' +
+        '<div class="muted" style="margin-top:4px;">匿名支付靈石雇傭九幽殺手截傷或絕殺宿敵，事成不留明面痕跡且繳回戰利；失手有敗露遭通緝風險！</div>' +
+        (assTargets.length
+          ? '<div style="margin-top:8px;"><select id="sel-assassin-target" style="width:100%;">' + assOpts + '</select></div>' +
+            '<div class="abode-grid" style="margin-top:8px;">' + (app.ASSASSIN_TIERS || []).map(function (at) {
+              var hasResA = w.money >= at.costMoney && (!at.lethal || (w.talismans && (w.talismans.break_armor || 0) >= 1) || (w.spiritDust || 0) >= at.costDust);
+              return '<div class="abode-card" style="border-left:3px solid ' + at.color + ';">' +
+                '<div><strong style="color:' + at.color + ';">' + escHtml(at.name) + '</strong>' +
+                '<div class="item-card-desc" style="margin-top:4px;">' + escHtml(at.desc) + '</div></div>' +
+                '<div class="item-card-actions"><button type="button" class="btn ' + (at.lethal ? "btn-danger" : "btn-outline") + ' btn-sm" data-hire-assassin="' + at.id + '"' + ((!canAssHY || !hasResA) ? " disabled" : "") + '>' + (!canAssHY ? "冷卻或境界未達" : (!hasResA ? "靈石或魂石不足" : ("匿名下單 (" + at.costMoney + "石)"))) + '</button></div>' +
+              '</div>';
+            }).join("") + '</div>'
+          : '<div class="muted" style="margin-top:6px;">目前暫無可接單之暗殺目標。</div>') +
+      '</div>';
+
+      body = v54WorldOpsCard + karmaCard + ghostCard + assassinCard + treasureCard + divineCard + arenaCard;
     }
 
     openSheet("秘境歷練與暗林算計", tabs + body, "expedition");
@@ -3903,6 +3941,44 @@ window.XianApp = window.XianApp || {};
           })() +
         "</div>" +
         (function () {
+          var curToxA = Math.round(w.pillToxicity || 0);
+          var curQA = w.year * 4 + Math.floor((w.month - 1) / 3);
+          var canSpr = curToxA > 0 && w.lastDetoxQuarter !== curQA && w.money >= 120;
+          var canYw = curToxA > 0 && (w.yang || 0) >= 1;
+          var gp = w.gardenPlot;
+          var gardenSeedHtml = gp
+            ? ('<div class="stat-card" style="border-left:3px solid ' + (gp.ready ? "#f6df87" : "#68d391") + ';">' +
+                '<div class="stat-row"><strong class="accent-gold">栽種中靈種：' + escHtml(gp.name) + '</strong>' +
+                  '<span class="abode-lv-badge">' + (gp.ready ? "霞光熟成 · 可採收" : ("生長 " + Math.floor(gp.daysGrown) + " / " + gp.growDays + " 日")) + '</span></div>' +
+                '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">' +
+                  (!gp.ready
+                    ? '<button type="button" id="btn-garden-accel-gold" class="btn btn-outline btn-sm"' + (w.money < 240 ? " disabled" : "") + '>靈石催熟 +25日 (240石)</button>' +
+                      '<button type="button" id="btn-garden-accel-yang" class="btn btn-pink btn-sm"' + ((w.yang || 0) < 1 ? " disabled" : "") + '>純粹陽氣催熟 +25日 (1陽氣)</button>'
+                    : '<button type="button" id="btn-garden-harvest" class="btn btn-gold btn-sm">親手採收自用</button>' +
+                      '<button type="button" id="btn-garden-sell" class="btn btn-outline btn-sm">趁坊市變現換靈石' + (w.worldEra === "qi_drought" ? "（枯竭年+40%）" : "") + '</button>') +
+                '</div></div>')
+            : ('<div class="abode-grid">' + (app.GARDEN_SEEDS || []).map(function (sd) {
+                var lvOk = gLv >= sd.minGardenLv;
+                var canPl = lvOk && w.money >= sd.costMoney;
+                return '<div class="abode-card" style="border-left:3px solid ' + sd.color + ';">' +
+                  '<div><div class="stat-row"><strong style="color:' + sd.color + ';">' + escHtml(sd.name) + '</strong><span class="abode-lv-badge">' + sd.costMoney + ' 靈石</span></div>' +
+                  '<div class="item-card-desc" style="margin-top:4px;">' + escHtml(sd.desc) + '</div></div>' +
+                  '<div class="item-card-actions"><button type="button" class="btn btn-gold btn-sm" data-plant-seed="' + sd.id + '"' + (!canPl ? " disabled" : "") + '>' + (!lvOk ? ("需仙田 Lv." + sd.minGardenLv) : (w.money < sd.costMoney ? "靈石不足" : "播種栽植")) + '</button></div>' +
+                '</div>';
+              }).join("") + '</div>');
+
+          return '<div class="profile-section" style="margin-top:12px;">' +
+            '<h4>體內丹毒洗髓排毒（當前丹毒：' + curToxA + ' / 100' + (curToxA >= 75 ? ' · 丹毒攻心' : (curToxA >= 40 ? ' · 丹毒鬱結' : ' · 經脈清淨')) + '）</h4>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">' +
+              '<button type="button" id="btn-detox-spring" class="btn btn-gold btn-sm"' + (!canSpr ? " disabled" : "") + '>' + (curToxA <= 0 ? "經脈無毒無需洗髓" : (w.lastDetoxQuarter === curQA ? "本季靈泉已洗髓" : "洞府靈泉洗髓排毒 (-35毒 / 120石)")) + '</button>' +
+              '<button type="button" id="btn-detox-yaowang" class="btn btn-pink btn-sm"' + (!canYw ? " disabled" : "") + '>' + (curToxA <= 0 ? "經脈無毒" : "藥王清毒秘法 (-60毒＋修為6% / 1陽氣)") + '</button>' +
+            '</div></div>' +
+            '<div class="profile-section" style="margin-top:12px;">' +
+              '<h4>靈藥仙田 · 自主栽種珍稀靈種與催熟（當前仙田 Lv.' + gLv + '）</h4>' +
+              gardenSeedHtml +
+            '</div>';
+        })() +
+        (function () {
           var arrSt = w.abodeArrays || { unlocked: [], active: [] };
           var arrB = E.getAbodeArrayBonuses ? E.getAbodeArrayBonuses(w) : { combo: null };
           var arrMap = app.ABODE_ARRAYS || {};
@@ -4211,6 +4287,15 @@ window.XianApp = window.XianApp || {};
                       return '<button type="button" class="group-invite-chip" data-feed-sword="' + it.idx + '">吞噬「' + escHtml(it.eq.name) + '」（' + app.EQUIP_GRADES[it.eq.grade].name + '）溫劍</button>';
                     }).join("") + "</div>"
                   : '<div class="muted">儲物戒中暫無「宙階」以上閒置法寶可供吞噬溫養本命神劍。</div>'))) +
+        (function () {
+          var thRank = (w.sword && w.sword.thunderRank) || 0;
+          var canTh = !!(w.sword && w.sword.forged && thRank < 3 && w.lastSwordThunderYear !== w.year);
+          return '<div style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--border-subtle);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">' +
+            '<div><strong style="color:#90CDF4;">本命神劍 · 九霄淬雷鍛紋（Lv.' + thRank + ' / 3）</strong>' +
+              '<div class="muted" style="font-size:12px;">每層永久提升主角總武力 +8%、渡劫死亡率 -4%，若劍靈已化形更享人劍合一加成（每年一次）！</div></div>' +
+            '<button type="button" id="btn-sword-thunder" class="btn btn-gold btn-sm"' + (!canTh ? " disabled" : "") + '>' + (!w.sword || !w.sword.forged ? "尚未鑄成本命劍" : (thRank >= 3 ? "九霄雷紋已滿級" : (w.lastSwordThunderYear === w.year ? "本年已引雷淬劍" : "引九霄紫雷淬劍鍛紋"))) + '</button>' +
+          '</div>';
+        })() +
         "</div>";
 
       var markSrcList = [];
@@ -7995,6 +8080,46 @@ window.XianApp = window.XianApp || {};
           if (E.world && E.world.pendingModals && E.world.pendingModals.length > 0) closeSheet();
           else if (currentSheetMode === "expedition") openExpeditionModal();
         }
+        return;
+      }
+      // v55 Delegated Controls: Detox, Spirit Garden Seeds, Shadow Assassin & Sword Lightning Tempering
+      if (ev.target.id === "btn-detox-spring") {
+        if (E.detoxPillToxicity && E.detoxPillToxicity("spring") && currentSheetMode === "abode") openAbodeModal();
+        return;
+      }
+      if (ev.target.id === "btn-detox-yaowang") {
+        if (E.detoxPillToxicity && E.detoxPillToxicity("yaowang") && currentSheetMode === "abode") openAbodeModal();
+        return;
+      }
+      var plantSeedBtn = ev.target.closest("[data-plant-seed]");
+      if (plantSeedBtn) {
+        if (E.plantGardenSeed && E.plantGardenSeed(plantSeedBtn.getAttribute("data-plant-seed")) && currentSheetMode === "abode") openAbodeModal();
+        return;
+      }
+      if (ev.target.id === "btn-garden-accel-gold") {
+        if (E.accelerateGardenPlot && E.accelerateGardenPlot(false) && currentSheetMode === "abode") openAbodeModal();
+        return;
+      }
+      if (ev.target.id === "btn-garden-accel-yang") {
+        if (E.accelerateGardenPlot && E.accelerateGardenPlot(true) && currentSheetMode === "abode") openAbodeModal();
+        return;
+      }
+      if (ev.target.id === "btn-garden-harvest") {
+        if (E.harvestGardenPlot && E.harvestGardenPlot(false) && currentSheetMode === "abode") openAbodeModal();
+        return;
+      }
+      if (ev.target.id === "btn-garden-sell") {
+        if (E.harvestGardenPlot && E.harvestGardenPlot(true) && currentSheetMode === "abode") openAbodeModal();
+        return;
+      }
+      var hireAssBtn = ev.target.closest("[data-hire-assassin]");
+      if (hireAssBtn) {
+        var selAss = $("sel-assassin-target");
+        if (selAss && E.hireShadowAssassin && E.hireShadowAssassin(selAss.value, hireAssBtn.getAttribute("data-hire-assassin")) && currentSheetMode === "expedition") openExpeditionModal();
+        return;
+      }
+      if (ev.target.id === "btn-sword-thunder") {
+        if (E.temperSwordWithLightning && E.temperSwordWithLightning()) closeSheet();
         return;
       }
       if (ev.target.id === "btn-attend-fest") {
