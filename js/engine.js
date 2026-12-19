@@ -1250,7 +1250,8 @@ window.XianApp = window.XianApp || {};
       var immDualB = this.getImmortalAssetsBonuses ? (this.getImmortalAssetsBonuses(w).dualPct || 0) : 0;
       var clanDualB = (this.getClanDoctrineBonus && w) ? (this.getClanDoctrineBonus(w).dualPct || 0) : 0;
       var ancSpDualB = (this.getAncestralSpiritBonuses && w) ? (this.getAncestralSpiritBonuses(w).dualPct || 0) : 0;
-      var arrDualB = (this.getAbodeArrayBonuses(w).dualPct || 0) + (this.getSpiritBeastBonuses(w).dualPct || 0) + (this.getDaoCertBonuses(w).dualPct || 0) + (this.getReincarnationBonuses().dualPct || 0) + flameDualB + cxDualB + immDualB + clanDualB + ancSpDualB;
+      var sectSpecDualB = (this.getProtagSectSpecialtyBonuses && w) ? (this.getProtagSectSpecialtyBonuses(w).dualPct || 0) : 0;
+      var arrDualB = (this.getAbodeArrayBonuses(w).dualPct || 0) + (this.getSpiritBeastBonuses(w).dualPct || 0) + (this.getDaoCertBonuses(w).dualPct || 0) + (this.getReincarnationBonuses().dualPct || 0) + flameDualB + cxDualB + immDualB + clanDualB + ancSpDualB + sectSpecDualB;
       var markDualB = (this.getCarnalMarkBonus(protag).dualPct || 0) + Math.round((this.getCarnalMarkBonus(npc).dualPct || 0) * 0.6);
       var zoneDualB = (this.getErogenousBonuses(protag).dualPct || 0) + Math.round((this.getErogenousBonuses(npc).dualPct || 0) * 0.6);
       var titleDualB = (this.getProtagCarnalTitle ? (this.getProtagCarnalTitle(w).dualPct || 0) : 0);
@@ -3754,6 +3755,16 @@ window.XianApp = window.XianApp || {};
       w.gameEnded = false;
       w.imprisonedBy = null;
       w.cauldronMasterId = null;
+      w.sectHallRole = null;
+      w.elderBranch = null;
+      w.guestSectId = null;
+      w.lastDeaconQuarter = -99;
+      w.lastCoreCouncilHalfYear = -99;
+      w.lastMasterPrivateQuarter = -99;
+      w.lastDaoziFaceHalfYear = -99;
+      w.lastOuterElderQuarter = -99;
+      w.lastGrandElderHalfYear = -99;
+      w.lastSectTreasureYear = -99;
       if (oldProtag.fami === 100 && heir.fami === 100) {
         this.setSectRank(heir, 10);
         this.setSectRank(oldProtag, 11);
@@ -6421,6 +6432,8 @@ window.XianApp = window.XianApp || {};
         if (!Object.prototype.hasOwnProperty.call(world.persons, k)) continue;
         var p = world.persons[k];
         if (!p.live || p.fly || p.known || p.age < 16 || p.isCauldron || this.isNpcAbducted(p)) continue;
+        // Secluded Grand Ancestors (rank 11) stay in death-cultivation and never bump into low/mid-realm explorers outdoors!
+        if (this.getSectRank(p) === 11 && (protag.levelL || 0) < 5) continue;
         if (p.job >= 3 || p.levelL > protag.levelL + 3) {
           tier3.push(p);
         } else if (p.job === 2 || p.levelL > protag.levelL + 2) {
@@ -7864,6 +7877,7 @@ window.XianApp = window.XianApp || {};
             var grandMentors = Engine.getAllPersons().filter(function (x) {
               return !x.isProtagonist && x.live && !x.fly && x.fami === protag.fami && !Engine.isNpcAbducted(x) && !x.isCauldron &&
                 !Engine.isBloodKin(protag, x) && x.partnerId !== 0 && !x.isConsortOfProtag &&
+                ((w.graduatedMasterIds || []).indexOf(x.id) === -1) &&
                 !(x.enemyIds && x.enemyIds.indexOf(0) !== -1) && Engine.getSectRank(x) >= 7;
             }).sort(function (a, b) { return Engine.getSectRank(b) - Engine.getSectRank(a) || b.levelL - a.levelL; });
             if (grandMentors.length > 0) {
@@ -13306,16 +13320,32 @@ window.XianApp = window.XianApp || {};
       }
       if (protag.fami === 9) {
         if (w.guestSectId !== null && w.guestSectId !== undefined && app.SECTS[w.guestSectId]) {
+          var gSectId = w.guestSectId;
+          var gSectName = app.SECTS[gSectId].name;
+          var gLeader = this.getAllPersons().find(function (x) {
+            return !x.isProtagonist && x.live && !x.fly && x.fami === gSectId && this.getSectRank(x) === 10;
+          }.bind(this));
+          var gHostile = !!(gLeader && ((gLeader.enemyIds && gLeader.enemyIds.indexOf(0) !== -1) || (protag.enemyIds && protag.enemyIds.indexOf(gLeader.id) !== -1)));
+          var gAff = this.getSectAffinity ? this.getSectAffinity(gSectId, w) : { tier: 1 };
+          if (gHostile || gAff.tier < 1) {
+            w.guestSectId = null;
+            this.addLog("【客卿聘約中止】你與「" + gSectName + "」關係破裂（結仇或交好盡失），該宗正式收回客卿長老供奉聘書！", {
+              aboutProtag: true, highlight: "danger", personIds: gLeader ? [0, gLeader.id] : [0]
+            });
+            this.emit("toast", "與「" + gSectName + "」關係破裂，客卿長老聘約已中止！");
+            this.emit("tick", w);
+            return false;
+          }
           var curMG = w.year * 12 + w.month;
           if (w.lastStipendMonth === curMG) {
-            this.emit("toast", "本月「" + app.SECTS[w.guestSectId].name + "」客卿長老供奉已領取！");
+            this.emit("toast", "本月「" + gSectName + "」客卿長老供奉已領取！");
             return false;
           }
           w.lastStipendMonth = curMG;
           var guestGold = 680 + (protag.levelL || 0) * 160;
           w.money += guestGold;
           w.spiritDust = (w.spiritDust || 0) + 1;
-          this.addLog("【客卿長老供奉】" + app.pLink(protag) + "以散修高手身分領取「" + app.SECTS[w.guestSectId].name + "」客卿長老月俸供奉 " + guestGold + " 靈石與器魂石 ×1（免除日常宗門雜務）！", {
+          this.addLog("【客卿長老供奉】" + app.pLink(protag) + "以散修高手身分領取「" + gSectName + "」客卿長老月俸供奉 " + guestGold + " 靈石與器魂石 ×1（免除日常宗門雜務）！", {
             aboutProtag: true, highlight: "gold", personIds: [0]
           });
           app.Audio.chime();
@@ -13631,15 +13661,17 @@ window.XianApp = window.XianApp || {};
         Engine.checkAchievements();
       };
 
+      var isLawPeak = (this.getSectRank(protag) >= 7 && w.sectHallRole === "law_peak");
       var choicesT = [
         {
           label: "【秉公執法 · 鐵面嚴辦】依宗規重罰示警以肅山門法紀",
-          desc: "正道威信大增：清譽 +10 · 道心 +6 · 宗門貢獻 +45（犯案者好感 -10，其餘同門敬服好感 +2）",
+          desc: "正道威信大增：清譽 +10 · 道心 +6 · 宗門貢獻 +45" + (isLawPeak ? " · 執法堂主威懾額外通緝 -12" : "") + "（犯案者好感 -10，其餘同門敬服好感 +2）",
           onPick: function () {
             markDone();
             w.sectContribution = (w.sectContribution || 0) + 45;
             Engine.addReputation("righteous", 10);
             Engine.adjustDaoWill(6);
+            if (isLawPeak) Engine.adjustProtagWanted(-12);
             accused.love = Math.max(0, (accused.love || 0) - 10);
             accused.atk = Math.max(1, Math.round(accused.atk * 0.8));
             Engine.getAllPersons().forEach(function (m) {
@@ -13647,7 +13679,7 @@ window.XianApp = window.XianApp || {};
                 m.love = clamp((m.love || 0) + 2, 0, 100);
               }
             });
-            Engine.addLog("【執法堂公斷】" + app.pLink(protag) + "升堂嚴辦" + app.pLink(accused) + "「" + cObj.tag + "」一案，依律罰俸面壁以儆效尤，山門上下無不敬服（貢獻 +45、清譽 +10、道心 +6）！", {
+            Engine.addLog("【執法堂公斷】" + app.pLink(protag) + "升堂嚴辦" + app.pLink(accused) + "「" + cObj.tag + "」一案，依律罰俸面壁以儆效尤，山門上下無不敬服（貢獻 +45、清譽 +10、道心 +6" + (isLawPeak ? "、執法堂主威懾通緝 -12" : "") + "）！", {
               aboutProtag: true, highlight: "gold", personIds: [0, accused.id]
             });
             app.Audio.chime();
@@ -13976,9 +14008,11 @@ window.XianApp = window.XianApp || {};
             ancActor.ageBonus = (ancActor.ageBonus || 0) - 25;
             if (crisisAnc) { crisisAnc.known = true; Engine.adjustLove(crisisAnc, 10); }
             var passedAwayTxt = "";
-            if (crisisAnc && crisisAnc.age >= Engine.getMaxAge(crisisAnc)) {
-              Engine.handleLifespanEnd(crisisAnc);
-              passedAwayTxt = "——一擊滅盡來敵後，老祖壽元耗盡含笑坐化於山門雲海，遺澤萬世！";
+            if (ancActor.age >= Engine.getMaxAge(ancActor)) {
+              Engine.handleLifespanEnd(ancActor);
+              passedAwayTxt = ancActor.isProtagonist
+                ? "——你燃盡最後一縷壽元守護山門後，力竭道消！"
+                : "——一擊滅盡來敵後，老祖壽元耗盡含笑坐化於山門雲海，遺澤萬世！";
             }
             Engine.markStoryCgSeen("cg_grand_ancestor_peak");
             Engine.addLog("【太上老祖破關救宗！】滅門危急關頭，鎮宗底蘊「" + app.pLink(ancActor) + "」燃燒 25 載殘餘壽元破開死關，一掌天威將來犯大劫徹底碾成飛灰！山門安然無恙（獲靈石 +" + nPrize + "、貢獻 +160、護山大陣 +1）" + passedAwayTxt, {
@@ -14039,6 +14073,9 @@ window.XianApp = window.XianApp || {};
           protag.sectRank = 0;
           protag.job = 0;
           protag.locFami = 9;
+          w.sectHallRole = null;
+          w.elderBranch = null;
+          w.guestSectId = null;
           w.curSectTasksDone = 0;
           w.sectContribution = 0;
           w.sectTradeRoutes = [];
@@ -15751,6 +15788,8 @@ window.XianApp = window.XianApp || {};
           w.sectContribution = Math.max(0, (w.sectContribution || 0) - pCostI);
           this.setSectRank(protag, 2);
           this.syncAtkPreserveRatio(protag, oldMaxI, w);
+          w.sectTaskRefreshMonth = -99;
+          this.refreshMonthlySectTasks(false);
           protag.lvupBonus = (protag.lvupBonus || 0) + 5;
           this.addReputation("righteous", 10);
           this.adjustDaoWill(5);
@@ -20559,6 +20598,9 @@ window.XianApp = window.XianApp || {};
       }
       protag.fami = 100;
       protag.locFami = 100;
+      w.sectHallRole = null;
+      w.elderBranch = null;
+      w.guestSectId = null;
       this.setSectRank(protag, 10);
       w.curSectTasksDone = 0;
       if (oldFamiF !== 9 && oldFamiF !== 100 && oldRankF >= 7) {
@@ -21073,6 +21115,9 @@ window.XianApp = window.XianApp || {};
         var extraJoinTxt = "";
         if (isRogueJoining) {
           protag.fami = npc.fami;
+          w.sectHallRole = null;
+          w.elderBranch = null;
+          w.guestSectId = null;
           Engine.setSectRank(protag, protag.levelL >= 1 ? 2 : 1);
           protag.locFami = Engine.getHomeLocFami(w);
           w.curSectTasksDone = 0;
@@ -23725,7 +23770,8 @@ window.XianApp = window.XianApp || {};
     createRescueMission: function (victim, captor, reason) {
       var w = this.world;
       if (!w || !victim || !captor || !victim.live || !captor.live || victim.isProtagonist || this.isNpcAbducted(victim) ||
-          victim.isCauldron || victim.specialType || victim.age < 16) return null;
+          victim.isCauldron || victim.specialType || victim.age < 16 ||
+          this.getSectRank(victim) === 11 || this.getSectRank(captor) === 11) return null;
       if (!w.activeRescues) w.activeRescues = [];
       victim.abductedBy = captor.id;
       victim.abductedDays = 0;
@@ -28073,7 +28119,7 @@ window.XianApp = window.XianApp || {};
         if (!Object.prototype.hasOwnProperty.call(w.persons, rk)) continue;
         var rp = w.persons[rk];
         if (!rp.live || rp.fly || rp.age < 16 || rp.specialType || rp.partnerId === 0 || rp.isConsortOfProtag ||
-            rp.isCauldron || this.isNpcAbducted(rp) || this.isAbodePermanentResident(rp, w)) continue;
+            rp.isCauldron || this.isNpcAbducted(rp) || this.isAbodePermanentResident(rp, w) || this.getSectRank(rp) === 11) continue;
         if (rp.guestUntilDay && rp.guestUntilDay >= curDayM) continue;
         roamPool.push(rp);
       }
@@ -28124,7 +28170,7 @@ window.XianApp = window.XianApp || {};
       // v17/v61 Monthly Pulse: Ex-Lover Reunion & Abode Spirit-Child Auto-Steward (mortal realm only!)
       if (isMortalMonth && w.abode && w.abode.autoStipend && (w.abode.spiritVeinLv || 1) >= 2 && !this.isProtagRestricted(w)) {
         var curMAuto = w.year * 12 + w.month;
-        if (w.lastStipendMonth !== curMAuto && w.protagonist.fami !== 9) {
+        if (w.lastStipendMonth !== curMAuto && (w.protagonist.fami !== 9 || (w.guestSectId !== null && w.guestSectId !== undefined))) {
           this.claimSectStipend();
         }
         if (w.customSectName && w.protagonist.fami === 100 && w.lastCustomTributeMonth !== curMAuto) {
@@ -30083,9 +30129,11 @@ window.XianApp = window.XianApp || {};
             w.sectContribution = (w.sectContribution || 0) + 140;
             if (w.stats) w.stats.sectSiegeWinCount = (w.stats.sectSiegeWinCount || 0) + 1;
             var diedNote = "";
-            if (siegeAnc && siegeAnc.age >= Engine.getMaxAge(siegeAnc)) {
-              Engine.handleLifespanEnd(siegeAnc);
-              diedNote = "，老祖隨後壽盡坐化、威名永垂青史！";
+            if (ancS.age >= Engine.getMaxAge(ancS)) {
+              Engine.handleLifespanEnd(ancS);
+              diedNote = ancS.isProtagonist
+                ? "，你燃盡殘壽震退敵軍後力竭坐化！"
+                : "，老祖隨後壽盡坐化、威名永垂青史！";
             }
             Engine.addLog("【太上老祖震潰圍山大軍】鎮宗底蘊" + app.pLink(ancS) + "燃壽 15 載破死關隔空一指碾碎「" + attSectName + "」大軍，順勢反奪一處靈脈版圖" + (diedNote || "！"), {
               aboutProtag: true, highlight: "gold", personIds: siegeAnc ? [0, siegeAnc.id] : [0]
@@ -37161,6 +37209,9 @@ window.XianApp = window.XianApp || {};
       if (deptId === "craft_hall") {
         w.lastSectDeptQuarter.craft_hall = curQ;
         var rankScale = 1 + Math.floor(curRank / 3);
+        var isDanPeak = (curRank >= 7 && w.sectHallRole === "dan_peak");
+        var danHerbQty = 1 + rankScale + (isDanPeak ? 1 : 0);
+        var danToxSub = isDanPeak ? 30 : 18;
         this.queueModal({
           type: "choices",
           dedupKey: "dept_craft_" + curQ,
@@ -37170,16 +37221,16 @@ window.XianApp = window.XianApp || {};
           title: sectName + " · 丹堂／器堂／符堂／靈獸園後勤分發",
           body: "作為本宗「" + this.getSectJobText(protag) + "」，本季可擇一項宗門後勤核心資源支援：",
           choices: [
-            { label: "借丹堂地火開爐 · 領靈草並排丹毒", desc: "獲本階靈草 ×" + (1 + rankScale) + " · 滌清體內丹毒 -18", act: "dan" },
+            { label: "借丹堂地火開爐 · 領靈草並排丹毒", desc: "獲本階靈草 ×" + danHerbQty + " · 滌清體內丹毒 -" + danToxSub + (isDanPeak ? "（丹藥殿主額外加成！）" : ""), act: "dan" },
             { label: "器堂／符堂申領 · 領器魂石與戰符", desc: "獲器魂石 ×" + (1 + rankScale) + " · 隨機仙家戰符 ×1", act: "forge" },
             { label: "赴靈獸園觀摩洗靈 · 養氣通神", desc: "修為靈氣 +10% · 若擁契約靈獸則全體靈氣親密增幅並獲靈石 +180", act: "beast" }
           ],
           onChoice: function (ch) {
             if (ch && ch.act === "dan") {
               var hi = clamp(protag.levelL, 0, 7);
-              w.herbs[hi] = (w.herbs[hi] || 0) + (1 + rankScale);
-              w.pillToxicity = Math.max(0, Math.round(((w.pillToxicity || 0) - 18) * 10) / 10);
-              Engine.addLog("【丹堂後勤】" + app.pLink(protag) + "借用" + sectName + "丹堂地火溫脈排毒，並申領「" + app.HERBS[hi].name + "」×" + (1 + rankScale) + "（丹毒 -18）！", {
+              w.herbs[hi] = (w.herbs[hi] || 0) + danHerbQty;
+              w.pillToxicity = Math.max(0, Math.round(((w.pillToxicity || 0) - danToxSub) * 10) / 10);
+              Engine.addLog("【丹堂後勤】" + app.pLink(protag) + "借用" + sectName + "丹堂地火溫脈排毒，並申領「" + app.HERBS[hi].name + "」×" + danHerbQty + "（丹毒 -" + danToxSub + "）！", {
                 aboutProtag: true, highlight: "gold", personIds: [0]
               });
             } else if (ch && ch.act === "forge") {
