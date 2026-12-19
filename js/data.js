@@ -2414,6 +2414,40 @@ window.XianApp = window.XianApp || {};
     return list[0];
   };
 
+  // v30: Sect Inheritance Secret Arts (師門傳承絕學：恩師好感 ≥ 75 親授，主角學會後可再傳予座下親傳弟子並跨世代繼承！)
+  app.SECT_INHERITANCE_ARTS = {
+    0:  { id: "art_hehuan",  sectId: 0,  name: "《陰陽和合秘錄》", atkPct: 0,  expPct: 0,  lvupAdd: 0, deathSub: 0, dualPct: 12, ultScale: 0.18, ultHeal: 0,    ultLeech: 0,    ultReflect: false, ultGuard: 0,    desc: "合歡宗親傳絕學：雙修效率永久 +12%，鬥法絕招威力強化。" },
+    1:  { id: "art_lingxiao",sectId: 1,  name: "《凌霄天罡訣》",   atkPct: 4,  expPct: 0,  lvupAdd: 4, deathSub: 0, dualPct: 0,  ultScale: 0.20, ultHeal: 0,    ultLeech: 0,    ultReflect: false, ultGuard: 0,    desc: "凌霄宗鎮派心法：總武力 +4%、突破率永久 +4%，鬥法天罡破陣。" },
+    2:  { id: "art_yaowang", sectId: 2,  name: "《百草回春聖典》", atkPct: 0,  expPct: 10, lvupAdd: 0, deathSub: 0, dualPct: 0,  ultScale: 0.10, ultHeal: 0.16, ultLeech: 0,    ultReflect: false, ultGuard: 0,    desc: "藥王谷不傳丹經：每日吐納靈氣 +10%，鬥法絕招自動回血 16%。" },
+    3:  { id: "art_miaoyin", sectId: 3,  name: "《清心攝魂曲》",   atkPct: 0,  expPct: 6,  lvupAdd: 2, deathSub: 0, dualPct: 6,  ultScale: 0.15, ultHeal: 0,    ultLeech: 0,    ultReflect: false, ultGuard: 0,    desc: "妙音宗天籟絕曲：每日靈氣 +6%、雙修效率 +6%、突破 +2%，常保道心清明。" },
+    4:  { id: "art_wanjian", sectId: 4,  name: "《太白御劍殘篇》", atkPct: 10, expPct: 0,  lvupAdd: 0, deathSub: 0, dualPct: 0,  ultScale: 0.28, ultHeal: 0,    ultLeech: 0,    ultReflect: false, ultGuard: 0,    desc: "萬劍山無上劍訣：總武力永久 +10%，鬥法絕招爆發凌厲劍罡。" },
+    5:  { id: "art_xingji",  sectId: 5,  name: "《周天星斗推演法》", atkPct: 0, expPct: 4, lvupAdd: 3, deathSub: 0, dualPct: 0,  ultScale: 0.15, ultHeal: 0,    ultLeech: 0,    ultReflect: true,  ultGuard: 0,    desc: "星機閣秘傳星訣：突破率 +3%、每日靈氣 +4%，鬥法絕招反震敵方攻勢。" },
+    6:  { id: "art_buddha",  sectId: 6,  name: "《大悲金蓮般若印》", atkPct: 0, expPct: 0, lvupAdd: 2, deathSub: 8, dualPct: 0,  ultScale: 0.12, ultHeal: 0.08, ultLeech: 0,    ultReflect: false, ultGuard: 0.30, desc: "大自在堂金蓮秘印：渡劫致死率 -8%、突破 +2%，鬥法絕招額外減傷三成。" },
+    7:  { id: "art_beast",   sectId: 7,  name: "《靈契御獸秘法》", atkPct: 6,  expPct: 4,  lvupAdd: 0, deathSub: 0, dualPct: 6,  ultScale: 0.18, ultHeal: 0,    ultLeech: 0,    ultReflect: false, ultGuard: 0,    desc: "靈獸宗秘傳御靈訣：總武力 +6%、每日靈氣 +4%、雙修效率 +6%。" },
+    8:  { id: "art_clan",    sectId: 8,  name: "《千機商道聚寶訣》", atkPct: 4, expPct: 6, lvupAdd: 2, deathSub: 0, dualPct: 0,  ultScale: 0.15, ultHeal: 0,    ultLeech: 0,    ultReflect: false, ultGuard: 0,    desc: "修仙世家秘卷：總武力 +4%、每日靈氣 +6%、突破率 +2%。" },
+    9:  { id: "art_rogue",   sectId: 9,  name: "《紅塵自在遊仙篇》", atkPct: 4, expPct: 12, lvupAdd: 2, deathSub: 0, dualPct: 0,  ultScale: 0.16, ultHeal: 0,    ultLeech: 0,    ultReflect: false, ultGuard: 0,    desc: "散修宿老獨步絕學：每日吐納靈氣 +12%、武力 +4%、突破率 +2%。" },
+    20: { id: "art_demon",   sectId: 20, name: "《血淵吞天魔典》", atkPct: 12, expPct: 0,  lvupAdd: 0, deathSub: 0, dualPct: 0,  ultScale: 0.25, ultHeal: 0,    ultLeech: 0.22, ultReflect: false, ultGuard: 0,    desc: "魔域禁忌真典：總武力永久 +12%，鬥法絕招吞噬 22% 傷害化為自身氣血。" }
+  };
+
+  app.getSectInheritanceArt = function (sectId) {
+    return app.SECT_INHERITANCE_ARTS[sectId] || app.SECT_INHERITANCE_ARTS[0];
+  };
+
+  app.getSectArtById = function (artId) {
+    var map = app.SECT_INHERITANCE_ARTS;
+    for (var k in map) {
+      if (Object.prototype.hasOwnProperty.call(map, k) && map[k].id === artId) return map[k];
+    }
+    return null;
+  };
+
+  // v30: Disciple Cultivation Specialization Tracks (弟子培養路線：劍修主戰 / 丹道輔佐 / 陰陽雙修)
+  app.DISCIPLE_TRACKS = {
+    sword:   { id: "sword",   name: "劍修主戰", atkPct: 18, expPct: 6,  desc: "專精攻伐劍道：弟子武力上限 +18%，山門防衛、外派斬妖與代師出征宗門大比勝率大增。" },
+    alchemy: { id: "alchemy", name: "丹道輔佐", atkPct: 4,  expPct: 10, desc: "精研丹藥符陣：弟子月度孝敬與外派歷練額外獻上珍稀丹藥，靈石回報 +25% 並助師尊療傷。" },
+    dual:    { id: "dual",    name: "陰陽雙修", atkPct: 8,  expPct: 22, desc: "參悟陰陽交融：弟子修煉速率 +22%，與師尊切磋或共修時精氣與好感收穫更豐。" }
+  };
+
   // Format large numbers cleanly
   app.formatNum = function (n) {
     if (n === undefined || n === null || isNaN(n)) return "0";

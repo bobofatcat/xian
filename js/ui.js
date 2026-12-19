@@ -1203,7 +1203,11 @@ window.XianApp = window.XianApp || {};
     currentSheetMode = mode;
     currentSheetArg = arg;
     $("modal-sheet-title").textContent = title;
-    $("modal-sheet-body").innerHTML = html;
+    var bodyEl = $("modal-sheet-body");
+    bodyEl.innerHTML = html;
+    bodyEl.scrollTop = 0;
+    var topBtn = $("btn-sheet-top");
+    if (topBtn) topBtn.classList.add("hidden");
     $("modal-backdrop").classList.remove("hidden");
     $("modal-sheet").classList.remove("hidden");
     syncUiPause();
@@ -1565,6 +1569,9 @@ window.XianApp = window.XianApp || {};
           statusActHtml +
         "</div>";
         if (isProtagMaster) {
+          var mstArt = app.getSectInheritanceArt ? app.getSectInheritanceArt(p.fami) : null;
+          var hasLearnedMstArt = !!(mstArt && (w.learnedSectArts || []).indexOf(mstArt.id) !== -1);
+          var hasFellowsP = E.getMasterFellowDisciples && E.getMasterFellowDisciples(w.protagonist, w).length > 0;
           actionsBar += '<div class="master-action-bar">' +
             '<h4>師門專屬互動 · 恩師 ' + escHtml(p.name) + '（請益考校每月一次 · 調解血仇每半年一次）</h4>' +
             '<div style="display:flex;flex-wrap:wrap;gap:8px;">' +
@@ -1572,19 +1579,35 @@ window.XianApp = window.XianApp || {};
               '<button type="button" class="btn btn-gold btn-sm" data-master-act="guidance">求師傳功點撥</button>' +
               '<button type="button" class="btn btn-outline btn-sm" data-master-act="exam">' + (w.protagonist.levelL >= p.levelL ? "參加出師大典" : "接受師門考校") + "</button>" +
               '<button type="button" class="btn btn-secondary btn-sm" data-master-act="mediate">請師尊調解血仇（好感≥75）</button>' +
+              (mstArt && !hasLearnedMstArt ? '<button type="button" class="btn btn-gold btn-sm" data-learn-art="1">領悟恩師絕學 ' + escHtml(mstArt.name) + '（好感≥75）</button>' : (mstArt ? '<span class="rel-pill">已習得 ' + escHtml(mstArt.name) + '</span>' : "")) +
+              (hasFellowsP ? '<button type="button" class="btn btn-outline btn-sm" data-fellow-act="1">與同門師兄弟互動</button>' : "") +
               (!isBloodKinP && !p.isCauldron && !(E.isMarriedToOther && E.isMarriedToOther(p)) && !p.blessedMarriage ? '<button type="button" class="btn btn-pink btn-sm" data-master-act="taboo">師徒越界禁忌試探（好感≥60）</button>' : "") +
               '<button type="button" class="btn btn-danger btn-sm" data-master-act="betray">欺師叛門（奪財結血仇）</button>' +
             "</div></div>";
         }
         if (isProtagDisciple) {
           var canGradD = p.levelL >= 1 && (p.levelL >= w.protagonist.levelL || p.levelL >= 3);
+          var curTrack = p.discipleTrack || "";
+          var trackBtnsHtml = ["sword", "alchemy", "dual"].map(function (tk) {
+            var trObj = app.DISCIPLE_TRACKS && app.DISCIPLE_TRACKS[tk];
+            if (!trObj) return "";
+            return '<button type="button" class="btn btn-xs ' + (curTrack === tk ? "btn-gold" : "btn-outline") + '" data-disc-track="' + tk + ":" + p.id + '" title="' + escHtml(trObj.desc) + '">' + escHtml(trObj.name) + (curTrack === tk ? "（專修中）" : "") + "</button>";
+          }).join("");
+          var passableArts = (w.learnedSectArts || []).filter(function (aid) { return (p.learnedArts || []).indexOf(aid) === -1; });
+          var passArtHtml = passableArts.map(function (aid) {
+            var aObj = app.getSectArtById ? app.getSectArtById(aid) : null;
+            return aObj ? '<button type="button" class="btn btn-gold btn-xs" data-pass-art="' + aid + ":" + p.id + '">傳授絕學 ' + escHtml(aObj.name) + "</button>" : "";
+          }).join("");
           actionsBar += '<div class="master-action-bar">' +
             '<h4>座下親傳弟子 · 師尊調教與傳承（' + escHtml(p.name) + ' · ' + app.getRealmText(p.levelL, p.levelS) + '）</h4>' +
-            '<div style="display:flex;flex-wrap:wrap;gap:8px;">' +
+            '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px;">' +
               '<button type="button" class="btn btn-gold btn-sm" data-mentor-disc="impart:' + p.id + '">親自傳功點撥 (100靈石)</button>' +
               '<button type="button" class="btn btn-outline btn-sm" data-mentor-disc="errand:' + p.id + '">派遣下山歷練尋珍</button>' +
               '<button type="button" class="btn btn-secondary btn-sm" data-grad-disc="' + p.id + '"' + (!canGradD ? ' title="須弟子達築基且追平師尊（或達元嬰期）"' : "") + '>主持出師大典（釋放收徒名額）</button>' +
               '<button type="button" class="btn btn-danger btn-sm" data-expel-disc="' + p.id + '">逐出師門</button>' +
+            "</div>" +
+            '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">' +
+              '<span class="muted" style="font-size:12px;">培養路線：</span>' + trackBtnsHtml + passArtHtml +
             "</div></div>";
         }
         if (p.live && !p.fly && p.age >= 16 && p.partnerId !== null && p.partnerId !== 0 && !p.specialType && !isBloodKinP && !isAbd && !p.isCauldron) {
@@ -1779,10 +1802,21 @@ window.XianApp = window.XianApp || {};
           '<div><span class="muted">座下弟子：</span>' + disciplesHtml + "</div>" +
           '<div><span class="muted">仇敵宿怨：</span>' + enemiesHtml + "</div>" +
           '<div style="grid-column:1 / -1;"><span class="muted">所育子嗣：</span>' + childrenHtml + "</div>" +
+          (function () {
+            var aList = p.isProtagonist ? (w.learnedSectArts || []) : (p.learnedArts || []);
+            var trLbl = (!p.isProtagonist && p.discipleTrack && app.DISCIPLE_TRACKS && app.DISCIPLE_TRACKS[p.discipleTrack])
+              ? ('<span class="rel-pill">' + escHtml(app.DISCIPLE_TRACKS[p.discipleTrack].name) + "</span> ") : "";
+            var aHtml = aList.map(function (aid) {
+              var ao = app.getSectArtById ? app.getSectArtById(aid) : null;
+              return ao ? '<span class="rel-pill rel-pill-const" title="' + escHtml(ao.desc) + '">' + escHtml(ao.name) + "</span>" : "";
+            }).filter(Boolean).join(" ");
+            if (!trLbl && !aHtml) return "";
+            return '<div style="grid-column:1 / -1;"><span class="muted">師門絕學與專修：</span>' + trLbl + aHtml + "</div>";
+          })() +
         "</div>" +
       "</div>" +
-      '<div class="profile-section"><h4>命格特質</h4><div class="tag-list">' + tagsHtml + "</div></div>" +
-      '<div class="profile-section"><h4>隨身法寶裝備</h4><div class="equip-grid">' + equipHtml + "</div></div>";
+      '<details class="profile-section profile-collapsible" open><summary>命格特質</summary><div class="tag-list" style="margin-top:8px;">' + tagsHtml + "</div></details>" +
+      '<details class="profile-section profile-collapsible" open><summary>隨身法寶裝備</summary><div class="equip-grid" style="margin-top:8px;">' + equipHtml + "</div></details>";
 
     openSheet("個人資訊 · " + p.name, html, "person", p.id);
   }
@@ -3519,6 +3553,9 @@ window.XianApp = window.XianApp || {};
       var myMasterObj = (protagH.masterId !== null && protagH.masterId !== undefined) ? E.getPerson(protagH.masterId) : null;
       var myMasterAbd = !!(myMasterObj && E.isNpcAbducted && E.isNpcAbducted(myMasterObj));
       var myMasterCanTaboo = !!(myMasterObj && !myMasterObj.isCauldron && !(E.isBloodKin && E.isBloodKin(protagH, myMasterObj)) && !(E.isMarriedToOther && E.isMarriedToOther(myMasterObj)) && !myMasterObj.blessedMarriage);
+      var myMstArtH = (myMasterObj && app.getSectInheritanceArt) ? app.getSectInheritanceArt(myMasterObj.fami) : null;
+      var hasMstArtH = !!(myMstArtH && (w.learnedSectArts || []).indexOf(myMstArtH.id) !== -1);
+      var hasFellowsH = !!(myMasterObj && E.getMasterFellowDisciples && E.getMasterFellowDisciples(protagH, w).length > 0);
       var masterQuickCard = (myMasterObj && myMasterObj.live && !myMasterObj.fly)
         ? '<div class="master-action-bar" style="margin-bottom:12px;">' +
             '<h4>現任恩師：<span class="p-link" data-pid="' + myMasterObj.id + '">' + escHtml(myMasterObj.name) + '</span>（' + escHtml(E.getSectJobText(myMasterObj)) + ' · 好感 ' + Math.floor(myMasterObj.love) + '）</h4>' +
@@ -3529,6 +3566,8 @@ window.XianApp = window.XianApp || {};
                   '<button type="button" class="btn btn-gold btn-sm" data-master-act="guidance">求師傳功點撥</button>' +
                   '<button type="button" class="btn btn-outline btn-sm" data-master-act="exam">' + (protagH.levelL >= myMasterObj.levelL ? "參加出師大典" : "接受師門考校") + "</button>" +
                   '<button type="button" class="btn btn-secondary btn-sm" data-master-act="mediate">請師尊調解血仇</button>' +
+                  (myMstArtH && !hasMstArtH ? '<button type="button" class="btn btn-gold btn-sm" data-learn-art="1">領悟絕學 ' + escHtml(myMstArtH.name) + "</button>" : "") +
+                  (hasFellowsH ? '<button type="button" class="btn btn-outline btn-sm" data-fellow-act="1">同門師兄弟互動</button>' : "") +
                   (myMasterCanTaboo ? '<button type="button" class="btn btn-pink btn-sm" data-master-act="taboo">師徒越界試探</button>' : "") +
                   '<button type="button" class="btn btn-danger btn-sm" data-master-act="betray">欺師叛門</button>' +
                 "</div>") +
@@ -3542,11 +3581,15 @@ window.XianApp = window.XianApp || {};
             '<div style="display:flex;flex-direction:column;gap:6px;">' +
               myActiveDiscsH.map(function (d) {
                 var canGD = d.levelL >= 1 && (d.levelL >= protagH.levelL || d.levelL >= 3);
+                var trNameH = (d.discipleTrack && app.DISCIPLE_TRACKS && app.DISCIPLE_TRACKS[d.discipleTrack]) ? (" · " + app.DISCIPLE_TRACKS[d.discipleTrack].name) : "";
+                var unlearnedArt = (w.learnedSectArts || []).find(function (aid) { return (d.learnedArts || []).indexOf(aid) === -1; });
+                var unArtObj = unlearnedArt && app.getSectArtById ? app.getSectArtById(unlearnedArt) : null;
                 return '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;padding:6px 8px;border:1px solid var(--border-subtle);border-radius:8px;">' +
-                  '<div><span class="p-link" data-pid="' + d.id + '">' + escHtml(d.name) + '</span> <span class="muted">· ' + app.getRealmText(d.levelL, d.levelS) + ' · 好感 ' + Math.floor(d.love) + '</span></div>' +
+                  '<div><span class="p-link" data-pid="' + d.id + '">' + escHtml(d.name) + '</span> <span class="muted">· ' + app.getRealmText(d.levelL, d.levelS) + escHtml(trNameH) + ' · 好感 ' + Math.floor(d.love) + '</span></div>' +
                   '<div style="display:flex;flex-wrap:wrap;gap:5px;">' +
                     '<button type="button" class="btn btn-gold btn-xs" data-mentor-disc="impart:' + d.id + '">傳功 (100靈石)</button>' +
                     '<button type="button" class="btn btn-outline btn-xs" data-mentor-disc="errand:' + d.id + '">派徒歷練</button>' +
+                    (unArtObj ? '<button type="button" class="btn btn-gold btn-xs" data-pass-art="' + unArtObj.id + ":" + d.id + '">傳授絕學</button>' : "") +
                     (canGD ? '<button type="button" class="btn btn-secondary btn-xs" data-grad-disc="' + d.id + '">主持出師</button>' : "") +
                   "</div></div>";
               }).join("") +
@@ -4298,10 +4341,11 @@ window.XianApp = window.XianApp || {};
     var ePct = Math.max(0, Math.round((d.eHp / d.eMaxHp) * 100));
     var intentObj = (app.DUEL_MOVES || []).find(function (m) { return m.id === d.enemyIntent; }) || { name: "凌厲劍訣" };
 
-    var eligAllies = E.getEligibleDuelAllies ? E.getEligibleDuelAllies(enemy.id) : [];
+    var eligAllies = E.getEligibleDuelAllies ? E.getEligibleDuelAllies(enemy.id, d.context) : [];
     var allyOpts = '<option value="0">獨自單挑迎戰（無助戰伴侶）</option>' + eligAllies.slice(0, 12).map(function (a) {
+      var aTag = a.masterId === 0 ? "弟子" : (a.partnerId === 0 ? "道侶" : E.getSectJobText(a));
       return '<option value="' + a.id + '"' + (d.allyId === a.id ? " selected" : "") + ">" +
-        escHtml(a.name) + "（" + E.getSectJobText(a) + " · 武力 " + app.formatNum(a.atk) + "）</option>";
+        escHtml(a.name) + "（" + escHtml(aTag) + " · 武力 " + app.formatNum(a.atk) + "）</option>";
     }).join("");
     var curAllyObj = d.allyId ? E.getPerson(d.allyId) : null;
     var curSyn = (curAllyObj && E.getPartnerSynergyInfo) ? E.getPartnerSynergyInfo(curAllyObj) : null;
@@ -4320,13 +4364,31 @@ window.XianApp = window.XianApp || {};
         "</div>"
       : "";
 
+    var counterMapUi = { sword_strike: "spirit_guard", spirit_guard: "charm_disrupt", charm_disrupt: "sword_strike" };
+    var bestCounterId = counterMapUi[d.enemyIntent] || "";
+    var activeArtListD = w.learnedSectArts || [];
+    var activeArtObjD = (activeArtListD.length > 0 && app.getSectArtById) ? app.getSectArtById(activeArtListD[activeArtListD.length - 1]) : null;
+    var atkRatioPct = Math.round((protag.atk / Math.max(1, protag.atk + enemy.atk)) * 100);
+    var counterGuideHtml = !d.finished
+      ? '<div class="duel-counter-banner">' +
+          '<div><strong class="accent-gold">招式相剋：</strong>凌厲劍訣 剋 合歡擾心 剋 護體靈陣 剋 凌厲劍訣</div>' +
+          '<div><span class="muted">我方戰力優勢佔比：</span><strong class="' + (atkRatioPct >= 50 ? "accent-jade" : "accent-red") + '">' + atkRatioPct + '%</strong>' +
+            (activeArtObjD ? ' · <span class="accent-gold">絕學底牌：' + escHtml(activeArtObjD.name) + "</span>" : "") +
+          "</div></div>"
+      : "";
+
     var movesHtml = d.finished
       ? '<div style="display:flex;justify-content:flex-end;margin-bottom:10px;"><button type="button" class="btn btn-gold" id="btn-duel-finish">收劍退場</button></div>'
-      : allyBarHtml + '<div class="duel-moves-grid">' + (app.DUEL_MOVES || []).map(function (m) {
+      : counterGuideHtml + allyBarHtml + '<div class="duel-moves-grid">' + (app.DUEL_MOVES || []).map(function (m) {
           var disabled = (m.id === "artifact_burst" && d.usedArtifact) || (m.id === "ally_combo" && d.usedAlly) || (m.id === "secret_ultimate" && d.usedUltimate);
-          return '<button type="button" class="choice-btn-card" data-duel-move="' + m.id + '"' + (disabled ? " disabled" : "") + '>' +
-            "<strong>" + escHtml(m.name) + (disabled ? "（已用）" : "") + "</strong>" +
-            "<span>" + escHtml(m.desc) + "</span>" +
+          var isRecCounter = !disabled && m.id === bestCounterId;
+          var isWeakMove = !disabled && intentObj.beats === m.id;
+          var clsExtra = isRecCounter ? " duel-move-counter" : (isWeakMove ? " duel-move-weak" : "");
+          var badgeTxt = isRecCounter ? ' <span class="rel-pill rel-pill-near">推薦剋制</span>' : (isWeakMove ? ' <span class="rel-pill rel-pill-hostile">遭敵剋制</span>' : "");
+          var titleDisp = (m.id === "secret_ultimate" && activeArtObjD) ? ("絕學 · " + activeArtObjD.name) : m.name;
+          return '<button type="button" class="choice-btn-card' + clsExtra + '" data-duel-move="' + m.id + '"' + (disabled ? " disabled" : "") + '>' +
+            "<strong>" + escHtml(titleDisp) + (disabled ? "（已用）" : "") + badgeTxt + "</strong>" +
+            "<span>" + escHtml(m.id === "secret_ultimate" && activeArtObjD ? activeArtObjD.desc : m.desc) + "</span>" +
           "</button>";
         }).join("") + "</div>" +
         '<div style="display:flex;justify-content:flex-end;margin-bottom:10px;"><button type="button" class="btn btn-outline btn-sm" id="btn-duel-auto">一鍵策略快算結算</button></div>';
@@ -4962,8 +5024,18 @@ window.XianApp = window.XianApp || {};
       renderLogsPanel(true);
     });
 
-    // Modal close buttons
+    // Modal close buttons & sheet scroll-to-top helper
     $("modal-sheet-close").addEventListener("click", closeSheet);
+    var sheetBodyEl = $("modal-sheet-body");
+    var sheetTopBtn = $("btn-sheet-top");
+    if (sheetBodyEl && sheetTopBtn) {
+      sheetBodyEl.addEventListener("scroll", function () {
+        sheetTopBtn.classList.toggle("hidden", sheetBodyEl.scrollTop < 220);
+      });
+      sheetTopBtn.addEventListener("click", function () {
+        sheetBodyEl.scrollTo({ top: 0, behavior: "smooth" });
+      });
+    }
     $("modal-intimate-close").addEventListener("click", closeIntimateModal);
     $("modal-backdrop").addEventListener("click", function () {
       if ($("modal-event").classList.contains("hidden")) {
@@ -5795,6 +5867,35 @@ window.XianApp = window.XianApp || {};
       if (ev.target.id === "btn-attend-fest") {
         E.attendSectFestival();
         if (currentSheetMode === "abode") openAbodeModal();
+        return;
+      }
+      if (ev.target.closest("[data-learn-art]")) {
+        if (E.learnMasterInheritance()) {
+          if (currentSheetMode === "person") openPersonModal(currentSheetArg);
+          else if (currentSheetMode === "abode") openAbodeModal();
+        }
+        return;
+      }
+      var passArtBtn = ev.target.closest("[data-pass-art]");
+      if (passArtBtn) {
+        var paParts = passArtBtn.getAttribute("data-pass-art").split(":");
+        if (E.passInheritanceToDisciple(parseInt(paParts[1], 10), paParts[0])) {
+          if (currentSheetMode === "person") openPersonModal(currentSheetArg);
+          else if (currentSheetMode === "abode") openAbodeModal();
+        }
+        return;
+      }
+      var dTrackBtn = ev.target.closest("[data-disc-track]");
+      if (dTrackBtn) {
+        var dtParts = dTrackBtn.getAttribute("data-disc-track").split(":");
+        if (E.setDiscipleTrack(parseInt(dtParts[1], 10), dtParts[0])) {
+          if (currentSheetMode === "person") openPersonModal(currentSheetArg);
+          else if (currentSheetMode === "abode") openAbodeModal();
+        }
+        return;
+      }
+      if (ev.target.closest("[data-fellow-act]")) {
+        E.interactFellowDisciple();
         return;
       }
       if (ev.target.id === "btn-purify-hd") {
