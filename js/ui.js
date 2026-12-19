@@ -5646,18 +5646,22 @@ window.XianApp = window.XianApp || {};
       }).join("") + "</div>";
 
       var youngTotal = (app.TODDLER_COUNT || 8) + (app.KID_COUNT || 8) + (app.YOUTH_PORTRAIT_COUNT || 12);
-      var immTotal = app.IMMORTAL_PORTRAIT_COUNT || 4;
+      var immTotal = app.IMMORTAL_PORTRAIT_COUNT || 8;
+      var ancTotal = app.ANCESTOR_PORTRAIT_COUNT || 6;
+      var prodTotal = app.PRODIGY_PORTRAIT_COUNT || 6;
       var seenCgMap = w.seenStoryCgs || {};
       var storyCgs = app.STORY_CG_CATALOG || [];
       var seenCgCnt = storyCgs.filter(function (cg) { return !!seenCgMap[cg.id]; }).length;
       var catButtons = [
         { id: "all", label: "全部 (" + galStats.total + ")" },
         { id: "story_cg", label: "劇情 CG (" + seenCgCnt + "/" + storyCgs.length + ")" },
-        { id: "protag", label: "主角專屬 (5)" },
-        { id: "pchild", label: "愛子專屬 (10)" },
+        { id: "protag", label: "主角專屬 (" + (app.PROTAG_EXCLUSIVE_COUNT || 8) + ")" },
+        { id: "ancestor", label: "太上老祖 (" + ancTotal + ")" },
+        { id: "prodigy", label: "天命聖子 (" + prodTotal + ")" },
+        { id: "immortal", label: "仙界仙君 (" + immTotal + ")" },
+        { id: "pchild", label: "愛子專屬 (" + (app.PROTAG_CHILD_COUNT || 10) + ")" },
         { id: "young", label: "幼童少年 (" + youngTotal + ")" },
         { id: "spirit", label: "靈伴 (3)" },
-        { id: "immortal", label: "仙界仙君 (" + immTotal + ")" },
         { id: "beasts", label: "山海靈獸 (6)" },
         { id: "scenes", label: "九州畫卷 (" + Object.keys(app.SCENE_BANNERS || {}).length + ")" }
       ].concat(app.SECT_LIST.map(function (fid) {
@@ -5670,14 +5674,25 @@ window.XianApp = window.XianApp || {};
       }).join("") + "</div>";
 
       var allEntries = [];
-      for (var pe = 1; pe <= app.PROTAG_EXCLUSIVE_COUNT; pe++) allEntries.push({ key: "protag_" + pe, cat: "protag", label: "主角專屬 #" + pe });
+      for (var pe = 1; pe <= app.PROTAG_EXCLUSIVE_COUNT; pe++) {
+        var pItem = app.PROTAG_PORTRAITS && app.PROTAG_PORTRAITS[pe - 1];
+        allEntries.push({ key: "protag_" + pe, cat: "protag", label: (pItem && pItem.name) || ("主角專屬 #" + pe) });
+      }
+      for (var ani = 1; ani <= ancTotal; ani++) {
+        var ancItem = app.ANCESTOR_PORTRAITS && app.ANCESTOR_PORTRAITS[ani - 1];
+        allEntries.push({ key: "ancestor_" + ani, cat: "ancestor", label: (ancItem && ancItem.name) || ("太上老祖 #" + ani) });
+      }
+      for (var pri = 1; pri <= prodTotal; pri++) {
+        var prItem = app.PRODIGY_PORTRAITS && app.PRODIGY_PORTRAITS[pri - 1];
+        allEntries.push({ key: "prodigy_" + pri, cat: "prodigy", label: (prItem && prItem.name) || ("天命聖子 #" + pri) });
+      }
       for (var pc = 1; pc <= app.PROTAG_CHILD_COUNT; pc++) allEntries.push({ key: "pchild_" + pc, cat: "pchild", label: "愛子專屬 #" + pc });
       ["spirit_sword", "spirit_dragon", "spirit_phoenix"].forEach(function (sk, si) {
         allEntries.push({ key: sk, cat: "spirit", label: ["本命劍靈", "蒼龍龍君", "赤鳳鳳君"][si] });
       });
-      var immLabels = ["玉霄仙君", "紫微星君", "赤霄劍仙", "青蓮帝君"];
       for (var imi = 1; imi <= immTotal; imi++) {
-        allEntries.push({ key: "immortal_" + imi, cat: "immortal", label: immLabels[imi - 1] || ("上界仙君 #" + imi) });
+        var immItem = app.IMMORTAL_PORTRAITS && app.IMMORTAL_PORTRAITS[imi - 1];
+        allEntries.push({ key: "immortal_" + imi, cat: "immortal", label: (immItem && immItem.name) || ("上界仙君 #" + imi) });
       }
       for (var td = 1; td <= app.TODDLER_COUNT; td++) allEntries.push({ key: "toddler_" + td, cat: "young", label: "幼兒 #" + td });
       for (var kd = 1; kd <= app.KID_COUNT; kd++) allEntries.push({ key: "kid_" + kd, cat: "young", label: "小童 #" + kd });

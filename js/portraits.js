@@ -1,7 +1,8 @@
-/* Portrait registry for 237 original 2D Chinese Danmei ink-watercolor manhua portraits:
- * 5 breathtaking peerless bishounen protagonist portraits + 17 rogue cultivator portraits (incl. 5 repurposed former protag faces) +
+/* Portrait registry for 256 original 2D Chinese Danmei ink-watercolor manhua portraits:
+ * 8 breathtaking peerless bishounen protagonist portraits + 17 rogue cultivator portraits (incl. 5 repurposed former protag faces) +
  * 10 exclusive protagonist-child portraits + 8 toddler + 8 young kid + 12 teen youth +
- * 170 sect faces (10x17) + 3 special spirits + 4 Immortal Sovereign portraits. */
+ * 170 sect faces (10x17) + 3 special spirits + 8 Immortal Sovereign portraits +
+ * 6 Secluded Sect Grand Ancestor portraits + 6 Fated Prodigy & Sect Saint portraits. */
 window.XianApp = window.XianApp || {};
 
 (function (app) {
@@ -9,22 +10,47 @@ window.XianApp = window.XianApp || {};
 
   app.SECT_PORTRAIT_COUNT = 17;
   app.ROGUE_PORTRAIT_COUNT = 17;
-  app.PROTAG_EXCLUSIVE_COUNT = 5;
+  app.PROTAG_EXCLUSIVE_COUNT = 8;
   app.PROTAG_CHILD_COUNT = 10;
   app.TODDLER_COUNT = 8;
   app.KID_COUNT = 8;
   app.YOUTH_PORTRAIT_COUNT = 12; // youth_1..11 + youth_disciple
-  app.IMMORTAL_PORTRAIT_COUNT = 4;
+  app.IMMORTAL_PORTRAIT_COUNT = 8;
+  app.ANCESTOR_PORTRAIT_COUNT = 6;
+  app.PRODIGY_PORTRAIT_COUNT = 6;
 
   app.IMMORTAL_PORTRAITS = [
-    { id: "immortal_1", name: "玉霄仙君", src: "assets/portraits/immortal_1.jpg" },
-    { id: "immortal_2", name: "紫微星君", src: "assets/portraits/immortal_2.jpg" },
-    { id: "immortal_3", name: "赤霄劍仙", src: "assets/portraits/immortal_3.jpg" },
-    { id: "immortal_4", name: "青蓮帝君", src: "assets/portraits/immortal_4.jpg" }
+    { id: "immortal_1", name: "玉霄仙君",   src: "assets/portraits/immortal_1.jpg" },
+    { id: "immortal_2", name: "紫微星君",   src: "assets/portraits/immortal_2.jpg" },
+    { id: "immortal_3", name: "赤霄劍仙",   src: "assets/portraits/immortal_3.jpg" },
+    { id: "immortal_4", name: "青蓮帝君",   src: "assets/portraits/immortal_4.jpg" },
+    { id: "immortal_5", name: "瑤華水仙君", src: "assets/portraits/immortal_5.jpg" },
+    { id: "immortal_6", name: "曜陽金烏君", src: "assets/portraits/immortal_6.jpg" },
+    { id: "immortal_7", name: "玄冥月影君", src: "assets/portraits/immortal_7.jpg" },
+    { id: "immortal_8", name: "太初混元帝君", src: "assets/portraits/immortal_8.jpg" }
+  ];
+
+  app.ANCESTOR_PORTRAITS = [
+    { id: "ancestor_1", name: "鎮山劍尊老祖", src: "assets/portraits/ancestor_1.jpg" },
+    { id: "ancestor_2", name: "鎮寺太上高僧", src: "assets/portraits/ancestor_2.jpg" },
+    { id: "ancestor_3", name: "花月太上老祖", src: "assets/portraits/ancestor_3.jpg" },
+    { id: "ancestor_4", name: "幽冥太上魔祖", src: "assets/portraits/ancestor_4.jpg" },
+    { id: "ancestor_5", name: "百草天樞丹祖", src: "assets/portraits/ancestor_5.jpg" },
+    { id: "ancestor_6", name: "太古白狐妖祖", src: "assets/portraits/ancestor_6.jpg" }
+  ];
+
+  app.PRODIGY_PORTRAITS = [
+    { id: "prodigy_1", name: "傲世劍子", src: "assets/portraits/prodigy_1.jpg" },
+    { id: "prodigy_2", name: "桃花聖子", src: "assets/portraits/prodigy_2.jpg" },
+    { id: "prodigy_3", name: "聖蓮佛子", src: "assets/portraits/prodigy_3.jpg" },
+    { id: "prodigy_4", name: "天樞道子", src: "assets/portraits/prodigy_4.jpg" },
+    { id: "prodigy_5", name: "緋楓少主", src: "assets/portraits/prodigy_5.jpg" },
+    { id: "prodigy_6", name: "彼岸魔子", src: "assets/portraits/prodigy_6.jpg" }
   ];
 
   var PROTAG_EX_LABELS = [
-    "絕世·竹月清君", "傾城·桃華仙姿", "謫仙·銀霜月華", "緋玉·紅梅公子", "幽蘭·紫煙美郎"
+    "絕世·竹月清君", "傾城·桃華仙姿", "謫仙·銀霜月華", "緋玉·紅梅公子",
+    "幽蘭·紫煙美郎", "清荷·碧水仙郎", "墨金·星河公子", "雪櫻·傾世玉君"
   ];
   var PROTAG_SECT_LABELS = [
     "清眸", "溫潤", "狐韻", "朗眉",
@@ -176,7 +202,7 @@ window.XianApp = window.XianApp || {};
     });
   }
 
-  // Complete portrait map (237 JPGs total)
+  // Complete portrait map (256 JPGs total)
   app.PORTRAIT_MAP = {
     spirit_sword:   "assets/portraits/spirit_sword.jpg",
     spirit_dragon:  "assets/portraits/spirit_dragon.jpg",
@@ -204,6 +230,12 @@ window.XianApp = window.XianApp || {};
   }
   for (var im = 1; im <= app.IMMORTAL_PORTRAIT_COUNT; im++) {
     app.PORTRAIT_MAP["immortal_" + im] = "assets/portraits/immortal_" + im + ".jpg";
+  }
+  for (var an = 1; an <= app.ANCESTOR_PORTRAIT_COUNT; an++) {
+    app.PORTRAIT_MAP["ancestor_" + an] = "assets/portraits/ancestor_" + an + ".jpg";
+  }
+  for (var pr = 1; pr <= app.PRODIGY_PORTRAIT_COUNT; pr++) {
+    app.PORTRAIT_MAP["prodigy_" + pr] = "assets/portraits/prodigy_" + pr + ".jpg";
   }
 
   var SECT_IDS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 20];
@@ -317,6 +349,38 @@ window.XianApp = window.XianApp || {};
     return pickLeastUsedKey(keys, world, "immortalPortraitKey");
   };
 
+  // v65: Dedicated Sect Grand Ancestor portrait picker (matched by sect aesthetic, falls back to least-used)
+  app.pickAncestorPortrait = function (fami, world) {
+    var map = {
+      4: "ancestor_1", 1: "ancestor_1",
+      6: "ancestor_2",
+      0: "ancestor_3", 3: "ancestor_3",
+      20: "ancestor_4",
+      2: "ancestor_5", 5: "ancestor_5",
+      7: "ancestor_6", 8: "ancestor_6"
+    };
+    if (map[fami] && app.PORTRAIT_MAP[map[fami]]) return map[fami];
+    var keys = [];
+    for (var i = 1; i <= app.ANCESTOR_PORTRAIT_COUNT; i++) keys.push("ancestor_" + i);
+    return pickLeastUsedKey(keys, world, "portraitKey");
+  };
+
+  // v65: Dedicated Fated Prodigy & Sect Saint/Daozi portrait picker (matched by sect aesthetic)
+  app.pickProdigyPortrait = function (fami, world) {
+    var map = {
+      4: "prodigy_1", 1: "prodigy_1",
+      0: "prodigy_2", 3: "prodigy_2",
+      6: "prodigy_3",
+      5: "prodigy_4", 2: "prodigy_4",
+      7: "prodigy_5", 8: "prodigy_5",
+      20: "prodigy_6"
+    };
+    if (map[fami] && app.PORTRAIT_MAP[map[fami]]) return map[fami];
+    var keys = [];
+    for (var i = 1; i <= app.PRODIGY_PORTRAIT_COUNT; i++) keys.push("prodigy_" + i);
+    return pickLeastUsedKey(keys, world, "portraitKey");
+  };
+
   app.pickProtagChildPortrait = function (world) {
     var keys = [];
     for (var i = 1; i <= app.PROTAG_CHILD_COUNT; i++) keys.push("pchild_" + i);
@@ -360,7 +424,8 @@ window.XianApp = window.XianApp || {};
     var key = person.portraitKey;
     if (app.PORTRAIT_MAP[key]) return app.PORTRAIT_MAP[key];
     if (app.LEGACY_PORTRAIT_FALLBACK[key]) return app.PORTRAIT_MAP[app.LEGACY_PORTRAIT_FALLBACK[key]];
-    var safeFami = (person.fami === 9 || person.fami === 100 || !app.PORTRAIT_MAP["sect_" + (person.fami || 0) + "_1"]) ? 0 : (person.fami || 0);
+    if (person.fami === 9) return app.PORTRAIT_MAP.rogue_1 || app.PORTRAIT_MAP.protag_1;
+    var safeFami = (person.fami === 100 || !app.PORTRAIT_MAP["sect_" + (person.fami || 0) + "_1"]) ? 0 : (person.fami || 0);
     return app.PORTRAIT_MAP["sect_" + safeFami + "_1"] || app.PORTRAIT_MAP.protag_1;
   };
 

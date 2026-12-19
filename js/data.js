@@ -2139,11 +2139,12 @@ window.XianApp = window.XianApp || {};
 
   // Portrait Gallery Collection Milestones (out of 237 total portraits)
   app.GALLERY_MILESTONES = [
-    { id: "gal_20",  need: 20,  name: "初覽群芳",   rewardText: "靈石 +400",          money: 400,  yang: 0 },
-    { id: "gal_50",  need: 50,  name: "九州識俊",   rewardText: "靈石 +900 · 陽氣 +2", money: 900,  yang: 2 },
-    { id: "gal_100", need: 100, name: "紅塵百美圖", rewardText: "靈石 +2000 · 陽氣 +4",money: 2000, yang: 4 },
-    { id: "gal_150", need: 150, name: "十宗盡覽",   rewardText: "靈石 +4000 · 陽氣 +6",money: 4000, yang: 6 },
-    { id: "gal_205", need: 237, name: "全圖鑑仙主", rewardText: "靈石 +9999 · 陽氣 +12",money: 9999, yang: 12 }
+    { id: "gal_20",  need: 20,  name: "初覽群芳",   rewardText: "靈石 +400",            money: 400,  yang: 0 },
+    { id: "gal_50",  need: 50,  name: "九州識俊",   rewardText: "靈石 +900 · 陽氣 +2",   money: 900,  yang: 2 },
+    { id: "gal_100", need: 100, name: "紅塵百美圖", rewardText: "靈石 +2000 · 陽氣 +4",  money: 2000, yang: 4 },
+    { id: "gal_150", need: 150, name: "十宗盡覽",   rewardText: "靈石 +4000 · 陽氣 +6",  money: 4000, yang: 6 },
+    { id: "gal_200", need: 200, name: "名動八荒",   rewardText: "靈石 +6000 · 陽氣 +8",  money: 6000, yang: 8 },
+    { id: "gal_205", need: 256, name: "全圖鑑仙主", rewardText: "靈石 +9999 · 陽氣 +12", money: 9999, yang: 12 }
   ];
 
   // Exclusive Origin Fate Questlines (all 18 origins receive tailored turning-point arcs with real failure stakes)

@@ -1619,11 +1619,15 @@ window.XianApp = window.XianApp || {};
       var w = world || this.world;
       var protag = w && w.protagonist;
       if (!w || !protag || !npc || !npc.live || npc.fly || npc.isProtagonist) return { ok: false, reason: "目標目前不在凡塵。" };
+      if (protag.fly || w.inImmortalRealm) return { ok: false, reason: "你已飛升太虛仙域，無須再拜凡間前輩為師。" };
       if (!npc.known) return { ok: false, reason: "尚未與對方結識。" };
       if (this.isNpcAbducted(npc) || npc.isCauldron) return { ok: false, reason: "目標身陷危困或爐鼎狀態，無法收徒。" };
       if (npc.specialType || npc.age < 18) return { ok: false, reason: "僅可向成年修仙前輩行拜師入門之禮。" };
       if (npc.partnerId === 0 || npc.isConsortOfProtag) return { ok: false, reason: "對方已是你的道侶或側君，不宜再行拜師大禮。" };
-      if ((protag.discipleIds || []).indexOf(npc.id) !== -1 || this.isBloodKin(protag, npc)) return { ok: false, reason: "不可拜自己弟子或血脈至親為師。" };
+      if ((protag.discipleIds || []).indexOf(npc.id) !== -1 || npc.graduatedFromProtag || this.isBloodKin(protag, npc)) return { ok: false, reason: "不可拜自己門徒（含已出師弟子）或血脈至親為師。" };
+      if (npc.fami === protag.fami && protag.fami !== 9 && this.getSectRank(npc) <= this.getSectRank(protag)) {
+        return { ok: false, reason: "同宗尊卑有別，不可向職階低於或等同於你的同門行拜師禮。" };
+      }
       if ((npc.enemyIds && npc.enemyIds.indexOf(0) !== -1) || (protag.enemyIds && protag.enemyIds.indexOf(npc.id) !== -1)) return { ok: false, reason: "彼此已結血仇，對方絕不會收你為徒。" };
       if (protag.masterId !== null && protag.masterId !== undefined) {
         var curM = this.getPerson(protag.masterId);
@@ -1688,6 +1692,9 @@ window.XianApp = window.XianApp || {};
       if (!w || !protag || !npc || !npc.live || npc.fly || !npc.known || npc.isProtagonist) {
         return { ok: false, reason: "目標目前不可收為親傳弟子。" };
       }
+      if (protag.fly || w.inImmortalRealm) {
+        return { ok: false, reason: "你已飛升太虛仙域，暫不可收凡間弟子常駐下界洞府。" };
+      }
       if (this.isNpcAbducted(npc) || npc.isCauldron) {
         return { ok: false, reason: npc.name + " 目前身陷囚禁或爐鼎之中，無法行拜師之禮！" };
       }
@@ -1707,8 +1714,13 @@ window.XianApp = window.XianApp || {};
       if (npc.id === protag.masterId || (w.formerMasterIds || []).indexOf(npc.id) !== -1 || (w.graduatedMasterIds || []).indexOf(npc.id) !== -1) {
         return { ok: false, reason: npc.name + " 曾是你拜過的尊師前輩，尊卑有別不可反收為徒！" };
       }
-      if (npc.job >= 2) {
-        return { ok: false, reason: npc.name + " 身居他派高階職銜（" + this.getSectJobText(npc) + "），豈會降尊屈就拜你為師！" };
+      var npcRankR = this.getSectRank(npc);
+      var protagRankR = this.getSectRank(protag);
+      if (npc.fami !== 9 && npcRankR >= 5) {
+        return { ok: false, reason: npc.name + " 身居仙門尊位（" + this.getSectJobText(npc) + "），豈會降尊屈就拜你為師！" };
+      }
+      if (npc.fami === protag.fami && protag.fami !== 9 && npcRankR >= protagRankR) {
+        return { ok: false, reason: "同宗輩分森嚴，" + npc.name + " 職階不低於你，不可強收為徒！" };
       }
       if (this.getActiveDisciples(npc, w).length > 0) {
         return { ok: false, reason: npc.name + " 自身門下已有在世弟子，輩分不合，無法再收為徒。" };
@@ -2634,7 +2646,8 @@ window.XianApp = window.XianApp || {};
           else if (fid === 6) ancestorTags.push(7);
           var grandAnc = createPerson(world, {
             fami: fid, job: 4, levelL: randInt(6, 8), levelS: randInt(1, 3),
-            age: randInt(480, 950), biasGood: true, tags: ancestorTags
+            age: randInt(480, 950), biasGood: true, tags: ancestorTags,
+            portraitKey: app.pickAncestorPortrait ? app.pickAncestorPortrait(fid, world) : null
           });
           this.setSectRank(grandAnc, 11);
           world.persons[grandAnc.id] = grandAnc;
@@ -2642,7 +2655,8 @@ window.XianApp = window.XianApp || {};
         if (fid === 6) {
           var buddhaSon = createPerson(world, {
             fami: 6, job: 1, levelL: randInt(3, 5), levelS: randInt(1, 3),
-            age: randInt(50, 160), biasGood: true, tags: [7, 27, 9]
+            age: randInt(50, 160), biasGood: true, tags: [7, 27, 9],
+            portraitKey: app.pickProdigyPortrait ? app.pickProdigyPortrait(6, world) : null
           });
           this.setSectRank(buddhaSon, 5);
           world.persons[buddhaSon.id] = buddhaSon;
@@ -2650,16 +2664,16 @@ window.XianApp = window.XianApp || {};
 
         // 3. Management & High-Tier Elders (Rank 9 大長老, Rank 7 堂主／峰主, Rank 8 外門／客卿長老, Rank 6 執事)
         var elderRankPool = (fid === 9) ? [1, 1] : [9, 7, 8, 6];
-        var elderCnt = (fid === 9) ? 2 : 3;
+        var elderCnt = (fid === 9) ? 2 : 4;
         for (var e = 0; e < elderCnt; e++) {
           var eRank = elderRankPool[e % elderRankPool.length];
           var elderJob = (fid === 9) ? 1 : (app.SECT_RANKS[eRank].jobTier);
           var elder = createPerson(world, {
             fami: fid,
             job: elderJob,
-            levelL: e === 0 ? randInt(4, 5) : (e === 1 ? randInt(3, 4) : randInt(2, 3)),
+            levelL: e === 0 ? randInt(4, 5) : (e === 1 ? randInt(3, 4) : (e === 2 ? randInt(3, 4) : randInt(1, 2))),
             levelS: randInt(0, 3),
-            age: randInt(75, 320),
+            age: e === 3 ? randInt(42, 110) : randInt(75, 320),
             biasGood: true
           });
           if (fid !== 9) this.setSectRank(elder, eRank);
@@ -2678,7 +2692,8 @@ window.XianApp = window.XianApp || {};
             levelL: lvl,
             levelS: lvl === 0 ? randInt(1, 8) : randInt(0, 3),
             age: randInt(17, 52) + lvl * 14,
-            biasGood: targetDR >= 3
+            biasGood: targetDR >= 3,
+            portraitKey: (fid !== 9 && targetDR === 5 && app.pickProdigyPortrait) ? app.pickProdigyPortrait(fid, world) : null
           });
           if (fid !== 9) this.setSectRank(disc, targetDR);
           if (fid === 20 && disc.tags.indexOf(15) === -1) disc.tags.push(15);
@@ -2694,7 +2709,7 @@ window.XianApp = window.XianApp || {};
       for (var m = 0; m < npcs.length; m++) {
         var cur = npcs[m];
         if (cur.job === 0 && cur.fami !== 9 && cur.masterId === null && Math.random() < 0.35) {
-          var elders = npcs.filter(function (x) { return x.fami === cur.fami && x.job >= 1 && x.levelL > cur.levelL; });
+          var elders = npcs.filter(function (x) { return x.fami === cur.fami && this.getSectRank(x) >= 6 && x.levelL > cur.levelL; }.bind(this));
           if (elders.length > 0) {
             var mst = pick(elders);
             cur.masterId = mst.id;
@@ -12774,6 +12789,10 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var protag = w.protagonist;
       if (!w || !protag || !protag.live) return false;
+      if (protag.fly || w.inImmortalRealm) {
+        this.emit("toast", "你已飛升太虛仙域，無須回返凡間大殿開壇講道！");
+        return false;
+      }
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("於宗門大殿開壇講道", w));
         return false;
@@ -12819,6 +12838,10 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var protag = w.protagonist;
       if (!w || !protag || !protag.live) return false;
+      if (protag.fly || w.inImmortalRealm) {
+        this.emit("toast", "你已飛升太虛仙域，不再插手凡間十宗外交政令！");
+        return false;
+      }
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("頒布宗主政令", w));
         return false;
@@ -16664,6 +16687,7 @@ window.XianApp = window.XianApp || {};
           tags: [4, 29]
         });
         elder.fly = true;
+        this.setSectRank(elder, 11);
         elder.immortalPortraitKey = app.pickImmortalPortrait ? app.pickImmortalPortrait(w) : "immortal_1";
         elder.atk = Math.round(w.protagonist.atk * (0.85 + Math.random() * 0.25));
         w.persons[elder.id] = elder;
@@ -27450,6 +27474,7 @@ window.XianApp = window.XianApp || {};
           if (!Object.prototype.hasOwnProperty.call(w.persons, k)) continue;
           var x = w.persons[k];
           if (x.isProtagonist || !x.live || x.fly || x.age < 16 || x.specialType || x.isCauldron || this.isNpcAbducted(x)) continue;
+          if (this.getSectRank(x) >= 10 || x.age > 160) continue;
           if (w.fatedProdigyIds.indexOf(x.id) !== -1 || this.isBloodKin(protag, x)) continue;
           if (x.partnerId === 0 || x.isConsortOfProtag || x.masterId === 0) continue;
           if (Math.abs(x.levelL - protag.levelL) <= 2) cands.push(x);
@@ -27462,6 +27487,9 @@ window.XianApp = window.XianApp || {};
         chosen.prodigyFortune = randInt(72, 92);
         chosen.known = true;
         if (chosen.linggen > 1) chosen.linggen = randInt(0, 1);
+        if (!chosen.protagChildPortraitKey && app.pickProdigyPortrait && String(chosen.portraitKey || "").indexOf("prodigy_") !== 0) {
+          chosen.portraitKey = app.pickProdigyPortrait(chosen.fami, w);
+        }
         chosen.atk = this.getMaxAtk(chosen, w);
         w.fatedProdigyIds.push(chosen.id);
         usedArch.push(ak);
@@ -34972,6 +35000,10 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var protag = w && w.protagonist;
       if (!w || !protag) return false;
+      if (protag.fly || w.inImmortalRealm) {
+        this.emit("toast", "你已飛升太虛仙域，請於「上界行宮」征戰仙域秘境！");
+        return false;
+      }
       if (this.isProtagRestricted(w)) {
         this.emit("toast", "身受囚禁或爐鼎禁制，暫無法率眾共探太古界！");
         return false;
@@ -35147,6 +35179,10 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var protag = w && w.protagonist;
       if (!w || !protag) return false;
+      if (protag.fly || w.inImmortalRealm) {
+        this.emit("toast", "你已飛升太虛仙域，凡間魔道血祭禁術不再適用於上界！");
+        return false;
+      }
       if (this.isProtagRestricted(w)) {
         this.emit("toast", "身陷禁制之中，暫無法施展魔道血祭秘法！");
         return false;
@@ -35982,6 +36018,11 @@ window.XianApp = window.XianApp || {};
             ? app.pickProtagChildPortrait(parsed) : null;
         }
         if (p.useSectUniform === undefined) p.useSectUniform = false;
+        // v65: Upgrade legacy saves so secluded Grand Ancestors (rank 11) receive dedicated Ancestor portraits
+        if (!p.isProtagonist && !p.specialType && !p.protagChildPortraitKey && !p.customPortrait && p.fami !== 9 && p.fami !== 100 &&
+            this.getSectRank(p) === 11 && String(p.portraitKey || "").indexOf("ancestor_") !== 0 && app.pickAncestorPortrait) {
+          p.portraitKey = app.pickAncestorPortrait(p.fami, parsed);
+        }
         if (!p.milestonesDone) p.milestonesDone = {};
         if (p.romanceTitle === undefined) p.romanceTitle = "";
         if (!p.childMilestonesDone) p.childMilestonesDone = {};

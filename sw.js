@@ -1,5 +1,5 @@
-/* Offline PWA Service Worker for Xianxia Cultivation Sim (v64) */
-var CACHE_NAME = "xian-sim-v64-cache";
+/* Offline PWA Service Worker for Xianxia Cultivation Sim (v65) */
+var CACHE_NAME = "xian-sim-v65-cache";
 var CORE_ASSETS = [
   "./",
   "./index.html",
@@ -28,7 +28,26 @@ var CORE_ASSETS = [
   "./assets/scenes/scene_spirit_bank.jpg",
   "./assets/bg/bg_xianxia_clouds.jpg",
   "./assets/bg/bg_hehuan_blossom.jpg",
-  "./assets/bg/bg_taixu_starfield.jpg"
+  "./assets/bg/bg_taixu_starfield.jpg",
+  "./assets/portraits/protag_6.jpg",
+  "./assets/portraits/protag_7.jpg",
+  "./assets/portraits/protag_8.jpg",
+  "./assets/portraits/ancestor_1.jpg",
+  "./assets/portraits/ancestor_2.jpg",
+  "./assets/portraits/ancestor_3.jpg",
+  "./assets/portraits/ancestor_4.jpg",
+  "./assets/portraits/ancestor_5.jpg",
+  "./assets/portraits/ancestor_6.jpg",
+  "./assets/portraits/prodigy_1.jpg",
+  "./assets/portraits/prodigy_2.jpg",
+  "./assets/portraits/prodigy_3.jpg",
+  "./assets/portraits/prodigy_4.jpg",
+  "./assets/portraits/prodigy_5.jpg",
+  "./assets/portraits/prodigy_6.jpg",
+  "./assets/portraits/immortal_5.jpg",
+  "./assets/portraits/immortal_6.jpg",
+  "./assets/portraits/immortal_7.jpg",
+  "./assets/portraits/immortal_8.jpg"
 ];
 
 self.addEventListener("install", function (ev) {
