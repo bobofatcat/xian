@@ -483,6 +483,103 @@ window.XianApp = window.XianApp || {};
     return out;
   }
 
+  // v23: Comprehensive pregnancy sensory & psychological prose for ALL long scenes (2P & NP, Top OR Bottom OR Both, Early/Mid/Late, Consensual & Cauldron/Captive!)
+  function getPregnancyIntimateProfile(tops, bottoms, opts) {
+    opts = opts || {};
+    var newlyPregIds = opts.newlyPregIds || [];
+    var isForced = !!opts.isForcedCaptive;
+    var isHighLewd = !!opts.isHighLewd;
+    var isGroup = !!opts.isGroup;
+    var topList = Array.isArray(tops) ? tops : (tops ? [tops] : []);
+    var botList = Array.isArray(bottoms) ? bottoms : (bottoms ? [bottoms] : []);
+
+    var pregBots = botList.filter(function (b) { return b && b.pregnant && newlyPregIds.indexOf(b.id) === -1; });
+    var pregTops = topList.filter(function (t) { return t && t.pregnant; });
+    if (pregBots.length === 0 && pregTops.length === 0) {
+      return { hasAny: false, tags: [], sceneText: "", afterglowBit: "", aftermathNotes: [] };
+    }
+
+    var describeStage = function (p) {
+      var days = (p.pregnant && p.pregnant.days) || 0;
+      var pm = Math.min(10, Math.floor(days / 30) + 1);
+      var stage = pm <= 3 ? "early" : (pm <= 7 ? "mid" : "late");
+      var twins = !!(p.pregnant && p.pregnant.isTwins && pm >= 5);
+      var label = (stage === "early" ? "孕早期" : (stage === "mid" ? "孕中期顯懷" : "孕晚期臨產")) + "·第" + pm + "月" + (twins ? "雙胎" : "");
+      return { pm: pm, stage: stage, twins: twins, label: label };
+    };
+
+    var tags = [];
+    var parts = [];
+    var notes = [];
+    var afterglowBit = "";
+    var leadT = topList[0] || { name: "攻方" };
+    var leadB = botList[0] || { name: "受方" };
+
+    if (pregBots.length > 0 && pregTops.length > 0) {
+      var pbDual = pregBots[0];
+      var ptDual = pregTops[0];
+      var sbD = describeStage(pbDual);
+      var stD = describeStage(ptDual);
+      tags.push("雙方有孕：" + ptDual.name + "、" + pbDual.name);
+      parts.push("更教人屏息的是，" + ptDual.name + "（" + stD.label + "）與" + pbDual.name + "（" + sbD.label + "）竟雙雙身懷有孕！兩人刻意改以溫柔側擁相依，彼此微熱發脹的孕腹在錦褥間輕輕相觸卻不敢半分重壓，能清晰感覺到對方小腹傳來的雙重溫熱胎息與急促心跳，羞恥與奇異暖意交織著每一次緩慢深入。");
+      notes.push("【雙孕溫存】" + ptDual.name + "（" + stD.label + "）與" + pbDual.name + "（" + sbD.label + "）皆身懷六甲，交融時格外避護胎腹。");
+      afterglowBit = "兩人輕輕互撫彼此溫熱孕腹、渡入安神靈氣，靜靜聆聽腹中安穩胎息。";
+      return { hasAny: true, tags: tags, sceneText: parts.join(""), afterglowBit: afterglowBit, aftermathNotes: notes };
+    }
+
+    if (pregBots.length > 0) {
+      var pb = pregBots[0];
+      var sb = describeStage(pb);
+      var isFatherHere = topList.some(function (t) { return t && pb.pregnant && t.id === pb.pregnant.fatherId; });
+      tags.push("受方有孕：" + pb.name + "（" + sb.label + "）");
+      if (isForced) {
+        if (sb.stage === "early") {
+          parts.push("最殘酷的是，" + pb.name + "腹中已悄然懷有" + sb.pm + "月身孕（" + (isFatherHere ? "猶帶舊情胎息" : "尚懷他人骨肉") + "），小腹雖未顯山露水卻格外溫熱敏弱。" + leadT.name + "大掌帶著惡意冷笑覆上他平坦微燙的小腹反覆揉按，刻意利用孕早期異常充血軟燙的敏感體質狠狠欺負；" + pb.name +
+            (isHighLewd
+              ? "明知腹有胎兒卻擋不住孕期成倍放大的淫蕩酥麻，護著小腹哭喘討歡：「啊哈……裡面剛懷上就好燙好敏感……慢、輕點頂進去別傷到孩子……嗯啊！」"
+              : "雙手死死護住微熱小腹、臉色慘白淚聲哀求：「不要這麼狠……我肚子裡已有身孕……求你別傷到孩子……嗚！」"));
+        } else if (sb.stage === "mid") {
+          parts.push("幽暗燈影下，" + pb.name + "那處懷胎第" + sb.pm + "月" + (sb.twins ? "雙胎" : "") + "、已然圓潤顯懷的雪白孕肚在鎖靈紅紋映照下格外觸目！" + leadT.name + (isGroup ? "等人" : "") + "眸色暗紅如狂，粗糙大掌肆意揉捏他繃得滑嫩溫熱的圓潤孕腹，將人強按成側臥或伏跪姿態避開直接重壓，卻毫無節制地享用孕中期極端濕軟吸咬的充血後穴；" + pb.name +
+            (isHighLewd
+              ? "眼看圓潤孕肚隨抽插微微晃動，羞恥反化作滅頂春潮，失神哭喘：「啊哈……顯懷的肚子好漲、裡面軟得發癢……輕著肚子用力頂裡面……啊啊！」"
+              : "驚恐萬分地雙手緊緊托護住高挺孕腹，淚如雨下地哽咽掙扎：「唔……別壓到孕肚！孩子在裡面動了……住手、別再往深處撞了……嗚啊！」"));
+        } else {
+          parts.push("更驚心動魄的是，" + pb.name + "已臨第" + sb.pm + "月臨產高孕，高高隆起的沉重孕肚繃得雪白晶亮、胸前脹奶發燙的紅莓亦滲出清甜乳液！" + leadT.name + (isGroup ? "等人" : "") + "既忌憚傷及臨盆胎兒又對這具絕艷孕軀垂涎欲滴，從後方扣住腰臀將孕腹墊於軟枕之上，一手惡劣擠揉溢乳胸膛、下身直搗產前極致軟滑的滾燙幽口；" + pb.name +
+            (isHighLewd
+              ? "挺著沉甸甸的高隆孕肚被前擠乳汁後頂深處，羞恥快感直衝腦門：「啊哈……臨盆前還被這樣操……奶水都溢出來了……托好肚子再頂深些……啊啊！」"
+              : "護著沉重欲墜的臨盆孕腹渾身發抖，哭得幾近窒息：「唔……快要臨產了……求你們放過孩子……別再折磨我了……嗚嗚！」"));
+        }
+        notes.push("【孕期遭強採】" + pb.name + "身懷「" + sb.label + "」仍遭強行採補，所幸對方避開直接壓腹，腹中胎氣驚險未散。");
+        afterglowBit = pb.name + "顧不得滿身狼藉，顫抖著雙手死死護住" + (sb.stage === "early" ? "微熱小腹" : "隆起孕肚") + "探查腹中微弱胎息。";
+      } else {
+        if (sb.stage === "early") {
+          parts.push("因知" + pb.name + "腹中剛結成第" + sb.pm + "月胎息、尚處嬌弱孕早期，" + leadT.name + (isGroup ? "等人" : "") + "動作刻意放得格外輕緩珍重，寬大溫熱的掌心始終輕覆於那處隱隱發燙的平坦小腹渡入溫和安胎靈氣；孕早期格外敏銳溫熱的內壁緊密吸咬著每一寸緩慢研磨，惹得" + pb.name + "眼角泛紅羞軟輕吟：「慢些……肚子裡才剛有身孕，怎麼裡面比平日還燙還軟……哈啊……」");
+        } else if (sb.stage === "mid") {
+          parts.push("燭光柔和勾勒出" + pb.name + "已然顯懷第" + sb.pm + "月" + (sb.twins ? "雙胎" : "") + "的圓潤雪白孕腹，輕撫上去甚至能感應到一縷活潑微弱的胎動靈光。" + leadT.name + (isGroup ? "等人" : "") + "體貼避開正面壓迫，改由身後或側臥穩穩托住沉暖孕肚緩緩深磨，孕中期異常充血軟嫩的幽深內壁層層緊裹，令" + pb.name + "一手按著溫暖孕腹、一手攀住愛人肩頭羞泣輕喘：「嗯啊……肚子裡的孩子都被你鬧得微微發燙了……輕點頂那裡、好滿好軟……哈啊！」");
+        } else {
+          parts.push("已屆第" + sb.pm + "月臨產孕晚期的" + pb.name + "孕肚高高隆起如圓月，腰身微痠、胸前茱萸亦因脹奶微微飽滿泛紅。" + leadT.name + (isGroup ? "等人" : "") + "以軟錦墊妥他沉甸甸的孕腹，自後細細擁抱親吻他汗濕頸側，一邊溫柔揉吮溢著甘甜乳液的敏感胸口、一邊在極致鬆軟濕暖的孕晚期後穴中輕重緩急地細膩研磨，哄得" + pb.name + "淚眼朦朧、安心又羞恥地軟聲泣吟：「哈啊……好脹好熱……抱緊我的肚子……輕些、快要受不住了……唔嗯！」");
+        }
+        notes.push("【孕期專屬溫存】" + pb.name + "正處「" + sb.label + "」，交融時全程護胎渡氣，腹中胎氣安穩溫潤。");
+        afterglowBit = leadT.name + "溫柔拭去" + pb.name + "額間細汗，掌心久久貼合於其" + (sb.stage === "early" ? "溫熱小腹" : "圓潤孕腹") + "上緩緩渡氣安胎。";
+      }
+    } else if (pregTops.length > 0) {
+      var pt = pregTops[0];
+      var st = describeStage(pt);
+      tags.push("攻方有孕：" + pt.name + "（" + st.label + "）");
+      if (isForced) {
+        parts.push("更令人心驚的是，居高臨下強壓採補的" + pt.name + "自身竟也身懷第" + st.pm + "月身孕（" + st.label + "）！他毫不在意自己" + (st.stage === "early" ? "隱隱發燙的小腹" : "已然隆起的溫熱孕腹") + "，一掌穩護己腹、另一掌狠扣" + leadB.name + "腰肢強令其承接每一記灼熱深頂，帶著孕期格外偏執躁動的佔有欲冷笑低喘：「就算本座有孕在身，照樣能把你操得求饒！」");
+        notes.push("【有孕攻方強採】" + pt.name + "身懷「" + st.label + "」仍強勢主導採補，威勢未減半分。");
+        afterglowBit = pt.name + "冷眼整理衣袍，指尖漫不經心撫過自己" + (st.stage === "early" ? "微熱小腹" : "溫熱孕腹") + "確認胎氣無虞。";
+      } else {
+        parts.push("尤為旖旎動人的是，今夜居於主導的" + pt.name + "自身正身懷第" + st.pm + "月身孕（" + st.label + "）！" + (st.stage === "early" ? "小腹內初結的溫熱生機令他體溫比平日更加滾燙渴愛，" : "已然" + (st.stage === "mid" ? "圓潤顯懷" : "高隆沉暖") + "的雪白孕腹隨著相貼輕輕蹭過" + leadB.name + "腰背，") + leadB.name + "察覺愛人孕腹溫熱起伏，心軟得一塌糊塗，主動調整角度半撐腰肢溫柔迎合，免教他太過費力動了胎氣，眼眸含水軟聲低哄：「你還懷著孩子呢……別太使勁，靠著軟枕讓我自己動著伺候你便好……唔嗯！」");
+        notes.push("【有孕攻方溫存】" + pt.name + "正值「" + st.label + "」，受方體貼配合避護其孕腹，雙方情意倍增。");
+        afterglowBit = leadB.name + "事後連忙反手輕抱住" + pt.name + "汗濕腰身，細心替他輕揉微痠後腰並將溫熱掌心貼上孕腹安胎。";
+      }
+    }
+
+    return { hasAny: true, tags: tags, sceneText: parts.join(""), afterglowBit: afterglowBit, aftermathNotes: notes };
+  }
+
   // v22: Lewdness-tier (0..4) + Forced-Captive aware bedroom behavior, moans, initiative & climax helper
   // Strict rule: Captive/forced bottoms NEVER invite penetration ("快進來"/"動一動") unless lewdness >= 70!
   function getLewdBedroomProfile(topPerson, bottomPerson, opts) {
@@ -721,19 +818,31 @@ window.XianApp = window.XianApp || {};
 
     var isTrueLoverPair = (topPerson.partnerId === bottomPerson.id) || topPerson.isConsortOfProtag || bottomPerson.isConsortOfProtag;
     var contextTag = opts.contextTag || (opts.isCauldron ? "cauldron_extract" : (opts.isForcedSacrifice ? "forced_sacrifice" : ((topPerson.masterId === bottomPerson.id || bottomPerson.masterId === topPerson.id) ? "master_taboo" : "")));
-    var drawnPosture = opts.duetPosture || app.drawIntimatePoolItem(world, "duetPostures", isTrueLoverPair);
+    var effBotLewd = (opts.lewdBefore !== undefined) ? Math.floor(opts.lewdBefore) : Math.floor((bottomPerson && bottomPerson.lewdness) || 0);
+    var isForcedCaptive = (contextTag === "cauldron_captive" || contextTag === "cauldron_extract" || contextTag === "forced_sacrifice" || isImprisoned);
+    var isHighLewd = effBotLewd >= 70;
+    var anyPrePreg2P = alreadyPregnant || !!topPerson.pregnant;
+    var drawnPosture = opts.duetPosture || app.drawIntimatePoolItem(world, "duetPostures", isTrueLoverPair, function (it) {
+      if (isForcedCaptive && !isHighLewd && ["dp_cowboy", "dp_missionary", "dp_lotus", "dp_revrider", "dp_spring"].indexOf(it.id) !== -1) return false;
+      if (anyPrePreg2P && ["dp_prone", "dp_anvil", "dp_wall"].indexOf(it.id) !== -1) return false;
+      return true;
+    });
     var drawnPlay = opts.playTheme || app.drawIntimatePoolItem(world, "playThemes", isTrueLoverPair);
     var activeArtifact = opts.artifactId && app.INTIMATE_ARTIFACTS
       ? app.INTIMATE_ARTIFACTS.find(function (a) { return a.id === opts.artifactId; }) : null;
     var physAddons = getPhysiologicalAddons(bottomPerson);
     var rScen = opts.rescueScenario || null;
-    var effBotLewd = (opts.lewdBefore !== undefined) ? Math.floor(opts.lewdBefore) : Math.floor((bottomPerson && bottomPerson.lewdness) || 0);
-    var isForcedCaptive = (contextTag === "cauldron_captive" || contextTag === "cauldron_extract" || contextTag === "forced_sacrifice" || isImprisoned);
-    var isHighLewd = effBotLewd >= 70;
     var isCaptureMoment = !!opts.isCaptureMoment;
     var hadUnbrokenYang = !!opts.hadUnbrokenYang;
     var lewdProf = getLewdBedroomProfile(topPerson, bottomPerson, { effBotLewd: effBotLewd, isForcedCaptive: isForcedCaptive });
     var captiveVirginPsych = isForcedCaptive ? getCaptiveVirginYangPsych(botName, topName, brokeRearVirgin, hadUnbrokenYang, isCaptureMoment, isHighLewd, false) : "";
+    var newlyPreg2P = (becamePregnant && !alreadyPregnant) ? [bottomPerson.id] : [];
+    var pregProf = getPregnancyIntimateProfile([topPerson], [bottomPerson], {
+      newlyPregIds: newlyPreg2P,
+      isForcedCaptive: isForcedCaptive,
+      isHighLewd: isHighLewd,
+      isGroup: false
+    });
     var protagIn2P = topPerson.isProtagonist ? topPerson : (bottomPerson.isProtagonist ? bottomPerson : null);
     var originFlavor = (protagIn2P && protagIn2P.originId && app.getOriginIntimateFlavor)
       ? app.getOriginIntimateFlavor(protagIn2P.originId, protagIn2P.id === topPerson.id) : null;
@@ -855,13 +964,14 @@ window.XianApp = window.XianApp || {};
           : ("雙眸迷離泛起水霧，清晰感受體內空虛被粗大熱燙完全撐實填滿，青筋稜角精準刮過柔嫩敏感的內壁軟點，脹滿痠麻瞬間炸遍全身，十指摳進" + topName + "汗濕背肌，忍不住顫聲叫喊：" + lewdProf.entryCry));
     }
 
-    // Movement 5: Intense Rhythm, Posture/Play, Dripping Sweat & Lewdness-Tier Differentiated Cries (~270 chars)
-    // Balance optional posture/play length dynamically so total 2P length stays strictly inside 1500-2000 chars
+    // Movement 5: Intense Rhythm, Guaranteed Pregnancy Narrative (Top OR Bottom!), Posture/Play & Lewdness-Tier Cries
+    // Always prioritize pregProf.sceneText when either side is pregnant so pregnancy detail is NEVER dropped, while keeping 2P cleanly in 1500-2000 chars!
     var preLen = p1.length + p2.length + p3.length + p4.length;
-    var postureLead = drawnPosture ? ("兩人隨即轉作「" + drawnPosture.name + "」——" + drawnPosture.desc) : "";
-    var playLead = (drawnPlay && preLen < 1050) ? ("更兼「" + drawnPlay.name + "」催動，" + drawnPlay.text) : "";
-    var physJoin = (physAddons.texts.length && preLen < 1020) ? physAddons.texts.join("") : "";
-    var p5 = postureLead + playLead + physJoin +
+    var pregSceneBit = pregProf.hasAny ? pregProf.sceneText : "";
+    var postureLead = (drawnPosture && (!pregProf.hasAny || preLen < 1040)) ? ("兩人隨即轉作「" + drawnPosture.name + "」——" + drawnPosture.desc) : "";
+    var playLead = (!pregProf.hasAny && drawnPlay && preLen < 1050) ? ("更兼「" + drawnPlay.name + "」催動，" + drawnPlay.text) : "";
+    var lactOnly = (!pregProf.hasAny && physAddons.texts.length && preLen < 1020) ? physAddons.texts.join("") : "";
+    var p5 = pregSceneBit + postureLead + playLead + lactOnly +
       topName + "扣緊" + botName + "捏出紅印的細腰大開大合加快抽插。每回抽出半截帶出大片瑩亮濕水，再對準裡頭敏感軟肉狠狠撞進最深，啪啪肉體拍擊聲與黏膩噗嗤水聲在靜室迴盪。滾燙汗珠沿著" + topName + "下顎砸在" + botName + "泛紅濕亮的胸膛上。" + lewdProf.rhythmReact + lewdProf.topTease;
 
     // Movement 6: Dual Climax, Ejaculation & Semen Spilling Out & Coating Body (~310 chars)
@@ -873,12 +983,15 @@ window.XianApp = window.XianApp || {};
       p6 = climaxOpen + topName + "沉腰加快最後數十記重撞，同時伸手熟練套弄" + botName + "紅腫微顫的前端。雙重刺激逼得" + botName + "眼角掛滿晶瑩淚珠、脖頸無力後仰，脆軟高亢地泣叫：" + lewdProf.climaxCry + "伴隨劇烈痙攣，" + botName + "滾燙濃白的精液一股股噴濺在兩人相貼的胸口與雪白鎖骨上；高潮緊絞的後穴直把" + topName + "夾得額角青筋微跳。念及今夜斂息不欲受孕，" + topName + "在神魂顛倒之際咬牙抽身，退離紅腫微張穴口的剎那低吼釋放，數道滾燙濃稠白濁盡數澆灑在" + botName + "汗濕微顫的小腹、腰窩、泛粉臀瓣與修長大腿內側上，順著如玉肌膚滑落流淌，將雪白身軀與錦褥染得香艷狼藉。";
     }
 
-    // Movement 7: Intimate Afterglow (~90 chars)
+    // Movement 7: Intimate Afterglow (~90 chars, pregnancy-aware!)
     var p7 = isForcedCaptive
-      ? ("狂潮暫歇，密室唯餘鎖鏈細響與斷續泣喘。" + topName + "漫不經心拭去" + botName + "頰畔汗淚、確認禁紋深鎖便拂袖起身；" + botName + "癱軟於佈滿精液水漬的玄錦間，" + (isHighLewd ? "紅腫後穴仍無意識抽搐回味著方才滅頂快感。" : "指節緊握成拳，在滾燙屈辱餘韻裡暗暗積蓄脫困執念。"))
-      : ("狂潮漸息，靜室內唯餘急促喘息與暖燭輕響。" + topName + "扯過軟被裹住兩人汗濕身軀，輕吻" + botName + "淚濕眼角並拭去腿根仍在滴落的乳白水漬；" + botName + "酥軟埋進滾燙胸膛，靈脈通透，餘韻未散。");
+      ? ("狂潮暫歇，密室唯餘鎖鏈細響與斷續泣喘。" + (pregProf.hasAny ? pregProf.afterglowBit : (topName + "漫不經心拭去" + botName + "頰畔汗淚、確認禁紋深鎖便拂袖起身；" + botName + "癱軟於佈滿精液水漬的玄錦間，" + (isHighLewd ? "紅腫後穴仍無意識抽搐回味著方才滅頂快感。" : "指節緊握成拳，在滾燙屈辱餘韻裡暗暗積蓄脫困執念。"))))
+      : ("狂潮漸息，靜室內唯餘急促喘息與暖燭輕響。" + (pregProf.hasAny ? pregProf.afterglowBit : (topName + "扯過軟被裹住兩人汗濕身軀，輕吻" + botName + "淚濕眼角並拭去腿根仍在滴落的乳白水漬；" + botName + "酥軟埋進滾燙胸膛，靈脈通透，餘韻未散。")));
 
     var aftermath = [];
+    if (pregProf.hasAny && pregProf.aftermathNotes.length) {
+      aftermath = aftermath.concat(pregProf.aftermathNotes);
+    }
     if (brokeRearVirgin) {
       aftermath.push(isForcedCaptive
         ? ("【處子之身遭強破】" + botName + "苦守的後穴處男膜於禁室強採中遭" + topName + "強行破開，白錦留紅，屈辱與印記深烙心神！")
@@ -942,11 +1055,12 @@ window.XianApp = window.XianApp || {};
 
     var sceneTags = [];
     sceneTags.push("床第：" + lewdProf.tierName);
+    if (pregProf.hasAny && pregProf.tags.length) sceneTags = sceneTags.concat(pregProf.tags);
     if (originFlavor) sceneTags.push("出身：" + originFlavor.tag);
     if (drawnPosture) sceneTags.push(drawnPosture.name);
     if (drawnPlay) sceneTags.push(drawnPlay.name);
     if (activeArtifact) sceneTags.push((opts.artWasRandom ? "隨機靈器：" : "") + activeArtifact.name);
-    if (physAddons.tags.length) sceneTags = sceneTags.concat(physAddons.tags);
+    if (!pregProf.hasAny && physAddons.tags.length) sceneTags = sceneTags.concat(physAddons.tags);
 
     return {
       title: topName + " × " + botName + " · " + sceneSubtitle,
@@ -1289,9 +1403,20 @@ window.XianApp = window.XianApp || {};
     var brokeAnyRearNp = !!(brokeRearList && brokeRearList.length > 0);
     var gLewdProf = getLewdBedroomProfile(leadTop, leadBot, { effBotLewd: effBotLewdNp, isForcedCaptive: isForcedNp });
     var captiveVirginPsychNp = isForcedNp ? getCaptiveVirginYangPsych(leadBot.name, leadTop.name, brokeAnyRearNp, hadUnbrokenYangNp, isCaptureMomentNp, isHighLewdNp, true) : "";
+    var newlyPregNpIds = (pregnantResults || []).map(function (pr) { return pr && pr.bottom ? pr.bottom.id : -1; });
+    var pregProfNp = getPregnancyIntimateProfile(tops, bottoms, {
+      newlyPregIds: newlyPregNpIds,
+      isForcedCaptive: isForcedNp,
+      isHighLewd: isHighLewdNp,
+      isGroup: true
+    });
     var protagIsTopNp = tops.some(function (t) { return t.isProtagonist; });
     var gOriginFlavor = (protag && protag.originId && app.getOriginIntimateFlavor)
       ? app.getOriginIntimateFlavor(protag.originId, protagIsTopNp) : null;
+
+    if (pregProfNp.hasAny && pregProfNp.aftermathNotes.length) {
+      aftermath = aftermath.concat(pregProfNp.aftermathNotes);
+    }
 
     if (isForcedNp && hadUnbrokenYangNp) {
       aftermath.push("【純淨元陽遭強奪】" + leadBot.name + "多年苦修保存的先天純淨元陽於密室多人強採中慘遭榨取！");
@@ -1385,11 +1510,12 @@ window.XianApp = window.XianApp || {};
       gp4 = virginSnippet + "寬闊大榻上，" + tops.length + "位攻方與" + bottoms.length + "位受方終於徹底合為一體！" + leadTop.name + "分開" + leadBot.name + "修長微顫的雙腿，穩穩扶住纖韌腰胯，將早已硬脹灼燙的渴望順著濕滑穴口一寸寸深深貫入到底；緊挨在身畔的" + secTop.name + "亦同步將" + secBot.name + "自後圈進滾燙懷中，沉腰沒入那處柔嫩溫熱的幽深秘境。" + (totalCount >= 5 ? "其餘同修亦在觸手可及的咫尺間緊密相貼，唇舌交纏與肌膚碰撞聲連成一片，甚至在換氣間隙交換起彼此的手掌、輕吻發燙的耳骨與鎖骨，連空氣裡都浮動著交融後的甜膩暖氣。" : "") + "攻方們清晰感受到被極致緊熱軟肉密密實實纏咬吞吸的銷魂實感，每一次向深處推進都像被濕暖浪潮層層裹挾，爽得脊背發麻、額角青筋微跳、呼吸粗重如火；而受方們則同時承受著被粗碩滾燙之物徹底撐開填滿、直抵最深敏感軟肉的滅頂脹麻，十指深陷身畔人的汗濕肌理，腰腹隨著每一次抽送泛起細密戰慄，口中接連溢出破碎泣吟：" + gLewdProf.npEntryCry + "彼此相鄰的急促喘息、衣褥摩挲與水滋滋的抽插聲相互催化，攻方們偶爾在視線交會間默契加快律動，令帳內氣氛瞬間攀升至前所未有的灼熱高潮。";
     }
 
-    // Movement 5: Escalating Group Rhythm, Formation-Specific Bottom Reaction (esp. gf_double_dragon!), Lewdness-Tier Chorus (~850 chars)
+    // Movement 5: Escalating Group Rhythm, Formation-Specific Bottom Reaction (esp. gf_double_dragon!), Guaranteed Pregnancy Narrative & Lewdness-Tier Chorus
     var formationBotReact = getFormationBottomReaction(drawnFormation, leadBot.name, topNames, isForcedNp, effBotLewdNp);
     var gp5 = (drawnFormation ? ("眾人隨即變換為「" + drawnFormation.name + "」——" + drawnFormation.desc) : "") +
       formationBotReact +
-      (groupPhys.texts.length ? groupPhys.texts.join("") : "") +
+      (pregProfNp.hasAny ? pregProfNp.sceneText : "") +
+      (!pregProfNp.hasAny && groupPhys.texts.length ? groupPhys.texts.join("") : "") +
       "隨著《上善訣》周天大陣徹底運轉開來，淡金與淺粉交織的靈韻在" + totalCount + "道緊密交纏的修長身影間奔騰不息。攻方們不再克制力道，雙手緊扣著泛紅微顫的腰臀加快了深淺衝刺的節奏，清脆響亮的肉體拍擊聲與黏膩水聲在寂靜秘閣裡交響不斷。晶瑩汗珠沿著凌厲下顎線與微弓脊背大顆大顆滾落，滴在彼此滾燙泛粉的胸膛、鎖骨與平坦小腹上，很快融作一片反光的薄濕。" + gLewdProf.npReact +
       (isForcedNp && !isHighLewdNp
         ? "眾敵修聽著耳畔如此絕望發顫的泣罵與壓抑哭喘，眼底掠奪狂熱反而燒得更加失控，一邊毫不留情按緊他無力反抗的腰胯輪番重鑿，一邊低啞戲謔嘲弄：「再怎麼哭罵掙扎也逃不出這座鎖靈密室，乖乖把渾身純元全交出來吧！」"
@@ -1403,18 +1529,20 @@ window.XianApp = window.XianApp || {};
       gp6 = "極致歡愉如決堤山洪般攀至最終頂峰！攻方們一邊維持著深重迅疾的節奏反覆碾壓裡頭最敏感的軟肉，一邊伸手探至身前熟練套弄著受方早已發燙微顫、頂端晶瑩滲液的前端。雙重刺激與周圍此起彼伏的喘息聲徹底擊潰了最後防線，" + botNames + "紛紛眼眸迷離、雙頰緋紅如醉，纖長睫毛被汗水與淚意黏作一綹綹，修長脖頸無力後仰，喉間溢出一連串清脆甜軟的高亢泣吟：" + gLewdProf.climaxCry + "伴隨劇烈痙攣與腳趾蜷緊，受方們相繼登上極樂巔峰，熱燙濃稠的白濁一股股噴濺於彼此緊貼起伏的胸口、雪白鎖骨與微汗掌心之間。緊緻後穴在高潮裡瘋狂絞緊抽搐，一陣陣濕熱吸吮直把攻方們逼至失控邊緣；然而念及今夜斂息不欲令受方意外懷胎，" + topNames + "在神魂顛倒的最後關頭皆憑驚人定力咬牙及時抽身，幾乎在退離紅腫微張穴口的同一剎那接連低吼釋放，數道滾燙濃稠的精液盡數灑落在受方平坦微顫的小腹、細瘦腰窩、泛紅臀肉與光潔大腿內側之上。溫熱乳白汁液順著泛粉肌膚肌理緩緩流淌滑落，在素白雲錦被褥上留下片片曖昧水痕，與細密汗水交織出一幅極盡香艷動人的絕美畫卷，眾人久久渾身微痙、緊緊相擁著急喘難以平復。";
     }
 
-    // Movement 7: Chaotic Tender or Captive Afterglow (~420 chars)
-    var gp7 = isCauldronNpCaptive
+    // Movement 7: Chaotic Tender or Captive Afterglow (~420 chars, pregnancy-aware!)
+    var gp7 = (isCauldronNpCaptive
       ? ("狂風驟雨般的" + totalCount + "人密室輪番採補終於在濃稠藥香與喘息聲中暫告一段落。幽暗石室內唯餘猩紅鎖靈陣紋微弱明滅，與玄玉榻上急促斷續的泣喘。經歷了" + topNames + "數人接連不斷的深頂與灌注，" + botNames + "早已四肢徹底脫力、如破敗瓊花般癱軟在浸滿乳白水漬的玄錦之上，雪白胸膛與小腹佈滿紅紫交錯的吻痕與逐漸冷卻的濃白精液，紅腫微張的後穴仍在無意識地微微抽搐，一縷縷白濁順著泛粉大腿內側緩緩滑落滴答。" + leadTop.name + "意猶未盡地用指腹抹過他臉頰上的淚水與汗珠，確認其體內純厚元陽已被汲取大半、鎖靈玉鍊依然牢牢鎖緊雙腕，方才與身旁幾位同夥心滿意足地披上外袍，留下一句意味深長的冷笑後緩步退出密室，只留" + leadBot.name + "在滿室狼藉與滾燙餘韻中咬牙積蓄著他日破陣脫逃的執念。")
-      : ("狂風驟雨般的" + totalCount + "人合歡終於在滿室氤氳靈光中漸漸歸於平靜，秘閣內唯餘琉璃燈芯輕微的劈啪聲與寬大錦榻上此起彼伏的綿長喘息。攻方們誰也沒急著離榻，反而默契地一同扯過寬大軟被覆住眾人汗濕的肩背，又以靈氣烘熱數張細軟錦帕，輪流細心替癱軟得連手指都抬不起來的受方擦去額際汗珠、泛紅胸口與大腿內側仍在緩緩滴落的黏膩水漬。每當暖帕輕輕擦過尚且發燙敏感的腰腿處，受方都會低哼著輕顫一下，順勢把滾燙的臉頰埋進身旁寬厚胸膛裡，聽著四面八方沉穩有力的心跳與低聲呢喃。雖四肢酸軟無力，眾人丹田內的靈氣卻因這場周天大交融變得前所未有地圓潤澎湃，窗外月華柔和傾瀉，將這張十指交扣、滿室春色與溫情交織的大榻映照得如夢似幻。");
+      : ("狂風驟雨般的" + totalCount + "人合歡終於在滿室氤氳靈光中漸漸歸於平靜，秘閣內唯餘琉璃燈芯輕微的劈啪聲與寬大錦榻上此起彼伏的綿長喘息。攻方們誰也沒急著離榻，反而默契地一同扯過寬大軟被覆住眾人汗濕的肩背，又以靈氣烘熱數張細軟錦帕，輪流細心替癱軟得連手指都抬不起來的受方擦去額際汗珠、泛紅胸口與大腿內側仍在緩緩滴落的黏膩水漬。每當暖帕輕輕擦過尚且發燙敏感的腰腿處，受方都會低哼著輕顫一下，順勢把滾燙的臉頰埋進身旁寬厚胸膛裡，聽著四面八方沉穩有力的心跳與低聲呢喃。雖四肢酸軟無力，眾人丹田內的靈氣卻因這場周天大交融變得前所未有地圓潤澎湃，窗外月華柔和傾瀉，將這張十指交扣、滿室春色與溫情交織的大榻映照得如夢似幻。")) +
+      (pregProfNp.hasAny && pregProfNp.afterglowBit ? pregProfNp.afterglowBit : "");
 
     var gTags = [];
     gTags.push("床第：" + gLewdProf.tierName);
+    if (pregProfNp.hasAny && pregProfNp.tags.length) gTags = gTags.concat(pregProfNp.tags);
     if (gOriginFlavor) gTags.push("出身：" + gOriginFlavor.tag);
     if (drawnFormation) gTags.push(drawnFormation.name);
     if (drawnGroupPlay) gTags.push(drawnGroupPlay.name);
     if (groupArtifact) gTags.push((opts.artWasRandom ? "隨機靈器：" : "") + groupArtifact.name);
-    if (groupPhys.tags.length) gTags = gTags.concat(groupPhys.tags);
+    if (!pregProfNp.hasAny && groupPhys.tags.length) gTags = gTags.concat(groupPhys.tags);
 
     var gpTitle = isDrunkBanquetNp
       ? ("醉酒花廳 · " + totalCount + "P 芳辰同歡（深度長篇）")

@@ -2199,76 +2199,185 @@ window.XianApp = window.XianApp || {};
     harmony: { name: "紅塵同心合歡訣", dmgMult: 1.26, shieldMult: 0.38, healPct: 0.12, lifesteal: 0.0,  reflect: false, desc: "合歡／妙音／凌霄／世家／散修連攜奧義：攻守兼備並額外提升雙方好感 +8！" }
   };
 
-  // v19: Realm-Tiered Mandatory Breakthrough Quests (100% tailored & achievable at each realm!)
+  // v23: Rich Xianxia Sect Task Hall Catalog (12 archetypes across 3 difficulty tiers, scaled to realm!)
+  app.SECT_TASK_CATALOG = [
+    {
+      id: "st_patrol", name: "巡山清剿山外邪修", tier: "乙級", minRealm: 0, category: "巡山鎮邪",
+      desc: "近日山門外圍頻現散修劫匪騷擾靈藥田，執事堂命弟子下山巡查並驅離宵小。",
+      safeChoice: { label: "沿途布設預警靈陣驅離宵小", desc: "穩妥完成 · 貢獻 +24 · 靈石 · 清譽 +3", risk: 0.08 },
+      boldChoice: { label: "孤身深入峽谷正面剿滅首惡", desc: "高回報（貢獻 +40、額外靈石與鑄劍靈材）· 武力不足恐負輕傷", risk: 0.30 },
+      baseMoney: 160, baseContrib: 24, boldContrib: 40, rewardKind: "ore", repType: "righteous"
+    },
+    {
+      id: "st_herb_gather", name: "丹堂靈草採集繳納", tier: "丙級", minRealm: 0, category: "採藥煉丹",
+      desc: "宗門丹堂急需新鮮靈草開爐煉丹，請前往後山藥谷採集或自備藥材上繳。",
+      safeChoice: { label: "於外圍藥坡細心採集普通靈草", desc: "100% 穩妥 · 貢獻 +20 · 靈石 · 獲隨機靈草 ×1", risk: 0.0 },
+      boldChoice: { label: "攀赴懸崖靈霧處摘取高階珍草", desc: "高回報（貢獻 +34、靈草 ×3）· 25% 機率滑落微傷", risk: 0.25 },
+      baseMoney: 130, baseContrib: 20, boldContrib: 34, rewardKind: "herb", repType: "righteous"
+    },
+    {
+      id: "st_guest_host", name: "迎賓閣接待他宗男修使者", tier: "丙級", minRealm: 0, category: "仙門外交",
+      desc: "九州友宗遣派俊雅使者前來拜會論道，長老委派你於迎賓花廳奉茶款待。",
+      safeChoice: { label: "備齊靈茶佳釀以禮相待談經論道", desc: "穩妥完成 · 貢獻 +22 · 必結識 1 位他宗男修並漲好感 +10", risk: 0.0 },
+      boldChoice: { label: "私下邀赴桃花水閣品酒切磋風月", desc: "貢獻 +32 · 艷名 +6 · 結識男修並大幅提升好感 +16", risk: 0.12 },
+      baseMoney: 140, baseContrib: 22, boldContrib: 32, rewardKind: "meet_foreign", repType: "allure"
+    },
+    {
+      id: "st_mentor_junior", name: "傳功閣指點同門師弟", tier: "丙級", minRealm: 0, category: "師門傳功",
+      desc: "新入門的年輕師弟吐納屢遇瓶頸，傳功長老請你前往演武坪示範心法運轉。",
+      safeChoice: { label: "循序漸進拆解吐納要訣", desc: "100% 穩妥 · 貢獻 +22 · 自身靈氣微漲 · 結識同門男修", risk: 0.0 },
+      boldChoice: { label: "親身對練印證實戰劍勢與合氣法門", desc: "貢獻 +35 · 自身靈氣大增 · 同門好感 +14", risk: 0.10 },
+      baseMoney: 120, baseContrib: 22, boldContrib: 35, rewardKind: "meet_sect", repType: "righteous"
+    },
+    {
+      id: "st_incense_trial", name: "合歡秘閣調香驗方", tier: "乙級", minRealm: 0, category: "本宗秘務",
+      desc: "秘閣長老研製新款紅塵催靈香，急需熟悉靈脈流轉的弟子協助試藥校準火候。",
+      safeChoice: { label: "依古方穩火慢燉校準藥性", desc: "穩妥完成 · 貢獻 +26 · 艷名 +5 · 獲還春丹 ×1", risk: 0.06 },
+      boldChoice: { label: "以自身真元催化九轉秘香", desc: "貢獻 +42 · 純粹陽氣 +1 · 艷名 +8（20% 遭香霧嗆傷）", risk: 0.20 },
+      baseMoney: 170, baseContrib: 26, boldContrib: 42, rewardKind: "yang_or_dan", repType: "allure"
+    },
+    {
+      id: "st_vein_calm", name: "鎮壓後山靈脈異動", tier: "乙級", minRealm: 0, category: "護山陣務",
+      desc: "地底主靈脈忽生躁動，靈氣倒灌恐損及修煉洞府，急須弟子前往陣眼疏導穩固。",
+      safeChoice: { label: "協同陣堂同門輪班引導靈流", desc: "穩妥完成 · 貢獻 +28 · 靈石 · 突破率 +2%", risk: 0.08 },
+      boldChoice: { label: "獨自坐鎮陣眼硬納狂暴地脈靈氣", desc: "貢獻 +46 · 靈氣暴增 · 突破率 +4%（28% 經脈反震）", risk: 0.28 },
+      baseMoney: 190, baseContrib: 28, boldContrib: 46, rewardKind: "lvup", repType: "righteous"
+    },
+    {
+      id: "st_escort_boat", name: "護送雲江宗門靈舟", tier: "乙級", minRealm: 0, category: "商路護航",
+      desc: "宗門商隊滿載丹藥靈石沿雲江北上，傳聞沿途有水寇與魔修窺伺，急需精銳隨船護衛。",
+      safeChoice: { label: "嚴守甲板結陣示警震懾水寇", desc: "穩妥完成 · 貢獻 +28 · 豐厚靈石 · 隨機結緣機會", risk: 0.10 },
+      boldChoice: { label: "主動設餌誘敵反殺劫舟邪修", desc: "貢獻 +48 · 雙倍戰利靈石 · 器魂石 +2（30% 血戰負傷）", risk: 0.30 },
+      baseMoney: 230, baseContrib: 28, boldContrib: 48, rewardKind: "dust", repType: "righteous"
+    },
+    {
+      id: "st_library_copy", name: "藏書閣校勘上古殘卷", tier: "丙級", minRealm: 0, category: "典籍清修",
+      desc: "藏書閣尋獲一批年代久遠的雙修與劍道殘卷，須由心細弟子抄錄整理並校對錯漏。",
+      safeChoice: { label: "靜心焚香逐頁抄錄校對", desc: "100% 穩妥 · 貢獻 +20 · 心魔 -6 · 自身靈氣增長", risk: 0.0 },
+      boldChoice: { label: "一邊校勘一邊以神識參悟殘卷劍意", desc: "貢獻 +32 · 突破率 +3% · 心魔 -10（15% 神識微耗）", risk: 0.15 },
+      baseMoney: 120, baseContrib: 20, boldContrib: 32, rewardKind: "calm", repType: "righteous"
+    },
+    {
+      id: "st_crane_care", name: "靈獸園照料傳訊仙鶴", tier: "丙級", minRealm: 0, category: "靈園庶務",
+      desc: "宗門飛鶴園正值換羽季，幾頭高階青鸞與傳訊靈鶴躁動不安，需弟子以靈草安撫。",
+      safeChoice: { label: "以靈泉清露溫和餵養梳理羽翼", desc: "100% 穩妥 · 貢獻 +18 · 靈石 · 獲靈草 ×2", risk: 0.0 },
+      boldChoice: { label: "乘高階靈鶴巡視百里山谷並採集雲芝", desc: "貢獻 +30 · 靈草 ×3 · 遊歷經驗 +1（15% 氣流微傷）", risk: 0.15 },
+      baseMoney: 130, baseContrib: 18, boldContrib: 30, rewardKind: "herb", repType: "righteous"
+    },
+    {
+      id: "st_ruin_scout", name: "外圍古修秘窟勘探", tier: "甲級", minRealm: 1, category: "秘窟探險",
+      desc: "宗門斥候於群山深處發現一座新裂開的上古洞府外圍，須先遣弟子查探陣法虛實並帶回靈材。",
+      safeChoice: { label: "只測繪外圍地形並採集散落靈礦", desc: "較穩妥 · 貢獻 +36 · 靈石 · 獲鑄劍靈材 ×1（同時計入秘境歷練！）", risk: 0.12 },
+      boldChoice: { label: "破開偏殿古禁搶奪前人遺寶", desc: "貢獻 +58 · 器魂石 +3 · 機率得法寶（35% 觸發殺陣重傷！）", risk: 0.35 },
+      baseMoney: 260, baseContrib: 36, boldContrib: 58, rewardKind: "scout_exp", repType: "righteous"
+    },
+    {
+      id: "st_spy_hunt", name: "暗查魔淵潛伏暗樁", tier: "甲級", minRealm: 1, category: "執法緝拿",
+      desc: "執法堂密報坊市中藏有刺探本宗靈脈與竊擄弟子的魔修暗樁，命精銳暗中揪出斬草除根。",
+      safeChoice: { label: "暗中尾隨查清名單回報執法長老", desc: "穩妥 · 貢獻 +38 · 靈石 · 清譽 +8", risk: 0.12 },
+      boldChoice: { label: "趁夜單刀直入窩點當場擒殺暗樁", desc: "貢獻 +64 · 器魂石 +3 · 陽氣 +1（36% 遭伏暗傷！）", risk: 0.36 },
+      baseMoney: 280, baseContrib: 38, boldContrib: 64, rewardKind: "dust_yang", repType: "righteous"
+    },
+    {
+      id: "st_traitor_bounty", name: "九州追緝叛門盜寶賊", tier: "甲級", minRealm: 2, category: "高階追緝",
+      desc: "一名叛逃散修竊走宗門秘庫法寶逃竄至九州邊陲，宗主懸下甲級重賞令精銳跨州追回。",
+      safeChoice: { label: "聯合沿途友宗設網攔截追回秘寶", desc: "穩妥 · 貢獻 +46 · 靈石大獎 · 清譽 +10", risk: 0.14 },
+      boldChoice: { label: "千里奔襲獨戰叛徒並反抄其儲物戒", desc: "貢獻 +76 · 高階法寶 ×1 · 豐厚靈石（38% 激戰重創！）", risk: 0.38 },
+      baseMoney: 360, baseContrib: 46, boldContrib: 76, rewardKind: "equip", repType: "righteous"
+    }
+  ];
+
+  // v23: Sect Contribution Treasury Exchange Items (宗門藏寶閣 · 貢獻兌換)
+  app.SECT_CONTRIBUTION_SHOP = [
+    { id: "sc_heal_dan",  name: "還春療傷靈丹 ×2",   cost: 45,  desc: "立即獲得 2 枚還春丹，快速恢復戰傷與氣血。",              kind: "dan", danId: 0, qty: 2 },
+    { id: "sc_tea_inc",   name: "避子靈茶＋送子靈香", cost: 55,  desc: "各獲 1 份，自由掌控親密雙修受孕與避孕節奏。",             kind: "fert_pack" },
+    { id: "sc_exp_brew",  name: "九峰聚靈仙液",      cost: 60,  desc: "飲下立即精進當前境界上限 14% 靈氣修為。",                kind: "exp_pct", pct: 0.14 },
+    { id: "sc_dust_pack", name: "淬靈器魂石 ×3",     cost: 75,  desc: "獲得 3 顆器魂石，用於洞府法寶精煉強化。",                kind: "dust", qty: 3 },
+    { id: "sc_bt_talis",  name: "紫霄破境靈符",      cost: 90,  desc: "立即永久提升本次突破成功率 +6% 並滌除 12 點心魔。",       kind: "lvup", val: 6 },
+    { id: "sc_yang_dew",  name: "先天純陽靈露",      cost: 110, desc: "凝鍊純粹陽氣 +1，可用於提升宗門三大神功或延壽。",         kind: "yang", qty: 1 },
+    { id: "sc_equip_box", name: "宗門秘庫法寶匣",    cost: 140, desc: "依主角當前境界開啟一件中上階精良法寶收入儲物戒。",        kind: "equip_box" },
+    { id: "sc_life_dan",  name: "百年延壽金丹 ×1",   cost: 220, desc: "兌換珍稀延壽丹 1 枚，延年益壽穩固長生道途。",            kind: "dan", danId: 13, qty: 1 }
+  ];
+
+  // v23: Sect Rank Promotion Ladder (消耗宗門貢獻與境界晉升宗門職位)
+  app.SECT_RANK_PROMOTIONS = [
+    { targetJob: 1, title: "晉升內門執事／長老", minRealm: 1, costContrib: 120, minTasks: 3,  stipendNote: "每月宗門俸祿大幅提升，並獲宗門長老敬重與外派優先權。" },
+    { targetJob: 2, title: "晉升護法核心長老",   minRealm: 3, costContrib: 320, minTasks: 8,  stipendNote: "享有高階宗門歲俸、突破率額外庇佑與同門敬仰。" },
+    { targetJob: 3, title: "登臨本宗宗主大位",   minRealm: 5, costContrib: 680, minTasks: 15, stipendNote: "執掌山門大權，可頒布宗主政令、主持論道大典並領取最高俸祿！" }
+  ];
+
+  // v19/v23: Realm-Tiered Mandatory Breakthrough Quests — EVERY realm includes explicit Expedition/Tower + Sect Task trials!
   app.REALM_QUESTS = {
     0: {
       realmName: "練氣期 · 築基破境試煉",
       tasks: [
-        { id: "q0_journey", title: "踏出山門遊歷 3 次", metric: "journeyCount", target: 3, rewardText: "靈石 +180 · 突破率 +4%", reward: { money: 180, lvup: 4 } },
-        { id: "q0_meet",    title: "結識至少 3 位修士", metric: "knownCount",   target: 3, rewardText: "靈石 +150 · 還春丹 ×1",  reward: { money: 150, danId: 0, danQty: 1 } },
-        { id: "q0_skill",   title: "任一功法 Lv.2 或持 400 靈石", metric: "skillOrMoney0", target: 1, rewardText: "靈石 +150 · 陽氣 +1", reward: { money: 150, yang: 1 } }
+        { id: "q0_exp",   title: "完成秘境歷練 1 次（如萬藥靈谷／雲江花街）", metric: "expeditionCount", target: 1, rewardText: "靈石 +200 · 突破率 +5%", reward: { money: 200, lvup: 5 } },
+        { id: "q0_stask", title: "完成宗門任務 1 次（宗門任務堂）",           metric: "sectTaskCount",   target: 1, rewardText: "靈石 +180 · 還春丹 ×1",  reward: { money: 180, danId: 0, danQty: 1 } },
+        { id: "q0_meet",  title: "結識至少 3 位修士並遊歷 2 次",              metric: "meetAndJourney0", target: 1, rewardText: "靈石 +160 · 陽氣 +1",    reward: { money: 160, yang: 1 } }
       ]
     },
     1: {
       realmName: "築基期 · 金丹破境試煉",
       tasks: [
-        { id: "q1_exp",   title: "完成任一秘境歷練 1 次", metric: "expeditionCount", target: 1, rewardText: "靈石 +350 · 突破率 +5%", reward: { money: 350, lvup: 5 } },
-        { id: "q1_bond",  title: "至少 1 位修士好感達 50", metric: "maxLove",         target: 50, rewardText: "靈石 +300 · 送子靈香 ×1", reward: { money: 300, danId: 15, danQty: 1 } },
-        { id: "q1_abode", title: "洞府設施 Lv.2 或煉丹 1 次", metric: "abodeOrCraft1", target: 1, rewardText: "靈石 +320 · 淬靈仙塵 ×1", reward: { money: 320, dust: 1 } }
+        { id: "q1_exp",   title: "累計秘境歷練 2 次且通關試煉塔第 1 重", metric: "expAndTower1",  target: 1, rewardText: "靈石 +400 · 突破率 +5%", reward: { money: 400, lvup: 5 } },
+        { id: "q1_stask", title: "累計完成宗門任務 3 次",                metric: "sectTaskCount", target: 3, rewardText: "靈石 +360 · 器魂石 ×2",  reward: { money: 360, dust: 2 } },
+        { id: "q1_bond",  title: "至少 1 位修士好感達 50 或洞府 Lv.2",   metric: "bondOrAbode1",  target: 1, rewardText: "靈石 +320 · 送子靈香 ×1", reward: { money: 320, danId: 15, danQty: 1 } }
       ]
     },
     2: {
       realmName: "金丹期 · 元嬰破境試煉",
       tasks: [
-        { id: "q2_dual",   title: "累計親密雙修達 3 次", metric: "dualCount",     target: 3, rewardText: "靈石 +600 · 陽氣 +1", reward: { money: 600, yang: 1 } },
-        { id: "q2_combat", title: "通關試煉塔 1 層或遊歷 10 次", metric: "combatOrJourney2", target: 1, rewardText: "靈石 +650 · 突破率 +6%", reward: { money: 650, lvup: 6 } },
-        { id: "q2_ore",    title: "收集 3 種靈材或持 1200 靈石", metric: "oreOrMoney2", target: 1, rewardText: "靈石 +500 · 淬靈仙塵 ×2", reward: { money: 500, dust: 2 } }
+        { id: "q2_exp",   title: "累計秘境歷練 4 次且通關試煉塔第 2 重", metric: "expAndTower2",  target: 1, rewardText: "靈石 +700 · 突破率 +6%", reward: { money: 700, lvup: 6 } },
+        { id: "q2_stask", title: "累計完成宗門任務 5 次",                metric: "sectTaskCount", target: 5, rewardText: "靈石 +620 · 器魂石 ×2",  reward: { money: 620, dust: 2 } },
+        { id: "q2_dual",  title: "累計親密雙修達 3 次",                  metric: "dualCount",     target: 3, rewardText: "靈石 +600 · 陽氣 +1",    reward: { money: 600, yang: 1 } }
       ]
     },
     3: {
-      realmName: "元嬰期 · 化神破境試煉",
+      realmName: "元嬰期 · 出竅破境試煉",
       tasks: [
-        { id: "q3_love",  title: "至少 1 位知己好感達 80", metric: "maxLove",         target: 80, rewardText: "靈石 +1000 · 突破率 +6%", reward: { money: 1000, lvup: 6 } },
-        { id: "q3_abode", title: "洞府六大設施總等級達 9 級", metric: "abodeTotalLv", target: 9,  rewardText: "靈石 +1000 · 淬靈仙塵 ×2", reward: { money: 1000, dust: 2 } },
-        { id: "q3_exp",   title: "秘境歷練 3 次或試煉塔第 2 層", metric: "expOrTower3", target: 1, rewardText: "靈石 +900 · 還春丹 ×2", reward: { money: 900, danId: 0, danQty: 2 } }
+        { id: "q3_exp",   title: "累計秘境歷練 6 次且通關試煉塔第 3 重", metric: "expAndTower3",  target: 1, rewardText: "靈石 +1100 · 突破率 +6%", reward: { money: 1100, lvup: 6 } },
+        { id: "q3_stask", title: "累計完成宗門任務 7 次",                metric: "sectTaskCount", target: 7, rewardText: "靈石 +1000 · 還春丹 ×2",  reward: { money: 1000, danId: 0, danQty: 2 } },
+        { id: "q3_love",  title: "1 位知己好感達 75 且洞府總 Lv.9",      metric: "loveAndAbode3", target: 1, rewardText: "靈石 +950 · 器魂石 ×2",   reward: { money: 950, dust: 2 } }
       ]
     },
     4: {
-      realmName: "化神期 · 合體破境試煉",
+      realmName: "出竅期 · 分神破境試煉",
       tasks: [
-        { id: "q4_sect",  title: "任一宗門交好友善或任長老", metric: "sectOrJob4", target: 1,  rewardText: "靈石 +1600 · 突破率 +6%", reward: { money: 1600, lvup: 6 } },
-        { id: "q4_equip", title: "全身裝備至少 3 件法寶",   metric: "equippedCount", target: 3, rewardText: "靈石 +1500 · 淬靈仙塵 ×3", reward: { money: 1500, dust: 3 } },
-        { id: "q4_known", title: "結識至少 10 位修士",      metric: "knownCount",   target: 10, rewardText: "靈石 +1400 · 陽氣 +2", reward: { money: 1400, yang: 2 } }
+        { id: "q4_exp",   title: "累計秘境歷練 8 次且通關試煉塔第 4 重", metric: "expAndTower4",   target: 1, rewardText: "靈石 +1700 · 突破率 +6%", reward: { money: 1700, lvup: 6 } },
+        { id: "q4_stask", title: "完成宗門任務 10 次或晉升宗門職位",     metric: "sectTaskOrJob4", target: 1, rewardText: "靈石 +1500 · 器魂石 ×3",  reward: { money: 1500, dust: 3 } },
+        { id: "q4_equip", title: "全身裝備 3 件法寶且結識 10 位修士",    metric: "equipAndKnown4", target: 1, rewardText: "靈石 +1450 · 陽氣 +2",    reward: { money: 1450, yang: 2 } }
       ]
     },
     5: {
-      realmName: "合體期 · 渡劫破境試煉",
+      realmName: "分神期 · 合體破境試煉",
       tasks: [
-        { id: "q5_rep",   title: "清譽／魔威／艷名任一達 45", metric: "maxRep",       target: 45, rewardText: "靈石 +2400 · 突破率 +6%", reward: { money: 2400, lvup: 6 } },
-        { id: "q5_harem", title: "立道侶／側君／子徒或 2 位摯愛", metric: "bondDepth5", target: 1,  rewardText: "靈石 +2200 · 陽氣 +2", reward: { money: 2200, yang: 2 } },
-        { id: "q5_abode", title: "洞府六大設施總等級達 13 級", metric: "abodeTotalLv", target: 13, rewardText: "靈石 +2400 · 淬靈仙塵 ×3", reward: { money: 2400, dust: 3 } }
+        { id: "q5_exp",   title: "累計秘境歷練 10 次且通關試煉塔第 5 重", metric: "expAndTower5",  target: 1,  rewardText: "靈石 +2500 · 突破率 +6%", reward: { money: 2500, lvup: 6 } },
+        { id: "q5_stask", title: "累計完成宗門任務 12 次",                metric: "sectTaskCount", target: 12, rewardText: "靈石 +2300 · 陽氣 +2",    reward: { money: 2300, yang: 2 } },
+        { id: "q5_rep",   title: "任一名望達 45 且洞府總 Lv.12",          metric: "repAndAbode5",  target: 1,  rewardText: "靈石 +2400 · 器魂石 ×3",  reward: { money: 2400, dust: 3 } }
       ]
     },
     6: {
-      realmName: "渡劫期 · 大乘破境試煉",
+      realmName: "合體期 · 渡劫破境試煉",
       tasks: [
-        { id: "q6_hd",    title: "心魔 ≤ 50 且無經脈暗傷",  metric: "calmBody6",   target: 1, rewardText: "靈石 +3500 · 突破率 +8%", reward: { money: 3500, lvup: 8 } },
-        { id: "q6_tower", title: "試煉塔第 3 層或結識 15 人", metric: "towerOrKnown6", target: 1, rewardText: "靈石 +3500 · 延壽丹 ×1", reward: { money: 3500, danId: 13, danQty: 1 } },
-        { id: "q6_dual",  title: "累計親密雙修達 8 次",     metric: "dualCount",   target: 8, rewardText: "靈石 +3200 · 陽氣 +2", reward: { money: 3200, yang: 2 } }
+        { id: "q6_exp",   title: "累計秘境歷練 12 次且通關試煉塔第 6 重", metric: "expAndTower6",  target: 1,  rewardText: "靈石 +3600 · 突破率 +8%", reward: { money: 3600, lvup: 8 } },
+        { id: "q6_stask", title: "累計完成宗門任務 15 次",                metric: "sectTaskCount", target: 15, rewardText: "靈石 +3500 · 延壽丹 ×1",  reward: { money: 3500, danId: 13, danQty: 1 } },
+        { id: "q6_hd",    title: "心魔 ≤ 50、無暗傷且雙修 6 次",          metric: "calmAndDual6",  target: 1,  rewardText: "靈石 +3200 · 陽氣 +2",    reward: { money: 3200, yang: 2 } }
       ]
     },
     7: {
-      realmName: "大乘期 · 羽化前試煉",
+      realmName: "渡劫期 · 大乘破境試煉",
       tasks: [
-        { id: "q7_wealth", title: "持有 4000 靈石或洞府總 Lv.16", metric: "wealthOrAbode7", target: 1, rewardText: "靈石 +5000 · 突破率 +8%", reward: { money: 5000, lvup: 8 } },
-        { id: "q7_bond",   title: "有道侶／側君／靈伴或好感 95 知己", metric: "topBond7",  target: 1, rewardText: "靈石 +5000 · 陽氣 +3", reward: { money: 5000, yang: 3 } }
+        { id: "q7_exp",   title: "累計秘境歷練 15 次且通關試煉塔第 7 重", metric: "expAndTower7",  target: 1,  rewardText: "靈石 +5200 · 突破率 +8%", reward: { money: 5200, lvup: 8 } },
+        { id: "q7_stask", title: "累計完成宗門任務 18 次",                metric: "sectTaskCount", target: 18, rewardText: "靈石 +5000 · 陽氣 +3",    reward: { money: 5000, yang: 3 } },
+        { id: "q7_bond",  title: "有道侶／側君／靈伴或好感 90 知己",      metric: "topBond7",      target: 1,  rewardText: "靈石 +4800 · 器魂石 ×4",  reward: { money: 4800, dust: 4 } }
       ]
     },
     8: {
-      realmName: "羽化登仙 · 飛升終極試煉",
+      realmName: "大乘期 · 飛升終極試煉",
       tasks: [
-        { id: "q8_calm",   title: "心魔低於 45 且武力逾八成", metric: "ascendBody8", target: 1, rewardText: "靈石 +8000 · 突破率 +10%", reward: { money: 8000, lvup: 10 } },
-        { id: "q8_legacy", title: "結識 18 人且累計雙修 10 次", metric: "ascendLegacy8", target: 1, rewardText: "靈石 +8000 · 延壽丹 ×1", reward: { money: 8000, danId: 13, danQty: 1 } }
+        { id: "q8_exp",   title: "累計秘境歷練 18 次且通關試煉塔第 8 重", metric: "expAndTower8",  target: 1,  rewardText: "靈石 +8000 · 突破率 +10%", reward: { money: 8000, lvup: 10 } },
+        { id: "q8_stask", title: "累計完成宗門任務 22 次",                metric: "sectTaskCount", target: 22, rewardText: "靈石 +7800 · 延壽丹 ×1",   reward: { money: 7800, danId: 13, danQty: 1 } },
+        { id: "q8_calm",  title: "心魔 < 45、武力逾八成且結識 16 人",     metric: "ascendBody8",   target: 1,  rewardText: "靈石 +8000 · 陽氣 +4",     reward: { money: 8000, yang: 4 } }
       ]
     }
   };

@@ -31,6 +31,7 @@ window.XianApp = window.XianApp || {};
   var itemsTab = "dan";
   var abodeTab = "facility";
   var expeditionTab = "realms";
+  var sectTaskTab = "tasks";
   var expeditionCompanionId = 0;
   var lastExpeditionResult = null;
   var rankingTab = "realm";
@@ -571,6 +572,11 @@ window.XianApp = window.XianApp || {};
         $("nav-slips").classList.toggle("has-unread-pulse", showSlipAlert);
       }
     }
+    if ($("dot-sect-tasks")) {
+      var hasOpenSectTask = w.cauldronMasterId === null && w.imprisonedBy === null &&
+        (w.sectTasks || []).some(function (t) { return !t.done; });
+      $("dot-sect-tasks").classList.toggle("hidden", !hasOpenSectTask);
+    }
     if ($("nav-immortal")) {
       $("nav-immortal").classList.toggle("hidden", !w.inImmortalRealm);
     }
@@ -905,8 +911,36 @@ window.XianApp = window.XianApp || {};
         var cMaster = E.getPerson(w.cauldronMasterId);
         if (cMaster && cMaster.live && !cMaster.fly) {
           cauldBanner.classList.remove("hidden");
-          $("cauldron-captive-stats").textContent = "受困 " + (w.cauldronCaptivityDays || 0) + " 日 · 戒心 " + Math.round(w.cauldronVigilance || 35) + "%";
-          $("cauldron-captive-desc").textContent = "你正被 " + cMaster.name + "（" + E.getSectJobText(cMaster) + " · 武力 " + app.formatNum(cMaster.atk) + "）種下鎖靈紋囚作爐鼎，無法自主發起雙修，每 6 日將自動觸發強行採補長篇（38% 機率遭多人輪採）！請設法忍辱降戒、賭命破陣、贖身或傳訊摯愛與靈伴破陣救出。";
+          var cSt = E.getCauldronActionState ? E.getCauldronActionState() : null;
+          $("cauldron-captive-stats").textContent = "受困 " + (w.cauldronCaptivityDays || 0) + " 日 · 戒心 " + Math.round(w.cauldronVigilance || 65) + "%";
+          $("cauldron-captive-desc").textContent = "你正被 " + cMaster.name + "（" + E.getSectJobText(cMaster) + " · 武力 " + app.formatNum(cMaster.atk) + "）種下鎖靈紋囚作爐鼎，無法自主發起雙修，每 6 日將自動觸發強行採補長篇（38% 機率遭多人輪採）！" + (cSt && !cSt.canEscape ? ("【破陣條件】" + cSt.escapeReason + "。") : "眼下戒心已鬆，可伺機強行破陣逃離！");
+          if (cSt) {
+            var bEsc = $("btn-cauld-escape");
+            if (bEsc) {
+              bEsc.disabled = !cSt.canEscape;
+              bEsc.title = cSt.canEscape ? "瞅準禁制破綻拚死破陣逃離" : cSt.escapeReason;
+              bEsc.textContent = cSt.canEscape
+                ? "強行破陣逃離"
+                : (cSt.escapeWaitDays > 0
+                  ? ("強行破陣（待尋破綻 " + cSt.escapeWaitDays + " 日）")
+                  : (cSt.vigilance >= 70 ? "強行破陣（需戒心 <70%）" : "強行破陣（氣血過虛）"));
+            }
+            var bEnd = $("btn-cauld-endure");
+            if (bEnd) {
+              bEnd.disabled = !cSt.canEndure;
+              bEnd.textContent = cSt.canEndure ? "忍辱蓄勢降戒心" : ("忍辱蓄勢（冷卻 " + cSt.endureWaitDays + " 日）");
+            }
+            var bRan = $("btn-cauld-ransom");
+            if (bRan) {
+              bRan.disabled = !cSt.canRansom;
+              bRan.textContent = cSt.canRansom ? "破財贖身" : ("破財贖身（冷卻 " + cSt.ransomWaitDays + " 日）");
+            }
+            var bRes = $("btn-cauld-rescue");
+            if (bRes) {
+              bRes.disabled = !cSt.canRescue;
+              bRes.textContent = cSt.canRescue ? "傳訊摯愛求援" : ("傳訊求援（封鎖 " + cSt.rescueWaitDays + " 日）");
+            }
+          }
         } else {
           w.cauldronMasterId = null;
           cauldBanner.classList.add("hidden");
@@ -2795,7 +2829,10 @@ window.XianApp = window.XianApp || {};
         }).join("") + "</div>";
     } else {
       var bounties = w.bounties || [];
-      body = '<div class="muted" style="margin-bottom:10px;">每月 1 日自動刷新三項宗門懸賞委託，完成可賺取靈石、靈材與陽氣（當前第 ' + w.year + ' 年 ' + w.month + ' 月）。</div>' +
+      body = '<div class="stat-card" style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
+          '<span class="muted">每月 1 日自動刷新三項宗門懸賞委託（完成同計入宗門任務與 +15 貢獻；第 ' + w.year + ' 年 ' + w.month + ' 月）。</span>' +
+          '<button type="button" class="btn btn-gold btn-sm" id="btn-jump-sect-tasks">前往完整「宗門任務堂」</button>' +
+        '</div>' +
         '<div class="abode-grid">' + bounties.map(function (b, idx) {
           return '<div class="abode-card">' +
             '<div>' +
@@ -2811,6 +2848,100 @@ window.XianApp = window.XianApp || {};
     }
 
     openSheet("秘境歷練與宗門懸賞", tabs + body, "expedition");
+  }
+
+  // --- 6c2. v23 Sect Task Hall, Contribution Treasury & Rank Promotion Modal ---
+  function openSectTasksModal() {
+    var w = E.world;
+    var protag = w.protagonist;
+    if (!w.sectTasks || w.sectTasks.length === 0) E.refreshMonthlySectTasks(false);
+    var sectName = (app.SECTS[protag.fami] && app.SECTS[protag.fami].name) || "本宗";
+    var rankTitle = E.getSectJobText(protag);
+    var contrib = Math.floor(w.sectContribution || 0);
+    var totalDone = (w.stats && w.stats.sectTaskCount) || 0;
+    var curM = w.year * 12 + w.month;
+    var freeRefLeft = w.sectTaskManualRefreshMonth !== curM;
+
+    var tabs =
+      '<div class="tab-bar">' +
+        '<button type="button" class="tab-btn' + (sectTaskTab === "tasks" ? " active" : "") + '" data-sttab="tasks">宗門任務堂</button>' +
+        '<button type="button" class="tab-btn' + (sectTaskTab === "rank" ? " active" : "") + '" data-sttab="rank">職位晉升</button>' +
+        '<button type="button" class="tab-btn' + (sectTaskTab === "exchange" ? " active" : "") + '" data-sttab="exchange">貢獻藏寶閣</button>' +
+      "</div>";
+
+    var headCard = '<div class="stat-card" style="margin-bottom:12px;">' +
+      '<div class="stat-row" style="flex-wrap:wrap;gap:8px;">' +
+        '<span>所屬宗門：<strong class="accent-gold">' + escHtml(sectName) + '</strong> · 當前職銜：<strong class="accent-pink">' + escHtml(rankTitle) + '</strong></span>' +
+        '<span>宗門貢獻：<strong class="accent-gold">' + contrib + ' 點</strong> · 累計宗門任務：<strong class="accent-jade">' + totalDone + ' 次</strong></span>' +
+      "</div>" +
+      '<div class="muted" style="margin-top:4px;">完成宗門任務可累積宗門貢獻點、推動各境界破境試煉進度，並於藏寶閣兌換仙丹、突破靈符、法寶匣或晉升宗門高位！</div>' +
+    "</div>";
+
+    var body = "";
+    if (sectTaskTab === "tasks") {
+      var list = w.sectTasks || [];
+      body = headCard +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">' +
+          '<span class="muted">每月 1 日自動刷新 5 項宗門公務（含穩妥／險中求勝雙路線抉擇）</span>' +
+          '<button type="button" class="btn btn-outline btn-sm" id="btn-refresh-stasks">' + (freeRefLeft ? "免費刷新本月任務榜 (1次)" : "重刷任務榜 (80 靈石)") + "</button>" +
+        "</div>" +
+        '<div class="abode-grid">' + list.map(function (t, idx) {
+          var tierColor = t.tier === "甲級" ? "#fc8181" : (t.tier === "乙級" ? "#f6df87" : "#68d391");
+          var badgeText = t.done ? (t.failed ? "受挫撤回" : "已圓滿") : t.tier;
+          return '<div class="abode-card" style="border-left:3px solid ' + tierColor + ';">' +
+            '<div>' +
+              '<div class="stat-row"><strong>' + escHtml(t.name) + '</strong><span class="abode-lv-badge" style="color:' + (t.done ? "#a0aec0" : tierColor) + ';">' + badgeText + "</span></div>" +
+              '<div class="muted" style="margin-top:3px;">類別：' + escHtml(t.category) + "</div>" +
+              '<div class="item-card-desc" style="margin-top:6px;">' + escHtml(t.desc) + "</div>" +
+              '<div style="margin-top:8px;font-size:12.5px;">穩妥：<strong class="accent-gold">+' + t.contribSafe + ' 貢獻 / +' + t.moneySafe + ' 靈石</strong></div>' +
+              '<div style="margin-top:3px;font-size:12.5px;">冒險：<strong class="accent-pink">+' + t.contribBold + ' 貢獻 / +' + t.moneyBold + ' 靈石＋奇珍</strong></div>' +
+            "</div>" +
+            '<div class="item-card-actions">' +
+              '<button type="button" class="btn ' + (t.done ? "btn-ghost" : "btn-gold") + ' btn-sm" data-start-stask="' + idx + '"' + (t.done ? " disabled" : "") + '>' + (t.done ? (t.failed ? "本月受挫" : "已完成") : "承接並執行") + "</button>" +
+            "</div>" +
+          "</div>";
+        }).join("") + "</div>";
+    } else if (sectTaskTab === "rank") {
+      var curJob = protag.job || 0;
+      var promos = app.SECT_RANK_PROMOTIONS || [];
+      body = headCard +
+        '<div class="abode-grid">' + promos.map(function (pr) {
+          var reached = curJob >= pr.targetJob;
+          var isNext = curJob + 1 === pr.targetJob;
+          var canDo = isNext && protag.levelL >= pr.minRealm && totalDone >= pr.minTasks && contrib >= pr.costContrib;
+          return '<div class="abode-card">' +
+            '<div>' +
+              '<div class="stat-row"><strong class="accent-gold">' + escHtml(pr.title) + '</strong><span class="abode-lv-badge">' + (reached ? "已晉升" : (isNext ? "可晉升階段" : "需先升前階")) + "</span></div>" +
+              '<div class="item-card-desc" style="margin-top:6px;">' + escHtml(pr.stipendNote) + "</div>" +
+              '<div style="margin-top:8px;font-size:12.5px;line-height:1.7;">' +
+                '境界門檻：<strong style="color:' + (protag.levelL >= pr.minRealm ? "#68d391" : "#fc8181") + '">' + app.REALMS[pr.minRealm].name + '期以上</strong><br/>' +
+                '累計宗門任務：<strong style="color:' + (totalDone >= pr.minTasks ? "#68d391" : "#fc8181") + '">' + totalDone + ' / ' + pr.minTasks + ' 次</strong><br/>' +
+                '消耗宗門貢獻：<strong style="color:' + (contrib >= pr.costContrib ? "#f6df87" : "#fc8181") + '">' + pr.costContrib + ' 點</strong>' +
+              "</div>" +
+            "</div>" +
+            '<div class="item-card-actions">' +
+              (reached
+                ? '<span class="accent-jade" style="font-size:12.5px;">已榮登此階</span>'
+                : '<button type="button" class="btn ' + (canDo ? "btn-gold" : "btn-ghost") + ' btn-sm"' + (isNext ? ' id="btn-promote-sect-rank"' : "") + (!canDo ? " disabled" : "") + '>' + (isNext ? "立即晉升職位" : "未解鎖") + "</button>") +
+            "</div>" +
+          "</div>";
+        }).join("") + "</div>";
+    } else {
+      var shop = app.SECT_CONTRIBUTION_SHOP || [];
+      body = headCard +
+        '<div class="item-grid">' + shop.map(function (it) {
+          var canBuy = contrib >= it.cost;
+          return '<div class="item-card">' +
+            '<div class="item-card-top"><strong>' + escHtml(it.name) + '</strong><span class="accent-gold">' + it.cost + " 貢獻</span></div>" +
+            '<div class="item-card-desc">' + escHtml(it.desc) + "</div>" +
+            '<div class="item-card-actions">' +
+              '<button type="button" class="btn ' + (canBuy ? "btn-gold" : "btn-ghost") + ' btn-sm" data-redeem-sect="' + escHtml(it.id) + '"' + (!canBuy ? " disabled" : "") + '>' + (canBuy ? "消耗貢獻兌換" : "貢獻不足") + "</button>" +
+            "</div>" +
+          "</div>";
+        }).join("") + "</div>";
+    }
+
+    openSheet(sectName + " · 宗門任務堂", tabs + body, "sectTasks");
   }
 
   // --- 6d. Child Matchmaking & Targeted Sect Marriage Modal ---
@@ -4449,6 +4580,7 @@ window.XianApp = window.XianApp || {};
     }
     if ($("btn-batch-greet")) $("btn-batch-greet").addEventListener("click", function () { app.Audio.unlock(); E.batchGreetStarred(); });
     if ($("nav-expedition")) $("nav-expedition").addEventListener("click", function () { app.Audio.click(); openExpeditionModal(); });
+    if ($("nav-sect-tasks")) $("nav-sect-tasks").addEventListener("click", function () { app.Audio.click(); openSectTasksModal(); });
     if ($("btn-protag-prenatal")) $("btn-protag-prenatal").addEventListener("click", function () { E.carePregnant(0); });
     if ($("btn-protag-postpartum")) $("btn-protag-postpartum").addEventListener("click", function () { E.carePostpartum(0); });
     $("nav-ranking").addEventListener("click", function () { app.Audio.click(); openRankingModal(); });
@@ -5548,6 +5680,38 @@ window.XianApp = window.XianApp || {};
         if (E.setCustomPortrait(rPid, "")) openPersonModal(rPid);
         return;
       }
+
+      // 17. v23 Delegated Controls: Sect Task Hall, Contribution Exchange & Rank Promotion
+      var stTabBtn = ev.target.closest("[data-sttab]");
+      if (stTabBtn) {
+        sectTaskTab = stTabBtn.getAttribute("data-sttab") || "tasks";
+        openSectTasksModal();
+        return;
+      }
+      if (ev.target.id === "btn-jump-sect-tasks") {
+        sectTaskTab = "tasks";
+        openSectTasksModal();
+        return;
+      }
+      if (ev.target.id === "btn-refresh-stasks") {
+        if (E.refreshMonthlySectTasks(true)) openSectTasksModal();
+        return;
+      }
+      var stStart = ev.target.closest("[data-start-stask]");
+      if (stStart) {
+        var stIdx = parseInt(stStart.getAttribute("data-start-stask"), 10);
+        E.startSectTask(stIdx);
+        return;
+      }
+      var stRedeem = ev.target.closest("[data-redeem-sect]");
+      if (stRedeem) {
+        if (E.redeemSectReward(stRedeem.getAttribute("data-redeem-sect"))) openSectTasksModal();
+        return;
+      }
+      if (ev.target.id === "btn-promote-sect-rank") {
+        if (E.promoteSectRank()) openSectTasksModal();
+        return;
+      }
     });
 
     // Delegated inputs inside People / Expedition / Logs / Memories / Matchmake modals
@@ -5619,6 +5783,8 @@ window.XianApp = window.XianApp || {};
         syncUiPause();
         if (currentSheetMode === "person" && currentSheetArg !== null) {
           openPersonModal(currentSheetArg);
+        } else if (currentSheetMode === "sectTasks") {
+          openSectTasksModal();
         }
       }
     });

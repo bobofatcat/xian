@@ -1136,12 +1136,21 @@ window.XianApp = window.XianApp || {};
           { id: "dip_init_3", sectA: 4, sectB: 20,type: "conflict", title: "萬劍山與魔域在斷魂嶺爆發邊境劍火", sinceYear: 1 }
         ],
         bounties: [],
+        sectContribution: 0,
+        sectTasks: [],
+        sectTaskRefreshMonth: -99,
+        sectTaskManualRefreshMonth: -99,
+        cauldronNextEscapeDay: 0,
+        cauldronNextEndureDay: 0,
+        cauldronNextRansomDay: 0,
+        cauldronNextRescueDay: 0,
         stats: {
           dualCount: 0,
           groupCount: 0,
           maxGroupSize: 0,
           expeditionCount: 0,
           bountyCount: 0,
+          sectTaskCount: 0,
           twinsCount: 0,
           matchmakeCount: 0,
           buddhaDual: false,
@@ -1366,6 +1375,7 @@ window.XianApp = window.XianApp || {};
 
       world.action.maxProgress = this.getJourneyDays(world);
       this.refreshMonthlyBounties();
+      this.refreshMonthlySectTasks(false);
       this.compileMonthlyGazette(true);
       this.generateJadeSlip(seniorBro, "miss_invite", true);
       this.syncSeenPortraits(world);
@@ -1628,6 +1638,7 @@ window.XianApp = window.XianApp || {};
       if (newMonth) {
         this.runMonthlyWorldDynamics();
         this.refreshMonthlyBounties();
+        this.refreshMonthlySectTasks(false);
         this.tickNpcCauldronEcosystem(false);
         this.checkSectExpulsion(false);
         if (!w.originFateDone && (w.year >= 2 || protag.levelL >= 1) && w.cauldronMasterId === null && w.imprisonedBy === null && !this.modalPaused && Math.random() < 0.25) {
@@ -4351,13 +4362,313 @@ window.XianApp = window.XianApp || {};
           metMsg = "，途中順道結識了" + app.pLink(met) + "！";
         }
       }
-      if (w.stats) w.stats.bountyCount = (w.stats.bountyCount || 0) + 1;
-      this.addLog("【宗門懸賞完成】" + app.pLink(protag) + "完成「" + b.title + "」，領取報酬（" + b.rewardText + "）" + (metMsg || "。"), {
+      if (w.stats) {
+        w.stats.bountyCount = (w.stats.bountyCount || 0) + 1;
+        w.stats.sectTaskCount = (w.stats.sectTaskCount || 0) + 1;
+      }
+      w.sectContribution = (w.sectContribution || 0) + 15;
+      this.addLog("【宗門懸賞完成】" + app.pLink(protag) + "完成「" + b.title + "」，領取報酬（" + b.rewardText + " · 宗門貢獻 +15）" + (metMsg || "。"), {
         aboutProtag: true, highlight: "gold", personIds: [0]
       });
       this.checkAchievements();
       app.Audio.chime();
-      this.emit("toast", "懸賞完成！獲得 " + b.rewardText);
+      this.emit("toast", "懸賞完成！獲得 " + b.rewardText + " · 貢獻 +15");
+      this.emit("tick", w);
+      return true;
+    },
+
+    // --- v23: Full Sect Task Hall, Contribution Treasury & Sect Rank Promotion ---
+
+    refreshMonthlySectTasks: function (isManual) {
+      var w = this.world;
+      var protag = w && w.protagonist;
+      if (!w || !protag || !app.SECT_TASK_CATALOG) return false;
+      var curM = w.year * 12 + w.month;
+      if (isManual) {
+        if (w.sectTaskManualRefreshMonth === curM) {
+          if (w.money < 80) {
+            this.emit("toast", "本月免費刷新次數已用罄，額外重刷宗門任務榜需 80 靈石！");
+            return false;
+          }
+          w.money -= 80;
+        }
+        w.sectTaskManualRefreshMonth = curM;
+      } else {
+        if (w.sectTaskRefreshMonth === curM && w.sectTasks && w.sectTasks.length > 0) return false;
+        w.sectTaskRefreshMonth = curM;
+      }
+
+      var lv = protag.levelL || 0;
+      var eligible = app.SECT_TASK_CATALOG.filter(function (t) { return (t.minRealm || 0) <= lv; });
+      if (eligible.length < 5) eligible = app.SECT_TASK_CATALOG.slice();
+      var shuffled = eligible.slice().sort(function () { return Math.random() - 0.5; });
+      var chosen = shuffled.slice(0, 5);
+      w.sectTasks = chosen.map(function (tpl, idx) {
+        var mult = lv + 1;
+        return {
+          uid: "st_" + curM + "_" + idx + "_" + tpl.id,
+          id: tpl.id,
+          name: tpl.name,
+          tier: tpl.tier,
+          category: tpl.category,
+          desc: tpl.desc,
+          safeChoice: tpl.safeChoice,
+          boldChoice: tpl.boldChoice,
+          moneySafe: Math.round(tpl.baseMoney * mult),
+          moneyBold: Math.round(tpl.baseMoney * mult * 1.65),
+          contribSafe: tpl.baseContrib + lv * 4,
+          contribBold: tpl.boldContrib + lv * 7,
+          rewardKind: tpl.rewardKind,
+          repType: tpl.repType,
+          done: false,
+          failed: false
+        };
+      });
+      if (isManual) {
+        app.Audio.click();
+        this.emit("toast", "宗門任務堂已刷新 5 項最新公務委託！");
+        this.emit("tick", w);
+      }
+      return true;
+    },
+
+    startSectTask: function (taskIdx) {
+      var w = this.world;
+      var protag = w && w.protagonist;
+      if (!w || !protag || !protag.live) return false;
+      if (w.imprisonedBy !== null || w.cauldronMasterId !== null) {
+        this.emit("toast", w.cauldronMasterId !== null ? "淪為爐鼎受困期間無法領取宗門任務！" : "遭囚禁期間無法外出執行宗門任務！");
+        return false;
+      }
+      var task = w.sectTasks && w.sectTasks[taskIdx];
+      if (!task || task.done) {
+        this.emit("toast", "該宗門任務已完成或已失效！");
+        return false;
+      }
+      var sectName = (app.SECTS[protag.fami] && app.SECTS[protag.fami].name) || "本宗";
+      var maxAtk = this.getMaxAtk(protag, w);
+      var atkRatio = protag.atk / Math.max(1, maxAtk);
+      var boldSuccPct = Math.round(clamp((1 - (task.boldChoice.risk || 0.25)) + (atkRatio >= 0.85 ? 0.12 : -0.10), 0.35, 0.94) * 100);
+
+      this.queueModal({
+        type: "choices",
+        title: sectName + "任務 · 【" + task.tier + "】" + task.name,
+        body: "【" + task.category + "】" + task.desc + "\n穩妥報酬：靈石 +" + task.moneySafe + " · 宗門貢獻 +" + task.contribSafe +
+          "\n冒險報酬：靈石 +" + task.moneyBold + " · 宗門貢獻 +" + task.contribBold + "（當前戰力估算成功率約 " + boldSuccPct + "%）",
+        choices: [
+          {
+            label: "【穩妥行事】" + task.safeChoice.label,
+            desc: task.safeChoice.desc,
+            mode: "safe"
+          },
+          {
+            label: "【險中求勝】" + task.boldChoice.label,
+            desc: task.boldChoice.desc + "（估算勝率 " + boldSuccPct + "%）",
+            mode: "bold"
+          }
+        ],
+        onChoice: function (picked) {
+          if (!picked) return;
+          Engine.resolveSectTask(taskIdx, picked.mode);
+        }
+      });
+      return true;
+    },
+
+    resolveSectTask: function (taskIdx, mode) {
+      var w = this.world;
+      var protag = w && w.protagonist;
+      var task = w && w.sectTasks && w.sectTasks[taskIdx];
+      if (!w || !protag || !task || task.done) return false;
+
+      var isBold = (mode === "bold");
+      var maxAtk = this.getMaxAtk(protag, w);
+      var atkRatio = protag.atk / Math.max(1, maxAtk);
+      var baseRisk = isBold ? (task.boldChoice.risk || 0.25) : (task.safeChoice.risk || 0);
+      var adjRisk = baseRisk <= 0 ? 0 : clamp(baseRisk - (atkRatio >= 0.85 ? 0.12 : -0.10), 0.04, 0.65);
+      var succeeded = Math.random() >= adjRisk;
+
+      task.done = true;
+      var pn = app.pLink(protag);
+      var sectName = (app.SECTS[protag.fami] && app.SECTS[protag.fami].name) || "本宗";
+
+      if (!succeeded) {
+        task.failed = true;
+        var lostAtk = Math.round(protag.atk * (isBold ? 0.22 : 0.10));
+        protag.atk = Math.max(1, protag.atk - lostAtk);
+        if (isBold) protag.meridianInjuryDays = Math.max(protag.meridianInjuryDays || 0, 8);
+        var pityContrib = Math.max(6, Math.round(task.contribSafe * 0.35));
+        w.sectContribution = (w.sectContribution || 0) + pityContrib;
+        this.addLog("【宗門任務受挫】" + pn + "執行" + sectName + "「" + task.name + "」時遇險失利，負傷耗損氣血（仍獲辛苦貢獻 +" + pityContrib + "）。", {
+          aboutProtag: true, highlight: "danger", personIds: [0]
+        });
+        app.Audio.alert();
+        this.emit("toast", "任務遇險受挫！負傷撤回，僅得慰問貢獻 +" + pityContrib);
+        this.emit("tick", w);
+        return false;
+      }
+
+      var moneyGain = isBold ? task.moneyBold : task.moneySafe;
+      var contribGain = isBold ? task.contribBold : task.contribSafe;
+      var expGain = Math.round(this.getMaxExp(protag) * (isBold ? 0.08 : 0.045));
+      w.money += moneyGain;
+      w.sectContribution = (w.sectContribution || 0) + contribGain;
+      protag.exp = Math.min(this.getMaxExp(protag), protag.exp + expGain);
+      if (task.repType) this.addReputation(task.repType, isBold ? 6 : 3);
+      if (w.stats) w.stats.sectTaskCount = (w.stats.sectTaskCount || 0) + 1;
+
+      var extras = ["靈石 +" + moneyGain, "宗門貢獻 +" + contribGain, "靈氣 +" + app.formatNum(expGain)];
+      var extraPersonIds = [0];
+
+      if (task.rewardKind === "ore") {
+        var oIdx = randInt(0, 7);
+        w.ores[oIdx] = (w.ores[oIdx] || 0) + 1;
+        this.checkForgeNatalSword();
+        extras.push("靈材「" + app.ORES[oIdx].name + "」×1");
+      } else if (task.rewardKind === "herb") {
+        var hIdx = clamp(protag.levelL + (isBold ? 1 : 0), 0, 7);
+        var hQty = isBold ? 3 : 2;
+        w.herbs[hIdx] = (w.herbs[hIdx] || 0) + hQty;
+        extras.push("靈草「" + app.HERBS[hIdx].name + "」×" + hQty);
+        if (isBold) w.journeyCount = (w.journeyCount || 0) + 1;
+      } else if (task.rewardKind === "meet_foreign" || task.rewardKind === "meet_sect") {
+        var preferFami = task.rewardKind === "meet_sect" ? [protag.fami] : null;
+        var metNpc = this.pickEncounterCandidate(w, preferFami, false);
+        if (metNpc) {
+          metNpc.known = true;
+          metNpc.love = clamp(metNpc.love + (isBold ? 15 : 10), 0, 100);
+          extraPersonIds.push(metNpc.id);
+          extras.push("結識「" + metNpc.name + "」（好感 +" + (isBold ? 15 : 10) + "）");
+        }
+      } else if (task.rewardKind === "yang_or_dan") {
+        if (isBold) { w.yang += 1; extras.push("純粹陽氣 +1"); }
+        else { w.dans[0] = (w.dans[0] || 0) + 1; extras.push("還春丹 ×1"); }
+      } else if (task.rewardKind === "lvup") {
+        var lvAdd = isBold ? 4 : 2;
+        protag.lvupBonus = (protag.lvupBonus || 0) + lvAdd;
+        extras.push("突破率 +" + lvAdd + "%");
+      } else if (task.rewardKind === "dust") {
+        var dQty = isBold ? 2 : 1;
+        w.spiritDust = (w.spiritDust || 0) + dQty;
+        extras.push("器魂石 ×" + dQty);
+      } else if (task.rewardKind === "calm") {
+        this.adjustHeartDemon(isBold ? -10 : -6);
+        if (isBold) { protag.lvupBonus = (protag.lvupBonus || 0) + 3; extras.push("突破率 +3%"); }
+        extras.push("心魔 -" + (isBold ? 10 : 6));
+      } else if (task.rewardKind === "scout_exp") {
+        if (w.stats) w.stats.expeditionCount = (w.stats.expeditionCount || 0) + 1;
+        extras.push("計入秘境歷練 +1");
+        if (isBold) {
+          w.spiritDust = (w.spiritDust || 0) + 3;
+          extras.push("器魂石 ×3");
+          if (Math.random() < 0.45) {
+            var eqS = app.createRandomEquipment(clamp(protag.levelL + 1, 1, 6));
+            w.equips.push(eqS);
+            extras.push("法寶「" + eqS.name + "」");
+          }
+        } else {
+          var oS = randInt(0, 7);
+          w.ores[oS] = (w.ores[oS] || 0) + 1;
+          this.checkForgeNatalSword();
+          extras.push("靈材「" + app.ORES[oS].name + "」×1");
+        }
+      } else if (task.rewardKind === "dust_yang") {
+        if (isBold) {
+          w.spiritDust = (w.spiritDust || 0) + 3;
+          w.yang += 1;
+          extras.push("器魂石 ×3", "純粹陽氣 +1");
+        }
+      } else if (task.rewardKind === "equip" && isBold) {
+        var eqB = app.createRandomEquipment(clamp(protag.levelL + 1, 2, 7));
+        w.equips.push(eqB);
+        extras.push("高階法寶「" + eqB.name + "」");
+      }
+
+      this.addLog("【宗門任務圓滿】" + pn + "完成" + sectName + "「" + task.name + "」，獲賞：" + extras.join("、") + "！", {
+        aboutProtag: true, highlight: "gold", personIds: extraPersonIds
+      });
+      this.checkAchievements();
+      app.Audio.chime();
+      this.emit("toast", "宗門任務完成！貢獻 +" + contribGain + " · 靈石 +" + moneyGain);
+      this.emit("tick", w);
+      return true;
+    },
+
+    redeemSectReward: function (itemId) {
+      var w = this.world;
+      var protag = w && w.protagonist;
+      if (!w || !protag || !app.SECT_CONTRIBUTION_SHOP) return false;
+      var item = app.SECT_CONTRIBUTION_SHOP.find(function (x) { return x.id === itemId; });
+      if (!item) return false;
+      if ((w.sectContribution || 0) < item.cost) {
+        this.emit("toast", "宗門貢獻不足（需 " + item.cost + " 點，目前 " + (w.sectContribution || 0) + " 點）！");
+        return false;
+      }
+      w.sectContribution -= item.cost;
+      var detail = item.name;
+      if (item.kind === "dan") {
+        w.dans[item.danId] = (w.dans[item.danId] || 0) + (item.qty || 1);
+      } else if (item.kind === "fert_pack") {
+        w.dans[15] = (w.dans[15] || 0) + 1;
+        w.dans[16] = (w.dans[16] || 0) + 1;
+      } else if (item.kind === "exp_pct") {
+        var addE = Math.round(this.getMaxExp(protag) * (item.pct || 0.14));
+        protag.exp = Math.min(this.getMaxExp(protag), protag.exp + addE);
+        detail = item.name + "（靈氣 +" + app.formatNum(addE) + "）";
+      } else if (item.kind === "dust") {
+        w.spiritDust = (w.spiritDust || 0) + (item.qty || 3);
+      } else if (item.kind === "lvup") {
+        protag.lvupBonus = (protag.lvupBonus || 0) + (item.val || 6);
+        this.adjustHeartDemon(-12);
+      } else if (item.kind === "yang") {
+        w.yang += (item.qty || 1);
+      } else if (item.kind === "equip_box") {
+        var eqR = app.createRandomEquipment(clamp(protag.levelL + 2, 2, 7));
+        w.equips.push(eqR);
+        detail = "開出「" + eqR.name + "」(" + app.EQUIP_GRADES[eqR.grade].name + ")";
+      }
+      this.addLog("【宗門藏寶閣兌換】" + app.pLink(protag) + "消耗 " + item.cost + " 宗門貢獻，兌得：" + detail + "！", {
+        aboutProtag: true, highlight: "gold", personIds: [0]
+      });
+      app.Audio.chime();
+      this.emit("toast", "兌換成功！" + detail);
+      this.emit("tick", w);
+      return true;
+    },
+
+    promoteSectRank: function () {
+      var w = this.world;
+      var protag = w && w.protagonist;
+      if (!w || !protag || !app.SECT_RANK_PROMOTIONS) return false;
+      var curJob = protag.job || 0;
+      var nextPromo = app.SECT_RANK_PROMOTIONS.find(function (p) { return p.targetJob === curJob + 1; });
+      if (!nextPromo) {
+        this.emit("toast", "你已登臨宗門最高職位，威震山門！");
+        return false;
+      }
+      var tasksDone = (w.stats && w.stats.sectTaskCount) || 0;
+      if (protag.levelL < nextPromo.minRealm) {
+        this.emit("toast", "晉升「" + nextPromo.title + "」需先修至" + app.REALMS[nextPromo.minRealm].name + "期以上！");
+        return false;
+      }
+      if (tasksDone < nextPromo.minTasks) {
+        this.emit("toast", "累計宗門任務尚不足（需 " + nextPromo.minTasks + " 次，目前 " + tasksDone + " 次）！");
+        return false;
+      }
+      if ((w.sectContribution || 0) < nextPromo.costContrib) {
+        this.emit("toast", "宗門貢獻不足（需 " + nextPromo.costContrib + " 點，目前 " + (w.sectContribution || 0) + " 點）！");
+        return false;
+      }
+      w.sectContribution -= nextPromo.costContrib;
+      protag.job = nextPromo.targetJob;
+      protag.lvupBonus = (protag.lvupBonus || 0) + 5;
+      this.addReputation("righteous", 10);
+      var newTitle = this.getSectJobText(protag);
+      this.addLog("【宗門晉升大典】" + app.pLink(protag) + "憑赫赫宗門功勳正式晉升為「" + newTitle + "」（突破率 +5%、清譽 +10）！", {
+        aboutProtag: true, highlight: "gold", personIds: [0]
+      });
+      app.Audio.chime();
+      this.emit("toast", "恭喜榮升「" + newTitle + "」！每月俸祿與威望大漲！");
       this.emit("tick", w);
       return true;
     },
@@ -7362,27 +7673,30 @@ window.XianApp = window.XianApp || {};
       var maxAtk = this.getMaxAtk(protag, w);
 
       var evalMetric = function (m, target) {
-        if (m === "journeyCount") return { cur: w.journeyCount || 0, target: target, done: (w.journeyCount || 0) >= target };
-        if (m === "knownCount") return { cur: knownCount, target: target, done: knownCount >= target };
-        if (m === "skillOrMoney0") { var ok0 = maxSkill >= 2 || w.money >= 400; return { cur: ok0 ? 1 : 0, target: 1, done: ok0 }; }
-        if (m === "expeditionCount") { var ec = (w.stats && w.stats.expeditionCount) || 0; return { cur: ec, target: target, done: ec >= target }; }
-        if (m === "maxLove") return { cur: Math.floor(maxLove), target: target, done: maxLove >= target };
-        if (m === "abodeOrCraft1") { var ok1 = maxAbodeLv >= 2 || (ab.totalCrafted || 0) >= 1; return { cur: ok1 ? 1 : 0, target: 1, done: ok1 }; }
-        if (m === "dualCount") { var dc = (w.stats && w.stats.dualCount) || 0; return { cur: dc, target: target, done: dc >= target }; }
-        if (m === "combatOrJourney2") { var ok2 = (w.towerFloorCleared || 0) >= 1 || ((w.stats && w.stats.bountyCount) || 0) >= 1 || (w.journeyCount || 0) >= 10; return { cur: ok2 ? 1 : 0, target: 1, done: ok2 }; }
-        if (m === "oreOrMoney2") { var okO2 = oreKinds >= 3 || (w.sword && w.sword.forged) || w.money >= 1200; return { cur: okO2 ? 1 : 0, target: 1, done: okO2 }; }
-        if (m === "abodeTotalLv") return { cur: abodeTotalLv, target: target, done: abodeTotalLv >= target };
-        if (m === "expOrTower3") { var ok3 = ((w.stats && w.stats.expeditionCount) || 0) >= 3 || (w.towerFloorCleared || 0) >= 2; return { cur: ok3 ? 1 : 0, target: 1, done: ok3 }; }
-        if (m === "sectOrJob4") { var ok4 = bestSectTier >= 1 || protag.job >= 1; return { cur: ok4 ? 1 : 0, target: 1, done: ok4 }; }
-        if (m === "equippedCount") return { cur: equippedCount, target: target, done: equippedCount >= target };
-        if (m === "maxRep") return { cur: maxRep, target: target, done: maxRep >= target };
-        if (m === "bondDepth5") { var ok5 = closeBonds >= 2 || protag.partnerId !== null || (protag.concubineIds || []).length >= 1 || (protag.childrenIds || []).length >= 1 || (protag.discipleIds || []).length >= 1; return { cur: ok5 ? 1 : 0, target: 1, done: ok5 }; }
-        if (m === "calmBody6") { var ok6 = (w.heartDemon || 0) <= 50 && !(protag.meridianInjuryDays > 0); return { cur: ok6 ? 1 : 0, target: 1, done: ok6 }; }
-        if (m === "towerOrKnown6") { var okT6 = (w.towerFloorCleared || 0) >= 3 || knownCount >= 15; return { cur: okT6 ? 1 : 0, target: 1, done: okT6 }; }
-        if (m === "wealthOrAbode7") { var ok7 = w.money >= 4000 || abodeTotalLv >= 16; return { cur: ok7 ? 1 : 0, target: 1, done: ok7 }; }
-        if (m === "topBond7") { var okB7 = protag.partnerId !== null || (protag.concubineIds || []).length >= 1 || (w.sword && w.sword.spiritId !== null) || (w.egg && w.egg.petId !== null) || maxLove >= 95; return { cur: okB7 ? 1 : 0, target: 1, done: okB7 }; }
-        if (m === "ascendBody8") { var ok8 = (w.heartDemon || 0) < 45 && protag.atk >= maxAtk * 0.8; return { cur: ok8 ? 1 : 0, target: 1, done: ok8 }; }
-        if (m === "ascendLegacy8") { var okL8 = knownCount >= 18 && ((w.stats && w.stats.dualCount) || 0) >= 10; return { cur: okL8 ? 1 : 0, target: 1, done: okL8 }; }
+        var expCnt = (w.stats && w.stats.expeditionCount) || 0;
+        var stCnt = (w.stats && w.stats.sectTaskCount) || 0;
+        var tFloor = w.towerFloorCleared || 0;
+        var dCnt = (w.stats && w.stats.dualCount) || 0;
+        if (m === "expeditionCount") return { cur: expCnt, target: target, done: expCnt >= target };
+        if (m === "sectTaskCount") return { cur: stCnt, target: target, done: stCnt >= target };
+        if (m === "dualCount") return { cur: dCnt, target: target, done: dCnt >= target };
+        if (m === "meetAndJourney0") { var okM0 = knownCount >= 3 && (w.journeyCount || 0) >= 2; return { cur: okM0 ? 1 : 0, target: 1, done: okM0 }; }
+        if (m === "expAndTower1") { var okET1 = expCnt >= 2 && tFloor >= 1; return { cur: okET1 ? 1 : 0, target: 1, done: okET1 }; }
+        if (m === "bondOrAbode1") { var okBA1 = maxLove >= 50 || maxAbodeLv >= 2; return { cur: okBA1 ? 1 : 0, target: 1, done: okBA1 }; }
+        if (m === "expAndTower2") { var okET2 = expCnt >= 4 && tFloor >= 2; return { cur: okET2 ? 1 : 0, target: 1, done: okET2 }; }
+        if (m === "expAndTower3") { var okET3 = expCnt >= 6 && tFloor >= 3; return { cur: okET3 ? 1 : 0, target: 1, done: okET3 }; }
+        if (m === "loveAndAbode3") { var okLA3 = maxLove >= 75 && abodeTotalLv >= 9; return { cur: okLA3 ? 1 : 0, target: 1, done: okLA3 }; }
+        if (m === "expAndTower4") { var okET4 = expCnt >= 8 && tFloor >= 4; return { cur: okET4 ? 1 : 0, target: 1, done: okET4 }; }
+        if (m === "sectTaskOrJob4") { var okSJ4 = stCnt >= 10 || (protag.job || 0) >= 1; return { cur: okSJ4 ? 1 : 0, target: 1, done: okSJ4 }; }
+        if (m === "equipAndKnown4") { var okEK4 = equippedCount >= 3 && knownCount >= 10; return { cur: okEK4 ? 1 : 0, target: 1, done: okEK4 }; }
+        if (m === "expAndTower5") { var okET5 = expCnt >= 10 && tFloor >= 5; return { cur: okET5 ? 1 : 0, target: 1, done: okET5 }; }
+        if (m === "repAndAbode5") { var okRA5 = maxRep >= 45 && abodeTotalLv >= 12; return { cur: okRA5 ? 1 : 0, target: 1, done: okRA5 }; }
+        if (m === "expAndTower6") { var okET6 = expCnt >= 12 && tFloor >= 6; return { cur: okET6 ? 1 : 0, target: 1, done: okET6 }; }
+        if (m === "calmAndDual6") { var okCD6 = (w.heartDemon || 0) <= 50 && !(protag.meridianInjuryDays > 0) && dCnt >= 6; return { cur: okCD6 ? 1 : 0, target: 1, done: okCD6 }; }
+        if (m === "expAndTower7") { var okET7 = expCnt >= 15 && tFloor >= 7; return { cur: okET7 ? 1 : 0, target: 1, done: okET7 }; }
+        if (m === "topBond7") { var okB7 = protag.partnerId !== null || (protag.concubineIds || []).length >= 1 || (w.sword && w.sword.spiritId !== null) || (w.egg && w.egg.petId !== null) || maxLove >= 90; return { cur: okB7 ? 1 : 0, target: 1, done: okB7 }; }
+        if (m === "expAndTower8") { var okET8 = expCnt >= 18 && tFloor >= 8; return { cur: okET8 ? 1 : 0, target: 1, done: okET8 }; }
+        if (m === "ascendBody8") { var ok8 = (w.heartDemon || 0) < 45 && protag.atk >= maxAtk * 0.8 && knownCount >= 16; return { cur: ok8 ? 1 : 0, target: 1, done: ok8 }; }
         return { cur: 0, target: target, done: false };
       };
 
@@ -10480,7 +10794,7 @@ window.XianApp = window.XianApp || {};
         w.stats.dualCount = (w.stats.dualCount || 0) + 1;
         if (broke2) w.stats.brokeAnyRear = true;
       }
-      var resOpt2 = this.resolveIntimateOptions({ style: "random", artifactId: w.activeArtifactId || "", venue: "boudoir" }, w);
+      var resOpt2 = this.resolveIntimateOptions({ style: "random", artifactId: "random", venue: "boudoir" }, w);
       var scene2 = app.buildIntimateScene(w, pos.top, pos.bottom, true, preg2, yangG2, expGain2, isFirst2, {
         brokeRearVirgin: broke2,
         wasAlreadyPregnant: wasPreg2,
@@ -11511,7 +11825,12 @@ window.XianApp = window.XianApp || {};
       w.cauldronMasterId = masterNpc.id;
       w.wasEverCauldron = true;
       w.cauldronCaptivityDays = 0;
-      w.cauldronVigilance = 35;
+      w.cauldronVigilance = 65;
+      var capDay = this.getTotalDays(w);
+      w.cauldronNextEscapeDay = capDay + 6;
+      w.cauldronNextEndureDay = capDay + 1;
+      w.cauldronNextRansomDay = capDay + 3;
+      w.cauldronNextRescueDay = capDay + 3;
       w.imprisonedBy = null;
       masterNpc.known = true;
       masterNpc.starred = true;
@@ -11706,10 +12025,60 @@ window.XianApp = window.XianApp || {};
         return;
       }
       w.cauldronCaptivityDays = (w.cauldronCaptivityDays || 0) + 1;
+      // Gradual vigilance decay so patient captives can eventually wait for an opening
+      if (w.cauldronCaptivityDays % 3 === 0 && (w.cauldronVigilance || 0) > 25) {
+        w.cauldronVigilance = Math.max(25, (w.cauldronVigilance || 65) - 2);
+      }
+      if (w.cauldronNextEscapeDay && totalDays === w.cauldronNextEscapeDay && (w.cauldronVigilance || 0) < 70) {
+        this.addLog("【鎖靈破綻】受困多日後，你終於摸清了密室陣紋的輪轉間隙，現下戒心未滿，已可伺機「強行破陣逃離」！", {
+          aboutProtag: true, highlight: "gold", personIds: [0, master.id]
+        });
+      }
       // Every 6 days in captivity, master forcibly extracts protagonist with full steamy 2P/NP scene & physiology!
       if (w.cauldronCaptivityDays % 6 === 0) {
         this.runCaptiveProtagExtraction(master, "periodic", false);
       }
+    },
+
+    // v23: Authoritative gating & cooldown evaluation for captive cauldron actions (no spam-clicking escape!)
+    getCauldronActionState: function () {
+      var w = this.world;
+      var protag = w && w.protagonist;
+      if (!w || !protag || w.cauldronMasterId === null) return null;
+      var now = this.getTotalDays(w);
+      var vig = Math.round(w.cauldronVigilance || 0);
+      var maxAtk = Math.max(1, this.getMaxAtk(protag, w));
+      var atkPct = Math.round((protag.atk / maxAtk) * 100);
+      var escWait = Math.max(0, (w.cauldronNextEscapeDay || 0) - now);
+      var endWait = Math.max(0, (w.cauldronNextEndureDay || 0) - now);
+      var ranWait = Math.max(0, (w.cauldronNextRansomDay || 0) - now);
+      var resWait = Math.max(0, (w.cauldronNextRescueDay || 0) - now);
+
+      var canEscape = true;
+      var escapeReason = "";
+      if (escWait > 0) {
+        canEscape = false;
+        escapeReason = "密室戒備森嚴，尚須隱忍觀察陣眼破綻（冷卻餘 " + escWait + " 日）";
+      } else if (vig >= 70) {
+        canEscape = false;
+        escapeReason = "敵修戒心高達 " + vig + "%（須降至 70% 以下方可破陣，請先「忍辱蓄勢降戒心」）";
+      } else if (atkPct < 35) {
+        canEscape = false;
+        escapeReason = "重傷氣血僅餘 " + atkPct + "%（須恢復至 35% 以上方有力衝陣）";
+      }
+      return {
+        canEscape: canEscape,
+        escapeReason: escapeReason,
+        escapeWaitDays: escWait,
+        vigilance: vig,
+        atkPct: atkPct,
+        canEndure: endWait <= 0,
+        endureWaitDays: endWait,
+        canRansom: ranWait <= 0,
+        ransomWaitDays: ranWait,
+        canRescue: resWait <= 0,
+        rescueWaitDays: resWait
+      };
     },
 
     actAsCauldron: function (actionKind) {
@@ -11720,13 +12089,20 @@ window.XianApp = window.XianApp || {};
       if (!master || !master.live) { w.cauldronMasterId = null; this.emit("tick", w); return true; }
       var pn = app.pLink(protag);
       var mn = app.pLink(master);
+      var nowDay = this.getTotalDays(w);
+      var cState = this.getCauldronActionState();
 
       if (actionKind === "escape") {
+        if (cState && !cState.canEscape) {
+          this.emit("toast", "暫無法強行破陣：" + cState.escapeReason);
+          return false;
+        }
         var qLv = this.getManualLevel("qiankun", w);
         var escChance = clamp(0.26 + (protag.atk / Math.max(1, master.atk)) * 0.34 + qLv * 0.08 - (w.cauldronVigilance || 0) * 0.005, 0.08, 0.88);
         if (Math.random() < escChance) {
           w.cauldronMasterId = null;
           w.cauldronVigilance = 0;
+          w.cauldronNextEscapeDay = 0;
           this.setAction("journey");
           this.addLog("【虎口脫險】" + pn + "瞅準禁制流轉破綻拼死一搏，成功掙斷鎖靈玄鏈逃離" + mn + "的魔掌，重獲自由！", {
             aboutProtag: true, highlight: "gold", personIds: [0, master.id]
@@ -11736,19 +12112,25 @@ window.XianApp = window.XianApp || {};
           this.emit("tick", w);
           return true;
         } else {
-          // Real failure penalty: heavier chains, injury, exp drain & full punishing 2P/NP extraction narrative!
-          w.cauldronVigilance = clamp((w.cauldronVigilance || 35) + 18, 0, 100);
+          // Real failure penalty: heavier chains, 15-day escape lockdown, injury, exp drain & full punishing 2P/NP extraction narrative!
+          w.cauldronVigilance = clamp((w.cauldronVigilance || 55) + 20, 0, 100);
+          w.cauldronNextEscapeDay = nowDay + 15;
           protag.atk = Math.max(1, Math.round(protag.atk * 0.70));
           protag.meridianInjuryDays = Math.max(protag.meridianInjuryDays || 0, 15);
           this.runCaptiveProtagExtraction(master, "punish", false);
           app.Audio.alert();
-          this.emit("toast", "逃脫失敗！戒備升至 " + w.cauldronVigilance + "% 且遭壓回密室強行採補！");
+          this.emit("toast", "破陣失敗！戒備升至 " + w.cauldronVigilance + "%、鎖鏈加固封禁 15 日並遭押回強行採補！");
           this.emit("tick", w);
           return false;
         }
       } else if (actionKind === "endure") {
-        w.cauldronVigilance = clamp((w.cauldronVigilance || 35) - 15, 0, 100);
-        protag.atk = Math.min(this.getMaxAtk(protag, w), protag.atk + Math.round(this.getMaxAtk(protag, w) * 0.16));
+        if (cState && !cState.canEndure) {
+          this.emit("toast", "剛假意順從過，頻繁舉動恐惹生疑（需間隔 " + cState.endureWaitDays + " 日後再行蓄勢）！");
+          return false;
+        }
+        w.cauldronNextEndureDay = nowDay + 3;
+        w.cauldronVigilance = clamp((w.cauldronVigilance || 55) - 16, 0, 100);
+        protag.atk = Math.min(this.getMaxAtk(protag, w), protag.atk + Math.round(this.getMaxAtk(protag, w) * 0.18));
         protag.exp = Math.max(0, protag.exp - Math.round(this.getMaxExp(protag) * 0.04));
         protag.lvupBonus = (protag.lvupBonus || 0) + 3;
         master.love = clamp(master.love + 4, 0, 100);
@@ -11760,27 +12142,32 @@ window.XianApp = window.XianApp || {};
           this.runCaptiveProtagExtraction(master, "periodic", false);
           this.emit("toast", "假意順從雖令戒備降至 " + w.cauldronVigilance + "%，但 " + master.name + " 趁勢將你按在榻上強行採補！");
         } else {
-          this.emit("toast", "假意順從生效！戒備度降至 " + w.cauldronVigilance + "%，武力微復！");
+          this.emit("toast", "假意順從生效！戒備度降至 " + w.cauldronVigilance + "%，氣力微復！");
         }
         this.emit("tick", w);
         return true;
       } else if (actionKind === "seduce") {
-        // v17: Protagonist actively seduces captor via long-form intimate scene -> can flip captor's heart & break free!
+        // v17/v23: Protagonist actively seduces captor via long-form intimate scene (random style/prop + full pregnancy awareness)
         if (this.isPostpartum(protag)) {
           this.emit("toast", "你正處於產後 30 日靜養保護期，暫不可行委身誘惑！");
           return false;
         }
+        var sedOpt = this.resolveIntimateOptions({ style: "random", artifactId: "random", venue: "demon_palace" }, w);
         var posS = (protag.role === "gong" && master.role === "shou")
           ? { top: protag, bottom: master }
           : { top: master, bottom: protag };
         var isFirstS = !master.lostYang;
+        var botHadYangS = !posS.bottom.lostYang;
+        var botLewdBeforeS = Math.floor(posS.bottom.lewdness || 0);
         var wasPregS = !!posS.bottom.pregnant;
         var yangGS = isFirstS ? this.extractYuanYang(protag, master) : 0;
         protag.lostYang = true;
         master.lostYang = true;
         var brokeVS = this.breakRearVirginity(posS.top, posS.bottom, true);
         var pregS = this.checkCreampiePregnancy(posS.top, posS.bottom, true, true);
-        w.cauldronVigilance = clamp((w.cauldronVigilance || 35) - 25, 0, 100);
+        var lGainPS = this.gainLewdness(protag, 7);
+        var lGainMS = this.gainLewdness(master, 6);
+        w.cauldronVigilance = clamp((w.cauldronVigilance || 55) - 25, 0, 100);
         master.love = clamp((master.love || 0) + 16, 0, 100);
         master.lust = clamp((master.lust || 0) + 14, 0, 100);
         master.sday = (master.sday || 0) + 14;
@@ -11789,12 +12176,18 @@ window.XianApp = window.XianApp || {};
         this.addReputation("allure", 10);
         var sceneS = app.buildIntimateScene(w, posS.top, posS.bottom, true, pregS, yangGS, stealExpS, isFirstS, {
           brokeRearVirgin: brokeVS,
+          hadUnbrokenYang: botHadYangS,
+          lewdBefore: botLewdBeforeS,
+          lewdGainTop: posS.top.isProtagonist ? lGainPS : lGainMS,
+          lewdGainBot: posS.bottom.isProtagonist ? lGainPS : lGainMS,
           isImprisoned: true,
           wasAlreadyPregnant: wasPregS,
-          style: "tender",
+          style: sedOpt.style,
+          styleWasRandom: true,
           lengthMode: (w.config && w.config.intimateLength) || "long",
           venue: "demon_palace",
-          artifactId: w.activeArtifactId || "",
+          artifactId: sedOpt.effectiveArtifactId,
+          artWasRandom: sedOpt.artWasRandom,
           contextTag: "cauldron_extract",
           isTrueLover: false
         });
@@ -11858,6 +12251,10 @@ window.XianApp = window.XianApp || {};
         this.emit("tick", w);
         return true;
       } else if (actionKind === "ransom") {
+        if (cState && !cState.canRansom) {
+          this.emit("toast", "對方方才駁回交涉，須待 " + cState.ransomWaitDays + " 日後方可再試贖身！");
+          return false;
+        }
         var rCost = Math.max(500, Math.round(w.money * 0.35));
         if (w.money < rCost && w.yang < 3) {
           this.emit("toast", "贖身需籌足 " + rCost + " 靈石 或 3 點純粹陽氣！");
@@ -11866,17 +12263,19 @@ window.XianApp = window.XianApp || {};
         if (w.money >= rCost) w.money -= rCost;
         else w.yang -= 3;
         if ((master.lust || 0) >= 92 && Math.random() < 0.45) {
-          w.cauldronVigilance = clamp((w.cauldronVigilance || 35) - 20, 0, 100);
+          w.cauldronNextRansomDay = nowDay + 10;
+          w.cauldronVigilance = clamp((w.cauldronVigilance || 55) - 20, 0, 100);
           this.addLog("【贖身遭拒】" + mn + "收下重禮卻冷笑言稱不缺財寶只缺你這具絕佳爐鼎，拒不放行（僅略鬆看管，戒備 -20%）！", {
             aboutProtag: true, highlight: "danger", personIds: [0, master.id]
           });
           app.Audio.alert();
-          this.emit("toast", "對方偏執成狂收禮不放人！僅戒備降低 20%！");
+          this.emit("toast", "對方偏執成狂收禮不放人！僅戒備降低 20%（10 日內無法再談贖身）！");
           this.emit("tick", w);
           return false;
         }
         w.cauldronMasterId = null;
         w.cauldronVigilance = 0;
+        w.cauldronNextEscapeDay = 0;
         this.setAction("journey");
         this.addLog("【破財贖身】" + pn + "忍痛獻出重利換取生路，" + mn + "終是解開鎖靈紋放你離開密室！", {
           aboutProtag: true, highlight: "gold", personIds: [0, master.id]
@@ -11886,6 +12285,10 @@ window.XianApp = window.XianApp || {};
         this.emit("tick", w);
         return true;
       } else if (actionKind === "call_rescue") {
+        if (cState && !cState.canRescue) {
+          this.emit("toast", "密室傳訊通道尚在封鎖中，須待 " + cState.rescueWaitDays + " 日後方可再暗中傳訊求援！");
+          return false;
+        }
         var rescuers = this.getAllPersons().filter(function (x) {
           return !x.isProtagonist && x.id !== master.id && x.live && !x.fly && x.known && x.love >= 75 && !x.isCauldron;
         }).sort(function (a, b) { return b.atk - a.atk; });
@@ -11898,6 +12301,7 @@ window.XianApp = window.XianApp || {};
         if (rescWin) {
           w.cauldronMasterId = null;
           w.cauldronVigilance = 0;
+          w.cauldronNextEscapeDay = 0;
           master.atk = Math.max(1, Math.round(master.atk * 0.40));
           savior.love = clamp(savior.love + 8, 0, 100);
           this.setAction("journey");
@@ -11910,12 +12314,13 @@ window.XianApp = window.XianApp || {};
           return true;
         } else {
           savior.atk = Math.max(1, Math.round(savior.atk * 0.35));
-          w.cauldronVigilance = clamp((w.cauldronVigilance || 35) + 15, 0, 100);
-          this.addLog("【求援失利】" + app.pLink(savior) + "聞訊趕來營救，卻因武力不敵" + mn + "反遭重創吐血退走！敵修戒備大增（+15%）！", {
+          w.cauldronVigilance = clamp((w.cauldronVigilance || 55) + 15, 0, 100);
+          w.cauldronNextRescueDay = nowDay + 15;
+          this.addLog("【求援失利】" + app.pLink(savior) + "聞訊趕來營救，卻因武力不敵" + mn + "反遭重創吐血退走！敵修戒備大增（+15%，封鎖傳訊 15 日）！", {
             aboutProtag: true, highlight: "danger", personIds: [0, savior.id, master.id]
           });
           app.Audio.alert();
-          this.emit("toast", "營救失敗！" + savior.name + " 不敵對方負傷敗退！");
+          this.emit("toast", "營救失敗！" + savior.name + " 不敵對方負傷敗退（15 日內無法再求援）！");
           this.emit("tick", w);
           return false;
         }
@@ -15567,6 +15972,14 @@ window.XianApp = window.XianApp || {};
       if (parsed.lastWantedAmbushMonth === undefined) parsed.lastWantedAmbushMonth = -99;
       if (parsed.lastAdultChildEventMonth === undefined) parsed.lastAdultChildEventMonth = -99;
       if (!parsed.bounties) parsed.bounties = [];
+      if (parsed.sectContribution === undefined) parsed.sectContribution = 0;
+      if (!parsed.sectTasks) parsed.sectTasks = [];
+      if (parsed.sectTaskRefreshMonth === undefined) parsed.sectTaskRefreshMonth = -99;
+      if (parsed.sectTaskManualRefreshMonth === undefined) parsed.sectTaskManualRefreshMonth = -99;
+      if (parsed.cauldronNextEscapeDay === undefined) parsed.cauldronNextEscapeDay = 0;
+      if (parsed.cauldronNextEndureDay === undefined) parsed.cauldronNextEndureDay = 0;
+      if (parsed.cauldronNextRansomDay === undefined) parsed.cauldronNextRansomDay = 0;
+      if (parsed.cauldronNextRescueDay === undefined) parsed.cauldronNextRescueDay = 0;
       if (!parsed.reputation) parsed.reputation = { righteous: 0, demonic: 0, allure: 0 };
       if (!parsed.worldEra) parsed.worldEra = "normal";
       if (!parsed.destinyMode) parsed.destinyMode = "standard";
@@ -15600,7 +16013,8 @@ window.XianApp = window.XianApp || {};
           { id: "dip_init_3", sectA: 4, sectB: 20,type: "conflict", title: "萬劍山與魔域在斷魂嶺爆發邊境劍火", sinceYear: 1 }
         ];
       }
-      if (!parsed.stats) parsed.stats = { dualCount: 0, groupCount: 0, maxGroupSize: 0, expeditionCount: 0, bountyCount: 0, twinsCount: 0, matchmakeCount: 0 };
+      if (!parsed.stats) parsed.stats = { dualCount: 0, groupCount: 0, maxGroupSize: 0, expeditionCount: 0, bountyCount: 0, sectTaskCount: 0, twinsCount: 0, matchmakeCount: 0 };
+      if (parsed.stats.sectTaskCount === undefined) parsed.stats.sectTaskCount = parsed.stats.bountyCount || 0;
       if (!parsed.achievements) parsed.achievements = {};
       if (!parsed.config) parsed.config = { speed: 1, autoSaveYears: 5, filterLogs: false, autoSelect: false, maxStarred: 10, intimateLength: "long", storyFontSize: "md", lastVenue: "auto", lastStyle: "tender", petals: true, music: true, sfx: true };
       if (!parsed.config.maxStarred) parsed.config.maxStarred = 10;
@@ -15814,6 +16228,7 @@ window.XianApp = window.XianApp || {};
         if (!parsed || !parsed.protagonist) return false;
         this.world = parsed;
         if (!parsed.bounties || parsed.bounties.length === 0) this.refreshMonthlyBounties();
+        if (!parsed.sectTasks || parsed.sectTasks.length === 0) this.refreshMonthlySectTasks(false);
         this.paused = false;
         this.modalPaused = false;
         this.uiPaused = false;
@@ -15848,6 +16263,7 @@ window.XianApp = window.XianApp || {};
         parsed.activeSlot = slotNum;
         this.world = parsed;
         if (!parsed.bounties || parsed.bounties.length === 0) this.refreshMonthlyBounties();
+        if (!parsed.sectTasks || parsed.sectTasks.length === 0) this.refreshMonthlySectTasks(false);
         this.paused = false;
         this.modalPaused = false;
         this.uiPaused = false;
@@ -15883,6 +16299,7 @@ window.XianApp = window.XianApp || {};
         if (!parsed || !parsed.protagonist || !parsed.persons) return false;
         this.world = parsed;
         if (!parsed.bounties || parsed.bounties.length === 0) this.refreshMonthlyBounties();
+        if (!parsed.sectTasks || parsed.sectTasks.length === 0) this.refreshMonthlySectTasks(false);
         this.paused = false;
         this.modalPaused = false;
         this.uiPaused = false;
