@@ -3591,7 +3591,30 @@ window.XianApp = window.XianApp || {};
           : '<div class="muted" style="margin-top:6px;">目前暫無可接單之暗殺目標。</div>') +
       '</div>';
 
-      body = v54WorldOpsCard + karmaCard + ghostCard + assassinCard + treasureCard + divineCard + arenaCard;
+      var curHDV = w.heartDemon || 0;
+      var curHYHD = w.year * 2 + (w.month > 6 ? 1 : 0);
+      var canHdTr = curHDV >= 20 && w.lastHeartDemonHalfYear !== curHYHD;
+      var heartDemonCard = '<div class="stat-card" style="margin-bottom:12px;border-left:3px solid #fc8181;">' +
+        '<div class="stat-row"><strong class="accent-red">心魔幻境試煉 · 識海問心斬魔（心魔 ≥ 20 · 每半年一次）</strong>' +
+          '<span class="abode-lv-badge">當前心魔 ' + curHDV + ' / 100</span></div>' +
+        '<div class="muted" style="margin-top:4px;">心魔過高（≥55）將有走火入魔之危；可主動直面心魔幻境——喚摯愛護法無損破幻、孤身硬斬明心或順從魔念以魔入道！</div>' +
+        '<div style="margin-top:8px;"><button type="button" id="btn-heart-demon-trial" class="btn btn-danger btn-sm"' + (!canHdTr ? " disabled" : "") + '>' + (curHDV < 20 ? "心境澄澈無須斬魔 (需心魔≥20)" : (w.lastHeartDemonHalfYear === curHYHD ? "本半年已直面心魔" : "直面心魔幻境 · 斬魔破劫")) + '</button></div>' +
+      '</div>';
+
+      var carBought = w.caravanBought || {};
+      var caravanCard = '<div class="stat-card" style="margin-bottom:12px;border-left:3px solid #68D391;">' +
+        '<div class="stat-row"><strong style="color:#68D391;">萬界行商船隊 · 跨界以物易物奇貨集（每季各限兌 1 次）</strong>' +
+          '<span class="abode-lv-badge">盤活餘材 · 珍稀直換</span></div>' +
+        '<div class="abode-grid" style="margin-top:8px;">' + (app.CARAVAN_DEALS || []).map(function (cd) {
+          var isDoneC = !!carBought[curQT + "_" + cd.id];
+          return '<div class="abode-card" style="border-left:3px solid ' + cd.color + ';">' +
+            '<div><div class="stat-row"><strong style="color:' + cd.color + ';">' + escHtml(cd.name) + '</strong><span class="abode-lv-badge">' + (isDoneC ? "本季已兌" : escHtml(cd.costDesc)) + '</span></div>' +
+            '<div class="item-card-desc" style="margin-top:4px;">' + escHtml(cd.desc) + '</div></div>' +
+            '<div class="item-card-actions"><button type="button" class="btn btn-gold btn-sm" data-caravan-trade="' + cd.id + '"' + (isDoneC ? " disabled" : "") + '>' + (isDoneC ? "本季名額已兌罄" : "以物易物兌換") + '</button></div>' +
+          '</div>';
+        }).join("") + '</div></div>';
+
+      body = v54WorldOpsCard + heartDemonCard + caravanCard + karmaCard + ghostCard + assassinCard + treasureCard + divineCard + arenaCard;
     }
 
     openSheet("秘境歷練與暗林算計", tabs + body, "expedition");
@@ -4096,7 +4119,35 @@ window.XianApp = window.XianApp || {};
                     ? '<button type="button" class="btn btn-outline btn-sm" data-purify-beast="' + b.id + '"' + (ownedObj.lv < 2 ? " disabled" : "") + '>' + (ownedObj.lv < 2 ? "血脈返祖(需Lv.2)" : ("血脈返祖 Lv." + nextBl + " (" + blCostG + "石+" + blCostD + "魂石" + (nextBl === 3 ? "+1陽" : "") + ")")) + "</button>"
                     : '<span class="accent-gold" style="font-size:12px;">返祖真血已圓滿 Lv.3</span>')) +
             "</div></div>";
-        }).join("") + "</div>";
+        }).join("") + "</div>" +
+        (function () {
+          var spArr = [];
+          if (w.sword && w.sword.spiritId !== null) {
+            var swObj = E.getPerson(w.sword.spiritId);
+            if (swObj && swObj.live) spArr.push(swObj);
+          }
+          if (w.egg && w.egg.petId !== null) {
+            var ptObj = E.getPerson(w.egg.petId);
+            if (ptObj && ptObj.live) spArr.push(ptObj);
+          }
+          var ancB = E.getAncestralSpiritBonuses ? E.getAncestralSpiritBonuses(w) : { expPct: 0, dualPct: 0 };
+          var canAncYr = w.protagonist.levelL >= 2 && w.lastSpiritAncestralYear !== w.year;
+          return '<div class="profile-section" style="margin-top:14px;">' +
+            '<h4>化形真靈（本命劍靈／神獸）血脈返祖大劫（金丹期 · 每年一次 · 當前總回哺：靈氣 +' + ancB.expPct + '% / 雙修 +' + ancB.dualPct + '%）</h4>' +
+            (spArr.length === 0
+              ? '<div class="muted">尚未化形本命劍靈或蒼龍／赤鳳神獸。待溫養化形後，可於此主持「真靈返祖大劫」大幅覺醒血脈並雙向回哺！</div>'
+              : '<div class="abode-grid">' + spArr.map(function (sp) {
+                  var rAnc = sp.ancestralRank || 0;
+                  var spTag = sp.specialType === "dragon" ? "蒼龍龍君" : (sp.specialType === "phoenix" ? "赤鳳鳳君" : "本命劍靈");
+                  var canThis = canAncYr && rAnc < 3;
+                  return '<div class="abode-card" style="border-left:3px solid #f6df87;">' +
+                    '<div><div class="stat-row"><strong class="p-link" data-pid="' + sp.id + '">' + escHtml(sp.name) + '（' + spTag + '）</strong><span class="abode-lv-badge">返祖 Lv.' + rAnc + ' / 3</span></div>' +
+                    '<div class="item-card-desc" style="margin-top:4px;">每層返祖提升其武力 +20%，並永久回哺主角修煉靈氣 +6%、雙修效率 +8%（可陰陽合璧或器魂陣護法）！</div></div>' +
+                    '<div class="item-card-actions"><button type="button" class="btn btn-pink btn-sm" data-spirit-ancestral="' + sp.id + '"' + (!canThis ? " disabled" : "") + '>' + (rAnc >= 3 ? "真靈返祖已圓滿 Lv.3" : (w.protagonist.levelL < 2 ? "需金丹期以上" : (w.lastSpiritAncestralYear === w.year ? "本年已主持返祖" : "開啟真靈血脈返祖大劫"))) + '</button></div>' +
+                  '</div>';
+                }).join("") + '</div>') +
+          '</div>';
+        })();
     } else if (abodeTab === "alchemy") {
       var fLv2 = ab.furnaceLv || 1;
       var alcSt = E.getAlchemyStats ? E.getAlchemyStats(w) : { rankName: "初入丹道", totalCrafted: 0, profSucc: 0, alcDiscCnt: 0, hasYwArt: false, ywPct: 0, doubleChance: 0.05, extraSucc: 0 };
@@ -4600,7 +4651,23 @@ window.XianApp = window.XianApp || {};
               '<button type="button" class="btn btn-gold btn-xs" data-worship-anc="tribulation"' + (!canWors ? " disabled" : "") + '>祈先祖護劫 (220石 · 下次破境+4%/致死-5%)</button>' +
               '<button type="button" class="btn btn-outline btn-xs" data-worship-anc="lineage"' + (!canWors ? " disabled" : "") + '>祈血脈福澤 (220石 · 全部後輩修為+25%)</button>' +
               '<button type="button" class="btn btn-pink btn-xs" data-worship-anc="enlightenment"' + (!canWors ? " disabled" : "") + '>參先祖道韻 (220石 · 頓悟靈氣+道心+魂石)</button>' +
-            "</div></div>";
+            "</div>" +
+            (function () {
+              var curDoc = w.clanDoctrine && app.CLAN_DOCTRINES && app.CLAN_DOCTRINES[w.clanDoctrine];
+              var docKeys = Object.keys(app.CLAN_DOCTRINES || {});
+              var isChg = !!curDoc;
+              var canChgDoc = !isChg || (w.lastDoctrineChangeYear !== w.year && w.money >= 500);
+              return '<div style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--border-subtle);">' +
+                '<div class="stat-row"><strong style="color:#90CDF4;">開山傳世家訓（世代繼承永久光環）</strong>' +
+                  '<span class="abode-lv-badge">' + (curDoc ? ("現立：" + escHtml(curDoc.name)) : "尚未立訓（首次免費）") + '</span></div>' +
+                (curDoc ? ('<div class="muted" style="margin-top:3px;font-size:12px;">' + escHtml(curDoc.desc) + '</div>') : '<div class="muted" style="margin-top:3px;font-size:12px;">擇一開山家訓刻於祖祠玉碑（首立免費，日後每年可耗 500 靈石重鑄改易），子嗣繼承衣缽後亦世代生效！</div>') +
+                '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">' + docKeys.map(function (dk) {
+                  var dObj = app.CLAN_DOCTRINES[dk];
+                  var isCurD = w.clanDoctrine === dk;
+                  return '<button type="button" class="btn ' + (isCurD ? "btn-gold" : "btn-outline") + ' btn-xs" data-set-doctrine="' + dk + '"' + ((isCurD || !canChgDoc) ? " disabled" : "") + ' title="' + escHtml(dObj.desc) + '">' + escHtml(dObj.name) + (isCurD ? " (生效中)" : (isChg ? " (500石改立)" : " (免費頒立)")) + '</button>';
+                }).join("") + '</div></div>';
+            })() +
+            "</div>";
         })() +
         (function () {
           var canSensM = w.lastSensualEncMonth !== (w.year * 12 + w.month) && !(w.protagonist && w.protagonist.postpartumDays > 0);
@@ -8120,6 +8187,26 @@ window.XianApp = window.XianApp || {};
       }
       if (ev.target.id === "btn-sword-thunder") {
         if (E.temperSwordWithLightning && E.temperSwordWithLightning()) closeSheet();
+        return;
+      }
+      // v56 Delegated Controls: Heart Demon Trial, Planar Caravan, Spirit Ancestral Trial & Clan Doctrine
+      if (ev.target.id === "btn-heart-demon-trial") {
+        if (E.triggerHeartDemonTrial && E.triggerHeartDemonTrial(false)) closeSheet();
+        return;
+      }
+      var carBtn = ev.target.closest("[data-caravan-trade]");
+      if (carBtn) {
+        if (E.tradeWithCaravan && E.tradeWithCaravan(carBtn.getAttribute("data-caravan-trade")) && currentSheetMode === "expedition") openExpeditionModal();
+        return;
+      }
+      var ancSpBtn = ev.target.closest("[data-spirit-ancestral]");
+      if (ancSpBtn) {
+        if (E.triggerSpiritAncestralTrial && E.triggerSpiritAncestralTrial(ancSpBtn.getAttribute("data-spirit-ancestral"))) closeSheet();
+        return;
+      }
+      var docBtn = ev.target.closest("[data-set-doctrine]");
+      if (docBtn) {
+        if (E.setClanDoctrine && E.setClanDoctrine(docBtn.getAttribute("data-set-doctrine")) && currentSheetMode === "abode") openAbodeModal();
         return;
       }
       if (ev.target.id === "btn-attend-fest") {

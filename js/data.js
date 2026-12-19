@@ -553,7 +553,11 @@ window.XianApp = window.XianApp || {};
     { id: "pure_meridian_dao",       name: "無垢金身",   desc: "透過洞府靈泉洗髓或藥王清毒秘法滌淨體內累積丹毒累計達 2 次",                reward: { money: 1800, dust: 3, yang: 1 }, rewardText: "1800 靈石、器魂石 +3、陽氣 +1" },
     { id: "spirit_garden_master",    name: "仙田藥主",   desc: "於洞府「靈藥仙田」自主栽種並親手採收或趁勢變現珍稀靈種累計達 2 次",        reward: { money: 2000, dust: 4 }, rewardText: "2000 靈石、器魂石 +4" },
     { id: "shadow_contract_lord",    name: "九幽雇主",   desc: "透過九幽暗網殺手榜匿名買兇重創或暗殺目標成功累計達 2 次",                  reward: { money: 2400, dust: 4 }, rewardText: "2400 靈石、器魂石 +4" },
-    { id: "thunder_forged_blade",    name: "九霄雷劍",   desc: "引九霄劫雷淬鍛本命神劍成功鍍上「九霄雷紋」至少達 Lv.1 以上",              reward: { money: 3000, dust: 6, yang: 2 }, rewardText: "3000 靈石、器魂石 +6、陽氣 +2" }
+    { id: "thunder_forged_blade",    name: "九霄雷劍",   desc: "引九霄劫雷淬鍛本命神劍成功鍍上「九霄雷紋」至少達 Lv.1 以上",              reward: { money: 3000, dust: 6, yang: 2 }, rewardText: "3000 靈石、器魂石 +6、陽氣 +2" },
+    { id: "heart_demon_conqueror",   name: "斬魔明心",   desc: "直面「心魔幻境反噬」危機並藉摯愛喚醒或道心硬斬成功破劫累計達 2 次",        reward: { money: 2200, dust: 4, yang: 2 }, rewardText: "2200 靈石、器魂石 +4、陽氣 +2" },
+    { id: "planar_caravan_vip",      name: "萬界商尊",   desc: "與巡迴九州的「萬界行商船隊」完成跨界以物易物奇貨交易累計達 3 次",          reward: { money: 2600, dust: 5 }, rewardText: "2600 靈石、器魂石 +5" },
+    { id: "ancestral_spirit_bond",   name: "真靈返祖",   desc: "護持已化形之本命劍靈或蒼龍赤鳳神獸渡過「血脈返祖大劫」晉升 Lv.1 以上",      reward: { money: 3200, dust: 6, yang: 3 }, rewardText: "3200 靈石、器魂石 +6、陽氣 +3" },
+    { id: "clan_doctrine_founder",   name: "開山立訓",   desc: "於家族祖祠頒立世代傳承「開山家訓」並親行祭祖大禮庇佑全族",                reward: { money: 2400, dust: 4, yang: 1 }, rewardText: "2400 靈石、器魂石 +4、陽氣 +1" }
   ];
 
   // 10-Sect Affinity Perks (3 tiers based on total love sum across living known members of each sect)
@@ -4427,6 +4431,74 @@ window.XianApp = window.XianApp || {};
       desc: "耗 1300 靈石＋器魂石 ×3（或破甲符 ×1）：極高勝率當場暗殺目標伏誅並繳回其法寶靈石；極低機率敗露遭通緝 +40！"
     }
   ];
+
+  // v56 System 2: Planar Caravan Barter Deals (萬界行商船隊 · 以物易物奇貨集)
+  app.CARAVAN_DEALS = [
+    {
+      id: "ores_to_map",
+      name: "靈材易殘圖秘匣",
+      color: "#F6DF87",
+      costDesc: "任意鑄劍靈材 ×3",
+      desc: "將儲物戒中多餘鑄劍靈材折換「上古殘圖碎片」×1 與「器魂石」×3！"
+    },
+    {
+      id: "herbs_to_yang",
+      name: "百草凝陽清毒露",
+      color: "#68D391",
+      costDesc: "任意靈草 ×5",
+      desc: "以 5 株靈草向行商丹師煉換「純粹陽氣」+2，並即刻滌淨體內丹毒 -25！"
+    },
+    {
+      id: "equip_to_talisman",
+      name: "閒寶換天階戰符箱",
+      color: "#90CDF4",
+      costDesc: "宇階以上閒置法寶 ×1",
+      desc: "以 1 件未穿戴之宇階以上法寶換取「破甲天雷符」×2、「鎖魂陣符」×2 與「上古秘鑰」×1！"
+    },
+    {
+      id: "dust_to_revive",
+      name: "器魂換九轉還魂丹",
+      color: "#F687B3",
+      costDesc: "器魂石 ×8 ＋ 600 靈石",
+      desc: "向行商秘閣定向換取稀世「九轉還魂丹」×1，救命回魂備無一失！"
+    }
+  ];
+
+  // v56 System 4: Ancestral Clan Doctrines (家族祖祠 · 世代傳承開山家訓)
+  app.CLAN_DOCTRINES = {
+    sword_clan: {
+      id: "sword_clan",
+      name: "尚武劍脈家訓",
+      color: "#90CDF4",
+      atkPct: 10,
+      tourneyAdd: 8,
+      desc: "「劍出斷紅塵，以武鎮長生」：主角與全體血脈子嗣總武力永久 +10%，愛子大比勝率 +8%！"
+    },
+    alchemy_clan: {
+      id: "alchemy_clan",
+      name: "岐黃丹道家訓",
+      color: "#68D391",
+      alcDoublePct: 12,
+      toxDecayAdd: 0.5,
+      desc: "「懸壺煉九轉，百毒不侵身」：煉丹雙丹同出率永久 +12%，每日丹毒自然代謝翻倍加速！"
+    },
+    romance_clan: {
+      id: "romance_clan",
+      name: "紅塵合歡家訓",
+      color: "#F687B3",
+      dualPct: 15,
+      harmonyAdd: 3,
+      desc: "「情絲化大道，多子振宗門」：雙修靈氣轉化效率永久 +15%，每月初後院和諧自動 +3！"
+    },
+    merchant_clan: {
+      id: "merchant_clan",
+      name: "聚寶靈商家訓",
+      color: "#F6DF87",
+      shopDiscPct: 8,
+      veinGoldPct: 20,
+      desc: "「靈脈通九州，財侶法地兼」：全坊市採購再享 -8% 折讓，洞府聚靈仙脈日產靈石 +20%！"
+    }
+  };
 
   // Format large numbers cleanly
   app.formatNum = function (n) {
