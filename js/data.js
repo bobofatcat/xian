@@ -541,7 +541,11 @@ window.XianApp = window.XianApp || {};
     { id: "ancient_treasure_hunter", name: "太古尋寶王", desc: "集齊 4 片上古殘圖並親赴「太古藏寶圖遺跡」完成尋寶探秘",                   reward: { money: 2400, dust: 5, realmKeys: 1 }, rewardText: "2400 靈石、器魂石 +5、上古秘鑰 ×1" },
     { id: "grand_dao_wedding",       name: "仙侶同心典", desc: "與正室道侶盛大舉辦「仙門張燈盛典」或「九州萬仙共賀」合籍大典",             reward: { money: 2200, yang: 3 }, rewardText: "2200 靈石、陽氣 +3" },
     { id: "divine_sense_eye",        name: "千里神識眼", desc: "修至出竅期以上並施展「元神出竅 · 千里神識掃描」累計達 2 次",               reward: { money: 2000, dust: 4 }, rewardText: "2000 靈石、器魂石 +4" },
-    { id: "arena_mastermind",        name: "演武操盤手", desc: "於「九州演武台焦點盤口」精準押中勝方（含暗助操盤）贏得彩金累計達 2 次",     reward: { money: 2500, dust: 4 }, rewardText: "2500 靈石、器魂石 +4" }
+    { id: "arena_mastermind",        name: "演武操盤手", desc: "於「九州演武台焦點盤口」精準押中勝方（含暗助操盤）贏得彩金累計達 2 次",     reward: { money: 2500, dust: 4 }, rewardText: "2500 靈石、器魂石 +4" },
+    { id: "ghost_market_regular",    name: "九幽常客",   desc: "踏足「九幽鬼市黑拍」購買易容幻形丹、殘卷、迷香或鬼棺賭匣累計達 2 次",       reward: { money: 1800, dust: 4 }, rewardText: "1800 靈石、器魂石 +4" },
+    { id: "sect_demon_slayer",       name: "護道伏魔",   desc: "應師門恩師或同門之邀完成「師門聯手除魔」雙人護道任務累計達 2 次",           reward: { money: 2200, dust: 4, yang: 1 }, rewardText: "2200 靈石、器魂石 +4、陽氣 +1" },
+    { id: "celestial_peach_host",    name: "蟠桃仙宴",   desc: "飛升太虛仙域後執掌上界仙脈、收服仙獸坐騎或親辦一場「九天蟠桃盛會」",         reward: { money: 3000, yang: 3 }, rewardText: "3000 靈石、陽氣 +3" },
+    { id: "immortal_vein_lord",      name: "九天仙主",   desc: "於太虛仙域執掌 2 座以上太古仙脈，或成功收服玉麒麟／五爪金龍仙獸坐騎",        reward: { money: 4000, dust: 8, yang: 3 }, rewardText: "4000 靈石、器魂石 +8、陽氣 +3" }
   ];
 
   // 10-Sect Affinity Perks (3 tiers based on total love sum across living known members of each sect)
@@ -1758,6 +1762,16 @@ window.XianApp = window.XianApp || {};
         { label: "即刻乘風赴約 · 月下靈泉長篇雙修纏綿！", desc: "立即前往赴約並開啟完整雙人香艷長篇親密描寫（不耗日常行動）", actionType: "midnightTryst", love: 4, lust: 4, reply: "你勾唇一笑收起玉簡，乘著月色遁光徑赴雲舫靈泉與{NPC}共度銷魂良宵！" },
         { label: "只約對月品茗清談，點到為止留幾分克制", desc: "好感 +6 · 靈氣 +240 · 道心 +2", love: 6, lust: 2, exp: 240, daoWill: 2, reply: "你赴約只與{NPC}臨水對酌話平生，雖未越雷池，眼波流轉間卻更添幾分動人心弦的餘韻。" },
         { label: "回簡致歉正值閉關關鍵，改夜再敘", desc: "突破機率 +2% · 對方略感失落", love: -2, lust: 1, lvup: 2, reply: "{NPC}捧著溫涼的花釀輕嘆一聲，只得悻悻收起羅帳，愈發盼著下次見面。" }
+      ]
+    },
+    sect_demon_hunt: {
+      tag: "師門伏妖",
+      title: "急訊傳音 · 聯手下山伏妖護道",
+      body: "{CALL}展信安好：宗門外圍赤血峽谷突現一頭吞噬靈脈的千年妖煞，長老堂命我帶隊前去圍剿。思來想去唯有與{CALL}並肩出劍最令我安心，不知可願隨我一同下山伏妖破陣、平分門派雙倍重賞？",
+      choices: [
+        { label: "立刻御劍同往 · 雙劍合璧伏妖破陣！", desc: "立即開啟「師門聯手除魔」雙人護道事件（雙倍宗門功勳 · 豐厚靈石魂石 · 專屬記憶）", actionType: "jointDemonHunt", love: 5, lust: 2, reply: "你長笑一聲提劍赴約，與{NPC}並肩化作兩道驚鴻直撲赤血峽谷斬妖除魔！" },
+        { label: "贈予 200 靈石備妥符丹助其斬妖", desc: "消耗 200 靈石 · 好感 +7 · 宗門貢獻 +60", moneyCost: 200, contrib: 60, love: 7, lust: 1, righteous: 6, reply: "{NPC}接過你托靈鶴送來的助戰靈石與靈符，感動回訊必凱旋歸來與你共飲。" },
+        { label: "回簡囑咐對方萬事小心，自己須留府靜修", desc: "好感 +2 · 突破 +1%", love: 2, lust: 0, lvup: 1, reply: "{NPC}頷首回音謝過你的關切，隨後孤身御劍下山伏妖。" }
       ]
     }
   };
@@ -4190,6 +4204,108 @@ window.XianApp = window.XianApp || {};
       color: "#90CDF4",
       costMoney: 200,
       desc: "若有故人遭擄受困，即時鎖定密室坐標令營救／脫逃機率暴增；若舉世太平則神識結識一位未知高階大能並提升好感！"
+    }
+  ];
+
+  // v53 System 1: Nine-Nether Ghost Market Black-Market Goods (九幽鬼市黑拍禁藥奇寶)
+  app.GHOST_MARKET_ITEMS = [
+    {
+      id: "disguise_pill",
+      name: "易容幻形丹",
+      color: "#90CDF4",
+      costMoney: 420,
+      desc: "九幽易容奇丹：即刻洗去九州通緝度 -35，並開啟 90 日「幻形隱匿」免遭九州通緝伏擊！"
+    },
+    {
+      id: "nether_scroll",
+      name: "九幽殘卷秘錄",
+      color: "#D6BCFA",
+      costMoney: 560,
+      desc: "暗市密傳殘篇：必得「上古殘圖碎片」×1、「破甲天雷符」×2 與修為感悟 +12%（略增心魔 +2）。"
+    },
+    {
+      id: "ghost_incense",
+      name: "九幽魅骨合歡香",
+      color: "#F687B3",
+      costMoney: 520,
+      desc: "秘閣禁香：汲得純粹陽氣 +2、隨機合歡秘藥 ×1、艷名聲望 +8，令雙修更添銷魂。"
+    },
+    {
+      id: "ghost_coffin",
+      name: "無名鬼棺賭匣",
+      color: "#F6DF87",
+      costMoney: 680,
+      desc: "開棺賭運：80% 爆出高階靈紋法寶、上古秘鑰 ×2 或器魂石 +8；20% 觸發鬼煞反噬（心魔 +6、暗傷 6 日）。"
+    }
+  ];
+
+  // v53 System 3: Immortal Realm Celestial Veins & Mythic Mounts (太虛仙域 · 上界仙脈與仙獸坐騎)
+  app.IMMORTAL_VEINS = [
+    {
+      id: "jade_cloud_vein",
+      name: "瑤池白雲仙脈",
+      color: "#68D391",
+      costMerit: 260,
+      monthlyMerit: 80,
+      expPct: 12,
+      atkPct: 0,
+      monthlyYang: 1,
+      desc: "每月初匯聚仙功 +80、純粹陽氣 +1，且常駐提升每日修煉靈氣 +12%。"
+    },
+    {
+      id: "astral_river_vein",
+      name: "紫微星河靈脈",
+      color: "#90CDF4",
+      costMerit: 420,
+      monthlyMerit: 130,
+      expPct: 0,
+      atkPct: 14,
+      monthlyYang: 1,
+      desc: "每月初匯聚仙功 +130、純粹陽氣 +1，且常駐提升總武力上限 +14%。"
+    },
+    {
+      id: "chaos_origin_vein",
+      name: "鴻蒙太初祖脈",
+      color: "#F6DF87",
+      costMerit: 680,
+      monthlyMerit: 200,
+      expPct: 15,
+      atkPct: 16,
+      monthlyYang: 2,
+      desc: "上界至高祖脈：每月初仙功 +200、陽氣 +2，常駐武力 +16%、靈氣 +15%！"
+    }
+  ];
+
+  app.IMMORTAL_MOUNTS = [
+    {
+      id: "azure_luan",
+      name: "九天青鸞",
+      color: "#68D391",
+      costMerit: 220,
+      costDust: 6,
+      atkPct: 15,
+      dualPct: 12,
+      desc: "仙家瑞禽坐騎：總武力永久 +15%、仙域與凡塵雙修效率 +12%。"
+    },
+    {
+      id: "white_qilin",
+      name: "踏雲玉麒麟",
+      color: "#90CDF4",
+      costMerit: 380,
+      costDust: 10,
+      atkPct: 22,
+      dualPct: 8,
+      desc: "太古祥瑞坐騎：總武力永久 +22%、雙修 +8%，每月自動滌淨心魔 -5。"
+    },
+    {
+      id: "golden_dragon",
+      name: "五爪金龍",
+      color: "#F6DF87",
+      costMerit: 600,
+      costDust: 16,
+      atkPct: 32,
+      dualPct: 15,
+      desc: "九天帝王龍駕：總武力永久 +32%、雙修 +15%，威震四大仙庭！"
     }
   ];
 

@@ -26,7 +26,7 @@ window.XianApp = window.XianApp || {};
   var pointerResetTimer = null;
   var currentSheetMode = null; // 'people' | 'person' | 'items' | 'abode' | 'ranking' | 'config' | 'logs' | 'gift' | 'personHistory' | 'memories' | 'memoryDetail' | 'saveSlots' | 'worldMap' | 'gazette' | 'duel' | 'auction'
   var currentSheetArg = null;
-  var peopleState = { tab: "known", sect: "all", role: "all", originTier: "all", sort: "level", desc: true, showDead: false, q: "", onlyRearVirgin: false, onlyHasYang: false, onlyCanDual: false, onlyHostile: false, onlyCauldron: false, onlyConstitution: false, onlySpouse: false, onlyMasterDisciple: false, onlyNearby: false, onlySameSect: false, onlyAbducted: false };
+  var peopleState = { tab: "known", sect: "all", role: "all", originTier: "all", sort: "level", desc: true, showDead: false, q: "", onlyRearVirgin: false, onlyHasYang: false, onlyCanDual: false, onlyHostile: false, onlyCauldron: false, onlyConstitution: false, onlySpouse: false, onlyMasterDisciple: false, onlyNearby: false, onlySameSect: false, onlyAbducted: false, onlyProdigy: false, onlyHeirTalent: false, onlyOfficerElig: false, onlyAscended: false };
   var startOriginTier = "all";
   var itemsTab = "dan";
   var abodeTab = "facility";
@@ -1378,6 +1378,15 @@ window.XianApp = window.XianApp || {};
       if (peopleState.onlySameSect && p.fami !== w.protagonist.fami) return false;
       if (peopleState.onlyAbducted && !(E.isNpcAbducted && E.isNpcAbducted(p))) return false;
       if (peopleState.onlyNearby && E.getPersonLocation(p, w) !== E.getPersonLocation(w.protagonist, w)) return false;
+      if (peopleState.onlyProdigy && !p.isFatedProdigy) return false;
+      if (peopleState.onlyHeirTalent && !p.heirTalent) return false;
+      if (peopleState.onlyOfficerElig) {
+        var canOff = p.live && !p.fly && !p.isCauldron && !(E.isNpcAbducted && E.isNpcAbducted(p)) &&
+          !(p.enemyIds && p.enemyIds.indexOf(0) !== -1) &&
+          (p.partnerId === 0 || p.isConsortOfProtag || p.masterId === 0 || p.fami === 100 || (p.love || 0) >= 70);
+        if (!canOff) return false;
+      }
+      if (peopleState.onlyAscended && !p.fly) return false;
       if (peopleState.q && p.name.indexOf(peopleState.q) === -1) return false;
       return true;
     });
@@ -1443,6 +1452,11 @@ window.XianApp = window.XianApp || {};
         '<button type="button" class="filter-chip' + (peopleState.onlySameSect ? " active" : "") + '" data-pchip="onlySameSect">僅看同宗</button>' +
         '<button type="button" class="filter-chip' + (peopleState.onlyAbducted ? " active" : "") + '" data-pchip="onlyAbducted">僅看遭擄待救</button>' +
         '<button type="button" class="filter-chip' + (peopleState.onlyNearby ? " active" : "") + '" data-pchip="onlyNearby">僅看同地修士</button>' +
+        '<button type="button" class="filter-chip' + (peopleState.onlyProdigy ? " active" : "") + '" data-pchip="onlyProdigy">僅看氣運之子</button>' +
+        '<button type="button" class="filter-chip' + (peopleState.onlyHeirTalent ? " active" : "") + '" data-pchip="onlyHeirTalent">僅看天賦愛子</button>' +
+        '<button type="button" class="filter-chip' + (peopleState.onlyOfficerElig ? " active" : "") + '" data-pchip="onlyOfficerElig">僅看可授職心腹</button>' +
+        '<button type="button" class="filter-chip' + (peopleState.onlyAscended ? " active" : "") + '" data-pchip="onlyAscended">僅看已飛升仙人</button>' +
+        '<button type="button" id="btn-reset-pfilters" class="btn btn-ghost btn-xs" style="margin-left:4px;">一鍵重置篩選</button>' +
         '<span class="muted" style="margin-left:auto;align-self:center;">符合條件：' + list.length + " 人</span>" +
       "</div>" +
       '<div class="people-grid">' +
@@ -1466,6 +1480,9 @@ window.XianApp = window.XianApp || {};
               (isFoe ? ' <span class="rel-pill rel-pill-hostile">宿敵</span>' : "") +
               (p.pregnant ? ' <span class="rel-pill rel-pill-preg">有孕</span>' : "") +
               (p.rearVirgin && p.age >= 16 ? ' <span class="rel-pill">處子</span>' : "") +
+              (p.isFatedProdigy ? ' <span class="rel-pill rel-pill-spouse">氣運之子</span>' : "") +
+              (p.heirTalent && app.HEIR_TALENTS && app.HEIR_TALENTS[p.heirTalent] ? ' <span class="rel-pill rel-pill-const">' + escHtml(app.HEIR_TALENTS[p.heirTalent].name) + "</span>" : "") +
+              (p.fly ? ' <span class="rel-pill rel-pill-const">已飛升</span>' : "") +
               (atAbode && p.known ? ' <span class="rel-pill rel-pill-near">身處洞府</span>' : "") +
               (!p.live ? ' <span class="muted">已隕落</span>' : "") +
             "</div>" +
@@ -3192,7 +3209,7 @@ window.XianApp = window.XianApp || {};
         '<button type="button" class="tab-btn' + (expeditionTab === "tower" ? " active" : "") + '" data-etab="tower">九霄試煉塔 (' + clearedFloors + '/9)</button>' +
         '<button type="button" class="tab-btn' + (expeditionTab === "bounties" ? " active" : "") + '" data-etab="bounties">宗門月度懸賞板</button>' +
         '<button type="button" class="tab-btn' + (expeditionTab === "scheme" ? " active" : "") + '" data-etab="scheme">暗林算計 · 奪壽</button>' +
-        '<button type="button" class="tab-btn' + (expeditionTab === "treasure" ? " active" : "") + '" data-etab="treasure">藏寶 · 神識 · 盤口</button>' +
+        '<button type="button" class="tab-btn' + (expeditionTab === "treasure" ? " active" : "") + '" data-etab="treasure">鬼市 · 藏寶 · 神識 · 盤口</button>' +
       "</div>";
 
     var body = "";
@@ -3441,6 +3458,21 @@ window.XianApp = window.XianApp || {};
       var canLaunchMap = shardsT >= 4;
       var canScanD = protag.levelL >= 4 && w.lastDivineScanQuarter !== curQT && w.money >= 200;
       var warnDaysLeft = Math.max(0, (w.divineWarnUntilDay || 0) - E.getTotalDays(w));
+      var disguiseDaysLeft = Math.max(0, (w.disguiseUntilDay || 0) - E.getTotalDays(w));
+      var gmBought = w.ghostMarketBought || {};
+      var ghostCard = '<div class="stat-card" style="margin-bottom:12px;border-left:3px solid #D6BCFA;">' +
+        '<div class="stat-row"><strong style="color:#D6BCFA;">九幽鬼市黑拍 · 暗夜禁藥奇寶（每季各限購 1 次）</strong>' +
+          '<span class="abode-lv-badge">' + (disguiseDaysLeft > 0 ? ("幻形隱匿餘 " + disguiseDaysLeft + " 日") : ("持有靈石 " + app.formatNum(w.money))) + "</span></div>" +
+        '<div class="muted" style="margin-top:4px;">深夜戴面具潛入九州地下鬼市，可購易容丹洗脫通緝防伏擊、密卷集殘圖、禁香聚陽氣或開無名鬼棺豪賭靈紋重寶。</div>' +
+        '<div class="abode-grid" style="margin-top:8px;">' + (app.GHOST_MARKET_ITEMS || []).map(function (gm) {
+          var isBought = !!gmBought[curQT + "_" + gm.id];
+          var canAffGm = !isBought && w.money >= gm.costMoney;
+          return '<div class="abode-card" style="border-left:3px solid ' + gm.color + ';">' +
+            '<div><div class="stat-row"><strong style="color:' + gm.color + ';">' + escHtml(gm.name) + '</strong><span class="abode-lv-badge">' + (isBought ? "本季已購罄" : (gm.costMoney + " 靈石")) + "</span></div>" +
+            '<div class="item-card-desc" style="margin-top:4px;">' + escHtml(gm.desc) + "</div></div>" +
+            '<div class="item-card-actions"><button type="button" class="btn btn-gold btn-sm" data-ghost-buy="' + gm.id + '"' + (!canAffGm ? " disabled" : "") + '>' + (isBought ? "本季已購罄" : (w.money < gm.costMoney ? "靈石不足" : ("暗市購入 (" + gm.costMoney + "石)"))) + "</button></div>" +
+          "</div>";
+        }).join("") + "</div></div>";
       var matchA = E.ensureArenaMatchup ? E.ensureArenaMatchup(w) : null;
       var fAObj = matchA ? E.getPerson(matchA.idA) : null;
       var fBObj = matchA ? E.getPerson(matchA.idB) : null;
@@ -3488,7 +3520,7 @@ window.XianApp = window.XianApp || {};
           : '<div class="muted" style="margin-top:6px;">本季九州演武台休市。</div>') +
       "</div>";
 
-      body = treasureCard + divineCard + arenaCard;
+      body = ghostCard + treasureCard + divineCard + arenaCard;
     }
 
     openSheet("秘境歷練與暗林算計", tabs + body, "expedition");
@@ -4913,6 +4945,16 @@ window.XianApp = window.XianApp || {};
               '<div class="item-card-actions">' +
                 '<button type="button" id="btn-sect-calamity" class="btn btn-danger btn-sm"' + (!canCalH ? " disabled" : "") + '>' + (protagH.levelL < 3 ? "需元嬰期以上" : (canCalH ? "探察並應對山門大劫" : "劫數平息冷卻中")) + "</button>" +
               "</div>" +
+            "</div>" +
+
+            '<div class="abode-card">' +
+              '<div>' +
+                '<div class="stat-row"><strong class="accent-gold">師門聯手除魔 · 護道伏妖</strong><span class="abode-lv-badge">每季一次 · 雙人護道</span></div>' +
+                '<div class="item-card-desc" style="margin-top:6px;">號召恩師、門徒或同宗摯友並肩下山圍獵赤瞳妖煞：雙劍合璧強攻或符陣圍殺，奪雙倍宗門貢獻、器魂石與專屬雙人記憶！</div>' +
+              "</div>" +
+              '<div class="item-card-actions">' +
+                '<button type="button" id="btn-joint-hunt" class="btn btn-gold btn-sm"' + (w.lastJointHuntQuarter === curSeasonH ? " disabled" : "") + '>' + (w.lastJointHuntQuarter === curSeasonH ? "本季已出征伏妖" : "應召聯手下山伏妖") + "</button>" +
+              "</div>" +
             "</div>";
           })() +
         "</div>")) +
@@ -5687,7 +5729,7 @@ window.XianApp = window.XianApp || {};
           '<div style="text-align:right;">' +
             (w.immortalEmperorTitle ? ('<div>無上尊號：<strong class="accent-pink">' + escHtml(w.immortalEmperorTitle) + "</strong></div>") : "") +
             '<div>太虛仙功：<strong class="accent-gold" style="font-size:16px;">' + (w.immortalMerit || 0) + '</strong> · 仙體 Lv.' + (w.immortalBodyLv || 0) + '</div>' +
-            '<div class="muted">持有靈石：' + app.formatNum(w.money) + "</div>" +
+            '<div class="muted">持有靈石：' + app.formatNum(w.money) + ' · 器魂石：' + (w.spiritDust || 0) + ' · 仙脈 ' + ((w.immortalVeins && w.immortalVeins.length) || 0) + '/3 · 仙獸 ' + ((w.immortalMounts && w.immortalMounts.length) || 0) + '/3</div>' +
           "</div>" +
         "</div>" +
       "</div>";
@@ -5748,7 +5790,14 @@ window.XianApp = window.XianApp || {};
               (mortalHeirs.length ? ('<select id="sel-imm-bless-heir" style="margin-top:6px;width:100%;">' + heirOpts + "</select>") : '<div class="muted" style="margin-top:6px;">下界暫無在世血脈親眷或門徒。</div>') +
             "</div>" +
             '<div class="item-card-actions"><button type="button" class="btn btn-gold btn-sm" id="btn-imm-bless-heir"' + (!canBlessH ? " disabled" : "") + '>' + (w.lastHeirBlessMonth === curM ? "本月已賜福" : "降下跨界賜福 (80仙功)") + "</button></div>" +
-          "</div>";
+          "</div>" +
+          (function () {
+            var canPeach = w.lastPeachBanquetYear !== w.year && (w.immortalMerit || 0) >= 200;
+            return '<div class="abode-card">' +
+              '<div><strong class="accent-pink">九天蟠桃盛會（每年一次 · 耗 200 仙功）</strong><div class="item-card-desc" style="margin-top:6px;">於太虛瑤池廣宴全體已飛升故人與道侶：主角與全員延壽 +50 年、好感 +12、獲天階靈紋仙寶與純粹陽氣 +3！</div></div>' +
+              '<div class="item-card-actions"><button type="button" class="btn btn-pink btn-sm" id="btn-imm-peach-banquet"' + (!canPeach ? " disabled" : "") + '>' + (w.lastPeachBanquetYear === w.year ? "今年已設蟠桃宴" : ((w.immortalMerit || 0) < 200 ? "需 200 仙功" : "舉辦九天蟠桃盛會 (200仙功)")) + "</button></div>" +
+            "</div>";
+          })();
         })() +
       "</div>";
 
@@ -5799,6 +5848,33 @@ window.XianApp = window.XianApp || {};
         "</div>";
       }).join("") + "</div>";
 
+    var immBonus = E.getImmortalAssetsBonuses ? E.getImmortalAssetsBonuses(w) : { atkPct: 0, expPct: 0, dualPct: 0 };
+    var ownedVeins = w.immortalVeins || [];
+    var immVeinsHtml = '<div class="section-title">上界太古仙脈執掌（常駐武力 +' + immBonus.atkPct + '% · 靈氣 +' + immBonus.expPct + '% · 每月 1 日自動收成）</div>' +
+      '<div class="immortal-grid" style="margin-bottom:14px;">' + (app.IMMORTAL_VEINS || []).map(function (iv) {
+        var hasIv = ownedVeins.indexOf(iv.id) !== -1;
+        var canIv = !hasIv && (w.immortalMerit || 0) >= iv.costMerit;
+        return '<div class="abode-card" style="border-left:3px solid ' + iv.color + ';">' +
+          '<div><div class="stat-row"><strong style="color:' + iv.color + ';">' + escHtml(iv.name) + '</strong><span class="abode-lv-badge">' + (hasIv ? "已執掌" : ("耗 " + iv.costMerit + " 仙功")) + "</span></div>" +
+          '<div class="item-card-desc" style="margin-top:6px;">' + escHtml(iv.desc) + "</div></div>" +
+          '<div class="item-card-actions"><button type="button" class="btn ' + (hasIv ? "btn-ghost" : "btn-gold") + ' btn-sm" data-imm-vein="' + iv.id + '"' + ((!canIv || hasIv) ? " disabled" : "") + '>' + (hasIv ? "已納入仙域版圖" : ((w.immortalMerit || 0) < iv.costMerit ? "仙功不足" : ("執掌仙脈 (" + iv.costMerit + "仙功)"))) + "</button></div>" +
+        "</div>";
+      }).join("") + "</div>";
+
+    var ownedMounts = w.immortalMounts || [];
+    var activeMountId = w.activeImmortalMount && ownedMounts.indexOf(w.activeImmortalMount) !== -1 ? w.activeImmortalMount : (ownedMounts[0] || "");
+    var immMountsHtml = '<div class="section-title">九天太古仙獸坐騎（主騎 100% 生效 · 副騎 30% 護持 · 當前雙修 +' + immBonus.dualPct + '%）</div>' +
+      '<div class="immortal-grid" style="margin-bottom:14px;">' + (app.IMMORTAL_MOUNTS || []).map(function (im) {
+        var hasIm = ownedMounts.indexOf(im.id) !== -1;
+        var isRiding = hasIm && activeMountId === im.id;
+        var canTame = !hasIm && (w.immortalMerit || 0) >= im.costMerit && (w.spiritDust || 0) >= im.costDust;
+        return '<div class="abode-card" style="border-left:3px solid ' + im.color + ';">' +
+          '<div><div class="stat-row"><strong style="color:' + im.color + ';">' + escHtml(im.name) + '</strong><span class="abode-lv-badge">' + (isRiding ? "主騎乘駕中" : (hasIm ? "已收服護持" : (im.costMerit + "仙功 + " + im.costDust + "石"))) + "</span></div>" +
+          '<div class="item-card-desc" style="margin-top:6px;">' + escHtml(im.desc) + "</div></div>" +
+          '<div class="item-card-actions"><button type="button" class="btn ' + (isRiding ? "btn-ghost" : (hasIm ? "btn-outline" : "btn-gold")) + ' btn-sm" data-imm-mount="' + im.id + '"' + ((isRiding || (!hasIm && !canTame)) ? " disabled" : "") + '>' + (isRiding ? "當前主乘仙駕" : (hasIm ? "改乘此仙獸為主駕" : (!canTame ? "仙功或器魂石不足" : ("收服仙獸 (" + im.costMerit + "功/" + im.costDust + "石)")))) + "</button></div>" +
+        "</div>";
+      }).join("") + "</div>";
+
     var sumHtml = '<div class="section-title">破界仙橋 · 接引下界摯愛飛升（好感 ≥ 90 · 耗 100 仙功或 800 靈石）</div>' +
       (summonCands.length === 0
         ? '<div class="muted">目前下界暫無好感 ≥ 90 的待接引摯愛。</div>'
@@ -5818,7 +5894,7 @@ window.XianApp = window.XianApp || {};
             "</div>";
           }).join("") + "</div>");
 
-    openSheet("太虛仙域 · 上界行宮", banner + factionsHtml + actsHtml + immRealmsHtml + ascHtml + sumHtml, "immortal", null);
+    openSheet("太虛仙域 · 上界行宮", banner + factionsHtml + actsHtml + immVeinsHtml + immMountsHtml + immRealmsHtml + ascHtml + sumHtml, "immortal", null);
   }
 
   function openGazetteModal(issueIdx) {
@@ -7029,6 +7105,19 @@ window.XianApp = window.XianApp || {};
         return;
       }
 
+      if (ev.target.id === "btn-reset-pfilters") {
+        peopleState = {
+          tab: peopleState.tab || "known",
+          sect: "all", role: "all", originTier: "all", sort: "level", desc: true, showDead: false, q: "",
+          onlyRearVirgin: false, onlyHasYang: false, onlyCanDual: false, onlyHostile: false,
+          onlyCauldron: false, onlyConstitution: false, onlySpouse: false, onlyMasterDisciple: false,
+          onlyNearby: false, onlySameSect: false, onlyAbducted: false,
+          onlyProdigy: false, onlyHeirTalent: false, onlyOfficerElig: false, onlyAscended: false
+        };
+        openPeopleModal();
+        return;
+      }
+
       var propBtn = ev.target.closest("[data-propose-npc]");
       if (propBtn) {
         var pidProp = parseInt(propBtn.getAttribute("data-propose-npc"), 10);
@@ -7814,6 +7903,30 @@ window.XianApp = window.XianApp || {};
         var wStakeEl = $("sel-wager-stake");
         var wAssistEl = $("sel-wager-assist");
         if (E.placeTournamentWager(wSide, wStakeEl ? wStakeEl.value : 200, wAssistEl ? wAssistEl.value : "none") && currentSheetMode === "expedition") openExpeditionModal();
+        return;
+      }
+      // v53 Delegated Controls: Ghost Market, Joint Demon Hunt & Immortal Realm Assets
+      var ghostBuy = ev.target.closest("[data-ghost-buy]");
+      if (ghostBuy) {
+        if (E.buyGhostMarketItem && E.buyGhostMarketItem(ghostBuy.getAttribute("data-ghost-buy")) && currentSheetMode === "expedition") openExpeditionModal();
+        return;
+      }
+      if (ev.target.id === "btn-joint-hunt") {
+        if (E.launchJointDemonHunt && E.launchJointDemonHunt()) closeSheet();
+        return;
+      }
+      if (ev.target.id === "btn-imm-peach-banquet") {
+        if (E.hostImmortalPeachBanquet && E.hostImmortalPeachBanquet() && currentSheetMode === "immortal") openImmortalModal();
+        return;
+      }
+      var immVeinBtn = ev.target.closest("[data-imm-vein]");
+      if (immVeinBtn) {
+        if (E.claimImmortalVein && E.claimImmortalVein(immVeinBtn.getAttribute("data-imm-vein")) && currentSheetMode === "immortal") openImmortalModal();
+        return;
+      }
+      var immMountBtn = ev.target.closest("[data-imm-mount]");
+      if (immMountBtn) {
+        if (E.tameImmortalMount && E.tameImmortalMount(immMountBtn.getAttribute("data-imm-mount")) && currentSheetMode === "immortal") openImmortalModal();
         return;
       }
       if (ev.target.id === "btn-attend-fest") {
