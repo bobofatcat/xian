@@ -1594,4 +1594,1079 @@ window.XianApp = window.XianApp || {};
       pillowChoices: isForcedNp ? null : groupPillowChoices
     };
   };
+
+  // --- v33: 16 Classic Xianxia Webnovel Trope Journey Events (Indices 44..59) ---
+  app.XIANXIA_NOVEL_EVENT_COUNT = 16;
+
+  app.runXianxiaNovelJourneyEvent = function (Engine, evIdx) {
+    var w = Engine.world;
+    var protag = w && w.protagonist;
+    if (!w || !protag || !protag.live) return evIdx;
+    var pn = app.pLink(protag);
+    var curDay = Engine.getTotalDays(w);
+    var clampN = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
+    var randIntN = function (a, b) { return Math.floor(Math.random() * (b - a + 1)) + a; };
+    var pickN = function (arr) { return arr[Math.floor(Math.random() * arr.length)]; };
+    var addExpPct = function (p, pct) {
+      var mx = Engine.getMaxExp(p);
+      var g = Math.round(mx * pct);
+      p.exp = Math.min(mx, (p.exp || 0) + g);
+      return g;
+    };
+    var pickLivingNpc = function (needUnmarried, preferLowRealm) {
+      var list = Engine.getAllPersons().filter(function (x) {
+        if (!x || x.isProtagonist || !x.live || x.fly || x.age < 16 || x.specialType) return false;
+        if (Engine.isNpcAbducted(x) || x.isCauldron || Engine.isBloodKin(protag, x)) return false;
+        if ((x.enemyIds && x.enemyIds.indexOf(0) !== -1) || (protag.enemyIds && protag.enemyIds.indexOf(x.id) !== -1)) return false;
+        if (needUnmarried && (Engine.isMarriedToOther(x) || x.blessedMarriage)) return false;
+        return true;
+      });
+      if (!list.length) return null;
+      if (preferLowRealm) {
+        var low = list.filter(function (x) { return x.levelL <= Math.max(2, protag.levelL); });
+        if (low.length) return pickN(low);
+      }
+      return pickN(list);
+    };
+
+    // Event 44: Antique Market Bargain & Face-Slapping Appraisal Wager
+    if (evIdx === 44) {
+      var rival44 = pickLivingNpc(false, false);
+      var rName44 = rival44 ? rival44.name : "傲慢世家子弟";
+      Engine.queueModal({
+        type: "choices",
+        title: "坊市撿漏 · 殘玉古簡藏太古劍訣",
+        body: "你在雲江老坊市角落的破舊地攤上瞥見一枚佈滿焦痕的黑鐵玉簡，神識掃過竟隱隱泛起太古劍意。身旁錦衣華服的" + rName44 + "嗤笑出聲，嘲諷你眼力淺薄竟盯上一塊廢鐵。攤主開價 380 靈石，你打算如何應對？",
+        choices: [
+          {
+            label: "不動聲色以 380 靈石低調買下殘玉",
+            desc: "75% 機率得太古劍傳（修為 +14% · 突破率 +5% · 高階法寶）｜25% 遇黑心攤主膺品反噬",
+            onPick: function () {
+              if (w.money < 380) {
+                Engine.addLog("【囊中羞澀】" + pn + "摸遍儲物袋不足 380 靈石，只能扼腕與殘玉擦肩而過。", { aboutProtag: true, personIds: [0] });
+                return;
+              }
+              w.money -= 380;
+              if (Math.random() < 0.75) {
+                addExpPct(protag, 0.14);
+                protag.lvupBonus = (protag.lvupBonus || 0) + 5;
+                var eq44 = app.createRandomEquipment(clampN(protag.levelL + 1, 2, 7));
+                w.equips.push(eq44);
+                Engine.addLog("【坊市大漏】" + pn + "回洞府洗去黑垢，殘玉內竟藏太古劍修傳承！修為大進 14%、突破率 +5%，更得" + app.EQUIP_GRADES[eq44.grade].name + "法寶「" + eq44.name + "」！", {
+                  aboutProtag: true, highlight: "gold", personIds: [0]
+                });
+              } else {
+                protag.atk = Math.max(1, Math.round(protag.atk * 0.85));
+                Engine.addLog("【打眼吃虧】" + pn + "買回的殘玉竟是黑攤主以劣質雷紋偽造的假貨，啟動時爆出靈霧震傷了氣血！", {
+                  aboutProtag: true, highlight: "danger", personIds: [0]
+                });
+              }
+            }
+          },
+          {
+            label: "與 " + rName44 + " 當眾立下 400 靈石鑑寶賭約",
+            desc: "當眾打臉高回報：勝奪 850 靈石與艷名 +8｜敗則損失 400 靈石",
+            onPick: function () {
+              var win44 = Math.random() < clampN(0.54 + protag.levelL * 0.05, 0.54, 0.86);
+              if (win44) {
+                w.money += 850;
+                Engine.addReputation("allure", 8);
+                Engine.addReputation("righteous", 6);
+                Engine.addLog("【坊市打臉名場面】" + pn + "當眾以靈火震開殘玉外殼，萬丈劍霞驚動整條坊市！" + rName44 + "面色鐵青依約奉上賭資，淨賺靈石 +850、艷名 +8！", {
+                  aboutProtag: true, highlight: "gold", personIds: rival44 ? [0, rival44.id] : [0]
+                });
+              } else {
+                w.money = Math.max(0, w.money - 400);
+                Engine.addLog("【賭約失手】殘玉內靈紋早已散盡，" + pn + "被迫當眾賠付 " + rName44 + " 400 靈石，引得街坊一陣竊語。", {
+                  aboutProtag: true, highlight: "danger", personIds: rival44 ? [0, rival44.id] : [0]
+                });
+              }
+            }
+          },
+          {
+            label: "暗運神識窺探攤主來歷，靜觀其變",
+            desc: "穩妥無風險：獲器魂石 ×3 · 靈石 +320 · 正道清譽 +6",
+            onPick: function () {
+              w.spiritDust = (w.spiritDust || 0) + 3;
+              w.money += 320;
+              Engine.addReputation("righteous", 6);
+              Engine.addLog("【明察秋毫】" + pn + "識破攤主暗藏盜墓贓物，順勢檢舉領得坊市賞金 +320 靈石與器魂石 ×3。", {
+                aboutProtag: true, highlight: "gold", personIds: [0]
+              });
+            }
+          }
+        ],
+        onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); app.Audio.click(); Engine.emit("tick", w); }
+      });
+      return 44;
+    }
+
+    // Event 45: Broken Engagement Humiliation Reversal ("莫欺少年窮")
+    if (evIdx === 45) {
+      var genius45 = pickLivingNpc(true, true);
+      var gName45 = genius45 ? genius45.name : "寒門散修少年";
+      Engine.queueModal({
+        type: "choices",
+        title: "演武場退婚風波 · 莫欺少年窮",
+        body: "青雲城演武場外圍滿看客，只見豪門公子當眾將一紙撕碎的婚書甩在" + gName45 + "腳下，譏諷其出身寒微、靈根平庸配不上世家門楣。" + gName45 + "唇角滲血、雙拳緊攥，眼底燒著不屈的清冽寒光。你正立於人群之中，決定如何出手？",
+        choices: [
+          {
+            label: "踏上演武台為 " + gName45 + " 當眾撐腰駁斥豪門",
+            desc: "結識奇才並好感 +32 · 奇才突破率 +10% · 主角清譽 +14",
+            onPick: function () {
+              Engine.addReputation("righteous", 14);
+              Engine.addReputation("allure", 6);
+              if (genius45) {
+                genius45.known = true;
+                genius45.love = clampN(genius45.love + 32, 0, 100);
+                genius45.lvupBonus = (genius45.lvupBonus || 0) + 10;
+                genius45.lastContactDay = curDay;
+              }
+              Engine.addLog("【演武撐腰】" + pn + "挺身立於" + (genius45 ? app.pLink(genius45) : gName45) + "身前，朗聲喝退傲慢豪門！滿座看客無不喝彩，" + gName45 + "望向你的目光滿是熾熱感激（好感 +32、清譽 +14）！", {
+                aboutProtag: true, highlight: "gold", personIds: genius45 ? [0, genius45.id] : [0]
+              });
+            }
+          },
+          {
+            label: "暗中贈予 250 靈石與療傷丹藥，勉其三年雪恥",
+            desc: "耗 250 靈石 · 好感 +28 · 對方修為暴漲 35%",
+            onPick: function () {
+              var pay45 = Math.min(w.money, 250);
+              w.money -= pay45;
+              if (genius45) {
+                genius45.known = true;
+                genius45.love = clampN(genius45.love + 28, 0, 100);
+                addExpPct(genius45, 0.35);
+                genius45.lastContactDay = curDay;
+              }
+              Engine.addReputation("righteous", 8);
+              Engine.addLog("【雪中送炭】散場後，" + pn + "於冷巷中將 " + pay45 + " 靈石與秘丹交給" + (genius45 ? app.pLink(genius45) : gName45) + "，他鄭重立誓他日必以十倍相報（好感 +28）！", {
+                aboutProtag: true, highlight: "pink", personIds: genius45 ? [0, genius45.id] : [0]
+              });
+            }
+          },
+          {
+            label: "高調延請這位受辱奇才赴你洞府小住二十日",
+            desc: "好感 +24 · 立刻邀至洞府近側小住 · 紅塵艷名 +8",
+            onPick: function () {
+              Engine.addReputation("allure", 8);
+              if (genius45) {
+                genius45.known = true;
+                genius45.love = clampN(genius45.love + 24, 0, 100);
+                genius45.locFami = Engine.getHomeLocFami(w);
+                genius45.visitUntilDay = curDay + 20;
+                genius45.lastContactDay = curDay;
+              }
+              Engine.addLog("【招攬奇才】" + pn + "當眾拂袖帶走" + (genius45 ? app.pLink(genius45) : gName45) + "並延請至洞府小住二十日，一時傳為九州風雅美談！", {
+                aboutProtag: true, highlight: "pink", personIds: genius45 ? [0, genius45.id] : [0]
+              });
+            }
+          }
+        ],
+        onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); app.Audio.chime(); Engine.emit("tick", w); }
+      });
+      return 45;
+    }
+
+    // Event 46: Ancient Remnant Soul in Ring Attempts Body Possession
+    if (evIdx === 46) {
+      Engine.queueModal({
+        type: "choices",
+        title: "古戒殘魂 · 奪舍反殺奇局",
+        body: "你在崩塌古洞撿起一枚刻滿玄紋的血玉古戒，剛滴血認主，識海深處驟然響起蒼老陰笑——一縷大乘期古修殘魂竟撲向你的神庭企圖強行奪舍！危急關頭，你當如何抉擇？",
+        choices: [
+          {
+            label: "以本命道心反客為主，強煉殘魂吞噬千年修為！",
+            desc: "高風險高回報：成則修為 +22% · 陽氣 +3 · 突破率 +6%｜敗則心魔 +22 且經脈暗傷 14 日",
+            onPick: function () {
+              var winRate46 = clampN(0.55 + protag.levelL * 0.04 - (w.heartDemon || 0) / 180, 0.35, 0.88);
+              if (Math.random() < winRate46) {
+                addExpPct(protag, 0.22);
+                w.yang += 3;
+                protag.lvupBonus = (protag.lvupBonus || 0) + 6;
+                Engine.addLog("【奪舍反殺】" + pn + "於識海凝成道心神劍反噬古修殘魂，盡數煉化其千年真元！修為暴漲 22%、純粹陽氣 +3、突破率 +6%！", {
+                  aboutProtag: true, highlight: "gold", personIds: [0]
+                });
+              } else {
+                w.heartDemon = clampN((w.heartDemon || 0) + 22, 0, 100);
+                protag.meridianInjuryDays = Math.max(protag.meridianInjuryDays || 0, 14);
+                protag.atk = Math.max(1, Math.round(protag.atk * 0.72));
+                Engine.addLog("【殘魂反噬】古修殘魂煞氣極猛，" + pn + "雖勉強將其逐出識海，仍遭煞念侵蝕（心魔 +22、暗傷 14 日）！", {
+                  aboutProtag: true, highlight: "danger", personIds: [0]
+                });
+              }
+            }
+          },
+          {
+            label: "與殘魂立下血誓契約，換取其太古煉器秘傳",
+            desc: "穩妥互利：修為 +12% · 器魂石 +4 · 魔威 +6",
+            onPick: function () {
+              addExpPct(protag, 0.12);
+              w.spiritDust = (w.spiritDust || 0) + 4;
+              var pill46 = clampN(protag.levelL + 1, 0, 9);
+              w.dans[pill46] = (w.dans[pill46] || 0) + 1;
+              Engine.addReputation("demonic", 6);
+              Engine.addLog("【古戒老祖】" + pn + "與戒中殘魂達成約定，獲授秘傳與「" + app.DANS[pill46].name + "」一枚、器魂石 +4、修為 +12%！", {
+                aboutProtag: true, highlight: "gold", personIds: [0]
+              });
+            }
+          },
+          {
+            label: "引動九天清雷徹底淨化邪魂，只取無垢古戒",
+            desc: "正道無險：獲高階法寶 ×1 · 清譽 +10 · 心魔 -8",
+            onPick: function () {
+              var eq46 = app.createRandomEquipment(clampN(protag.levelL + 1, 2, 7));
+              w.equips.push(eq46);
+              Engine.addReputation("righteous", 10);
+              w.heartDemon = Math.max(0, (w.heartDemon || 0) - 8);
+              Engine.addLog("【清雷除煞】" + pn + "以正氣引雷劈散奪舍邪魂，淨化所得古戒化作" + app.EQUIP_GRADES[eq46.grade].name + "法寶「" + eq46.name + "」（清譽 +10）！", {
+                aboutProtag: true, highlight: "gold", personIds: [0]
+              });
+            }
+          }
+        ],
+        onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); app.Audio.chime(); Engine.emit("tick", w); }
+      });
+      return 46;
+    }
+
+    // Event 47: Post-Auction Bandit Ambush Outside City Gates
+    if (evIdx === 47) {
+      var bidder47 = pickLivingNpc(false, false);
+      var bName47 = bidder47 ? bidder47.name : "黑袍神秘修士";
+      Engine.queueModal({
+        type: "choices",
+        title: "拍賣會後截殺 · 城外十里血影",
+        body: "地下拍賣會甫散，方才一擲千金拍下壓軸靈寶的蒙面修士（竟是" + bName47 + "）剛出城十里，便遭四名黑衣劫修佈陣攔殺，眼看險象環生！你隱於林梢，會如何行事？",
+        choices: [
+          {
+            label: "御劍殺入重圍與 " + bName47 + " 並肩血戰突圍",
+            desc: "戰勝獲靈石 +750 · 稀有靈草 ×2 · 對方好感 +30 · 清譽 +10｜落敗恐受暗傷",
+            onPick: function () {
+              if (Math.random() < clampN(0.62 + protag.levelL * 0.04, 0.62, 0.90)) {
+                w.money += 750;
+                var h47 = clampN(protag.levelL, 1, 7);
+                w.herbs[h47] = (w.herbs[h47] || 0) + 2;
+                Engine.addReputation("righteous", 10);
+                if (bidder47) {
+                  bidder47.known = true;
+                  bidder47.love = clampN(bidder47.love + 30, 0, 100);
+                  bidder47.lastContactDay = curDay;
+                }
+                Engine.addLog("【十里俠援】" + pn + "與" + (bidder47 ? app.pLink(bidder47) : bName47) + "雙劍聯手擊潰黑衣劫修，分得戰利靈石 +750 與「" + app.HERBS[h47].name + "」×2（好感 +30）！", {
+                  aboutProtag: true, highlight: "gold", personIds: bidder47 ? [0, bidder47.id] : [0]
+                });
+              } else {
+                protag.atk = Math.max(1, Math.round(protag.atk * 0.68));
+                protag.meridianInjuryDays = Math.max(protag.meridianInjuryDays || 0, 12);
+                if (bidder47) { bidder47.known = true; bidder47.love = clampN(bidder47.love + 16, 0, 100); }
+                Engine.addLog("【浴血脫困】劫修人數眾多，" + pn + "拚死掩護" + bName47 + "殺出重圍卻也負傷（暗傷 12 日、對方好感 +16）。", {
+                  aboutProtag: true, highlight: "danger", personIds: bidder47 ? [0, bidder47.id] : [0]
+                });
+              }
+            }
+          },
+          {
+            label: "坐觀兩敗俱傷，黃雀在後強奪壓軸靈寶！",
+            desc: "黑吃黑暴利：高階法寶 ×1 · 靈石 +900 · 魔威 +14 · 懸賞 +12（結怨風險）",
+            onPick: function () {
+              var eq47 = app.createRandomEquipment(clampN(protag.levelL + 2, 3, 7));
+              w.equips.push(eq47);
+              w.money += 900;
+              Engine.addReputation("demonic", 14);
+              Engine.adjustProtagWanted(12);
+              if (bidder47) {
+                bidder47.known = true;
+                bidder47.love = Math.max(0, bidder47.love - 25);
+              }
+              Engine.addLog("【黃雀在後】" + pn + "待雙方力竭驟然暴起，奪走壓軸" + app.EQUIP_GRADES[eq47.grade].name + "法寶「" + eq47.name + "」與靈石 +900（魔威 +14）！", {
+                aboutProtag: true, highlight: "danger", personIds: bidder47 ? [0, bidder47.id] : [0]
+              });
+            }
+          },
+          {
+            label: "擲出遁霧符暗中引開追兵，事後茶樓密會",
+            desc: "耗 180 靈石 · 穩得對方好感 +22 · 器魂石 +3",
+            onPick: function () {
+              w.money = Math.max(0, w.money - 180);
+              w.spiritDust = (w.spiritDust || 0) + 3;
+              if (bidder47) {
+                bidder47.known = true;
+                bidder47.love = clampN(bidder47.love + 22, 0, 100);
+                bidder47.lastContactDay = curDay;
+              }
+              Engine.addLog("【暗度陳倉】" + pn + "巧設遁霧引開劫修，" + (bidder47 ? app.pLink(bidder47) : bName47) + "脫險後於茶樓秘贈器魂石 ×3 致謝（好感 +22）！", {
+                aboutProtag: true, highlight: "gold", personIds: bidder47 ? [0, bidder47.id] : [0]
+              });
+            }
+          }
+        ],
+        onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); app.Audio.click(); Engine.emit("tick", w); }
+      });
+      return 47;
+    }
+
+    // Event 48: 10,000-Year Spirit Herb Awakening & Escape
+    if (evIdx === 48) {
+      Engine.queueModal({
+        type: "choices",
+        title: "天降異象 · 萬年靈藥化形出逃",
+        body: "七彩祥雲突覆山谷，一株生出靈智、足踏霞光的萬年仙藥竟連根拔起飛掠逃竄，後方數名各宗修士正御劍狂追！你恰巧堵在溪谷隘口，如何出手？",
+        choices: [
+          {
+            label: "施展身法搶先設陣硬攔萬年靈藥",
+            desc: "成獲極品高階靈草 ×3 與修為 +10%｜失手恐受空間罡風刮傷但仍得中階靈草 ×2",
+            onPick: function () {
+              if (Math.random() < clampN(0.58 + protag.levelL * 0.05, 0.58, 0.90)) {
+                w.herbs[6] = (w.herbs[6] || 0) + 2;
+                w.herbs[7] = (w.herbs[7] || 0) + 1;
+                addExpPct(protag, 0.10);
+                Engine.addLog("【截獲仙藥】" + pn + "搶在群雄之前以封靈陣攔下化形靈藥，收獲「" + app.HERBS[6].name + "」×2、「" + app.HERBS[7].name + "」×1 且修為精進 10%！", {
+                  aboutProtag: true, highlight: "gold", personIds: [0]
+                });
+              } else {
+                protag.atk = Math.max(1, Math.round(protag.atk * 0.82));
+                w.herbs[4] = (w.herbs[4] || 0) + 2;
+                Engine.addLog("【罡風擦傷】靈藥引動山谷罡風破陣逃遁，" + pn + "雖被氣浪震傷，仍拾得其遺落的「" + app.HERBS[4].name + "」×2。", {
+                  aboutProtag: true, highlight: "danger", personIds: [0]
+                });
+              }
+            }
+          },
+          {
+            label: "散發溫和木系靈氣安撫，請靈藥自願褪贈真葉",
+            desc: "零風險正道：獲「" + app.HERBS[5].name + "」×2 · 突破率 +4% · 清譽 +8",
+            onPick: function () {
+              w.herbs[5] = (w.herbs[5] || 0) + 2;
+              protag.lvupBonus = (protag.lvupBonus || 0) + 4;
+              Engine.addReputation("righteous", 8);
+              Engine.addLog("【靈藥感德】化形靈藥感應到" + pn + "並無殺意，歡喜抖落兩片本源真葉（「" + app.HERBS[5].name + "」×2、突破率 +4%）後遁入雲霧！", {
+                aboutProtag: true, highlight: "gold", personIds: [0]
+              });
+            }
+          },
+          {
+            label: "暗佈迷霧陣令追兵自相混戰，趁亂撿漏",
+            desc: "獲「" + app.HERBS[6].name + "」×1 · 靈石 +620 · 魔威 +10 · 心魔 +6",
+            onPick: function () {
+              w.herbs[6] = (w.herbs[6] || 0) + 1;
+              w.money += 620;
+              Engine.addReputation("demonic", 10);
+              w.heartDemon = clampN((w.heartDemon || 0) + 6, 0, 100);
+              Engine.addLog("【迷霧坐收漁利】" + pn + "暗佈幻陣令追兵陷入亂鬥，從容帶走一截靈藥根莖（「" + app.HERBS[6].name + "」×1）與遺落儲物袋（靈石 +620）。", {
+                aboutProtag: true, highlight: "gold", personIds: [0]
+              });
+            }
+          }
+        ],
+        onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); app.Audio.chime(); Engine.emit("tick", w); }
+      });
+      return 48;
+    }
+
+    // Event 49: Falling Into Subterranean Frost-Abyss Cavern Together
+    if (evIdx === 49) {
+      var comp49 = pickLivingNpc(true, false);
+      var cName49 = comp49 ? comp49.name : "清冷劍修同道";
+      Engine.queueModal({
+        type: "choices",
+        title: "秘境寒潭墜落 · 孤洞相擁取暖",
+        body: "腳下古道驟然塌陷，你與素來清冷自持的" + cName49 + "一同墜入萬丈玄陰寒潭下的封閉冰洞，周身靈力被極寒封凍，刺骨寒氣步步逼近心脈。幽暗冰窟內唯有彼此急促的呼吸與微弱體溫，你打算怎麼做？",
+        choices: [
+          {
+            label: "褪去濕冷外袍與 " + cName49 + " 相擁入懷，以體溫互暖度過寒夜",
+            desc: "曖昧升溫：好感 +24 · 獨佔欲 +14 · 默契 +10 · 紅塵艷名 +8",
+            onPick: function () {
+              Engine.addReputation("allure", 8);
+              if (comp49) {
+                comp49.known = true;
+                comp49.love = clampN(comp49.love + 24, 0, 100);
+                if (!Engine.isPostpartum(protag) && !Engine.isPostpartum(comp49)) {
+                  comp49.lust = clampN((comp49.lust || 0) + 14, 0, 100);
+                  comp49.sday = (comp49.sday || 0) + 10;
+                }
+                comp49.lastContactDay = curDay;
+              }
+              Engine.addLog("【寒窟相擁】極寒冰洞中，" + pn + "與" + (comp49 ? app.pLink(comp49) : cName49) + "隔著單薄裡衣緊緊相貼取暖，向來冷峻的他耳尖泛紅、吐息滾燙，兩人情愫就此暗生（好感 +24）！", {
+                aboutProtag: true, highlight: "pink", personIds: comp49 ? [0, comp49.id] : [0]
+              });
+            }
+          },
+          {
+            label: "燃燒精血強破寒冰陣眼，護送對方先行脫險",
+            desc: "損耗少許氣血 · 對方極致感動（好感 +32 · 清譽 +12）",
+            onPick: function () {
+              protag.atk = Math.max(1, Math.round(protag.atk * 0.84));
+              Engine.addReputation("righteous", 12);
+              if (comp49) {
+                comp49.known = true;
+                comp49.love = clampN(comp49.love + 32, 0, 100);
+                comp49.lastContactDay = curDay;
+              }
+              Engine.addLog("【捨己破冰】" + pn + "以精血引燃陽火轟碎寒窟陣眼，護著" + (comp49 ? app.pLink(comp49) : cName49) + "安全重見天日，對方望著你蒼白臉色眸光顫動不已（好感 +32）！", {
+                aboutProtag: true, highlight: "gold", personIds: comp49 ? [0, comp49.id] : [0]
+              });
+            }
+          },
+          {
+            label: "合力查探寒潭底古修冰棺，平分太陰靈礦",
+            desc: "獲鑄劍靈材 ×2 · 靈石 +520 · 好感 +14",
+            onPick: function () {
+              var oIdx49 = randIntN(0, 7);
+              w.ores[oIdx49] = (w.ores[oIdx49] || 0) + 2;
+              w.money += 520;
+              if (comp49) {
+                comp49.known = true;
+                comp49.love = clampN(comp49.love + 14, 0, 100);
+                comp49.lastContactDay = curDay;
+              }
+              Engine.checkForgeNatalSword();
+              Engine.addLog("【寒潭古棺】兩人聯手開啟潭底冰棺，尋得「" + app.ORES[oIdx49].name + "」×2 與靈石 +520，合作無間（好感 +14）！", {
+                aboutProtag: true, highlight: "gold", personIds: comp49 ? [0, comp49.id] : [0]
+              });
+            }
+          }
+        ],
+        onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); app.Audio.heart(); Engine.emit("tick", w); }
+      });
+      return 49;
+    }
+
+    // Event 50: Sealed Primordial Demon Sovereign Beneath Forbidden Cliff
+    if (evIdx === 50) {
+      Engine.queueModal({
+        type: "choices",
+        title: "禁地魔鎖鬆動 · 鎮魔或締約",
+        body: "你誤入荒山古宗遺棄的鎮魔淵，九道漆黑玄鐵鎖鏈劇烈震鳴，裂縫深處傳出被鎮壓千年的魔尊殘念低語，允諾只要奉上一縷精血便傳你無上魔道真經！你將如何處置？",
+        choices: [
+          {
+            label: "傾注純陽真元加固鎮魔古印，以身鎮壓魔淵",
+            desc: "天道垂青：修為 +12% · 渡劫保命 +4% · 清譽 +16 · 心魔 -12",
+            onPick: function () {
+              addExpPct(protag, 0.12);
+              protag.fuBonus = (protag.fuBonus || 0) + 4;
+              Engine.addReputation("righteous", 16);
+              w.heartDemon = Math.max(0, (w.heartDemon || 0) - 12);
+              Engine.addLog("【正氣鎮魔】" + pn + "散盡雜念將浩然真元灌入古印，封印重歸穩固，天際降下一道功德金芒（渡劫保命 +4%、心魔 -12）！", {
+                aboutProtag: true, highlight: "gold", personIds: [0]
+              });
+            }
+          },
+          {
+            label: "隔著禁制以一縷精血與魔尊交易太古秘法",
+            desc: "魔道捷徑：突破率 +7% · 陽氣 +3 · 魔威 +18（損氣血且心魔 +14）",
+            onPick: function () {
+              protag.atk = Math.max(1, Math.round(protag.atk * 0.85));
+              protag.lvupBonus = (protag.lvupBonus || 0) + 7;
+              w.yang += 3;
+              Engine.addReputation("demonic", 18);
+              w.heartDemon = clampN((w.heartDemon || 0) + 14, 0, 100);
+              Engine.addLog("【魔淵秘約】魔尊殘念吞下血珠後吐出一篇禁忌口訣，" + pn + "道基猛進（突破率 +7%、陽氣 +3），唯識海多了一絲魔念（心魔 +14）。", {
+                aboutProtag: true, highlight: "danger", personIds: [0]
+              });
+            }
+          },
+          {
+            label: "趁縫隙收取溢散的太古煞靈，煉作器魂石",
+            desc: "獲器魂石 +5 · 靈石 +450 · 魔威 +6",
+            onPick: function () {
+              w.spiritDust = (w.spiritDust || 0) + 5;
+              w.money += 450;
+              Engine.addReputation("demonic", 6);
+              Engine.addLog("【採煞煉器】" + pn + "以陣盤擷取鎮魔淵外洩的精純煞靈，提煉出器魂石 ×5 並尋得古修遺財 +450 靈石！", {
+                aboutProtag: true, highlight: "gold", personIds: [0]
+              });
+            }
+          }
+        ],
+        onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); app.Audio.chime(); Engine.emit("tick", w); }
+      });
+      return 50;
+    }
+
+    // Event 51: Spirit-Stone Mine Beast Tide Defense
+    if (evIdx === 51) {
+      var ally51 = pickLivingNpc(false, false);
+      var aName51 = ally51 ? ally51.name : "駐礦同道";
+      Engine.queueModal({
+        type: "choices",
+        title: "靈石礦脈妖潮 · 並肩死守隘口",
+        body: "地脈震動，上百頭赤瞳妖獸自深層靈礦湧出！衣衫染血的" + aName51 + "正孤身提劍堵住狹窄礦道隘口，身後便是尚未撤離的採礦靈農與成堆原石。千鈞一髮之際，你選擇？",
+        choices: [
+          {
+            label: "躍入隘口與 " + aName51 + " 背靠背死守礦道！",
+            desc: "大勝獲靈石 +820 · 宗門貢獻 +40 · 好感 +28 · 清譽 +14｜苦戰或負傷",
+            onPick: function () {
+              if (Math.random() < clampN(0.64 + protag.levelL * 0.04, 0.64, 0.92)) {
+                w.money += 820;
+                w.sectContribution = (w.sectContribution || 0) + 40;
+                Engine.addReputation("righteous", 14);
+                if (ally51) {
+                  ally51.known = true;
+                  ally51.love = clampN(ally51.love + 28, 0, 100);
+                  ally51.lastContactDay = curDay;
+                }
+                Engine.addLog("【並肩斬妖】" + pn + "與" + (ally51 ? app.pLink(ally51) : aName51) + "浴血死守礦道半個時辰終將妖潮盡數斬退，獲賞靈石 +820、宗門貢獻 +40（生死之交好感 +28）！", {
+                  aboutProtag: true, highlight: "gold", personIds: ally51 ? [0, ally51.id] : [0]
+                });
+              } else {
+                protag.atk = Math.max(1, Math.round(protag.atk * 0.68));
+                protag.meridianInjuryDays = Math.max(protag.meridianInjuryDays || 0, 10);
+                if (ally51) { ally51.known = true; ally51.love = clampN(ally51.love + 20, 0, 100); }
+                Engine.addLog("【血戰礦道】妖王親至令隘口告急，" + pn + "負傷掩護" + aName51 + "撤離（暗傷 10 日、對方好感 +20）。", {
+                  aboutProtag: true, highlight: "danger", personIds: ally51 ? [0, ally51.id] : [0]
+                });
+              }
+            }
+          },
+          {
+            label: "耗 200 靈石引爆震天雷封洞，先保眾人性命",
+            desc: "穩妥護眾：好感 +18 · 鑄劍靈材 ×1 · 清譽 +6",
+            onPick: function () {
+              w.money = Math.max(0, w.money - 200);
+              var o51 = randIntN(0, 7);
+              w.ores[o51] = (w.ores[o51] || 0) + 1;
+              Engine.checkForgeNatalSword();
+              Engine.addReputation("righteous", 6);
+              if (ally51) { ally51.known = true; ally51.love = clampN(ally51.love + 18, 0, 100); }
+              Engine.addLog("【雷封礦道】" + pn + "果斷引爆震天雷阻斷妖潮，護著" + aName51 + "撤出並順手拾得「" + app.ORES[o51].name + "」×1（好感 +18）。", {
+                aboutProtag: true, highlight: "gold", personIds: ally51 ? [0, ally51.id] : [0]
+              });
+            }
+          },
+          {
+            label: "趁妖潮吸引守衛，繞道偷採深處裸露靈石脈",
+            desc: "發橫財：靈石 +1150 · 鑄劍靈材 ×2 · 魔威 +8（損同道好感）",
+            onPick: function () {
+              w.money += 1150;
+              var o51b = randIntN(0, 7);
+              w.ores[o51b] = (w.ores[o51b] || 0) + 2;
+              Engine.checkForgeNatalSword();
+              Engine.addReputation("demonic", 8);
+              if (ally51) ally51.love = Math.max(0, ally51.love - 10);
+              Engine.addLog("【火中取栗】" + pn + "趁亂繞道深處橫掃裸露靈脈，滿載靈石 +1150 與「" + app.ORES[o51b].name + "」×2 悄然抽身。", {
+                aboutProtag: true, highlight: "gold", personIds: [0]
+              });
+            }
+          }
+        ],
+        onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); app.Audio.click(); Engine.emit("tick", w); }
+      });
+      return 51;
+    }
+
+    // Event 52: Underground Spirit-Ore Gambling Den
+    if (evIdx === 52) {
+      Engine.queueModal({
+        type: "choices",
+        title: "黑市賭石大會 · 一刀切出仙胎奇玉",
+        body: "地下靈寶閣正舉辦十年一度的賭石盛宴，石台上陳列著三塊來自太古礦區的封靈原石。四周錦衣闊少大肆嘲笑最角落那塊佈滿焦黑裂紋的廢石無人問津，你神識掠過卻察覺其中竟有微弱心跳般的靈光脈動！",
+        choices: [
+          {
+            label: "豪擲 600 靈石切開角落那塊焦黑裂紋廢石！",
+            desc: "65% 切出仙胎大漲（靈石 +1600 · 高階法寶 · 鑄劍靈材 · 艷名 +8）｜35% 切垮血虧",
+            onPick: function () {
+              if (w.money < 600) {
+                Engine.addLog("【無資下注】" + pn + "身上不足 600 靈石，只能旁觀他人競逐原石。", { aboutProtag: true, personIds: [0] });
+                return;
+              }
+              w.money -= 600;
+              if (Math.random() < 0.65) {
+                var o52 = randIntN(0, 7);
+                var eq52 = app.createRandomEquipment(clampN(protag.levelL + 2, 3, 7));
+                w.ores[o52] = (w.ores[o52] || 0) + 1;
+                w.equips.push(eq52);
+                w.money += 1600;
+                Engine.addReputation("allure", 8);
+                Engine.checkForgeNatalSword();
+                Engine.addLog("【一刀驚九州】解石刀落，九色霞光衝破閣頂！焦黑廢石內竟封著" + app.EQUIP_GRADES[eq52.grade].name + "法寶「" + eq52.name + "」與「" + app.ORES[o52].name + "」，當場轉售碎玉再入賬 +1600 靈石，滿座闊少啞口無言！", {
+                  aboutProtag: true, highlight: "gold", personIds: [0]
+                });
+              } else {
+                Engine.addLog("【一刀切垮】石皮剖盡卻只見一團枯朽死灰，" + pn + "痛失 600 靈石，引得看客一陣唏噓。", {
+                  aboutProtag: true, highlight: "danger", personIds: [0]
+                });
+              }
+            }
+          },
+          {
+            label: "穩妥出價 260 靈石購下青紋溫潤原石",
+            desc: "必賺小漲：鑄劍靈材 ×1 · 器魂石 +3 · 淨賺靈石 +80",
+            onPick: function () {
+              var cost52 = Math.min(w.money, 260);
+              w.money = w.money - cost52 + 340;
+              var o52b = randIntN(0, 7);
+              w.ores[o52b] = (w.ores[o52b] || 0) + 1;
+              w.spiritDust = (w.spiritDust || 0) + 3;
+              Engine.checkForgeNatalSword();
+              Engine.addLog("【穩中求勝】青紋原石切出精純「" + app.ORES[o52b].name + "」與器魂石 ×3，穩健獲利！", {
+                aboutProtag: true, highlight: "gold", personIds: [0]
+              });
+            }
+          },
+          {
+            label: "動用神識替旁觀客商指點挑石，收取酬金",
+            desc: "零成本：靈石 +480 · 修為 +6% · 清譽 +4",
+            onPick: function () {
+              w.money += 480;
+              addExpPct(protag, 0.06);
+              Engine.addReputation("righteous", 4);
+              Engine.addLog("【點石成金】" + pn + "憑靈敏神識指點三位客商切出靈玉，輕鬆收下 480 靈石謝禮並打磨了神識修為！", {
+                aboutProtag: true, highlight: "gold", personIds: [0]
+              });
+            }
+          }
+        ],
+        onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); app.Audio.chime(); Engine.emit("tick", w); }
+      });
+      return 52;
+    }
+
+    // Event 53: Nine-Fold Sword-Intent Stele Comprehension
+    if (evIdx === 53) {
+      Engine.queueModal({
+        type: "choices",
+        title: "九重問心劍碑 · 劍意共鳴引天象",
+        body: "荒嶺之巔矗立著一座萬年劍尊留下的九重問心劍碑，碑面九道劍痕暗含無上鋒芒，周圍數十名修士盤坐多日皆無法引動共鳴。你立於碑前，體內真元忽感一陣清越劍鳴！",
+        choices: [
+          {
+            label: "神魂直面第九重劍痕，強行參悟劍尊遺意！",
+            desc: "70% 頓悟（修為 +18% · 突破率 +6% · 本命劍進度大漲）｜30% 劍意反噬暗傷 10 日（仍得修為 +8%）",
+            onPick: function () {
+              if (Math.random() < 0.70) {
+                addExpPct(protag, 0.18);
+                protag.lvupBonus = (protag.lvupBonus || 0) + 6;
+                if (w.sword && w.sword.forged && w.sword.spiritId === null) {
+                  w.sword.exp = Math.min(w.sword.expMax, (w.sword.exp || 0) + 900);
+                }
+                Engine.addReputation("righteous", 10);
+                Engine.addLog("【劍碑引龍吟】" + pn + "一念契合第九重劍痕，百里劍雲翻湧為之共鳴！修為暴漲 18%、突破率 +6%，名震四方！", {
+                  aboutProtag: true, highlight: "gold", personIds: [0]
+                });
+              } else {
+                addExpPct(protag, 0.08);
+                protag.meridianInjuryDays = Math.max(protag.meridianInjuryDays || 0, 10);
+                Engine.addLog("【劍意反噬】第九重劍痕過於凌厲，" + pn + "雖得 8% 修為感悟卻也遭劍氣震傷經脈（暗傷 10 日）。", {
+                  aboutProtag: true, highlight: "danger", personIds: [0]
+                });
+              }
+            }
+          },
+          {
+            label: "溫和拓印中層劍紋，贈予同道廣結善緣",
+            desc: "穩妥：修為 +10% · 靈石 +420 · 隨機熟人好感 +15",
+            onPick: function () {
+              addExpPct(protag, 0.10);
+              w.money += 420;
+              var fr53 = pickLivingNpc(false, false);
+              if (fr53) { fr53.known = true; fr53.love = clampN(fr53.love + 15, 0, 100); }
+              Engine.addLog("【拓碑贈友】" + pn + "拓印劍紋參悟並贈予" + (fr53 ? app.pLink(fr53) : "萬劍同道") + "，修為進 10% 且獲靈石 +420（好感 +15）！", {
+                aboutProtag: true, highlight: "gold", personIds: fr53 ? [0, fr53.id] : [0]
+              });
+            }
+          },
+          {
+            label: "以紅塵劍意另闢蹊徑，於碑尾揮毫題下風流劍詩",
+            desc: "艷名 +14 · 心魔 -8 · 修為 +9%",
+            onPick: function () {
+              Engine.addReputation("allure", 14);
+              w.heartDemon = Math.max(0, (w.heartDemon || 0) - 8);
+              addExpPct(protag, 0.09);
+              Engine.addLog("【碑尾題詩】" + pn + "以指為劍於碑側刻下驚艷詩句，引得過往修士交口傳誦（紅塵艷名 +14、心魔 -8）！", {
+                aboutProtag: true, highlight: "pink", personIds: [0]
+              });
+            }
+          }
+        ],
+        onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); app.Audio.chime(); Engine.emit("tick", w); }
+      });
+      return 53;
+    }
+
+    // Event 54: Guarding a Tribulation Loose Immortal Against Vultures
+    if (evIdx === 54) {
+      Engine.queueModal({
+        type: "choices",
+        title: "雷雲護法 · 散仙渡劫的生死託付",
+        body: "紫黑劫雲壓頂，孤峰上一名白髮散仙正引動天劫，暗處卻潛伏著三撥心懷不軌的邪修欲趁其力竭殺人奪寶！老散仙隔空傳音懇請你相助護法，允諾渡劫成功必以秘藏重謝。",
+        choices: [
+          {
+            label: "仗劍獨守山道，正面殺退三撥趁火打劫的邪修！",
+            desc: "成獲境界破境丹 ×2 · 渡劫保命 +5% · 靈石 +700 · 清譽 +16｜失手受暗傷仍得保命 +3%",
+            onPick: function () {
+              if (Math.random() < clampN(0.62 + protag.levelL * 0.04, 0.62, 0.90)) {
+                var di54 = clampN(protag.levelL + 1, 0, 9);
+                w.dans[di54] = (w.dans[di54] || 0) + 2;
+                protag.fuBonus = (protag.fuBonus || 0) + 5;
+                w.money += 700;
+                Engine.addReputation("righteous", 16);
+                Engine.addLog("【雷雲護法大功】" + pn + "力退群邪護佑老散仙安然渡劫，獲贈「" + app.DANS[di54].name + "」×2、渡劫心得（保命 +5%）與靈石 +700！", {
+                  aboutProtag: true, highlight: "gold", personIds: [0]
+                });
+              } else {
+                protag.atk = Math.max(1, Math.round(protag.atk * 0.70));
+                protag.meridianInjuryDays = Math.max(protag.meridianInjuryDays || 0, 10);
+                protag.fuBonus = (protag.fuBonus || 0) + 3;
+                Engine.addLog("【苦戰護道】" + pn + "負傷硬拖住邪修令散仙勉強渡過天劫，收獲護法謝禮（渡劫保命 +3%、暗傷 10 日）。", {
+                  aboutProtag: true, highlight: "danger", personIds: [0]
+                });
+              }
+            }
+          },
+          {
+            label: "耗 300 靈石佈設防禦陣旗並贈丹助其抵禦雷威",
+            desc: "無傷高回報：渡劫保命 +6% · 修為 +12% · 器魂石 +4 · 清譽 +12",
+            onPick: function () {
+              w.money = Math.max(0, w.money - 300);
+              protag.fuBonus = (protag.fuBonus || 0) + 6;
+              addExpPct(protag, 0.12);
+              w.spiritDust = (w.spiritDust || 0) + 4;
+              Engine.addReputation("righteous", 12);
+              Engine.addLog("【陣旗護劫】陣旗擋下暗箭，散仙渡劫成功後傾囊傳授渡劫避雷秘訣（保命 +6%、修為 +12%、器魂石 +4）！", {
+                aboutProtag: true, highlight: "gold", personIds: [0]
+              });
+            }
+          },
+          {
+            label: "暗中伺機，趁最後一道劫雷劈落時反奪散仙秘寶！",
+            desc: "魔道厚利：高階法寶 ×1 · 靈石 +950 · 魔威 +18 · 心魔 +16 · 懸賞 +15",
+            onPick: function () {
+              var eq54 = app.createRandomEquipment(clampN(protag.levelL + 2, 3, 7));
+              w.equips.push(eq54);
+              w.money += 950;
+              Engine.addReputation("demonic", 18);
+              w.heartDemon = clampN((w.heartDemon || 0) + 16, 0, 100);
+              Engine.adjustProtagWanted(15);
+              Engine.addLog("【劫雷奪寶】" + pn + "趁天雷餘威未散驟然奪走" + app.EQUIP_GRADES[eq54.grade].name + "法寶「" + eq54.name + "」與靈石 +950，凶名遠播（魔威 +18、懸賞 +15）！", {
+                aboutProtag: true, highlight: "danger", personIds: [0]
+              });
+            }
+          }
+        ],
+        onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); app.Audio.chime(); Engine.emit("tick", w); }
+      });
+      return 54;
+    }
+
+    // Event 55: Storming a Forced Political Wedding to Rescue a Beloved Male Cultivator
+    if (evIdx === 55) {
+      var groom55 = pickLivingNpc(true, false);
+      var grName55 = groom55 ? groom55.name : "俊秀世家公子";
+      Engine.queueModal({
+        type: "choices",
+        title: "仙門逼婚風波 · 御劍闖喜堂搶親",
+        body: "十里紅綢漫天飛舞，世家高門正強迫身姿清絕的" + grName55 + "與素未謀面的老祖宗門聯姻！你遠遠望見他被族老禁制困在喜轎前，眼底滿是絕望與不甘，望向天際的眼神彷彿在等誰破空而來！",
+        choices: [
+          {
+            label: "御劍破空直闖喜堂，當眾牽走 " + grName55 + "！",
+            desc: "轟動九州名場面：好感 +35 · 攜回洞府小住 30 日 · 艷名 +16 · 收錄記憶冊（懸賞 +8）",
+            onPick: function () {
+              var win55 = Math.random() < clampN(0.65 + protag.levelL * 0.04, 0.65, 0.92);
+              if (!win55) protag.atk = Math.max(1, Math.round(protag.atk * 0.76));
+              Engine.addReputation("allure", 16);
+              Engine.adjustProtagWanted(8);
+              if (groom55) {
+                groom55.known = true;
+                groom55.love = clampN(groom55.love + 35, 0, 100);
+                groom55.locFami = Engine.getHomeLocFami(w);
+                groom55.visitUntilDay = curDay + 30;
+                groom55.lastContactDay = curDay;
+              }
+              Engine.addLog("【御劍劫親】" + pn + "劍斬喜堂紅綢、破空將" + (groom55 ? app.pLink(groom55) : grName55) + "擁上飛劍帶回洞府小住三十日，滿座仙門目瞪口呆（好感 +35、艷名 +16）！", {
+                aboutProtag: true, highlight: "pink", personIds: groom55 ? [0, groom55.id] : [0]
+              });
+              Engine.addMemory({
+                type: "milestone",
+                title: "御劍搶親 · 紅綢下帶走" + grName55,
+                subtitle: "力破聯姻枷鎖 · 轟動九州仙途",
+                paragraphs: ["漫天喜紙紛飛間，你一劍劈斷世家禁制，在萬眾驚呼中伸手握住" + grName55 + "微涼的手腕將他拉上飛劍。他靠在你肩側回望漸遠的喜堂，眼中壓抑已久的淚意終化作釋然笑意。"],
+                results: ["成功解救 " + grName55 + " 並攜回洞府小住 30 日", "好感 +35 · 紅塵艷名 +16"],
+                personIds: groom55 ? [0, groom55.id] : [0]
+              });
+            }
+          },
+          {
+            label: "耗 240 靈石暗送易容符，趁夜帶他悄然私奔",
+            desc: "免生紛爭：好感 +26 · 攜回洞府小住 20 日 · 艷名 +10",
+            onPick: function () {
+              w.money = Math.max(0, w.money - 240);
+              Engine.addReputation("allure", 10);
+              if (groom55) {
+                groom55.known = true;
+                groom55.love = clampN(groom55.love + 26, 0, 100);
+                groom55.locFami = Engine.getHomeLocFami(w);
+                groom55.visitUntilDay = curDay + 20;
+                groom55.lastContactDay = curDay;
+              }
+              Engine.addLog("【月夜私奔】" + pn + "暗夜潛入喜閣以易容符替換守衛，悄然帶著" + (groom55 ? app.pLink(groom55) : grName55) + "遠走高飛至洞府避風（好感 +26）！", {
+                aboutProtag: true, highlight: "pink", personIds: groom55 ? [0, groom55.id] : [0]
+              });
+            }
+          },
+          {
+            label: "豪擲 700 靈石以名望登門談判，堂堂正正替其贖身",
+            desc: "正道佳話：好感 +24 · 清譽 +14",
+            onPick: function () {
+              var pay55 = Math.min(w.money, 700);
+              w.money -= pay55;
+              Engine.addReputation("righteous", 14);
+              if (groom55) {
+                groom55.known = true;
+                groom55.love = clampN(groom55.love + 24, 0, 100);
+                groom55.lastContactDay = curDay;
+              }
+              Engine.addLog("【重金贖自由】" + pn + "備下 " + pay55 + " 靈石說服族老廢除聯姻，" + (groom55 ? app.pLink(groom55) : grName55) + "重獲自由身並對你傾心感念（好感 +24、清譽 +14）！", {
+                aboutProtag: true, highlight: "gold", personIds: groom55 ? [0, groom55.id] : [0]
+              });
+            }
+          }
+        ],
+        onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); app.Audio.heart(); Engine.emit("tick", w); }
+      });
+      return 55;
+    }
+
+    // Event 56: Mortal Town Plague Demon & Heaven's Merit Golden Wheel
+    if (evIdx === 56) {
+      Engine.queueModal({
+        type: "choices",
+        title: "凡塵妖禍 · 天道功德金輪降世",
+        body: "你御劍途經江畔凡人小鎮，見全城籠罩在淒厲黑霧之中，一頭修行數百年的瘟煞妖靈正吞噬百姓生機。城中萬千凡人仰望雲端高呼仙長救命，你將如何處置？",
+        choices: [
+          {
+            label: "耗 220 靈石佈下清靈大陣，斬妖並散藥濟民",
+            desc: "大功德降身：渡劫保命 +6% · 清譽 +18 · 心魔 -14 · 修為 +10%",
+            onPick: function () {
+              w.money = Math.max(0, w.money - 220);
+              protag.fuBonus = (protag.fuBonus || 0) + 6;
+              Engine.addReputation("righteous", 18);
+              w.heartDemon = Math.max(0, (w.heartDemon || 0) - 14);
+              addExpPct(protag, 0.10);
+              Engine.addLog("【天道功德金輪】" + pn + "斬滅瘟煞並灑落甘露解救全城凡人，天際垂落功德金輪護體（渡劫保命 +6%、清譽 +18、心魔 -14）！", {
+                aboutProtag: true, highlight: "gold", personIds: [0]
+              });
+            }
+          },
+          {
+            label: "直搗妖窟斬殺妖首，煉化其百年妖丹精氣",
+            desc: "獲純粹陽氣 +3 · 修為 +14% · 清譽 +10",
+            onPick: function () {
+              w.yang += 3;
+              addExpPct(protag, 0.14);
+              Engine.addReputation("righteous", 10);
+              Engine.addLog("【斬妖煉丹】" + pn + "一劍挑落瘟煞妖首，煉化其本源妖丹獲純粹陽氣 +3 與修為 +14%！", {
+                aboutProtag: true, highlight: "gold", personIds: [0]
+              });
+            }
+          },
+          {
+            label: "收服殘喘妖靈，逼其交出百年積蓄秘庫",
+            desc: "魔道厚財：靈石 +980 · 魔威 +14 · 心魔 +10",
+            onPick: function () {
+              w.money += 980;
+              Engine.addReputation("demonic", 14);
+              w.heartDemon = clampN((w.heartDemon || 0) + 10, 0, 100);
+              Engine.addLog("【驅妖奪庫】" + pn + "降服瘟煞驅往荒山，順勢接管其數百年搜刮的藏寶（靈石 +980、魔威 +14）。", {
+                aboutProtag: true, highlight: "danger", personIds: [0]
+              });
+            }
+          }
+        ],
+        onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); app.Audio.chime(); Engine.emit("tick", w); }
+      });
+      return 56;
+    }
+
+    // Event 57: Undercover Demonic Spy Exposed in Bamboo Grove
+    if (evIdx === 57) {
+      var spy57 = pickLivingNpc(false, false);
+      var sName57 = spy57 ? spy57.name : "白衣正道執事";
+      Engine.queueModal({
+        type: "choices",
+        title: "竹林密信 · 魔修臥底身分敗露",
+        body: "月夜竹林深處，你竟撞見平日溫文爾雅的" + sName57 + "正以魔紋傳訊玉簡向魔域密報仙門佈防！對方察覺你氣息猛然拔劍回首，眉眼間掠過一絲驚慌與決絕。",
+        choices: [
+          {
+            label: "壓下劍鋒聽他道出苦衷，助他銷毀密信暗中洗白",
+            desc: "收服死心塌地之盟友：好感 +30 · 清譽 +8 · 心魔 -6",
+            onPick: function () {
+              Engine.addReputation("righteous", 8);
+              w.heartDemon = Math.max(0, (w.heartDemon || 0) - 6);
+              if (spy57) {
+                spy57.known = true;
+                spy57.love = clampN(spy57.love + 30, 0, 100);
+                spy57.lastContactDay = curDay;
+              }
+              Engine.addLog("【網開一面】得知" + sName57 + "乃因族親受脅迫方淪為暗樁，" + pn + "出手焚毀魔紋密信助其脫身，對方感激涕零（好感 +30）！", {
+                aboutProtag: true, highlight: "pink", personIds: spy57 ? [0, spy57.id] : [0]
+              });
+            }
+          },
+          {
+            label: "留存證據迫其臣服效忠，將暗樁化作你專屬耳目",
+            desc: "掌控暗線：靈石 +520 · 宗門貢獻 +20 · 好感 +18 · 獨佔欲 +12 · 魔威 +8",
+            onPick: function () {
+              w.money += 520;
+              w.sectContribution = (w.sectContribution || 0) + 20;
+              Engine.addReputation("demonic", 8);
+              if (spy57) {
+                spy57.known = true;
+                spy57.love = clampN(spy57.love + 18, 0, 100);
+                if (!Engine.isMarriedToOther(spy57) && !spy57.blessedMarriage) {
+                  spy57.lust = clampN((spy57.lust || 0) + 12, 0, 100);
+                }
+                spy57.lastContactDay = curDay;
+              }
+              Engine.addLog("【反客為主】" + pn + "握住把柄收服" + (spy57 ? app.pLink(spy57) : sName57) + "為暗中耳目，獲其奉上情報靈石 +520 與宗門貢獻 +20！", {
+                aboutProtag: true, highlight: "gold", personIds: spy57 ? [0, spy57.id] : [0]
+              });
+            }
+          },
+          {
+            label: "當場發訊上報執法堂揭發魔探，領取正道重賞",
+            desc: "正道大義：靈石 +680 · 宗門貢獻 +45 · 清譽 +16（對方怨恨）",
+            onPick: function () {
+              w.money += 680;
+              w.sectContribution = (w.sectContribution || 0) + 45;
+              Engine.addReputation("righteous", 16);
+              if (spy57) {
+                spy57.known = true;
+                spy57.love = Math.max(0, spy57.love - 30);
+              }
+              Engine.addLog("【大義揭奸】" + pn + "上報執法堂揭穿" + sName57 + "暗樁身分，獲正道嘉獎靈石 +680、宗門貢獻 +45、清譽 +16！", {
+                aboutProtag: true, highlight: "gold", personIds: spy57 ? [0, spy57.id] : [0]
+              });
+            }
+          }
+        ],
+        onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); app.Audio.click(); Engine.emit("tick", w); }
+      });
+      return 57;
+    }
+
+    // Event 58: Aphrodisiac Spring-Mist Illusion Grotto
+    if (evIdx === 58) {
+      var trap58 = pickLivingNpc(true, false);
+      var tName58 = trap58 ? trap58.name : "俊雅同道";
+      var canSensual58 = !!(trap58 && !Engine.isPostpartum(protag) && !Engine.isPostpartum(trap58));
+      Engine.queueModal({
+        type: "choices",
+        title: "春霧迷情幻陣 · 破陣或共赴溫存",
+        body: "古洞石門轟然合攏，粉紅色的千年合歡春霧自四壁湧出，將你與同來探秘的" + tName58 + "困在狹小玉室內。甜膩異香鑽入四肢百骸，對方雙頰迅速染上濃艷緋紅、呼吸紊亂顫抖，向你投來迷離卻克制的目光……",
+        choices: [
+          {
+            label: canSensual58 ? ("順應春霧迷情，與 " + tName58 + " 相擁雙修化解異香") : ("以純粹靈力隔衣度氣，穩妥替 " + tName58 + " 逼出春霧"),
+            desc: canSensual58 ? "觸發捨身雙修長篇／大幅增進修為、好感與床笫默契" : "產後保護期穩妥度氣：修為 +12% · 好感 +20",
+            onPick: function () {
+              if (canSensual58 && trap58) {
+                trap58.known = true;
+                trap58.love = clampN(trap58.love + 26, 0, 100);
+                trap58.lust = clampN((trap58.lust || 0) + 16, 0, 100);
+                trap58.sday = (trap58.sday || 0) + 12;
+                trap58.lastContactDay = curDay;
+                Engine.gainLewdness(protag, 6);
+                Engine.gainLewdness(trap58, 6);
+                addExpPct(protag, 0.16);
+                Engine.addReputation("allure", 10);
+                Engine.addLog("【春霧迷情】迷霧玉室之中，" + pn + "與" + app.pLink(trap58) + "再難壓抑翻湧情潮，抵死纏綿共度巫山以陰陽交融化散春毒（修為 +16%、好感 +26、默契 +12）！", {
+                  aboutProtag: true, highlight: "pink", personIds: [0, trap58.id]
+                });
+              } else {
+                addExpPct(protag, 0.12);
+                if (trap58) { trap58.known = true; trap58.love = clampN(trap58.love + 20, 0, 100); }
+                Engine.addLog("【隔衣度氣】" + pn + "守住靈台以清靈真氣幫" + tName58 + "化解春霧藥性，兩人安然出陣（修為 +12%、好感 +20）。", {
+                  aboutProtag: true, highlight: "gold", personIds: trap58 ? [0, trap58.id] : [0]
+                });
+              }
+            }
+          },
+          {
+            label: "緊守道心強忍燥熱，以劍氣硬劈陣眼破霧而出",
+            desc: "道心澄澈：心魔 -10 · 突破率 +5% · 清譽 +10 · 好感 +16",
+            onPick: function () {
+              w.heartDemon = Math.max(0, (w.heartDemon || 0) - 10);
+              protag.lvupBonus = (protag.lvupBonus || 0) + 5;
+              Engine.addReputation("righteous", 10);
+              if (trap58) { trap58.known = true; trap58.love = clampN(trap58.love + 16, 0, 100); }
+              Engine.addLog("【劍破迷霧】" + pn + "以凜然劍意一劍劈開春霧陣眼，清風吹散曖昧氣息，" + tName58 + "對你定力讚嘆不已（心魔 -10、突破率 +5%）！", {
+                aboutProtag: true, highlight: "gold", personIds: trap58 ? [0, trap58.id] : [0]
+              });
+            }
+          },
+          {
+            label: "反向催動玉瓶收取千年合歡霧露帶回煉丹",
+            desc: "獲「" + app.HERBS[5].name + "」×2 · 純粹陽氣 +2 · 艷名 +8",
+            onPick: function () {
+              w.herbs[5] = (w.herbs[5] || 0) + 2;
+              w.yang += 2;
+              Engine.addReputation("allure", 8);
+              Engine.addLog("【採霧煉香】" + pn + "反手將整室合歡春霧煉作靈露封入玉瓶，獲「" + app.HERBS[5].name + "」×2 與純粹陽氣 +2！", {
+                aboutProtag: true, highlight: "pink", personIds: [0]
+              });
+            }
+          }
+        ],
+        onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); app.Audio.heart(); Engine.emit("tick", w); }
+      });
+      return 58;
+    }
+
+    // Event 59: Primordial Heavenly Dao Scripture Fragment
+    var friend59 = pickLivingNpc(false, false);
+    var fName59 = friend59 ? friend59.name : "交好道友";
+    Engine.queueModal({
+      type: "choices",
+      title: "天命奇書 · 殘破天書殘頁現世",
+      body: "一道金紫天雷劈開千年古松，松心竟緩緩浮起一頁巴掌大小、閃耀大道金紋的太古天書殘頁！方圓百里靈氣瞬間沸騰，在強敵趕來前你僅有片刻抉擇之機！",
+      choices: [
+        {
+          label: "就地盤膝以神魂強行銘刻整頁天書道紋！",
+          desc: "逆天機緣：修為 +25% · 突破率 +8% · 清譽 +8（遭天雷餘威微傷氣血）",
+          onPick: function () {
+            addExpPct(protag, 0.25);
+            protag.lvupBonus = (protag.lvupBonus || 0) + 8;
+            protag.atk = Math.max(1, Math.round(protag.atk * 0.85));
+            Engine.addReputation("righteous", 8);
+            Engine.addLog("【銘刻天書】" + pn + "頂著雷威將整頁太古道紋烙印神魂，境界豁然開朗（修為暴漲 25%、突破率 +8%）！", {
+              aboutProtag: true, highlight: "gold", personIds: [0]
+            });
+          }
+        },
+        {
+          label: "以空間玉匣封存天書送往秘拍，換取海量財寶",
+          desc: "富可敵國：靈石 +1650 · 器魂石 +5 · 鑄劍靈材 ×1",
+          onPick: function () {
+            w.money += 1650;
+            w.spiritDust = (w.spiritDust || 0) + 5;
+            var o59 = randIntN(0, 7);
+            w.ores[o59] = (w.ores[o59] || 0) + 1;
+            Engine.checkForgeNatalSword();
+            Engine.addLog("【天書秘拍】" + pn + "將封存天書殘頁秘密脫手，換得驚天財富靈石 +1650、器魂石 +5 與「" + app.ORES[o59].name + "」！", {
+              aboutProtag: true, highlight: "gold", personIds: [0]
+            });
+          }
+        },
+        {
+          label: "急傳玉簡邀 " + fName59 + " 聯手共悟天書，共享大道",
+          desc: "雙贏佳話：主角修為 +14% · 突破率 +4% · 對方好感 +25 與修為 +25%",
+          onPick: function () {
+            addExpPct(protag, 0.14);
+            protag.lvupBonus = (protag.lvupBonus || 0) + 4;
+            Engine.addReputation("righteous", 12);
+            if (friend59) {
+              friend59.known = true;
+              friend59.love = clampN(friend59.love + 25, 0, 100);
+              addExpPct(friend59, 0.25);
+              friend59.lastContactDay = curDay;
+            }
+            Engine.addLog("【共悟天書】" + pn + "與" + (friend59 ? app.pLink(friend59) : fName59) + "並坐古松下共參天書殘頁，彼此道基同進且情誼深種（好感 +25）！", {
+              aboutProtag: true, highlight: "gold", personIds: friend59 ? [0, friend59.id] : [0]
+            });
+          }
+        }
+      ],
+      onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); app.Audio.chime(); Engine.emit("tick", w); }
+    });
+    return 59;
+  };
 })(window.XianApp);
