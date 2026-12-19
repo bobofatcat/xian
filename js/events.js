@@ -1819,6 +1819,7 @@ window.XianApp = window.XianApp || {};
         if (!x || x.isProtagonist || !x.live || x.fly || x.age < 16 || x.specialType) return false;
         if (Engine.isNpcAbducted(x) || x.isCauldron || Engine.isBloodKin(protag, x)) return false;
         if ((x.enemyIds && x.enemyIds.indexOf(0) !== -1) || (protag.enemyIds && protag.enemyIds.indexOf(x.id) !== -1)) return false;
+        if (curDay < (x.resentmentUntilDay || 0)) return false;
         if (needUnmarried && (Engine.isMarriedToOther(x) || x.blessedMarriage)) return false;
         return true;
       });
@@ -1962,9 +1963,12 @@ window.XianApp = window.XianApp || {};
               Engine.addReputation("allure", 8);
               if (genius45) {
                 genius45.known = true;
-                genius45.love = clampN(genius45.love + 24, 0, 100);
-                genius45.locFami = Engine.getHomeLocFami(w);
-                genius45.guestUntilDay = Math.max(genius45.guestUntilDay || 0, curDay + 20);
+                Engine.adjustLove(genius45, 24);
+                if (!Engine.isAbodePermanentResident(genius45, w) && !Engine.isMarriedToOther(genius45)) {
+                  genius45.locFami = Engine.getHomeLocFami(w);
+                  genius45.guestUntilDay = Math.max(genius45.guestUntilDay || 0, curDay + 20);
+                  genius45.guestVisitCooldownDay = Math.max(genius45.guestVisitCooldownDay || 0, curDay + 110);
+                }
                 genius45.lastContactDay = curDay;
               }
               Engine.addLog("【招攬奇才】" + pn + "當眾拂袖帶走" + (genius45 ? app.pLink(genius45) : gName45) + "並延請至洞府小住二十日，一時傳為九州風雅美談！", {
@@ -2600,8 +2604,11 @@ window.XianApp = window.XianApp || {};
               if (groom55) {
                 groom55.known = true;
                 lg55a = Engine.adjustLove(groom55, 22);
-                groom55.locFami = Engine.getHomeLocFami(w);
-                groom55.guestUntilDay = Math.max(groom55.guestUntilDay || 0, curDay + 30);
+                if (!Engine.isAbodePermanentResident(groom55, w) && !Engine.isMarriedToOther(groom55)) {
+                  groom55.locFami = Engine.getHomeLocFami(w);
+                  groom55.guestUntilDay = Math.max(groom55.guestUntilDay || 0, curDay + 30);
+                  groom55.guestVisitCooldownDay = Math.max(groom55.guestVisitCooldownDay || 0, curDay + 120);
+                }
                 groom55.lastContactDay = curDay;
               }
               Engine.addLog("【御劍劫親】" + pn + "劍斬喜堂紅綢、破空將" + (groom55 ? app.pLink(groom55) : grName55) + "擁上飛劍帶回洞府小住三十日，滿座仙門目瞪口呆（好感 +" + lg55a + "、艷名 +16）！", {
@@ -2632,8 +2639,11 @@ window.XianApp = window.XianApp || {};
               if (groom55) {
                 groom55.known = true;
                 lg55b = Engine.adjustLove(groom55, 18);
-                groom55.locFami = Engine.getHomeLocFami(w);
-                groom55.guestUntilDay = Math.max(groom55.guestUntilDay || 0, curDay + 20);
+                if (!Engine.isAbodePermanentResident(groom55, w) && !Engine.isMarriedToOther(groom55)) {
+                  groom55.locFami = Engine.getHomeLocFami(w);
+                  groom55.guestUntilDay = Math.max(groom55.guestUntilDay || 0, curDay + 20);
+                  groom55.guestVisitCooldownDay = Math.max(groom55.guestVisitCooldownDay || 0, curDay + 110);
+                }
                 groom55.lastContactDay = curDay;
               }
               Engine.addLog("【月夜私奔】" + pn + "暗夜潛入喜閣以易容符替換守衛，悄然帶著" + (groom55 ? app.pLink(groom55) : grName55) + "遠走高飛至洞府避風（好感 +" + lg55b + "）！", {
@@ -2794,17 +2804,21 @@ window.XianApp = window.XianApp || {};
 
     // Event 58: Aphrodisiac Spring-Mist Illusion Grotto
     if (evIdx === 58) {
-      // v66 fix: Enforce strict top/bottom role compatibility in Event 58 + respect worldRules.pregnancyRate + slow-burn love/lust
+      // v66/v70 fix: Enforce strict top/bottom role compatibility, resentment exclusion, & pure-love fidelity in Event 58
+      var pureLock58 = !!(Engine.getDestinyConfig && Engine.getDestinyConfig(w).pureLoveOnly && protag.partnerId !== null);
       var compat58Pool = Engine.getAllPersons().filter(function (x) {
         return x && !x.isProtagonist && x.live && !x.fly && x.age >= 16 && !x.specialType &&
           !Engine.isNpcAbducted(x) && !x.isCauldron && !Engine.isBloodKin(protag, x) &&
           !Engine.isMarriedToOther(x) && !x.blessedMarriage && !Engine.isPostpartum(x) &&
+          curDay >= (x.resentmentUntilDay || 0) &&
           !(x.enemyIds && x.enemyIds.indexOf(0) !== -1) && !(protag.enemyIds && protag.enemyIds.indexOf(x.id) !== -1) &&
           Engine.evaluatePairRoles(protag, x, false).allowed;
       });
-      var trap58 = compat58Pool.length ? pickN(compat58Pool) : pickLivingNpc(true, false);
+      var sp58 = pureLock58 ? compat58Pool.find(function (x) { return x.id === protag.partnerId; }) : null;
+      var trap58 = sp58 || (compat58Pool.length ? pickN(compat58Pool) : pickLivingNpc(true, false));
       var tName58 = trap58 ? trap58.name : "俊雅同道";
-      var canSensual58 = !!(trap58 && !Engine.isPostpartum(protag) && !Engine.isPostpartum(trap58) && Engine.evaluatePairRoles(protag, trap58, false).allowed);
+      var canSensual58 = !!(trap58 && !Engine.isPostpartum(protag) && !Engine.isPostpartum(trap58) &&
+        (!pureLock58 || trap58.id === protag.partnerId) && Engine.evaluatePairRoles(protag, trap58, false).allowed);
       Engine.queueModal({
         type: "choices",
         title: "春霧迷情幻陣 · 破陣或共赴溫存",
@@ -2986,16 +3000,20 @@ window.XianApp = window.XianApp || {};
 
     // Event 60 (v41): Ancient Hehuan Dual-Cultivation Ruin — Yin-Yang Mirror Trial
     if (evIdx === 60) {
+      var pureLock60 = !!(Engine.getDestinyConfig && Engine.getDestinyConfig(w).pureLoveOnly && protag.partnerId !== null);
       var compat60Pool = Engine.getAllPersons().filter(function (x) {
         return x && !x.isProtagonist && x.live && !x.fly && x.age >= 16 && !x.specialType &&
           !Engine.isNpcAbducted(x) && !x.isCauldron && !Engine.isBloodKin(protag, x) &&
           !Engine.isMarriedToOther(x) && !x.blessedMarriage && !Engine.isPostpartum(x) &&
+          curDay >= (x.resentmentUntilDay || 0) &&
           !(x.enemyIds && x.enemyIds.indexOf(0) !== -1) && !(protag.enemyIds && protag.enemyIds.indexOf(x.id) !== -1) &&
           Engine.evaluatePairRoles(protag, x, false).allowed;
       });
-      var comp60 = compat60Pool.length ? pickN(compat60Pool) : pickLivingNpc(true, false);
+      var sp60 = pureLock60 ? compat60Pool.find(function (x) { return x.id === protag.partnerId; }) : null;
+      var comp60 = sp60 || (compat60Pool.length ? pickN(compat60Pool) : pickLivingNpc(true, false));
       var cName60 = comp60 ? comp60.name : "同探遺府之俊美修士";
-      var canDual60 = !!(comp60 && !Engine.isPostpartum(protag) && !Engine.isPostpartum(comp60) && Engine.evaluatePairRoles(protag, comp60, false).allowed);
+      var canDual60 = !!(comp60 && !Engine.isPostpartum(protag) && !Engine.isPostpartum(comp60) &&
+        (!pureLock60 || comp60.id === protag.partnerId) && Engine.evaluatePairRoles(protag, comp60, false).allowed);
       Engine.queueModal({
         type: "choices",
         bannerKey: "boudoir",
@@ -3107,16 +3125,20 @@ window.XianApp = window.XianApp || {};
 
     // Event 61 (v41): Secret Realm Spirit-Vine Bondage Peril
     if (evIdx === 61) {
+      var pureLock61 = !!(Engine.getDestinyConfig && Engine.getDestinyConfig(w).pureLoveOnly && protag.partnerId !== null);
       var compat61Pool = Engine.getAllPersons().filter(function (x) {
         return x && !x.isProtagonist && x.live && !x.fly && x.age >= 16 && !x.specialType &&
           !Engine.isNpcAbducted(x) && !x.isCauldron && !Engine.isBloodKin(protag, x) &&
           !Engine.isMarriedToOther(x) && !x.blessedMarriage && !Engine.isPostpartum(x) &&
+          curDay >= (x.resentmentUntilDay || 0) &&
           !(x.enemyIds && x.enemyIds.indexOf(0) !== -1) && !(protag.enemyIds && protag.enemyIds.indexOf(x.id) !== -1) &&
           Engine.evaluatePairRoles(protag, x, false).allowed;
       });
-      var comp61 = compat61Pool.length ? pickN(compat61Pool) : pickLivingNpc(true, false);
+      var sp61 = pureLock61 ? compat61Pool.find(function (x) { return x.id === protag.partnerId; }) : null;
+      var comp61 = sp61 || (compat61Pool.length ? pickN(compat61Pool) : pickLivingNpc(true, false));
       var cName61 = comp61 ? comp61.name : "幽谷同行修士";
-      var canDual61 = !!(comp61 && !Engine.isPostpartum(protag) && !Engine.isPostpartum(comp61) && Engine.evaluatePairRoles(protag, comp61, false).allowed);
+      var canDual61 = !!(comp61 && !Engine.isPostpartum(protag) && !Engine.isPostpartum(comp61) &&
+        (!pureLock61 || comp61.id === protag.partnerId) && Engine.evaluatePairRoles(protag, comp61, false).allowed);
       Engine.queueModal({
         type: "choices",
         bannerKey: (app.SCENE_BANNERS && app.SCENE_BANNERS.herb_valley) ? "herb_valley" : "hotspring",
@@ -3298,15 +3320,19 @@ window.XianApp = window.XianApp || {};
 
     // Event 63 (v42): Shadow Market Ambush & Counter-Scheme ("匹夫無罪，懷璧其罪", CG: cg_ambush_scheme)
     if (evIdx === 63) {
+      var pureLock63 = !!(Engine.getDestinyConfig && Engine.getDestinyConfig(w).pureLoveOnly && protag.partnerId !== null);
       var amb63Pool = Engine.getAllPersons().filter(function (x) {
         return x && !x.isProtagonist && x.live && !x.fly && x.age >= 16 && !x.specialType &&
           !Engine.isNpcAbducted(x) && !x.isCauldron && !Engine.isBloodKin(protag, x) &&
           !Engine.isMarriedToOther(x) && !x.blessedMarriage && !Engine.isPostpartum(x) &&
+          curDay >= (x.resentmentUntilDay || 0) &&
+          !(x.enemyIds && x.enemyIds.indexOf(0) !== -1) && !(protag.enemyIds && protag.enemyIds.indexOf(x.id) !== -1) &&
           Engine.evaluatePairRoles(protag, x, false).allowed;
       });
       var lead63 = amb63Pool.length ? pickN(amb63Pool) : pickLivingNpc(true, false);
       var lName63 = lead63 ? lead63.name : "黑市截殺頭目";
-      var canSeduce63 = !!(lead63 && !Engine.isPostpartum(protag) && !Engine.isPostpartum(lead63) && Engine.evaluatePairRoles(protag, lead63, false).allowed);
+      var canSeduce63 = !!(lead63 && !Engine.isPostpartum(protag) && !Engine.isPostpartum(lead63) &&
+        (!pureLock63 || lead63.id === protag.partnerId) && Engine.evaluatePairRoles(protag, lead63, false).allowed);
       Engine.queueModal({
         type: "choices",
         bannerKey: "cg_ambush_scheme",

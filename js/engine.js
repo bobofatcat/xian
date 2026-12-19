@@ -2028,6 +2028,18 @@ window.XianApp = window.XianApp || {};
       }
     },
 
+    // Clear Immortal Palace rank (Empress / Consort) & wedding ceremony flag when a bond is severed
+    clearImmortalPalaceSeat: function (npc) {
+      var w = this.world;
+      if (!w || !npc || npc.isProtagonist) return;
+      if (w.immortalEmpressId === npc.id) w.immortalEmpressId = null;
+      if (Array.isArray(w.immortalConsortIds)) {
+        w.immortalConsortIds = w.immortalConsortIds.filter(function (id) { return id !== npc.id; });
+      }
+      if (w.weddingCeremonyDoneForId === npc.id) w.weddingCeremonyDoneForId = null;
+      if (npc.immortalRankTitle) npc.immortalRankTitle = "";
+    },
+
     getJourneyDays: function (world) {
       var w = world || this.world;
       var protag = w.protagonist;
@@ -5661,8 +5673,14 @@ window.XianApp = window.XianApp || {};
                ((a.partnerId === 0 ? 80 : 0) + (a.isConsortOfProtag ? 40 : 0) + a.love);
       });
       var attending = guests.slice(0, 6);
+      var pureLoveGath = !!this.getDestinyConfig(w).pureLoveOnly;
+      var curDayGath = this.getTotalDays(w);
       var favLover = attending.find(function (x) {
-        return !this.isBloodKin(protag, x) && !this.isMarriedToOther(x) && !x.blessedMarriage && !this.isPostpartum(x);
+        if (this.isBloodKin(protag, x) || this.isMarriedToOther(x) || x.blessedMarriage || this.isPostpartum(x)) return false;
+        if ((x.enemyIds && x.enemyIds.indexOf(0) !== -1) || (protag.enemyIds && protag.enemyIds.indexOf(x.id) !== -1)) return false;
+        if (curDayGath < (x.resentmentUntilDay || 0)) return false;
+        if (pureLoveGath && protag.partnerId !== null && x.id !== protag.partnerId) return false;
+        return true;
       }.bind(this)) || null;
 
       w.money -= cost;
@@ -5747,7 +5765,11 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var protag = w && w.protagonist;
       var npc = this.getPerson(npcId);
-      if (!w || !protag || !npc || !npc.live || npc.fly || npc.age < 16) return false;
+      if (!w || !protag || !protag.live || !npc || !npc.live || npc.fly || npc.age < 16) return false;
+      if (protag.fly || w.inImmortalRealm) {
+        this.emit("toast", "你已飛升太虛仙域，凡間九州踏青同遊已成往昔！");
+        return false;
+      }
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("攜伴同遊九州名山", w));
         return false;
@@ -5912,7 +5934,11 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var protag = w.protagonist;
       var npc = this.getPerson(npcId);
-      if (!npc || !npc.live || npc.fly || !npc.known || npc.isProtagonist) return false;
+      if (!protag || !protag.live || !npc || !npc.live || npc.fly || !npc.known || npc.isProtagonist) return false;
+      if (protag.fly || w.inImmortalRealm) {
+        this.emit("toast", "你已飛升太虛仙域，仙凡兩隔無法於凡間開山收徒！");
+        return false;
+      }
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("開山收徒", w));
         return false;
@@ -10471,6 +10497,7 @@ window.XianApp = window.XianApp || {};
       if (!npc || !npc.isConsortOfProtag) return false;
       npc.isConsortOfProtag = false;
       protag.concubineIds = (protag.concubineIds || []).filter(function (id) { return id !== npc.id; });
+      this.clearImmortalPalaceSeat(npc);
       if (!w.exLoverIds) w.exLoverIds = [];
       if (w.exLoverIds.indexOf(npc.id) === -1) w.exLoverIds.push(npc.id);
       npc.love = Math.max(10, npc.love - 22);
@@ -11186,6 +11213,7 @@ window.XianApp = window.XianApp || {};
         if (protag.partnerId === captor.id) {
           protag.partnerId = null;
           captor.partnerId = null;
+          this.clearImmortalPalaceSeat(captor);
           this.addLog(pn + "無法接受道侶的囚禁，虛與委蛇尋得破綻逃出生天，並斬斷了道侶契約！", {
             aboutProtag: true, highlight: "gold", personIds: [0, captor.id]
           });
@@ -11295,6 +11323,7 @@ window.XianApp = window.XianApp || {};
       if (!npc.live) {
         protag.partnerId = null;
         npc.partnerId = null;
+        this.clearImmortalPalaceSeat(npc);
         this.addLog("【焚香解亡契】" + app.pLink(protag) + "於亡侶" + app.pLink(npc) + "靈前焚香拜別，平靜解開舊日道侶玉契，重整心境再踏長生路。", {
           aboutProtag: true, highlight: "gold", personIds: [0, npc.id]
         });
@@ -11312,6 +11341,7 @@ window.XianApp = window.XianApp || {};
 
       protag.partnerId = null;
       npc.partnerId = null;
+      this.clearImmortalPalaceSeat(npc);
       npc.guestUntilDay = 0;
       if (!this.isAbodePermanentResident(npc, w) && !this.isNpcAbducted(npc)) {
         npc.locFami = npc.fami;
@@ -11333,7 +11363,7 @@ window.XianApp = window.XianApp || {};
     startMajorTribulation: function (guardianId) {
       var w = this.world;
       var p = w && w.protagonist;
-      if (!p || !p.live || p.levelL >= 9) return false;
+      if (!p || !p.live || p.levelL >= 9 || p.fly || w.inImmortalRealm) return false;
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("引動九霄渡劫儀式", w));
         return false;
@@ -12642,7 +12672,7 @@ window.XianApp = window.XianApp || {};
     triggerSectFestival: function (forceSectId) {
       var w = this.world;
       var protag = w.protagonist;
-      if (!w || !protag || !protag.live || protag.fly) return null;
+      if (!w || !protag || !protag.live || protag.fly || w.inImmortalRealm || this.isProtagRestricted(w)) return null;
 
       var fid = (forceSectId !== undefined && forceSectId !== null) ? forceSectId : null;
       if (fid === null) {
@@ -13647,6 +13677,24 @@ window.XianApp = window.XianApp || {};
           protag.locFami = 9;
           w.curSectTasksDone = 0;
           w.sectContribution = 0;
+          w.sectTradeRoutes = [];
+          w.sectTasks = [];
+          w.sectTaskRefreshMonth = -99;
+          if (protag.masterId !== null && protag.masterId !== undefined) {
+            var oldMstC = Engine.getPerson(protag.masterId);
+            if (oldMstC && oldMstC.fami === oldSectIdC) {
+              if (oldMstC.discipleIds) oldMstC.discipleIds = oldMstC.discipleIds.filter(function (id) { return id !== 0; });
+              protag.masterId = null;
+            }
+          }
+          var myDiscsDef = Engine.getActiveDisciples(protag, w);
+          for (var ddi = 0; ddi < myDiscsDef.length; ddi++) {
+            myDiscsDef[ddi].fami = 9;
+            myDiscsDef[ddi].sectRank = 0;
+            myDiscsDef[ddi].job = 0;
+            myDiscsDef[ddi].locFami = 9;
+          }
+          Engine.syncAbodeResidentsLocation(w);
           if (oldSectIdC !== 9 && oldSectIdC !== 100 && oldRankC >= 7) {
             Engine.handleSectSuccession({ id: 0, name: protag.name, fami: oldSectIdC, job: oldJobC, sectRank: oldRankC });
           }
@@ -16751,10 +16799,12 @@ window.XianApp = window.XianApp || {};
     triggerDrunkBanquetIntimacy: function (eligibleGuests) {
       var w = this.world;
       var protag = w && w.protagonist;
-      if (!w || !protag || !protag.live || this.isPostpartum(protag)) return null;
+      if (!w || !protag || !protag.live || this.isProtagRestricted(w) || this.isPostpartum(protag)) return null;
+      var curDayDr = this.getTotalDays(w);
       var pool = (eligibleGuests || []).filter(function (x) {
         return x && x.live && (Boolean(x.fly) === Boolean(w.inImmortalRealm)) && x.age >= 16 && !this.isMarriedToOther(x) && !x.blessedMarriage &&
           !this.isNpcAbducted(x) && !x.isCauldron && !this.isPostpartum(x) && !this.isBloodKin(protag, x) &&
+          curDayDr >= (x.resentmentUntilDay || 0) &&
           !(x.enemyIds && x.enemyIds.indexOf(0) !== -1) && !(protag.enemyIds && protag.enemyIds.indexOf(x.id) !== -1);
       }.bind(this));
       if (!pool.length) return null;
@@ -17562,6 +17612,7 @@ window.XianApp = window.XianApp || {};
       }
       var cIdx = (protag.concubineIds || []).indexOf(npc.id);
       if (cIdx !== -1) protag.concubineIds.splice(cIdx, 1);
+      this.clearImmortalPalaceSeat(npc);
       this.releaseDependentsAndSeatsOnExit(npc, "cauldron");
       this.cleanupMasterDiscipleOnExit(npc, "cauldron");
       if (prevSpouse && prevSpouse.live && !prevSpouse.fly) {
@@ -17901,7 +17952,11 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var protag = w && w.protagonist;
       var npc = this.getPerson(npcId);
-      if (!npc || !npc.isCauldron) return false;
+      if (!w || !protag || !protag.live || !npc || !npc.isCauldron) return false;
+      if (protag.fly || w.inImmortalRealm) {
+        this.emit("toast", "你已飛升太虛仙域，凡間爐鼎閣事宜已非塵緣所繫！");
+        return false;
+      }
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("處置自家洞府爐鼎", w));
         return false;
@@ -17924,15 +17979,16 @@ window.XianApp = window.XianApp || {};
           this.emit("toast", "後宮側君名額已滿（上限 6 位），無法再轉封新側君！");
           return false;
         }
+        if ((npc.cauldronObedience || 0) < 85 || (npc.love || 0) < 70) {
+          this.emit("toast", "將爐鼎由恨轉愛轉封側君須順從度 ≥ 85 且好感 ≥ 70（目前順從 " + Math.floor(npc.cauldronObedience || 0) + " / 好感 " + Math.floor(npc.love || 0) + "）！");
+          return false;
+        }
       }
       npc.isCauldron = false;
-      if (convertToConsort && npc.cauldronObedience >= 85 && npc.love >= 70) {
+      if (convertToConsort) {
         npc.isConsortOfProtag = true;
         if (protag.concubineIds.indexOf(npc.id) === -1) protag.concubineIds.push(npc.id);
-        var eIdx = (npc.enemyIds || []).indexOf(0);
-        if (eIdx !== -1) npc.enemyIds.splice(eIdx, 1);
-        var peIdx = (protag.enemyIds || []).indexOf(npc.id);
-        if (peIdx !== -1) protag.enemyIds.splice(peIdx, 1);
+        this.removeMutualEnemy(protag, npc);
         this.addLog("【由恨轉愛 · 冊封側君】" + app.pLink(protag) + "親手抹去" + app.pLink(npc) + "身上的鎖靈禁紋還其自由，歷經日久溫養的" + app.pLink(npc) + "竟不願離去，甘心留駐洞府成為側君道伴！", {
           aboutProtag: true, highlight: "pink", personIds: [0, npc.id]
         });
@@ -19060,6 +19116,7 @@ window.XianApp = window.XianApp || {};
         var quitter = pick(consorts);
         protag.concubineIds = protag.concubineIds.filter(function (id) { return id !== quitter.id; });
         quitter.isConsortOfProtag = false;
+        this.clearImmortalPalaceSeat(quitter);
         if (!w.exLoverIds) w.exLoverIds = [];
         if (w.exLoverIds.indexOf(quitter.id) === -1) w.exLoverIds.push(quitter.id);
         if (!this.isAbodePermanentResident(quitter, w)) {
@@ -19916,10 +19973,14 @@ window.XianApp = window.XianApp || {};
 
     appointCustomSectElder: function (npcId) {
       var w = this.world;
-      if (!w || !w.customSectName || w.protagonist.fami !== 100) {
-        if (w && w.customSectName && w.protagonist.fami !== 100) {
+      if (!w || !w.protagonist || !w.protagonist.live || !w.customSectName || w.protagonist.fami !== 100) {
+        if (w && w.customSectName && w.protagonist && w.protagonist.fami !== 100) {
           this.emit("toast", "須先重返自創仙宗「" + w.customSectName + "」方可任命護法長老！");
         }
+        return false;
+      }
+      if (w.protagonist.fly || w.inImmortalRealm) {
+        this.emit("toast", "你已飛升太虛仙域，下界開宗人事已交由門中留守長老自理！");
         return false;
       }
       if (this.isProtagRestricted(w)) {
@@ -19968,7 +20029,11 @@ window.XianApp = window.XianApp || {};
     collectCustomSectTribute: function () {
       var w = this.world;
       var protag = w && w.protagonist;
-      if (!w || !w.customSectName || protag.fami !== 100) return false;
+      if (!w || !protag || !protag.live || !w.customSectName || protag.fami !== 100) return false;
+      if (protag.fly || w.inImmortalRealm) {
+        this.emit("toast", "你已飛升太虛仙域，凡間山門供奉不再親手徵收！");
+        return false;
+      }
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("徵收本宗靈脈供奉", w));
         return false;
@@ -20082,7 +20147,11 @@ window.XianApp = window.XianApp || {};
 
     recruitCustomSectDisciple: function () {
       var w = this.world;
-      if (!w || !w.customSectName || w.protagonist.fami !== 100) return null;
+      if (!w || !w.protagonist || !w.protagonist.live || !w.customSectName || w.protagonist.fami !== 100) return null;
+      if (w.protagonist.fly || w.inImmortalRealm) {
+        this.emit("toast", "你已飛升太虛仙域，無法親自主持凡間山門招徒！");
+        return null;
+      }
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("開山招收門人", w));
         return null;
@@ -20130,7 +20199,11 @@ window.XianApp = window.XianApp || {};
 
     hostCustomSectTournament: function () {
       var w = this.world;
-      if (!w || !w.customSectName || w.protagonist.fami !== 100) return false;
+      if (!w || !w.protagonist || !w.protagonist.live || !w.customSectName || w.protagonist.fami !== 100) return false;
+      if (w.protagonist.fly || w.inImmortalRealm) {
+        this.emit("toast", "你已飛升太虛仙域，無法親自主辦凡間山門大比！");
+        return false;
+      }
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("主辦山門大比", w));
         return false;
@@ -20165,7 +20238,11 @@ window.XianApp = window.XianApp || {};
 
     setCustomSectDiplomacy: function (targetSectId, mode) {
       var w = this.world;
-      if (!w || !w.customSectName || w.protagonist.fami !== 100) return false;
+      if (!w || !w.protagonist || !w.protagonist.live || !w.customSectName || w.protagonist.fami !== 100) return false;
+      if (w.protagonist.fly || w.inImmortalRealm) {
+        this.emit("toast", "你已飛升太虛仙域，凡塵十宗外交政令已成過往！");
+        return false;
+      }
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("發起仙門外交政令", w));
         return false;
@@ -22319,7 +22396,11 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var protag = w && w.protagonist;
       var foe = this.getPerson(foeId);
-      if (!w || !protag || !foe || !foe.live || foe.fly || foe.isProtagonist) return false;
+      if (!w || !protag || !protag.live || !foe || !foe.live || foe.fly || foe.isProtagonist) return false;
+      if (protag.fly || w.inImmortalRealm) {
+        this.emit("toast", "你已飛升太虛仙域，仙凡兩隔無須再調動凡間親友截擊凡修！");
+        return false;
+      }
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("傳訊請親友代擊仇敵", w));
         return false;
@@ -23204,11 +23285,13 @@ window.XianApp = window.XianApp || {};
                 if (v.partnerId === 0) {
                   v.partnerId = null;
                   if (w.protagonist && w.protagonist.partnerId === v.id) w.protagonist.partnerId = null;
+                  this.clearImmortalPalaceSeat(v);
                   brokeBondS = "並寄回休書與你割席斷義，";
                 }
                 if (v.isConsortOfProtag) {
                   v.isConsortOfProtag = false;
                   w.protagonist.concubineIds = (w.protagonist.concubineIds || []).filter(function (id) { return id !== v.id; });
+                  this.clearImmortalPalaceSeat(v);
                   if (!brokeBondS) brokeBondS = "並辭去側君名分與你斷絕往來，";
                 }
                 if (v.love <= 10) this.addMutualEnemy(w.protagonist, v);
@@ -23239,11 +23322,13 @@ window.XianApp = window.XianApp || {};
                 if (v.partnerId === 0) {
                   v.partnerId = null;
                   if (w.protagonist && w.protagonist.partnerId === v.id) w.protagonist.partnerId = null;
+                  this.clearImmortalPalaceSeat(v);
                   brokeBondE = "並寄回休書與你割席斷義，";
                 }
                 if (v.isConsortOfProtag) {
                   v.isConsortOfProtag = false;
                   w.protagonist.concubineIds = (w.protagonist.concubineIds || []).filter(function (id) { return id !== v.id; });
+                  this.clearImmortalPalaceSeat(v);
                   if (!brokeBondE) brokeBondE = "並辭去側君名分與你斷絕往來，";
                 }
                 if (v.love <= 10) this.addMutualEnemy(w.protagonist, v);
@@ -24388,10 +24473,12 @@ window.XianApp = window.XianApp || {};
           return c.id !== npc.id && c.live && !c.fly && c.age >= 16 && c.exp1 >= 15 && !this.isPostpartum(c);
         }.bind(this)).slice(0, 3);
         if (extras.length === 0) {
+          var curDayCg = this.getTotalDays(w);
           extras = this.getAbodeResidents().map(function (r) { return r.person; }).filter(function (x) {
             return x && x.id !== npc.id && !x.isCauldron && x.live && !x.fly && x.age >= 16 &&
               x.love >= 60 && !this.isPostpartum(x) && !this.isMarriedToOther(x) && !x.blessedMarriage &&
-              !this.isBloodKin(protag, x);
+              !this.isBloodKin(protag, x) && curDayCg >= (x.resentmentUntilDay || 0) &&
+              !(x.enemyIds && x.enemyIds.indexOf(0) !== -1) && !(protag.enemyIds && protag.enemyIds.indexOf(x.id) !== -1);
           }.bind(this)).slice(0, 3);
         }
         if (extras.length === 0) {
@@ -25469,6 +25556,10 @@ window.XianApp = window.XianApp || {};
       }
 
       if (schemeId === "honey_trap_scheme") {
+        if (this.getDestinyConfig(w).pureLoveOnly && p.partnerId !== null) {
+          this.emit("toast", "「一生一世」純愛天命模式下已有正室道侶，不可再以身作餌與外人共赴紅塵媚局！");
+          return false;
+        }
         if (this.isPostpartum(p)) {
           this.emit("toast", "你正處於產後靜養保護期，暫不可施展「以身作餌」媚局算計！");
           return false;
@@ -26158,7 +26249,15 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var protag = w && w.protagonist;
       var target = this.getPerson(npcId);
-      if (!w || !protag || !target || !target.live || target.fly || !target.known) return false;
+      if (!w || !protag || !protag.live || !target || !target.live || target.fly || !target.known) return false;
+      if (protag.fly || w.inImmortalRealm) {
+        this.emit("toast", "你已飛升太虛仙域，仙凡兩隔不再插手凡塵道侶私情！");
+        return false;
+      }
+      if (this.getDestinyConfig(w).pureLoveOnly) {
+        this.emit("toast", "「一生一世」純愛單線天命模式下，此世嚴禁介入撩撥他人道侶！");
+        return false;
+      }
       if (target.partnerId === null || target.partnerId === 0) {
         this.emit("toast", target.name + " 目前並非他人道侶！");
         return false;
@@ -26236,7 +26335,15 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var protag = w && w.protagonist;
       var target = this.getPerson(npcId);
-      if (!w || !protag || !target || !target.live || target.fly || !target.known) return false;
+      if (!w || !protag || !protag.live || !target || !target.live || target.fly || !target.known) return false;
+      if (protag.fly || w.inImmortalRealm) {
+        this.emit("toast", "你已飛升太虛仙域，仙凡兩隔不再插手凡塵道侶姻緣！");
+        return false;
+      }
+      if (this.getDestinyConfig(w).pureLoveOnly) {
+        this.emit("toast", "「一生一世」純愛單線天命模式下，此世嚴禁挑撥離間他人道侶！");
+        return false;
+      }
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("暗中佈局離間他人道侶", w));
         return false;
@@ -26318,7 +26425,15 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var protag = w && w.protagonist;
       var target = this.getPerson(targetId);
-      if (!w || !protag || !target || !target.live || target.fly) return false;
+      if (!w || !protag || !protag.live || !target || !target.live || target.fly) return false;
+      if (protag.fly || w.inImmortalRealm) {
+        this.emit("toast", "你已飛升太虛仙域，仙凡兩隔無法下界強闖凡間喜堂！");
+        return false;
+      }
+      if (this.getDestinyConfig(w).pureLoveOnly) {
+        this.emit("toast", "「一生一世」純愛單線天命模式下，此世嚴禁強闖喜堂橫刀奪愛！");
+        return false;
+      }
       var spouse = (spouseId !== undefined && spouseId !== null) ? this.getPerson(spouseId) : ((target.partnerId !== null && target.partnerId !== undefined) ? this.getPerson(target.partnerId) : null);
       if (!spouse || !spouse.live || spouse.isProtagonist) {
         this.emit("toast", "對方並無可強搶的道侶或喜堂對象！");
@@ -26403,50 +26518,53 @@ window.XianApp = window.XianApp || {};
     triggerNpcWeddingEvent: function (p1, p2) {
       var w = this.world;
       var protag = w && w.protagonist;
-      if (!w || !protag || !p1 || !p2 || this.modalPaused || w.imprisonedBy !== null || w.cauldronMasterId !== null) return false;
+      if (!w || !protag || !protag.live || protag.fly || w.inImmortalRealm || !p1 || !p2 || this.modalPaused || w.imprisonedBy !== null || w.cauldronMasterId !== null) return false;
       var fav = (p1.known && p1.love >= p2.love) ? p1 : p2;
       var other = (fav.id === p1.id) ? p2 : p1;
       if (!fav.known || fav.love < 40) return false;
+      var pureModeWed = !!this.getDestinyConfig(w).pureLoveOnly;
+      var wedChoices = [];
+      if (!pureModeWed) {
+        wedChoices.push({
+          label: "殺上喜堂大鬧婚典 · 強勢搶走「" + fav.name + "」！",
+          desc: "與對方新郎「" + other.name + "」正面交鋒——勝則震飛強敵帶回洞府並解鎖「橫刀奪愛」成就 · 敗則重傷通緝甚至反遭生擒！",
+          onPick: function () { Engine.crashNpcWedding(fav.id, other.id); }
+        });
+        wedChoices.push({
+          label: "暗中遞去密箋撩撥試探，埋下日後半路截胡之機",
+          desc: "不正面開戰，嘗試暗中動搖 " + fav.name + " 心防（仍有敗露結仇風險）",
+          onPick: function () {
+            Engine.consummateNpcMarriage(fav, other);
+            Engine.seduceMarriedNpc(fav.id);
+          }
+        });
+      }
+      wedChoices.push({
+        label: "大方隨禮 100 靈石登門賀喜，成全這段仙緣",
+        desc: "清譽 +6 · 雙方好感 +5 · 成全後以仙門故交相待，不再觸發未婚前曖昧事件",
+        onPick: function () {
+          var gift = Math.min(w.money, 100);
+          w.money -= gift;
+          Engine.consummateNpcMarriage(fav, other);
+          fav.blessedMarriage = true;
+          other.blessedMarriage = true;
+          fav.lust = Math.min(fav.lust || 0, 15);
+          if (w.exLoverIds) w.exLoverIds = w.exLoverIds.filter(function (id) { return id !== fav.id && id !== other.id; });
+          fav.love = clamp(fav.love + 5, 0, 100);
+          other.known = true;
+          other.love = clamp(other.love + 5, 0, 100);
+          Engine.addReputation("righteous", 6);
+          Engine.addLog("【隨禮賀喜 · 成全仙緣】" + app.pLink(protag) + "大方隨禮 " + gift + " 靈石祝賀" + app.pLink(fav) + "與" + app.pLink(other) + "喜結道侶（清譽 +6），自此雙方各守道侶本分、以仙門故交相待。", {
+            aboutProtag: true, highlight: "gold", personIds: [0, fav.id, other.id]
+          });
+          app.Audio.chime();
+        }
+      });
       this.queueModal({
         type: "choices",
         title: "紅箋喜訊 · 熟人「" + fav.name + "」大婚在即！",
         body: "一紙描金喜帖送至你的洞府！與你相熟且情誼不淺的「" + fav.name + "」（好感 " + Math.floor(fav.love) + " · " + this.getSectJobText(fav) + "）竟與「" + other.name + "」（武力 " + app.formatNum(other.atk) + "）定下道侶大典，喜堂紅燭已燃！\n你決定如何應對？",
-        choices: [
-          {
-            label: "殺上喜堂大鬧婚典 · 強勢搶走「" + fav.name + "」！",
-            desc: "與對方新郎「" + other.name + "」正面交鋒——勝則震飛強敵帶回洞府並解鎖「橫刀奪愛」成就 · 敗則重傷通緝甚至反遭生擒！",
-            onPick: function () { Engine.crashNpcWedding(fav.id, other.id); }
-          },
-          {
-            label: "暗中遞去密箋撩撥試探，埋下日後半路截胡之機",
-            desc: "不正面開戰，嘗試暗中動搖 " + fav.name + " 心防（仍有敗露結仇風險）",
-            onPick: function () {
-              Engine.consummateNpcMarriage(fav, other);
-              Engine.seduceMarriedNpc(fav.id);
-            }
-          },
-          {
-            label: "大方隨禮 100 靈石登門賀喜，成全這段仙緣",
-            desc: "清譽 +6 · 雙方好感 +5 · 成全後以仙門故交相待，不再觸發未婚前曖昧事件",
-            onPick: function () {
-              var gift = Math.min(w.money, 100);
-              w.money -= gift;
-              Engine.consummateNpcMarriage(fav, other);
-              fav.blessedMarriage = true;
-              other.blessedMarriage = true;
-              fav.lust = Math.min(fav.lust || 0, 15);
-              if (w.exLoverIds) w.exLoverIds = w.exLoverIds.filter(function (id) { return id !== fav.id && id !== other.id; });
-              fav.love = clamp(fav.love + 5, 0, 100);
-              other.known = true;
-              other.love = clamp(other.love + 5, 0, 100);
-              Engine.addReputation("righteous", 6);
-              Engine.addLog("【隨禮賀喜 · 成全仙緣】" + app.pLink(protag) + "大方隨禮 " + gift + " 靈石祝賀" + app.pLink(fav) + "與" + app.pLink(other) + "喜結道侶（清譽 +6），自此雙方各守道侶本分、以仙門故交相待。", {
-                aboutProtag: true, highlight: "gold", personIds: [0, fav.id, other.id]
-              });
-              app.Audio.chime();
-            }
-          }
-        ],
+        choices: wedChoices,
         onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); }
       });
       return true;
@@ -28506,6 +28624,10 @@ window.XianApp = window.XianApp || {};
       var protag = w && w.protagonist;
       var child = this.getPerson(childId);
       if (!w || !protag || !protag.live || !child || !child.live || child.fly) return false;
+      if (protag.fly || w.inImmortalRealm) {
+        this.emit("toast", "你已飛升太虛仙域，凡間九州青年大比不再親臨督戰！");
+        return false;
+      }
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("攜愛子報名九州青年大比", w));
         return false;
@@ -28595,6 +28717,14 @@ window.XianApp = window.XianApp || {};
       var protag = w && w.protagonist;
       var child = this.getPerson(childId);
       if (!w || !protag || !protag.live || !child || !child.live || child.fly) return false;
+      if (protag.fly || w.inImmortalRealm) {
+        if (forceManual) this.emit("toast", "你已飛升太虛仙域，仙凡兩隔，凡間愛子暫難親臨歸寧！");
+        return false;
+      }
+      if (this.isProtagRestricted(w)) {
+        if (forceManual) this.emit("toast", this.getProtagRestrictedMsg("接待愛子歸寧省親", w));
+        return false;
+      }
       if (!child.parents || child.parents.indexOf(0) === -1 || child.age < 16) {
         if (forceManual) this.emit("toast", "僅已成家之成年愛子可攜道侶歸寧省親！");
         return false;
@@ -29679,7 +29809,11 @@ window.XianApp = window.XianApp || {};
     worshipAncestors: function (blessingType) {
       var w = this.world;
       var protag = w && w.protagonist;
-      if (!w || !protag || !protag.live) return false;
+      if (!w || !protag || !protag.live || w.gameEnded) return false;
+      if (protag.fly || w.inImmortalRealm) {
+        this.emit("toast", "你已飛升太虛仙域，凡間洞府祖祠香火已由下界後人代奉！");
+        return false;
+      }
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("於家族祖祠焚香祭祖", w));
         return false;
@@ -29755,7 +29889,11 @@ window.XianApp = window.XianApp || {};
     buyTreasureMapShard: function () {
       var w = this.world;
       var protag = w && w.protagonist;
-      if (!w || !protag || !protag.live) return false;
+      if (!w || !protag || !protag.live || w.gameEnded) return false;
+      if (protag.fly || w.inImmortalRealm) {
+        this.emit("toast", "你已飛升太虛仙域，凡間雲夢暗市殘圖已無須再尋！");
+        return false;
+      }
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("於暗市蒐購上古殘圖", w));
         return false;
@@ -29784,7 +29922,11 @@ window.XianApp = window.XianApp || {};
     launchTreasureMapExpedition: function () {
       var w = this.world;
       var protag = w && w.protagonist;
-      if (!w || !protag || !protag.live) return false;
+      if (!w || !protag || !protag.live || w.gameEnded) return false;
+      if (protag.fly || w.inImmortalRealm) {
+        this.emit("toast", "你已飛升太虛仙域，凡間九州遺跡已非仙尊所踏之地！");
+        return false;
+      }
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("依太古藏寶圖探尋遺跡", w));
         return false;
@@ -29940,9 +30082,21 @@ window.XianApp = window.XianApp || {};
     hostGrandWeddingCeremony: function (scaleId) {
       var w = this.world;
       var protag = w && w.protagonist;
-      if (!w || !protag || protag.partnerId === null) return false;
+      if (!w || !protag || !protag.live || w.gameEnded || protag.partnerId === null) return false;
+      if (this.isProtagRestricted(w)) {
+        this.emit("toast", this.getProtagRestrictedMsg("籌辦道侶合籍大典", w));
+        return false;
+      }
       var sp = this.getPerson(protag.partnerId);
       if (!sp || !sp.live) return false;
+      if (Boolean(sp.fly) !== Boolean(w.inImmortalRealm)) {
+        this.emit("toast", "你與正室道侶 " + sp.name + " 目前仙凡相隔，須共處同一界域方可舉辦合籍大典！");
+        return false;
+      }
+      if (this.isNpcAbducted(sp) || sp.isCauldron) {
+        this.emit("toast", sp.name + " 目前身陷囚禁或爐鼎之中，無法舉辦合籍大典！");
+        return false;
+      }
       if (w.weddingCeremonyDoneForId === sp.id) {
         this.emit("toast", "本段正室良緣已舉辦過合籍大典！");
         return false;
@@ -29955,9 +30109,13 @@ window.XianApp = window.XianApp || {};
       }
       w.money -= sc.costMoney;
       w.weddingCeremonyDoneForId = sp.id;
+      var curDayWed = this.getTotalDays(w);
       var knownFriends = this.getAllPersons().filter(function (x) {
-        return !x.isProtagonist && x.id !== sp.id && x.live && !x.fly && x.known && (x.love || 0) >= 45 && (x.enemyIds || []).indexOf(0) === -1;
-      });
+        return !x.isProtagonist && x.id !== sp.id && x.live && Boolean(x.fly) === Boolean(w.inImmortalRealm) &&
+          x.known && !this.isNpcAbducted(x) && !x.isCauldron && (x.love || 0) >= 45 &&
+          curDayWed >= (x.resentmentUntilDay || 0) &&
+          (x.enemyIds || []).indexOf(0) === -1 && (protag.enemyIds || []).indexOf(x.id) === -1;
+      }.bind(this));
       var summary = "";
       if (sc.id === "quiet_abode") {
         w.haremHarmony = clamp((w.haremHarmony || 50) + 6, 0, 100);
@@ -31739,6 +31897,10 @@ window.XianApp = window.XianApp || {};
         this.emit("toast", "請先溫養化形本命劍靈或蒼龍／赤鳳神獸後方可開啟返祖大劫！");
         return false;
       }
+      if (Boolean(sp.fly) !== Boolean(w.inImmortalRealm)) {
+        this.emit("toast", sp.name + " 與你目前仙凡相隔，須先召其共登同界方可護持返祖大劫！");
+        return false;
+      }
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("護持靈伴渡血脈返祖大劫", w));
         return false;
@@ -32766,10 +32928,11 @@ window.XianApp = window.XianApp || {};
     canTriggerPartnerTribulation: function (npc, world) {
       var w = world || this.world;
       var protag = w && w.protagonist;
-      if (!w || !protag || !npc || npc.isProtagonist) return false;
+      if (!w || !protag || !protag.live || protag.fly || w.inImmortalRealm || !npc || npc.isProtagonist) return false;
       if (!npc.live || npc.fly || !npc.known || npc.age < 16 || npc.isCauldron || this.isNpcAbducted(npc)) return false;
       if (npc.tribulationCleared || npc.specialType || this.isBloodKin(protag, npc) || this.isMarriedToOther(npc) || npc.blessedMarriage) return false;
       if ((npc.enemyIds && npc.enemyIds.indexOf(0) !== -1) || (protag.enemyIds && protag.enemyIds.indexOf(npc.id) !== -1)) return false;
+      if (this.getTotalDays(w) < (npc.resentmentUntilDay || 0)) return false;
       return npc.partnerId === 0 || npc.isConsortOfProtag || (npc.love || 0) >= 75;
     },
 
@@ -34155,7 +34318,8 @@ window.XianApp = window.XianApp || {};
     // v34: 8 Living-World Grand Xianxia Events (featured in Gazette & directly shifting sects/NPCs)
     triggerWorldGrandEvent: function (force) {
       var w = this.world;
-      if (!w || !w.protagonist) return null;
+      if (!w || !w.protagonist || !w.protagonist.live) return null;
+      if (!force && (w.protagonist.fly || w.inImmortalRealm)) return null;
       var curM = w.year * 12 + w.month;
       if (!force && (w.lastWorldGrandEventMonth === curM || curM - (w.lastWorldGrandEventMonth || -99) < 2)) return null;
       w.lastWorldGrandEventMonth = curM;

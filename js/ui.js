@@ -1807,7 +1807,8 @@ window.XianApp = window.XianApp || {};
               })() : "") +
             "</div></div>";
         }
-        if (!w.inImmortalRealm && p.live && !p.fly && p.age >= 16 && p.partnerId !== null && p.partnerId !== 0 && !p.specialType && !isBloodKinP && !isAbd && !p.isCauldron) {
+        var isPureLoveStealUI = !!(E.getDestinyConfig && E.getDestinyConfig(w).pureLoveOnly);
+        if (!w.inImmortalRealm && !isPureLoveStealUI && p.live && !p.fly && p.age >= 16 && p.partnerId !== null && p.partnerId !== 0 && !p.specialType && !isBloodKinP && !isAbd && !p.isCauldron) {
           var curSp = E.getPerson(p.partnerId);
           if (curSp && curSp.live && !curSp.fly) {
             actionsBar += '<div class="steal-action-bar">' +
