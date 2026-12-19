@@ -224,13 +224,15 @@ window.XianApp = window.XianApp || {};
     journeyPct: { name: "探索速度增加", suffix: "%" }
   };
 
-  app.createRandomEquipment = function (gradeHint) {
+  app.createRandomEquipment = function (gradeHint, opts) {
+    opts = opts || {};
     var grade = typeof gradeHint === "number"
       ? Math.max(0, Math.min(7, gradeHint))
       : Math.min(7, Math.floor(Math.pow(Math.random(), 2.2) * 8));
-    if (grade === 7 && Math.random() < 0.45) {
+    var eqObj;
+    if (grade === 7 && Math.random() < 0.45 && !opts.setId) {
       var leg = app.LEGENDARY_EQUIPS[Math.floor(Math.random() * app.LEGENDARY_EQUIPS.length)];
-      return {
+      eqObj = {
         uid: "eq_" + Date.now() + "_" + Math.floor(Math.random() * 100000),
         name: leg.name,
         slot: leg.slot,
@@ -239,25 +241,41 @@ window.XianApp = window.XianApp || {};
         value: leg.value,
         price: 18000
       };
+    } else {
+      var slotObj = app.EQUIP_SLOTS[Math.floor(Math.random() * app.EQUIP_SLOTS.length)];
+      var prefix = app.EQUIP_PREFIXES[Math.floor(Math.random() * app.EQUIP_PREFIXES.length)];
+      var suffix = slotObj.suffixes[Math.floor(Math.random() * slotObj.suffixes.length)];
+      var gradeObj = app.EQUIP_GRADES[grade];
+      var effects = ["expPct", "atkPct", "lvupAdd", "deathSub", "journeyPct"];
+      var eff = effects[Math.floor(Math.random() * effects.length)];
+      var val = eff === "lvupAdd" || eff === "deathSub"
+        ? Math.max(1, Math.round(1 + grade * 1.4))
+        : Math.max(3, Math.round(3 + grade * 4.5 + Math.random() * 3));
+      eqObj = {
+        uid: "eq_" + Date.now() + "_" + Math.floor(Math.random() * 100000),
+        name: prefix + suffix,
+        slot: slotObj.id,
+        grade: grade,
+        effectType: eff,
+        value: val,
+        price: gradeObj.price
+      };
     }
-    var slotObj = app.EQUIP_SLOTS[Math.floor(Math.random() * app.EQUIP_SLOTS.length)];
-    var prefix = app.EQUIP_PREFIXES[Math.floor(Math.random() * app.EQUIP_PREFIXES.length)];
-    var suffix = slotObj.suffixes[Math.floor(Math.random() * slotObj.suffixes.length)];
-    var gradeObj = app.EQUIP_GRADES[grade];
-    var effects = ["expPct", "atkPct", "lvupAdd", "deathSub", "journeyPct"];
-    var eff = effects[Math.floor(Math.random() * effects.length)];
-    var val = eff === "lvupAdd" || eff === "deathSub"
-      ? Math.max(1, Math.round(1 + grade * 1.4))
-      : Math.max(3, Math.round(3 + grade * 4.5 + Math.random() * 3));
-    return {
-      uid: "eq_" + Date.now() + "_" + Math.floor(Math.random() * 100000),
-      name: prefix + suffix,
-      slot: slotObj.id,
-      grade: grade,
-      effectType: eff,
-      value: val,
-      price: gradeObj.price
-    };
+    // v37: Roll Ancient Relic Set Seal on Grade 3+ equipment (or when opts.setId is explicitly requested)
+    if (app.ARTIFACT_SETS) {
+      var setKeys = Object.keys(app.ARTIFACT_SETS);
+      var setRollChance = grade >= 5 ? 0.38 : (grade >= 3 ? 0.22 : 0);
+      var chosenSetId = (opts.setId && app.ARTIFACT_SETS[opts.setId])
+        ? opts.setId
+        : ((setRollChance > 0 && Math.random() < setRollChance) ? setKeys[Math.floor(Math.random() * setKeys.length)] : null);
+      if (chosenSetId) {
+        var setCfg = app.ARTIFACT_SETS[chosenSetId];
+        eqObj.setId = chosenSetId;
+        eqObj.setName = setCfg.shortName;
+        if (eqObj.name.indexOf("【") === -1) eqObj.name = "【" + setCfg.shortName + "】" + eqObj.name;
+      }
+    }
+    return eqObj;
   };
 
   // Intimate dual-cultivation styles & props (includes random option resolved at runtime)
@@ -2974,6 +2992,151 @@ window.XianApp = window.XianApp || {};
       duelLabel: "逆天問道戰執法雷傀 · 與{NPC}並肩打碎天道誓鎖！",
       soulLabel: "紅塵印心重立同心誓 · 以滾燙擁吻與交纏令舊誓徹底崩解",
       wealthLabel: "祭出逆命替劫玉簡 · 耗 750 靈石與 2 點陽氣代償天道反噬"
+    }
+  ];
+
+  // v37: Cave Abode Guardian Array Formation System (洞府護法陣法組合 · 同時啟用 2 座激發合陣共鳴)
+  app.ABODE_ARRAYS = {
+    five_elements: {
+      id: "five_elements",
+      name: "五行聚靈陣",
+      costMoney: 500,
+      costDust: 2,
+      color: "#68D391",
+      expPct: 15,
+      atkPct: 0,
+      dualPct: 0,
+      lvupAdd: 0,
+      deathSub: 0,
+      alchemySucc: 0,
+      veinBonusPct: 20,
+      desc: "吞吐天地五行靈氣：每日修煉靈氣 +15%，洞府靈脈日產靈石 +20%。"
+    },
+    thunder_ward: {
+      id: "thunder_ward",
+      name: "九霄斬魔雷陣",
+      costMoney: 650,
+      costDust: 3,
+      color: "#90CDF4",
+      expPct: 0,
+      atkPct: 10,
+      dualPct: 0,
+      lvupAdd: 0,
+      deathSub: 8,
+      alchemySucc: 0,
+      raidDefPct: 25,
+      desc: "引九霄神雷護山：主角總武力 +10%、渡劫致死率 -8%，並大幅壓制偷襲與爐鼎反叛。"
+    },
+    heart_mist: {
+      id: "heart_mist",
+      name: "紅塵鎖情迷陣",
+      costMoney: 600,
+      costDust: 2,
+      color: "#F687B3",
+      expPct: 0,
+      atkPct: 0,
+      dualPct: 16,
+      lvupAdd: 0,
+      deathSub: 0,
+      alchemySucc: 0,
+      stealthCaught: 0.60,
+      desc: "重重緋霧遮蔽洞天：雙修效率 +16%，撞破修羅場機率驟降 60%，穩固後院與爐鼎順從。"
+    },
+    soul_clarity: {
+      id: "soul_clarity",
+      name: "青蓮靜心清魂陣",
+      costMoney: 550,
+      costDust: 2,
+      color: "#F6DF87",
+      expPct: 0,
+      atkPct: 0,
+      dualPct: 0,
+      lvupAdd: 5,
+      deathSub: 0,
+      alchemySucc: 6,
+      monthlyHdSub: 5,
+      desc: "蓮香入骨清明靈台：突破率 +5%、煉丹成功率 +6%，且每月自動滌除心魔 -5。"
+    }
+  };
+
+  app.ABODE_ARRAY_COMBOS = {
+    "five_elements+thunder_ward": { name: "雷火聚靈大陣", atkPct: 6, expPct: 8, desc: "合陣共鳴：總武力額外 +6%、每日修煉額外 +8%！" },
+    "five_elements+heart_mist":   { name: "靈泉歡喜大陣", dualPct: 10, expPct: 8, desc: "合陣共鳴：雙修效率額外 +10%、每日修煉額外 +8%！" },
+    "five_elements+soul_clarity": { name: "太極養道大陣", lvupAdd: 4, alchemyDouble: 6, desc: "合陣共鳴：突破率額外 +4%、煉丹雙丹暴擊 +6%！" },
+    "heart_mist+thunder_ward":    { name: "鎮魂護嬌大陣", atkPct: 6, dualPct: 8, raidDefPct: 20, desc: "合陣共鳴：武力 +6%、雙修 +8%，並強勢鎮壓山門外患與叛亂！" },
+    "soul_clarity+thunder_ward":  { name: "九霄淨世雷陣", deathSub: 6, monthlyHdSub: 3, desc: "合陣共鳴：渡劫死亡率再降 -6%、每月額外滌除心魔 -3！" },
+    "heart_mist+soul_clarity":    { name: "紅塵無垢大陣", dualPct: 10, monthlyHarmony: 3, desc: "合陣共鳴：雙修效率額外 +10%、後宮和睦度每月自動 +3！" }
+  };
+
+  // v37: Ancient Relic 3-Piece Artifact Sets (上古法寶套裝羈絆 2件／3件)
+  app.ARTIFACT_SETS = {
+    qinglian: {
+      id: "qinglian",
+      shortName: "青蓮",
+      name: "青蓮淨世套裝",
+      color: "#68D391",
+      p2: { expPct: 15, lvupAdd: 4 },
+      p3: { expPct: 26, lvupAdd: 8, deathSub: 12, duelHealPct: 0.08 },
+      desc2: "2件：修煉 +15% · 突破 +4%",
+      desc3: "3件：修煉 +26% · 突破 +8% · 渡劫死亡 -12% · 鬥法每合青蓮回氣 8%"
+    },
+    taixu_sword: {
+      id: "taixu_sword",
+      shortName: "太虛劍尊",
+      name: "太虛劍尊套裝",
+      color: "#90CDF4",
+      p2: { atkPct: 16 },
+      p3: { atkPct: 30, duelDmgPct: 15 },
+      desc2: "2件：總武力 +16%",
+      desc3: "3件：總武力 +30% · 策略鬥法所有劍招與絕學傷害 +15%"
+    },
+    hongchen: {
+      id: "hongchen",
+      shortName: "紅塵合歡",
+      name: "紅塵合歡套裝",
+      color: "#F687B3",
+      p2: { dualPct: 20 },
+      p3: { dualPct: 42, groupDualBonus: 15 },
+      desc2: "2件：雙修效率 +20%",
+      desc3: "3件：雙修效率 +42% · 多人共修額外收益 +15%"
+    },
+    longfeng: {
+      id: "longfeng",
+      shortName: "太古龍鳳",
+      name: "太古龍鳳套裝",
+      color: "#F6AD55",
+      p2: { atkPct: 12, expPct: 12 },
+      p3: { atkPct: 22, expPct: 22, realmCoreAdd: 0.10 },
+      desc2: "2件：武力 +12% · 修煉 +12%",
+      desc3: "3件：武力 +22% · 修煉 +22% · 秘境核心破禁成功率 +10%"
+    }
+  };
+
+  // v37: Post-Ascension Upper-Realm Nine-Heavens Secret Realms (太虛仙域 · 九重天仙境探秘)
+  app.IMMORTAL_REALMS = [
+    {
+      id: "jade_pool_ruin",
+      name: "瑤池太古仙墟",
+      costMerit: 80,
+      color: "#68D391",
+      preferredSet: "qinglian",
+      desc: "上古瑤池崩裂遺跡，仙霧繚繞間藏有青蓮天階仙寶、純粹陽氣與淬煉仙體之太乙玉露！"
+    },
+    {
+      id: "star_river_vault",
+      name: "九天星河劍庫",
+      costMerit: 120,
+      color: "#90CDF4",
+      preferredSet: "taixu_sword",
+      desc: "群仙劍塚懸浮於無垠星河！可與鎮庫古劍仙尊三合問劍，奪得天階通靈套裝重寶與海量仙功！"
+    },
+    {
+      id: "primordial_chaos_sea",
+      name: "混沌鴻蒙仙海",
+      costMerit: 160,
+      color: "#D6BCFA",
+      preferredSet: "longfeng",
+      desc: "九重天最深處的鴻蒙本源海！可攜上界仙侶共修不朽仙緣，或凝練傳承仙印大幅福澤凡塵血脈！"
     }
   ];
 

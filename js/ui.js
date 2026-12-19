@@ -1432,6 +1432,7 @@ window.XianApp = window.XianApp || {};
 
     var statusText = (!p.live ? '<span class="accent-red">已隕落</span>'
       : (p.fly ? '<span class="accent-gold">已飛升上界</span>' : '<span class="accent-jade">在世修行</span>')) +
+      (p.immortalRankTitle ? (' <span class="rel-pill rel-pill-spouse">' + escHtml(p.immortalRankTitle) + "</span>") : "") +
       (p.tribulationCleared ? (' <span class="rel-pill rel-pill-spouse">同心共劫 · ' + escHtml(p.tribulationTitle || "生死同契") + "</span>") : "");
 
     var pregHtml = "";
@@ -3439,7 +3440,52 @@ window.XianApp = window.XianApp || {};
               '<select id="sel-abode-herb" style="width:auto;min-width:190px;"' + (gLv < 2 || !ab.autoHarvest ? " disabled" : "") + ">" + optsH + "</select>" +
             "</div>";
           })() +
-        "</div>";
+        "</div>" +
+        (function () {
+          var arrSt = w.abodeArrays || { unlocked: [], active: [] };
+          var arrB = E.getAbodeArrayBonuses ? E.getAbodeArrayBonuses(w) : { combo: null };
+          var arrMap = app.ABODE_ARRAYS || {};
+          var arrCards = Object.keys(arrMap).map(function (aid) {
+            var a = arrMap[aid];
+            var isUn = arrSt.unlocked.indexOf(aid) !== -1;
+            var isAct = arrSt.active.indexOf(aid) !== -1;
+            return '<div class="abode-card" style="border-left:3px solid ' + a.color + ';' + (isAct ? "box-shadow:0 0 0 1px " + a.color + " inset;" : "") + '">' +
+              '<div><div class="stat-row"><strong style="color:' + a.color + ';">' + escHtml(a.name) + '</strong><span class="abode-lv-badge">' + (isAct ? "啟用中" : (isUn ? "已刻基" : "未佈設")) + "</span></div>" +
+              '<div class="item-card-desc" style="margin-top:5px;">' + escHtml(a.desc) + "</div></div>" +
+              '<div class="item-card-actions">' +
+                (isUn
+                  ? '<button type="button" class="btn ' + (isAct ? "btn-outline" : "btn-gold") + ' btn-sm" data-toggle-array="' + aid + '">' + (isAct ? "收起陣紋" : "啟用護法陣") + "</button>"
+                  : '<button type="button" class="btn btn-gold btn-sm" data-unlock-array="' + aid + '">刻陣 (' + a.costMoney + '靈石+' + a.costDust + '石)</button>') +
+              "</div></div>";
+          }).join("");
+          return '<div class="profile-section"><h4>洞府護法陣法組合（最多同時啟用 2 座激發合陣共鳴 · 現持器魂石 ' + (w.spiritDust || 0) + ' 顆）</h4>' +
+            (arrB.combo ? ('<div class="stat-card" style="margin-bottom:8px;border-left:3px solid #f6df87;"><strong class="accent-gold">雙陣合鳴已激發 · 【' + escHtml(arrB.combo.name) + '】</strong><div class="muted" style="margin-top:3px;">' + escHtml(arrB.combo.desc) + "</div></div>") : '<div class="muted" style="margin-bottom:8px;">同時啟用任意 2 座護法陣法，即可自動激發專屬雙陣合鳴共鳴加成！</div>') +
+            '<div class="abode-grid">' + arrCards + "</div></div>";
+        })() +
+        (function () {
+          var curMDiv = w.year * 12 + w.month;
+          var canDiv = w.lastDivinationMonth !== curMDiv;
+          var isSeerD = w.protagonist.fami === 5 || w.protagonist.originId === "blind_seer" || w.protagonist.originId === "transmigrated_master";
+          var dMult = isSeerD ? 0.5 : 1.0;
+          var fc = w.divinationForecast;
+          var wardLeft = Math.max(0, (w.tianjiWardUntilDay || 0) - E.getTotalDays(w));
+          var mktOpts = Object.keys(E.MARKET_TRENDS || {}).map(function (tk) {
+            return '<option value="' + tk + '">' + escHtml(E.MARKET_TRENDS[tk].name) + "</option>";
+          }).join("");
+          var rSteerOpts = (app.REALM_PHENOMENA || []).map(function (ph) {
+            return '<option value="' + ph.id + '">強啟【' + escHtml(ph.name) + "】</option>";
+          }).join("");
+          return '<div class="profile-section"><h4>九霄天機問卦壇（每月一次' + (isSeerD ? " · 卦道半價特權生效" : "") + (wardLeft > 0 ? (" · 天機庇佑餘 " + wardLeft + " 日") : "") + '）</h4>' +
+            (fc ? ('<div class="stat-card" style="margin-bottom:8px;border-left:3px solid #d6bcfa;"><strong class="accent-gold">已鎖定下月天機卦象（' + escHtml(fc.targetMonthKey.replace("_", "年")) + '月）</strong><div class="muted" style="margin-top:3px;">商會必轉：「' + escHtml(fc.trendName) + '」 ｜ 秘境異變：「' + escHtml(fc.realmName) + ' · ' + escHtml(fc.phenomenonName) + '」</div></div>') : "") +
+            '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">' +
+              '<button type="button" class="btn btn-gold btn-sm" data-divine-mode="omen"' + (!canDiv ? " disabled" : "") + '>預卜下月商機與異變 (' + Math.round(220 * dMult) + '靈石)</button>' +
+              '<button type="button" class="btn btn-outline btn-sm" data-divine-mode="ward"' + (!canDiv ? " disabled" : "") + '>消災庇佑 30 日 (' + Math.round(260 * dMult) + '靈石)</button>' +
+              '<select id="sel-steer-mkt" style="width:auto;min-width:140px;">' + mktOpts + "</select>" +
+              '<button type="button" class="btn btn-pink btn-sm" data-divine-mode="steer_market"' + (!canDiv ? " disabled" : "") + '>逆轉商運 (' + Math.round(480 * dMult) + '石+1陽)</button>' +
+              '<select id="sel-steer-realm" style="width:auto;min-width:130px;">' + rSteerOpts + "</select>" +
+              '<button type="button" class="btn btn-pink btn-sm" data-divine-mode="steer_realm"' + (!canDiv ? " disabled" : "") + '>強啟秘境異變 (' + Math.round(480 * dMult) + '石+1陽)</button>' +
+            "</div></div>";
+        })();
     } else if (abodeTab === "alchemy") {
       var fLv2 = ab.furnaceLv || 1;
       var alcSt = E.getAlchemyStats ? E.getAlchemyStats(w) : { rankName: "初入丹道", totalCrafted: 0, profSucc: 0, alcDiscCnt: 0, hasYwArt: false, ywPct: 0, doubleChance: 0.05, extraSucc: 0 };
@@ -3511,7 +3557,8 @@ window.XianApp = window.XianApp || {};
         "</div>" +
         (w.equips.length
           ? '<div class="group-invite-list">' + w.equips.slice(0, 12).map(function (eq, idx) {
-              return '<button type="button" class="group-invite-chip" data-salvage-eq="' + idx + '">熔煉「' + escHtml(eq.name) + '」(+ ' + ((eq.grade + 1) * 2) + ' 器魂石)</button>';
+              var estDust = (eq.grade + 1) * 2 + (eq.refineLv || 0) + (eq.spiritMark ? 3 : 0);
+              return '<button type="button" class="group-invite-chip" data-salvage-eq="' + idx + '">熔煉「' + escHtml(eq.name) + '」(+ ' + estDust + ' 器魂石)</button>';
             }).join("") + "</div>"
           : '<div class="muted">儲物戒中暫無閒置法寶可供熔煉。</div>');
 
@@ -3526,6 +3573,15 @@ window.XianApp = window.XianApp || {};
                 : escHtml(resF.nextHint)) +
             "</div></div>")
         : "";
+
+      var setBF = E.getEquipSetBonuses ? E.getEquipSetBonuses(protagF) : { activeSets: [] };
+      var setCardHtml = '<div class="stat-card" style="margin-bottom:10px;border-left:3px solid #90CDF4;">' +
+        '<div class="stat-row"><strong class="accent-gold">上古法寶套裝羈絆（穿戴同套裝 2件／3件自動激發）</strong><span class="abode-lv-badge">' + (setBF.activeSets.length ? (setBF.activeSets.length + " 套生效中") : "未啟動") + "</span></div>" +
+        '<div class="muted" style="margin-top:4px;">' +
+          (setBF.activeSets.length
+            ? setBF.activeSets.map(function (as) { return '<span style="color:' + as.color + ';font-weight:700;">【' + escHtml(as.name) + " " + as.count + '件】</span>' + escHtml(as.tierDesc); }).join(" ｜ ")
+            : "宇階以上法寶有機率自帶「青蓮／太虛劍尊／紅塵合歡／太古龍鳳」套裝古印，亦可於下方消耗器魂石定向銘刻！") +
+        "</div></div>";
 
       var swTemperLv = (w.sword && w.sword.temperLv) || 0;
       var swordFeedable = [];
@@ -3569,12 +3625,34 @@ window.XianApp = window.XianApp || {};
           : '<div class="muted">須於儲物戒持有「通靈生紋」閒置法寶，且隨身裝備尚有未生紋之法寶方可進行移星轉紋。</div>') +
         "</div>";
 
+      var setSlotCands = [];
+      for (var sdi = 0; sdi < app.EQUIP_SLOTS.length; sdi++) {
+        var sEq = protagF.equipped[app.EQUIP_SLOTS[sdi].id];
+        if (sEq && sEq.grade >= 3) setSlotCands.push({ eq: sEq, slotId: app.EQUIP_SLOTS[sdi].id, slotName: app.EQUIP_SLOTS[sdi].name });
+      }
+      var setEngraveHtml = '<div class="profile-section"><h4>上古套裝印記銘刻（5 器魂石 + 650 靈石 · 限隨身宇階以上法寶）</h4>' +
+        (setSlotCands.length
+          ? '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' +
+              '<select id="sel-set-slot" style="flex:1;min-width:170px;">' + setSlotCands.map(function (it) {
+                return '<option value="' + it.slotId + '">' + escHtml(it.slotName) + " · " + escHtml(it.eq.name) + "</option>";
+              }).join("") + "</select>" +
+              '<select id="sel-set-id" style="flex:1;min-width:190px;">' + Object.keys(app.ARTIFACT_SETS || {}).map(function (sid) {
+                var sc = app.ARTIFACT_SETS[sid];
+                return '<option value="' + sid + '">' + escHtml(sc.name) + "（" + escHtml(sc.desc2) + "）</option>";
+              }).join("") + "</select>" +
+              '<button type="button" id="btn-engrave-set" class="btn btn-gold btn-sm"' + (dustHave < 5 || w.money < 650 ? " disabled" : "") + '>銘刻古套裝印記</button>' +
+            "</div>"
+          : '<div class="muted">請先穿戴「宇階（Grade 3）」以上法寶，方可於此銘刻四大上古套裝印記湊齊 2／3 件羈絆。</div>') +
+        "</div>";
+
       body = '<div style="margin-bottom:10px;">持有靈石 <strong class="accent-gold">' + app.formatNum(w.money) + '</strong> · 器魂石 <strong class="accent-pink">' + dustHave + ' 顆</strong> · 儲物戒現存法寶 ' + w.equips.length + " 件</div>" +
         resCardHtml +
+        setCardHtml +
         '<div class="profile-section" style="margin-top:0;border-top:none;padding-top:0;"><h4>隨身穿戴法寶精煉（+1 至 +5）與詞條重洗</h4><div class="item-grid">' + equippedRefHtml + "</div></div>" +
         '<div class="profile-section"><h4>熔煉閒置法寶提煉器魂石</h4>' + salvageHtml + "</div>" +
         swordTemperHtml +
         markTransferHtml +
+        setEngraveHtml +
         '<div class="profile-section"><h4>消耗靈材鍛造全新法寶</h4><div class="item-grid">' + app.FORGE_RECIPES.map(function (rec) {
           var canForge = w.money >= rec.money;
           var oreHtml = rec.ores.map(function (req) {
@@ -4665,28 +4743,52 @@ window.XianApp = window.XianApp || {};
         })() +
       "</div>";
 
-    var ascHtml = '<div class="section-title">已飛升太虛仙域之故人與道侶（' + ascendedLovers.length + " 人）</div>" +
+    var ascHtml = '<div class="section-title">已飛升太虛仙域之故人與道侶（' + ascendedLovers.length + ' 人 · 冊封仙后 1 位月貢+60仙功 / 九天仙君 4 位各月貢+25仙功）</div>' +
       (ascendedLovers.length === 0
         ? '<div class="muted" style="margin-bottom:14px;">目前上界尚無已飛升的熟人，可在下方降下仙橋接引下界摯愛飛升！</div>'
         : '<div class="item-grid" style="margin-bottom:14px;">' + ascendedLovers.map(function (p) {
             var isKinImm = E.isBloodKin && E.isBloodKin(protag, p);
             var isFoeImm = (p.enemyIds && p.enemyIds.indexOf(0) !== -1) || (protag.enemyIds && protag.enemyIds.indexOf(p.id) !== -1);
             var canImmDual = !isKinImm && !isFoeImm && !E.isMarriedToOther(p) && !p.blessedMarriage && !E.isPostpartum(protag) && !E.isPostpartum(p);
+            var isEmpImm = w.immortalEmpressId === p.id;
+            var isConsImm = (w.immortalConsortIds || []).indexOf(p.id) !== -1;
+            var canCanon = !isKinImm && !isFoeImm && !E.isMarriedToOther(p) && !p.blessedMarriage && p.age >= 16;
             return '<div class="item-card">' +
               '<div style="display:flex;align-items:center;gap:10px;">' +
                 '<img src="' + app.getPortraitSrc(p) + '" alt="" style="width:48px;height:48px;border-radius:6px;object-fit:cover;border:1px solid var(--gold-bright);" />' +
                 '<div>' +
-                  '<div><span class="p-link" data-pid="' + p.id + '">' + escHtml(p.name) + '</span> ' + roleBadgeHtml(p.role) + (isKinImm ? ' <span class="rel-pill">親眷</span>' : "") + "</div>" +
+                  '<div><span class="p-link" data-pid="' + p.id + '">' + escHtml(p.name) + '</span> ' + roleBadgeHtml(p.role) +
+                    (isEmpImm ? ' <span class="rel-pill rel-pill-spouse">太虛仙后</span>' : (isConsImm ? ' <span class="rel-pill rel-pill-consort">九天仙君</span>' : "")) +
+                    (isKinImm ? ' <span class="rel-pill">親眷</span>' : "") + "</div>" +
                   '<div class="muted" style="font-size:11.5px;">好感 ' + Math.floor(p.love) + ' · 精氣 ' + app.formatNum(p.exp1) + "/" + app.formatNum(E.getMaxExp1(p)) + "</div>" +
                 "</div>" +
               "</div>" +
-              '<div class="item-card-actions">' +
-                (canImmDual
-                  ? '<button type="button" class="btn btn-pink btn-sm" data-immortal-dual="' + p.id + '">仙域雙修</button>'
-                  : '<span class="muted" style="font-size:11.5px;">' + (isKinImm ? "仙域天倫敘舊" : (isFoeImm ? "上界宿敵" : "靜養／有主")) + "</span>") +
+              '<div class="item-card-actions" style="display:flex;flex-wrap:wrap;gap:5px;">' +
+                (canImmDual ? '<button type="button" class="btn btn-pink btn-xs" data-immortal-dual="' + p.id + '">仙域雙修</button>' : "") +
+                (canCanon && !isEmpImm ? '<button type="button" class="btn btn-gold btn-xs" data-canonize-imm="empress:' + p.id + '">冊封仙后</button>' : "") +
+                (canCanon && !isEmpImm && !isConsImm ? '<button type="button" class="btn btn-outline btn-xs" data-canonize-imm="consort:' + p.id + '">冊封仙君</button>' : "") +
+                ((isEmpImm || isConsImm) ? '<button type="button" class="btn btn-ghost btn-xs" data-canonize-imm="revoke:' + p.id + '">收回位號</button>' : "") +
               "</div>" +
             "</div>";
           }).join("") + "</div>");
+
+    var canImmRealm = w.lastImmortalRealmMonth !== curM;
+    var immCompOpts = '<option value="0">獨身御霞探境</option>' + ascendedLovers.filter(function (lp) {
+      return lp.age >= 16 && !(E.isBloodKin && E.isBloodKin(protag, lp));
+    }).map(function (lp) {
+      return '<option value="' + lp.id + '">攜仙侶 ' + escHtml(lp.name) + "</option>";
+    }).join("");
+    var immRealmsHtml = '<div class="section-title" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">' +
+      '<span>九重天仙域秘境探秘（每月一次 · 天階通靈套裝法寶與鴻蒙雙修）</span>' +
+      '<select id="sel-imm-realm-comp" style="width:auto;min-width:150px;">' + immCompOpts + "</select></div>" +
+      '<div class="immortal-grid" style="margin-bottom:14px;">' + (app.IMMORTAL_REALMS || []).map(function (irm) {
+        var affordIrm = (w.immortalMerit || 0) >= irm.costMerit;
+        return '<div class="abode-card" style="border-left:3px solid ' + irm.color + ';">' +
+          '<div><div class="stat-row"><strong style="color:' + irm.color + ';">' + escHtml(irm.name) + '</strong><span class="abode-lv-badge">耗 ' + irm.costMerit + ' 仙功</span></div>' +
+          '<div class="item-card-desc" style="margin-top:6px;">' + escHtml(irm.desc) + "</div></div>" +
+          '<div class="item-card-actions"><button type="button" class="btn btn-gold btn-sm" data-imm-realm="' + irm.id + '"' + ((!canImmRealm || !affordIrm) ? " disabled" : "") + '>' + (!canImmRealm ? "本月已探秘境" : (!affordIrm ? "仙功不足" : "開啟九重天秘境")) + "</button></div>" +
+        "</div>";
+      }).join("") + "</div>";
 
     var sumHtml = '<div class="section-title">破界仙橋 · 接引下界摯愛飛升（好感 ≥ 90 · 耗 100 仙功或 800 靈石）</div>' +
       (summonCands.length === 0
@@ -4707,7 +4809,7 @@ window.XianApp = window.XianApp || {};
             "</div>";
           }).join("") + "</div>");
 
-    openSheet("太虛仙域 · 上界行宮", banner + factionsHtml + actsHtml + ascHtml + sumHtml, "immortal", null);
+    openSheet("太虛仙域 · 上界行宮", banner + factionsHtml + actsHtml + immRealmsHtml + ascHtml + sumHtml, "immortal", null);
   }
 
   function openGazetteModal(issueIdx) {
@@ -6584,6 +6686,49 @@ window.XianApp = window.XianApp || {};
       if (tribBtn) {
         var tribPid = parseInt(tribBtn.getAttribute("data-partner-trib"), 10);
         if (E.triggerPartnerTribulation && E.triggerPartnerTribulation(tribPid)) closeSheet();
+        return;
+      }
+      var unArr = ev.target.closest("[data-unlock-array]");
+      if (unArr) {
+        if (E.unlockAbodeArray && E.unlockAbodeArray(unArr.getAttribute("data-unlock-array"))) openAbodeModal();
+        return;
+      }
+      var togArr = ev.target.closest("[data-toggle-array]");
+      if (togArr) {
+        if (E.toggleAbodeArray && E.toggleAbodeArray(togArr.getAttribute("data-toggle-array"))) openAbodeModal();
+        return;
+      }
+      var divBtn = ev.target.closest("[data-divine-mode]");
+      if (divBtn) {
+        var dMode = divBtn.getAttribute("data-divine-mode");
+        var dArg = "";
+        if (dMode === "steer_market") {
+          var smSel = $("sel-steer-mkt");
+          dArg = smSel ? smSel.value : "alchemy_boom";
+        } else if (dMode === "steer_realm") {
+          var srSel = $("sel-steer-realm");
+          dArg = srSel ? srSel.value : "ancient_vault";
+        }
+        if (E.castTianjiDivination && E.castTianjiDivination(dMode, dArg)) openAbodeModal();
+        return;
+      }
+      if (ev.target.id === "btn-engrave-set") {
+        var slSet = $("sel-set-slot");
+        var idSet = $("sel-set-id");
+        if (slSet && idSet && E.engraveEquipSet && E.engraveEquipSet(parseInt(slSet.value, 10), idSet.value)) openAbodeModal();
+        return;
+      }
+      var immRmBtn = ev.target.closest("[data-imm-realm]");
+      if (immRmBtn) {
+        var icSel = $("sel-imm-realm-comp");
+        var icId = icSel ? parseInt(icSel.value, 10) : 0;
+        if (E.exploreImmortalRealm && E.exploreImmortalRealm(immRmBtn.getAttribute("data-imm-realm"), icId)) closeSheet();
+        return;
+      }
+      var canBtn = ev.target.closest("[data-canonize-imm]");
+      if (canBtn) {
+        var cParts = canBtn.getAttribute("data-canonize-imm").split(":");
+        if (E.canonizeImmortalConsort && E.canonizeImmortalConsort(parseInt(cParts[1], 10), cParts[0])) openImmortalModal();
         return;
       }
       var immFac = ev.target.closest("[data-imm-faction]");

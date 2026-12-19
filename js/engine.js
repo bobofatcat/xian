@@ -371,6 +371,78 @@ window.XianApp = window.XianApp || {};
       return out;
     },
 
+    // v37: Compute active 2pc/3pc Ancient Relic Set synergies on any cultivator
+    getEquipSetBonuses: function (p) {
+      var res = { atkPct: 0, expPct: 0, lvupAdd: 0, deathSub: 0, dualPct: 0, duelDmgPct: 0, duelHealPct: 0, groupDualBonus: 0, realmCoreAdd: 0, activeSets: [] };
+      if (!p || !p.equipped || !app.ARTIFACT_SETS) return res;
+      var counts = {};
+      var keys = Object.keys(p.equipped);
+      for (var i = 0; i < keys.length; i++) {
+        var eq = p.equipped[keys[i]];
+        if (eq && eq.setId && app.ARTIFACT_SETS[eq.setId]) {
+          counts[eq.setId] = (counts[eq.setId] || 0) + 1;
+        }
+      }
+      var sKeys = Object.keys(counts);
+      for (var j = 0; j < sKeys.length; j++) {
+        var sid = sKeys[j];
+        var cnt = counts[sid];
+        var cfg = app.ARTIFACT_SETS[sid];
+        if (!cfg || cnt < 2) continue;
+        var tierObj = cnt >= 3 ? cfg.p3 : cfg.p2;
+        res.atkPct += tierObj.atkPct || 0;
+        res.expPct += tierObj.expPct || 0;
+        res.lvupAdd += tierObj.lvupAdd || 0;
+        res.deathSub += tierObj.deathSub || 0;
+        res.dualPct += tierObj.dualPct || 0;
+        res.duelDmgPct += tierObj.duelDmgPct || 0;
+        res.duelHealPct += tierObj.duelHealPct || 0;
+        res.groupDualBonus += tierObj.groupDualBonus || 0;
+        res.realmCoreAdd += tierObj.realmCoreAdd || 0;
+        res.activeSets.push({ id: sid, name: cfg.name, shortName: cfg.shortName, color: cfg.color, count: cnt, tierDesc: cnt >= 3 ? cfg.desc3 : cfg.desc2 });
+      }
+      return res;
+    },
+
+    // v37: Compute Cave Abode Guardian Array & 2-Array Combo Resonance bonuses
+    getAbodeArrayBonuses: function (world) {
+      var w = world || this.world;
+      var res = { expPct: 0, atkPct: 0, dualPct: 0, lvupAdd: 0, deathSub: 0, alchemySucc: 0, alchemyDouble: 0, veinBonusPct: 0, raidDefPct: 0, stealthCaught: 0, monthlyHdSub: 0, monthlyHarmony: 0, combo: null };
+      if (!w || !w.abodeArrays || !app.ABODE_ARRAYS) return res;
+      var act = (w.abodeArrays.active || []).slice(0, 2);
+      for (var i = 0; i < act.length; i++) {
+        var cfg = app.ABODE_ARRAYS[act[i]];
+        if (!cfg) continue;
+        res.expPct += cfg.expPct || 0;
+        res.atkPct += cfg.atkPct || 0;
+        res.dualPct += cfg.dualPct || 0;
+        res.lvupAdd += cfg.lvupAdd || 0;
+        res.deathSub += cfg.deathSub || 0;
+        res.alchemySucc += cfg.alchemySucc || 0;
+        res.veinBonusPct += cfg.veinBonusPct || 0;
+        res.raidDefPct += cfg.raidDefPct || 0;
+        res.stealthCaught = Math.max(res.stealthCaught, cfg.stealthCaught || 0);
+        res.monthlyHdSub += cfg.monthlyHdSub || 0;
+      }
+      if (act.length === 2 && app.ABODE_ARRAY_COMBOS) {
+        var key = act.slice().sort().join("+");
+        var cmb = app.ABODE_ARRAY_COMBOS[key];
+        if (cmb) {
+          res.combo = cmb;
+          res.expPct += cmb.expPct || 0;
+          res.atkPct += cmb.atkPct || 0;
+          res.dualPct += cmb.dualPct || 0;
+          res.lvupAdd += cmb.lvupAdd || 0;
+          res.deathSub += cmb.deathSub || 0;
+          res.alchemyDouble += cmb.alchemyDouble || 0;
+          res.raidDefPct += cmb.raidDefPct || 0;
+          res.monthlyHdSub += cmb.monthlyHdSub || 0;
+          res.monthlyHarmony += cmb.monthlyHarmony || 0;
+        }
+      }
+      return res;
+    },
+
     getManualLevel: function (manualId, world) {
       var w = world || this.world;
       return (w && w.manuals && w.manuals[manualId]) ? w.manuals[manualId] : 0;
@@ -402,6 +474,7 @@ window.XianApp = window.XianApp || {};
       }
       return out;
     },
+
 
     getTagStat: function (p, prop) {
       var sum = 0;
@@ -483,6 +556,7 @@ window.XianApp = window.XianApp || {};
       return out;
     },
 
+
     addReputation: function (kind, delta) {
       var w = this.world;
       if (!w) return;
@@ -539,7 +613,9 @@ window.XianApp = window.XianApp || {};
       var base = realm.baseExp / (realm.realmDays || 160);
       var tagMult = 1 + this.getTagStat(p, "expMult");
       var resExpPct = this.getEquipResonance(p).expPct || 0;
-      var equipMult = 1 + (this.getEquipBonus(p, "expPct") + resExpPct) / 100;
+      var setExpPct = this.getEquipSetBonuses(p).expPct || 0;
+      var arrExpPct = p.isProtagonist ? (this.getAbodeArrayBonuses(this.world).expPct || 0) : 0;
+      var equipMult = 1 + (this.getEquipBonus(p, "expPct") + resExpPct + setExpPct + arrExpPct) / 100;
       var sectMult = p.isProtagonist ? (1 + this.getSectPerkVal(1) / 100) : 1; // Lingxiao Sect affinity bonus
       var manualMult = p.isProtagonist ? (1 + this.getManualLevel("juqi") * 0.10 + this.getLegacyBonuses().expPct / 100) : 1;
       var eraMult = (this.world && this.world.worldEra === "spirit_tide") ? 1.35 : 1;
@@ -584,7 +660,9 @@ window.XianApp = window.XianApp || {};
       var stageScale = p.levelL === 0 ? (1 + p.levelS * 0.10) : (1 + p.levelS * 0.25);
       var tagMult = 1 + this.getTagStat(p, "atkMult");
       var resAtkPct = this.getEquipResonance(p).atkPct || 0;
-      var equipMult = 1 + (this.getEquipBonus(p, "atkPct") + resAtkPct) / 100;
+      var setAtkPct = this.getEquipSetBonuses(p).atkPct || 0;
+      var arrAtkPct = p.isProtagonist ? (this.getAbodeArrayBonuses(w).atkPct || 0) : 0;
+      var equipMult = 1 + (this.getEquipBonus(p, "atkPct") + resAtkPct + setAtkPct + arrAtkPct) / 100;
       var skillMult = 1;
       var swordMult = 1;
       if (p.isProtagonist && w) {
@@ -638,7 +716,9 @@ window.XianApp = window.XianApp || {};
       if (p.originDebuffCured && origLvAdd < 0) origLvAdd = 0;
       var artLvAdd = this.getSectArtsBonus(p, this.world).lvupAdd || 0;
       var resLvAdd = this.getEquipResonance(p).lvupAdd || 0;
-      var total = base + (p.lvupBonus || 0) + sectLvAdd + manualLvAdd + constLvAdd + origLvAdd + artLvAdd + resLvAdd + this.getTagStat(p, "lvupAdd") + this.getEquipBonus(p, "lvupAdd");
+      var setLvAdd = this.getEquipSetBonuses(p).lvupAdd || 0;
+      var arrLvAdd = p.isProtagonist ? (this.getAbodeArrayBonuses(this.world).lvupAdd || 0) : 0;
+      var total = base + (p.lvupBonus || 0) + sectLvAdd + manualLvAdd + constLvAdd + origLvAdd + artLvAdd + resLvAdd + setLvAdd + arrLvAdd + this.getTagStat(p, "lvupAdd") + this.getEquipBonus(p, "lvupAdd");
       return clamp(Math.round(total * 10) / 10, 1, 100);
     },
 
@@ -662,7 +742,9 @@ window.XianApp = window.XianApp || {};
       if (p.originDebuffCured && origDeathDelta > 0) origDeathDelta = 0;
       var destinyDelta = p.isProtagonist ? (this.getDestinyConfig().deathAdd || 0) : 0;
       var artDeathSub = this.getSectArtsBonus(p, this.world).deathSub || 0;
-      var rate = realm.deathRate + origDeathDelta + destinyDelta - (p.fuBonus || 0) - buddhistSub - artDeathSub - this.getTagStat(p, "deathReduce") - this.getEquipBonus(p, "deathSub");
+      var setDeathSub = this.getEquipSetBonuses(p).deathSub || 0;
+      var arrDeathSub = p.isProtagonist ? (this.getAbodeArrayBonuses(this.world).deathSub || 0) : 0;
+      var rate = realm.deathRate + origDeathDelta + destinyDelta - (p.fuBonus || 0) - buddhistSub - artDeathSub - setDeathSub - arrDeathSub - this.getTagStat(p, "deathReduce") - this.getEquipBonus(p, "deathSub");
       return clamp(Math.round(rate * 10) / 10, 0, 95);
     },
 
@@ -724,7 +806,9 @@ window.XianApp = window.XianApp || {};
       var resDualB = (this.getEquipResonance(protag).dualPct || 0) + Math.round((this.getEquipResonance(npc).dualPct || 0) * 0.5);
       var veinDualB = (w && w.occupiedVeins && w.occupiedVeins.crimson_spring_vein) ? 12 : 0;
       var tribDualB = npc.tribulationCleared ? 12 : 0;
-      return Math.round((100 + skillBonus + partnerBonus + tacitBonus + roleBonus + hehuanPerk + originBonus + jadeBedBonus + constDualBonus + cauldronBonus + lewdBonus + artDualB + resDualB + veinDualB + tribDualB) * realmFactor);
+      var setDualB = (this.getEquipSetBonuses(protag).dualPct || 0) + Math.round((this.getEquipSetBonuses(npc).dualPct || 0) * 0.5);
+      var arrDualB = this.getAbodeArrayBonuses(w).dualPct || 0;
+      return Math.round((100 + skillBonus + partnerBonus + tacitBonus + roleBonus + hehuanPerk + originBonus + jadeBedBonus + constDualBonus + cauldronBonus + lewdBonus + artDualB + resDualB + veinDualB + tribDualB + setDualB + arrDualB) * realmFactor);
     },
 
     // v20: Increment carnal experience / lewdness (0..100) and report tier upgrades cleanly
@@ -1057,6 +1141,7 @@ window.XianApp = window.XianApp || {};
       }
       return out;
     },
+
 
     getMasterFellowDisciples: function (person, world) {
       var w = world || this.world;
@@ -1564,6 +1649,13 @@ window.XianApp = window.XianApp || {};
         realmRunsThisMonth: 0,
         occupiedVeins: {},
         customArt: null,
+        abodeArrays: { unlocked: [], active: [] },
+        lastDivinationMonth: -99,
+        divinationForecast: null,
+        tianjiWardUntilDay: 0,
+        immortalEmpressId: null,
+        immortalConsortIds: [],
+        lastImmortalRealmMonth: -99,
         imprisonedBy: null,
         action: { type: "journey", targetId: null, progress: 0, maxProgress: 18, topId: null, creampie: true },
         logs: [],
@@ -2314,6 +2406,7 @@ window.XianApp = window.XianApp || {};
       return out;
     },
 
+
     inheritAsChild: function (childId) {
       var w = this.world;
       var oldProtag = w.protagonist;
@@ -2367,8 +2460,14 @@ window.XianApp = window.XianApp || {};
         if (p.pregnant && p.pregnant.fatherId !== undefined) {
           p.pregnant.fatherId = remap(p.pregnant.fatherId);
         }
+        if (p.cauldronOwnerId !== null && p.cauldronOwnerId !== undefined) {
+          p.cauldronOwnerId = remap(p.cauldronOwnerId);
+        }
         p.isConsortOfProtag = false;
         p.starred = false;
+        // v37 fix: clear previous-generation personal tribulation bond flags so Gen-2+ heir can form their own bonds
+        p.tribulationCleared = false;
+        p.tribulationTitle = "";
         if (p.history) {
           for (var hi = 0; hi < p.history.length; hi++) {
             p.history[hi].text = remapTextLinks(p.history[hi].text);
@@ -2405,6 +2504,17 @@ window.XianApp = window.XianApp || {};
       if (w.customSect && w.customSect.discipleIds && w.customSect.discipleIds.length) {
         w.customSect.discipleIds = remapArr(w.customSect.discipleIds).filter(function (id) { return id !== 0; });
       }
+      if (w.storyArcs) {
+        var arcKeys = Object.keys(w.storyArcs);
+        for (var ai = 0; ai < arcKeys.length; ai++) {
+          var arcObj = w.storyArcs[arcKeys[ai]];
+          if (!arcObj) continue;
+          if (arcObj.allyId !== null && arcObj.allyId !== undefined) arcObj.allyId = remap(arcObj.allyId);
+          if (arcObj.spiritNpcId !== null && arcObj.spiritNpcId !== undefined) arcObj.spiritNpcId = remap(arcObj.spiritNpcId);
+          if (arcObj.demonNpcId !== null && arcObj.demonNpcId !== undefined) arcObj.demonNpcId = remap(arcObj.demonNpcId);
+          if (arcObj.lordNpcId !== null && arcObj.lordNpcId !== undefined) arcObj.lordNpcId = remap(arcObj.lordNpcId);
+        }
+      }
 
       // Update map & protagonist slot
       delete w.persons[heirOldId];
@@ -2424,10 +2534,16 @@ window.XianApp = window.XianApp || {};
       heir.concubineIds = [];
       w.protagonist = heir;
       w.inImmortalRealm = false;
+      w.immortalEmpressId = null;
+      w.immortalConsortIds = [];
+      w.divinationForecast = null;
+      w.tianjiWardUntilDay = 0;
       w.exLoverIds = [];
       w.formerMasterIds = [];
       w.graduatedMasterIds = [];
       w.cauldronVigilance = 0;
+      w.heartDemon = 0;
+      w.protagWanted = 0;
       w.originFateDone = true;
       w.lastLegacyFoeYear = w.year;
       // Preserve up to 3 living mortal enemies of the previous generation for Gen-2+ vendetta encounters
@@ -3025,7 +3141,9 @@ window.XianApp = window.XianApp || {};
     checkDualCultivationCaught: function (partner) {
       var w = this.world;
       var protag = w.protagonist;
-      if (this.isProtagRestricted(w) || Math.random() >= 0.18) return;
+      var arrSt = this.getAbodeArrayBonuses(w);
+      var caughtProb = 0.18 * (1 - (arrSt.stealthCaught || 0));
+      if (this.isProtagRestricted(w) || Math.random() >= caughtProb) return;
       var curDayC = this.getTotalDays(w);
       var rivals = this.getStarredPersons().filter(function (x) {
         return x.id !== partner.id && x.live && !x.fly && x.age >= 16 && x.love >= 55 && !x.specialType &&
@@ -4926,19 +5044,24 @@ window.XianApp = window.XianApp || {};
       return { realm: realm, companion: comp, lines: summaryLines };
     },
 
-    // v36: Monthly Secret Realm Celestial Phenomenon refresh
+    // v36/v37: Monthly Secret Realm Celestial Phenomenon refresh (honors Tianji Divination locked forecast!)
     refreshRealmPhenomenon: function (forcedRealmId, forcedPhenId) {
       var w = this.world;
       if (!w) return null;
       var realms = app.SECRET_REALMS || [];
       var phens = app.REALM_PHENOMENA || [];
       if (!realms.length || !phens.length) return null;
-      var rm = forcedRealmId ? realms.find(function (x) { return x.id === forcedRealmId; }) : pick(realms);
-      var ph = forcedPhenId ? phens.find(function (x) { return x.id === forcedPhenId; }) : pick(phens);
+      var curMk = w.year + "_" + w.month;
+      var fc = (!forcedRealmId && !forcedPhenId && w.divinationForecast && w.divinationForecast.targetMonthKey === curMk)
+        ? w.divinationForecast : null;
+      var useR = forcedRealmId || (fc && fc.realmId) || null;
+      var useP = forcedPhenId || (fc && fc.phenomenonId) || null;
+      var rm = useR ? realms.find(function (x) { return x.id === useR; }) : pick(realms);
+      var ph = useP ? phens.find(function (x) { return x.id === useP; }) : pick(phens);
       if (!rm) rm = realms[0];
       if (!ph) ph = phens[0];
       w.realmPhenomenon = {
-        monthKey: w.year + "_" + w.month,
+        monthKey: curMk,
         realmId: rm.id,
         phenomenonId: ph.id
       };
@@ -5195,7 +5318,9 @@ window.XianApp = window.XianApp || {};
       var openStage3 = function () {
         var s3 = pick((app.SECRET_REALM_STAGES && app.SECRET_REALM_STAGES.stage3) || [{ title: "核心秘藏", body: "你已抵達「{REALM}」核心秘庫。" }]);
         var bloodRisk = phenId === "blood_moon" ? -0.06 : 0;
-        var coreSuccess = clamp((highRisk ? 0.56 : 0.72) + bloodRisk + (comp ? 0.14 : 0) + (protag.constitution ? 0.06 : 0), 0.35, 0.92);
+        var setCoreB = Engine.getEquipSetBonuses(protag).realmCoreAdd || 0;
+        var wardB = (w.tianjiWardUntilDay && w.tianjiWardUntilDay >= Engine.getTotalDays(w)) ? 0.08 : 0;
+        var coreSuccess = clamp((highRisk ? 0.56 : 0.72) + bloodRisk + (comp ? 0.14 : 0) + (protag.constitution ? 0.06 : 0) + setCoreB + wardB, 0.35, 0.95);
         Engine.queueModal({
           type: "choices",
           title: "【第三層 / 3】" + s3.title + " · " + realm.name,
@@ -7712,9 +7837,10 @@ window.XianApp = window.XianApp || {};
       });
       spirit.spiritTier = 1;
       spirit.locFami = this.getHomeLocFami(w);
+      var oldMaxSw = this.getMaxAtk(protag, w);
       w.persons[spirit.id] = spirit;
       w.sword.spiritId = spirit.id;
-      protag.atk = this.getMaxAtk(protag, w);
+      this.syncAtkPreserveRatio(protag, oldMaxSw, w);
       this.addLog("【劍靈誕生】經長年以靈氣溫養，本命神劍終生靈智，化形為絕世美男劍靈" + app.pLink(spirit) + "（武力提升至 3 倍）！", {
         aboutProtag: true, highlight: "gold", personIds: [0, spirit.id]
       });
@@ -7752,11 +7878,12 @@ window.XianApp = window.XianApp || {};
       });
       pet.spiritTier = 1;
       pet.locFami = this.getHomeLocFami(w);
+      var oldMaxPet = this.getMaxAtk(protag, w);
       w.persons[pet.id] = pet;
       w.egg.petId = pet.id;
       var masterTag = sp === "dragon" ? 20 : 21; // 龍之主 / 鳳之主
       if (protag.tags.indexOf(masterTag) === -1) protag.tags.push(masterTag);
-      protag.atk = this.getMaxAtk(protag, w);
+      this.syncAtkPreserveRatio(protag, oldMaxPet, w);
       var title = sp === "dragon" ? "蒼龍龍君" : "赤鳳鳳君";
       this.addLog("【神獸化形】溫養許久的神秘靈蛋破殼而出並歷劫化形，成為對你依戀至深的" + title + app.pLink(pet) + "！", {
         aboutProtag: true, highlight: "gold", personIds: [0, pet.id]
@@ -8212,7 +8339,8 @@ window.XianApp = window.XianApp || {};
       var gCfg = app.ABODE_UPGRADES.garden;
 
       var shijiaMult = 1 + (this.getSectPerkVal(8, w) * 2) / 100; // Noble Clan spirit vein gold multiplier
-      var dailyGold = Math.round((veinCfg.dailyMoney[clamp((ab.spiritVeinLv || 1) - 1, 0, 4)] || 8) * shijiaMult);
+      var arrVeinMult = 1 + ((this.getAbodeArrayBonuses(w).veinBonusPct || 0) / 100);
+      var dailyGold = Math.round((veinCfg.dailyMoney[clamp((ab.spiritVeinLv || 1) - 1, 0, 4)] || 8) * shijiaMult * arrVeinMult);
       w.money += dailyGold;
 
       var gIdx = clamp((ab.gardenLv || 1) - 1, 0, 4);
@@ -8292,8 +8420,9 @@ window.XianApp = window.XianApp || {};
       var veinAlcB = (w.occupiedVeins && w.occupiedVeins.immortal_herb_vein) ? 0.08 : 0;
       var cArtAlcB = (w.customArt && app.CUSTOM_ART_PATHS && app.CUSTOM_ART_PATHS[w.customArt.path])
         ? ((app.CUSTOM_ART_PATHS[w.customArt.path].alchemyCritPerTier || 0) * clamp(w.customArt.tier || 1, 1, 5) / 100) : 0;
-      var doubleChance = Math.min(0.95, baseDouble + ywPct / 100 + alcDiscCnt * 0.10 + (hasYwArt ? 0.12 : 0) + veinAlcB + cArtAlcB);
-      var extraSucc = profSucc + alcDiscCnt * 0.08 + (hasYwArt ? 0.10 : 0) + (ywPct / 100) * 0.45;
+      var arrAlcB = this.getAbodeArrayBonuses(w);
+      var doubleChance = Math.min(0.95, baseDouble + ywPct / 100 + alcDiscCnt * 0.10 + (hasYwArt ? 0.12 : 0) + veinAlcB + cArtAlcB + ((arrAlcB.alchemyDouble || 0) / 100));
+      var extraSucc = profSucc + alcDiscCnt * 0.08 + (hasYwArt ? 0.10 : 0) + (ywPct / 100) * 0.45 + ((arrAlcB.alchemySucc || 0) / 100);
       return {
         rankName: rankName,
         totalCrafted: total,
@@ -8970,7 +9099,7 @@ window.XianApp = window.XianApp || {};
         return;
       }
 
-      if (npc.lust >= 90 && npc.atk > protag.atk) {
+      if (!this.isNpcAbducted(npc) && !npc.isCauldron && npc.lust >= 90 && npc.atk > protag.atk) {
         this.addLog(app.pLink(npc) + "一口拒絕了解除道侶契約的提議，道侶竟想離開自己這件事令他神色驟然陰沉下來。", {
           aboutProtag: true, highlight: "danger", personIds: [0, npc.id]
         });
@@ -8980,6 +9109,10 @@ window.XianApp = window.XianApp || {};
 
       protag.partnerId = null;
       npc.partnerId = null;
+      npc.guestUntilDay = 0;
+      if (!this.isAbodePermanentResident(npc, w) && !this.isNpcAbducted(npc)) {
+        npc.locFami = npc.fami;
+      }
       if (!w.exLoverIds) w.exLoverIds = [];
       if (w.exLoverIds.indexOf(npc.id) === -1) w.exLoverIds.push(npc.id);
       protag.exp = Math.round(protag.exp * 0.8);
@@ -9594,7 +9727,10 @@ window.XianApp = window.XianApp || {};
       }
       var eq = w.equips[idx];
       if (!eq) return;
-      var val = Math.round(eq.price * 0.6);
+      var refMult = 1 + (eq.refineLv || 0) * 0.25;
+      var markMult = eq.spiritMark ? 1.45 : 1;
+      var setMult = eq.setId ? 1.25 : 1;
+      var val = Math.round(eq.price * 0.6 * refMult * markMult * setMult);
       w.equips.splice(idx, 1);
       w.money += val;
       this.emit("toast", "以 " + val + " 靈石售出「" + eq.name + "」。");
@@ -10672,7 +10808,7 @@ window.XianApp = window.XianApp || {};
       }
       var eq = w.equips[equipIdx];
       if (!eq) return 0;
-      var dustGain = (eq.grade + 1) * 2;
+      var dustGain = (eq.grade + 1) * 2 + (eq.refineLv || 0) + (eq.spiritMark ? 3 : 0);
       w.equips.splice(equipIdx, 1);
       w.spiritDust = (w.spiritDust || 0) + dustGain;
       app.Audio.click();
@@ -11237,6 +11373,17 @@ window.XianApp = window.XianApp || {};
         eDmg = Math.round(eDmg * 0.6);
       }
 
+      // v37: Apply 3-piece Ancient Artifact Set combat procs (Taixu Sword +15% dmg, Qinglian +8% regen/round)
+      var setDuelB = this.getEquipSetBonuses(protag);
+      if (setDuelB.duelDmgPct > 0) {
+        pDmg = Math.round(pDmg * (1 + setDuelB.duelDmgPct / 100));
+      }
+      if (setDuelB.duelHealPct > 0 && d.pHp > 0) {
+        var setHeal = Math.round(d.pMaxHp * setDuelB.duelHealPct);
+        d.pHp = Math.min(d.pMaxHp, d.pHp + setHeal);
+        note += "（青蓮三件套護體回氣 +" + app.formatNum(setHeal) + "）";
+      }
+
       d.eHp = Math.max(0, d.eHp - pDmg);
       d.pHp = Math.max(0, d.pHp - eDmg);
       d.log.push("【第 " + d.round + " 合】你使出「" + moveCfg.name + "」對陣「" + eCfg.name + "」：" + note + "（敵 -" + app.formatNum(pDmg) + " / 我 -" + app.formatNum(eDmg) + "）");
@@ -11394,6 +11541,19 @@ window.XianApp = window.XianApp || {};
           if (pTarget && tObj) {
             this.completePartnerTribulation(pTarget, tObj, "攜手血戰破劫");
           }
+        } else if (d.context === "immortal_realm_boss") {
+          var immBossEq = app.createRandomEquipment(7, { setId: d.preferredSet || "taixu_sword" });
+          immBossEq.spiritMark = true;
+          immBossEq.spiritMarkName = pick(["紫電龍紋", "青蓮道紋", "星河劍紋", "鳳炎古紋", "太虛靈紋"]);
+          w.equips.push(immBossEq);
+          w.immortalMerit = (w.immortalMerit || 0) + 280;
+          w.yang += 4;
+          w.spiritDust = (w.spiritDust || 0) + 6;
+          if (w.stats) w.stats.spiritMarkCount = (w.stats.spiritMarkCount || 0) + 1;
+          this.appendLifeEpisode(protag, "九天奪魁", "於上界「" + (d.immRealmName || "九重天仙境") + "」力克鎮庫仙尊" + enemy.name + "，奪得天階套裝通靈仙寶「" + immBossEq.name + "」。");
+          this.addLog("【九重天秘境大捷】" + app.pLink(protag) + "於「" + (d.immRealmName || "九重天仙境") + "」力壓鎮庫仙尊" + app.pLink(enemy) + "，奪得天階通靈仙寶「" + immBossEq.name + "」、仙功 +280、陽氣 +4、器魂石 +6！", {
+            aboutProtag: true, highlight: "gold", personIds: [0, enemy.id]
+          });
         } else if (d.context === "immortal") {
           var celEq = app.createRandomEquipment(7);
           w.equips.push(celEq);
@@ -11421,7 +11581,7 @@ window.XianApp = window.XianApp || {};
         }
       } else {
         d.log.push("【鬥法惜敗】「" + enemy.name + "」技高一籌，你穩住氣息先行退避！");
-        if (d.context === "immortal") {
+        if (d.context === "immortal" || d.context === "immortal_realm_boss") {
           w.immortalMerit = (w.immortalMerit || 0) + 60;
           this.addLog("【太虛論道切磋】" + app.pLink(protag) + "與上界仙尊" + app.pLink(enemy) + "切磋三合雖稍遜半招，仍悟得上界妙理，仙功 +60！", {
             aboutProtag: true, highlight: "gold", personIds: [0, enemy.id]
@@ -12346,6 +12506,7 @@ window.XianApp = window.XianApp || {};
       });
       return out;
     },
+
 
     triggerHaremDrama: function (manualTrigger) {
       var w = this.world;
@@ -13365,6 +13526,7 @@ window.XianApp = window.XianApp || {};
       }
       return out;
     },
+
 
     // Capture defeated enemy or purchase blackmarket captive as Cave Abode Cauldron (NEVER voluntary lover!)
     captureAsCauldron: function (npcId, originType) {
@@ -18291,10 +18453,11 @@ window.XianApp = window.XianApp || {};
       } else if (kind === "celestial_tribulation") {
         var tribWin = Math.random() < clamp(0.52 + (w.immortalMerit || 0) / 3000 + (protag.constitution === "qinglian" ? 0.12 : 0), 0.45, 0.86);
         if (tribWin) {
+          var oldMaxImmC = this.getMaxAtk(protag, w);
           w.immortalMerit = (w.immortalMerit || 0) + 320;
           w.yang += 3;
           w.immortalBodyLv = Math.min(10, (w.immortalBodyLv || 0) + 1);
-          protag.atk = this.getMaxAtk(protag, w);
+          this.syncAtkPreserveRatio(protag, oldMaxImmC, w);
           this.addLog("【渡過仙魔大劫】九霄紫劫落下，你以不朽仙軀硬抗仙魔天火蛻骨重鑄！仙體淬煉至 Lv." + w.immortalBodyLv + "（永久仙武 +" + (w.immortalBodyLv * 4) + "%）、仙功 +320、陽氣 +3！", {
             aboutProtag: true, highlight: "gold", personIds: [0]
           });
@@ -18332,7 +18495,8 @@ window.XianApp = window.XianApp || {};
         w.immortalMerit = (w.immortalMerit || 0) + 180;
         w.yang += 2;
         w.money += 500;
-        protag.atk = this.getMaxAtk(protag, w);
+        var maxImmM = this.getMaxAtk(protag, w);
+        protag.atk = Math.min(maxImmM, protag.atk + Math.round(maxImmM * 0.25));
         this.addLog("【太虛 · 參悟金仙大道】" + app.pLink(protag) + "於無垠太虛星海靜坐悟道，感應混元仙則，純粹陽氣 +2、靈石 +500、仙功 +180！", {
           aboutProtag: true, highlight: "gold", personIds: [0]
         });
@@ -18381,10 +18545,11 @@ window.XianApp = window.XianApp || {};
         onChoice: function (ch) {
           var act = ch && ch.act;
           if (act === "love") {
+            var oldMaxEmpL = Engine.getMaxAtk(protag, w);
             w.immortalMerit = (w.immortalMerit || 0) + 380;
             w.immortalBodyLv = Math.min(10, (w.immortalBodyLv || 0) + 1);
             w.immortalEmperorTitle = "紅塵仙帝";
-            protag.atk = Engine.getMaxAtk(protag, w);
+            Engine.syncAtkPreserveRatio(protag, oldMaxEmpL, w);
             for (var k in w.persons) {
               if (!Object.prototype.hasOwnProperty.call(w.persons, k)) continue;
               var fp = w.persons[k];
@@ -18397,13 +18562,14 @@ window.XianApp = window.XianApp || {};
               aboutProtag: true, highlight: "pink", personIds: [0]
             });
           } else if (act === "sword") {
+            var oldMaxEmpS = Engine.getMaxAtk(protag, w);
             w.immortalMerit = (w.immortalMerit || 0) + 420;
             w.immortalBodyLv = Math.min(10, (w.immortalBodyLv || 0) + 1);
             w.immortalEmperorTitle = "太虛劍帝";
             w.yang += 5;
             var eqEmp = app.createRandomEquipment(7);
             w.equips.push(eqEmp);
-            protag.atk = Engine.getMaxAtk(protag, w);
+            Engine.syncAtkPreserveRatio(protag, oldMaxEmpS, w);
             Engine.addLog("【證道 · 太虛劍帝】" + app.pLink(protag) + "以無上劍意斬裂問道劫雲，獲封「太虛劍帝」並降下天階仙寶「" + eqEmp.name + "」（仙功 +420、陽氣 +5）！", {
               aboutProtag: true, highlight: "gold", personIds: [0]
             });
@@ -18613,6 +18779,10 @@ window.XianApp = window.XianApp || {};
         this.emit("toast", this.getProtagRestrictedMsg("外出私會撩撥他人道侶", w));
         return false;
       }
+      if (this.isPostpartum(protag) || this.isPostpartum(target)) {
+        this.emit("toast", "正處於產後靜養保護期，暫不可外出私會撩撥！");
+        return false;
+      }
       if (this.isNpcAbducted(target) || target.isCauldron) {
         this.emit("toast", target.name + " 目前身陷囚禁或爐鼎之中，無法暗中約出撩撥！");
         return false;
@@ -18708,6 +18878,7 @@ window.XianApp = window.XianApp || {};
         if (spouse) this.addMutualEnemy(target, spouse);
         target.love = clamp(target.love + 16, 0, 100);
         target.guestUntilDay = Math.max(target.guestUntilDay || 0, this.getTotalDays(w) + 20);
+        target.locFami = this.getHomeLocFami(w);
         if (w.stats) w.stats.stealLoverCount = (w.stats.stealLoverCount || 0) + 1;
         this.addReputation("demonic", 10);
         this.addReputation("allure", 10);
@@ -18764,8 +18935,8 @@ window.XianApp = window.XianApp || {};
         this.emit("toast", "產後靜養保護期內暫不可動武強闖喜堂搶親！");
         return false;
       }
-      if (target.age < 16 || (target.parents && target.parents.indexOf(0) !== -1)) {
-        this.emit("toast", "不可對未成年人或親生子嗣行強闖搶親之舉！");
+      if (target.age < 16 || this.isBloodKin(protag, target)) {
+        this.emit("toast", "不可對未成年人或血脈至親行強闖搶親之舉！");
         return false;
       }
       if (this.isNpcAbducted(target) || target.isCauldron || this.isNpcAbducted(spouse) || spouse.isCauldron) {
@@ -18780,10 +18951,13 @@ window.XianApp = window.XianApp || {};
       if (Math.random() < winChance) {
         target.partnerId = null;
         spouse.partnerId = null;
+        target.blessedMarriage = false;
+        spouse.blessedMarriage = false;
         spouse.atk = Math.max(1, Math.round(spouse.atk * 0.42));
         target.known = true;
         target.starred = true;
         target.guestUntilDay = Math.max(target.guestUntilDay || 0, this.getTotalDays(w) + 30);
+        target.locFami = this.getHomeLocFami(w);
         target.love = clamp(target.love + (target.love >= 55 ? 20 : 6), 0, 100);
         target.lust = clamp((target.lust || 0) + 18, 0, 100);
         if (w.stats) w.stats.stealLoverCount = (w.stats.stealLoverCount || 0) + 1;
@@ -19677,9 +19851,32 @@ window.XianApp = window.XianApp || {};
       if (!this.isProtagRestricted(w) && (w.exLoverIds || []).length > 0 && Math.random() < 0.30 && !this.modalPaused) {
         this.triggerExLoverEvent(false);
       }
-      // v29/v30 Monthly Pulse: Active/Graduated Disciple Tribute, Miaoyin Art Heart-Demon Cleansing & Gen-2+ Legacy Foe
-      if ((w.learnedSectArts || []).indexOf("art_miaoyin") !== -1 && (w.heartDemon || 0) > 0) {
-        this.adjustHeartDemon(-3);
+      // v29/v30/v37 Monthly Pulse: Active/Graduated Disciple Tribute, Miaoyin Art & Abode Array Cleansing, Immortal Consorts Merit & Gen-2+ Legacy Foe
+      var arrMon = this.getAbodeArrayBonuses(w);
+      if (((w.learnedSectArts || []).indexOf("art_miaoyin") !== -1 || arrMon.monthlyHdSub > 0) && (w.heartDemon || 0) > 0) {
+        var hdDrop = ((w.learnedSectArts || []).indexOf("art_miaoyin") !== -1 ? 3 : 0) + (arrMon.monthlyHdSub || 0);
+        this.adjustHeartDemon(-hdDrop);
+      }
+      if (arrMon.monthlyHarmony > 0) {
+        w.haremHarmony = clamp((w.haremHarmony || 50) + arrMon.monthlyHarmony, 0, 100);
+      }
+      if (w.inImmortalRealm) {
+        var immIncome = 0;
+        if (w.immortalEmpressId) {
+          var empObj = this.getPerson(w.immortalEmpressId);
+          if (empObj && empObj.live && empObj.fly) immIncome += 60;
+        }
+        var cListImm = w.immortalConsortIds || [];
+        for (var ici = 0; ici < cListImm.length; ici++) {
+          var icObj = this.getPerson(cListImm[ici]);
+          if (icObj && icObj.live && icObj.fly) immIncome += 25;
+        }
+        if (immIncome > 0) {
+          w.immortalMerit = (w.immortalMerit || 0) + immIncome;
+          this.addLog("【太虛行宮月俸】仙后與諸位仙君協理上界行宮，本月匯聚太虛仙功 +" + immIncome + "！", {
+            aboutProtag: true, highlight: "pink", personIds: [0]
+          });
+        }
       }
       this.runMonthlyDisciplePulse();
       if (!this.isProtagRestricted(w) && w.protagonist.masterId !== null && w.protagonist.masterId !== undefined && !this.modalPaused && Math.random() < 0.18) {
@@ -19721,10 +19918,14 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       if (!w) return null;
       var keys = Object.keys(this.MARKET_TRENDS);
-      var tid = (forcedTrendId && this.MARKET_TRENDS[forcedTrendId]) ? forcedTrendId : pick(keys);
+      var curMkM = w.year + "_" + w.month;
+      var fcM = (!forcedTrendId && w.divinationForecast && w.divinationForecast.targetMonthKey === curMkM)
+        ? w.divinationForecast : null;
+      var pickTid = forcedTrendId || (fcM && fcM.trendId) || null;
+      var tid = (pickTid && this.MARKET_TRENDS[pickTid]) ? pickTid : pick(keys);
       var tCfg = this.MARKET_TRENDS[tid];
       w.marketState = {
-        monthKey: w.year + "_" + w.month,
+        monthKey: curMkM,
         trendId: tid,
         herbMult: tCfg.herbMult,
         oreMult: tCfg.oreMult,
@@ -20162,6 +20363,466 @@ window.XianApp = window.XianApp || {};
         ],
         onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); }
       });
+      return true;
+    },
+
+    // v37: Cave Abode Guardian Array Formation Unlock & 2-Slot Active Toggle
+    unlockAbodeArray: function (arrayId) {
+      var w = this.world;
+      var protag = w && w.protagonist;
+      var cfg = app.ABODE_ARRAYS && app.ABODE_ARRAYS[arrayId];
+      if (!w || !protag || !cfg) return false;
+      if (this.isProtagRestricted(w)) {
+        this.emit("toast", this.getProtagRestrictedMsg("佈設洞府護法大陣", w));
+        return false;
+      }
+      if (!w.abodeArrays) w.abodeArrays = { unlocked: [], active: [] };
+      if (w.abodeArrays.unlocked.indexOf(arrayId) !== -1) {
+        this.emit("toast", "已解鎖「" + cfg.name + "」，可直接切換啟用！");
+        return false;
+      }
+      if (w.money < cfg.costMoney) {
+        this.emit("toast", "靈石不足（刻劃「" + cfg.name + "」陣基需 " + cfg.costMoney + " 靈石）！");
+        return false;
+      }
+      if ((w.spiritDust || 0) < cfg.costDust) {
+        this.emit("toast", "器魂石不足（陣眼靈核需 " + cfg.costDust + " 顆器魂石）！");
+        return false;
+      }
+      var oldMax = this.getMaxAtk(protag, w);
+      w.money -= cfg.costMoney;
+      w.spiritDust -= cfg.costDust;
+      w.abodeArrays.unlocked.push(arrayId);
+      if (w.abodeArrays.active.length < 2) {
+        w.abodeArrays.active.push(arrayId);
+      }
+      this.syncAtkPreserveRatio(protag, oldMax, w);
+      var bonusNow = this.getAbodeArrayBonuses(w);
+      this.addLog("【洞府佈陣 · " + cfg.name + "】" + app.pLink(protag) + "耗費 " + cfg.costMoney + " 靈石與 " + cfg.costDust + " 顆器魂石於洞府山門刻就「" + cfg.name + "」" + (bonusNow.combo ? ("，更與現有陣法激發雙陣合鳴【" + bonusNow.combo.name + "】！") : "！"), {
+        aboutProtag: true, highlight: "gold", personIds: [0]
+      });
+      app.Audio.chime();
+      this.emit("toast", "已刻成護法陣「" + cfg.name + "」" + (bonusNow.combo ? ("並激發合陣【" + bonusNow.combo.name + "】！") : "！"));
+      this.emit("tick", w);
+      return true;
+    },
+
+    toggleAbodeArray: function (arrayId) {
+      var w = this.world;
+      var protag = w && w.protagonist;
+      var cfg = app.ABODE_ARRAYS && app.ABODE_ARRAYS[arrayId];
+      if (!w || !protag || !cfg) return false;
+      if (this.isProtagRestricted(w)) {
+        this.emit("toast", this.getProtagRestrictedMsg("切換洞府護法陣法", w));
+        return false;
+      }
+      if (!w.abodeArrays || w.abodeArrays.unlocked.indexOf(arrayId) === -1) {
+        this.emit("toast", "尚未刻劃「" + cfg.name + "」陣基！");
+        return false;
+      }
+      var oldMax = this.getMaxAtk(protag, w);
+      var idx = w.abodeArrays.active.indexOf(arrayId);
+      if (idx !== -1) {
+        w.abodeArrays.active.splice(idx, 1);
+        this.syncAtkPreserveRatio(protag, oldMax, w);
+        app.Audio.click();
+        this.emit("toast", "已暫收「" + cfg.name + "」陣紋。");
+      } else {
+        if (w.abodeArrays.active.length >= 2) {
+          w.abodeArrays.active.shift();
+        }
+        w.abodeArrays.active.push(arrayId);
+        this.syncAtkPreserveRatio(protag, oldMax, w);
+        var bNow = this.getAbodeArrayBonuses(w);
+        app.Audio.chime();
+        this.emit("toast", "已啟用「" + cfg.name + "」" + (bNow.combo ? (" · 合陣共鳴【" + bNow.combo.name + "】生效！") : "！"));
+      }
+      this.emit("tick", w);
+      return true;
+    },
+
+    // v37: Nine-Heavens Tianji Divination & Fate Steering (九霄天機問卦預卜)
+    castTianjiDivination: function (mode, steerArg) {
+      var w = this.world;
+      var protag = w && w.protagonist;
+      if (!w || !protag || !protag.live) return false;
+      if (this.isProtagRestricted(w)) {
+        this.emit("toast", this.getProtagRestrictedMsg("起壇演卦窺測天機", w));
+        return false;
+      }
+      var curM = w.year * 12 + w.month;
+      if (w.lastDivinationMonth === curM) {
+        this.emit("toast", "本月已起壇問卦窺測過天機，過頻洩漏天機恐遭反噬，請待下月！");
+        return false;
+      }
+      var isSeer = protag.fami === 5 || protag.originId === "blind_seer" || protag.originId === "transmigrated_master";
+      var disc = isSeer ? 0.5 : 1.0;
+
+      if (mode === "omen") {
+        var costO = Math.round(220 * disc);
+        if (w.money < costO) {
+          this.emit("toast", "起壇演卦需靈石 " + costO + "！");
+          return false;
+        }
+        w.money -= costO;
+        w.lastDivinationMonth = curM;
+        var ny = w.month === 12 ? (w.year + 1) : w.year;
+        var nm = w.month === 12 ? 1 : (w.month + 1);
+        var nextTrend = pick(Object.keys(this.MARKET_TRENDS || { steady: 1 }));
+        var nextRealm = pick(app.SECRET_REALMS || [{ id: "herb_valley", name: "萬藥靈谷" }]);
+        var nextPhen = pick(app.REALM_PHENOMENA || [{ id: "spirit_surge", name: "靈潮噴發" }]);
+        w.divinationForecast = {
+          targetMonthKey: ny + "_" + nm,
+          trendId: nextTrend,
+          trendName: (this.MARKET_TRENDS[nextTrend] && this.MARKET_TRENDS[nextTrend].name) || nextTrend,
+          realmId: nextRealm.id,
+          realmName: nextRealm.name,
+          phenomenonId: nextPhen.id,
+          phenomenonName: nextPhen.name
+        };
+        this.addLog("【九霄天機 · 預卜下月】" + app.pLink(protag) + "起壇占卦窺得下月（第 " + ny + " 年 " + nm + " 月）定數：商會行市必轉「" + w.divinationForecast.trendName + "」，「" + nextRealm.name + "」將現【" + nextPhen.name + "】！", {
+          aboutProtag: true, highlight: "gold", personIds: [0]
+        });
+        app.Audio.chime();
+        this.emit("toast", "天機卦成！已鎖定並洞悉下月商會行情與秘境異變！");
+        this.emit("tick", w);
+        return true;
+      }
+
+      if (mode === "steer_market") {
+        if (protag.levelL < 2 && !isSeer) {
+          this.emit("toast", "逆轉九州商會氣運須達金丹期以上（或星機閣／盲眼卦師出身）！");
+          return false;
+        }
+        var costSM = Math.round(480 * disc);
+        if (w.money < costSM || w.yang < 1) {
+          this.emit("toast", "逆轉商機天象需 " + costSM + " 靈石與 1 點陽氣！");
+          return false;
+        }
+        var tid = (steerArg && this.MARKET_TRENDS[steerArg]) ? steerArg : "alchemy_boom";
+        w.money -= costSM;
+        w.yang -= 1;
+        w.lastDivinationMonth = curM;
+        this.refreshMarketPrices(tid);
+        this.addLog("【逆轉天機 · 商運移星】" + app.pLink(protag) + "以靈石與純陽真元撥動九州財氣，當月商會行市瞬間轉為「" + this.MARKET_TRENDS[tid].name + "」！", {
+          aboutProtag: true, highlight: "gold", personIds: [0]
+        });
+        app.Audio.chime();
+        this.emit("toast", "逆天改運成功！本月商會行市已即時轉為「" + this.MARKET_TRENDS[tid].name + "」！");
+        this.emit("tick", w);
+        return true;
+      }
+
+      if (mode === "steer_realm") {
+        if (protag.levelL < 2 && !isSeer) {
+          this.emit("toast", "引動秘境天象異變須達金丹期以上（或星機閣／盲眼卦師出身）！");
+          return false;
+        }
+        var costSR = Math.round(480 * disc);
+        if (w.money < costSR || w.yang < 1) {
+          this.emit("toast", "引動秘境天象異變需 " + costSR + " 靈石與 1 點陽氣！");
+          return false;
+        }
+        var parts = String(steerArg || "ancient_vault").split(":");
+        var phenChoice = parts[0] || "ancient_vault";
+        var eligibleRealms = (app.SECRET_REALMS || []).filter(function (r) { return protag.levelL >= r.minRealm; });
+        var targetR = (parts[1] && eligibleRealms.find(function (r) { return r.id === parts[1]; })) || (eligibleRealms.length ? eligibleRealms[eligibleRealms.length - 1] : app.SECRET_REALMS[0]);
+        var phenObj = (app.REALM_PHENOMENA || []).find(function (x) { return x.id === phenChoice; }) || app.REALM_PHENOMENA[1];
+        w.money -= costSR;
+        w.yang -= 1;
+        w.lastDivinationMonth = curM;
+        this.refreshRealmPhenomenon(targetR.id, phenObj.id);
+        this.addLog("【逆轉天機 · 秘境啟象】" + app.pLink(protag) + "於洞府觀星台引動九天星光，強行令「" + targetR.name + "」即刻湧現【" + phenObj.name + "】異變！", {
+          aboutProtag: true, highlight: "gold", personIds: [0]
+        });
+        app.Audio.chime();
+        this.emit("toast", "天象已定！「" + targetR.name + "」現已湧現【" + phenObj.name + "】！");
+        this.emit("tick", w);
+        return true;
+      }
+
+      // Default mode === "ward": 30-day Tianji Protection + cleanse heartDemon & wanted
+      var costW = Math.round(260 * disc);
+      if (w.money < costW) {
+        this.emit("toast", "起壇消災祈福需 " + costW + " 靈石！");
+        return false;
+      }
+      w.money -= costW;
+      w.lastDivinationMonth = curM;
+      w.tianjiWardUntilDay = this.getTotalDays(w) + 30;
+      this.adjustHeartDemon(-10);
+      this.adjustProtagWanted(-10);
+      this.addLog("【九霄天機 · 消災庇佑】" + app.pLink(protag) + "焚香問卦化煞消災，獲 30 日「天機庇佑」（秘境核心破禁 +8%），心魔 -10、通緝 -10！", {
+        aboutProtag: true, highlight: "gold", personIds: [0]
+      });
+      app.Audio.chime();
+      this.emit("toast", "天機消災庇佑生效 30 日！心魔 -10、通緝 -10！");
+      this.emit("tick", w);
+      return true;
+    },
+
+    // v37: Engrave an Ancient Relic Set Seal onto a worn Grade 3+ artifact (5 spiritDust + 650 money)
+    engraveEquipSet: function (slotId, setId) {
+      var w = this.world;
+      var protag = w && w.protagonist;
+      if (!w || !protag) return false;
+      if (this.isProtagRestricted(w)) {
+        this.emit("toast", this.getProtagRestrictedMsg("為隨身法寶銘刻古套裝印記", w));
+        return false;
+      }
+      var eq = protag.equipped && protag.equipped[slotId];
+      var setCfg = app.ARTIFACT_SETS && app.ARTIFACT_SETS[setId];
+      if (!eq || !setCfg) {
+        this.emit("toast", "請選擇已穿戴之法寶與目標上古套裝！");
+        return false;
+      }
+      if (eq.grade < 3) {
+        this.emit("toast", "僅「宇階（Grade 3）」以上法寶承受得住上古套裝印記銘刻！");
+        return false;
+      }
+      if (eq.setId === setId) {
+        this.emit("toast", "「" + eq.name + "」早已銘刻「" + setCfg.name + "」印記！");
+        return false;
+      }
+      if ((w.spiritDust || 0) < 5 || w.money < 650) {
+        this.emit("toast", "銘刻上古套裝印記需 5 顆器魂石與 650 靈石！");
+        return false;
+      }
+      var oldMax = this.getMaxAtk(protag, w);
+      w.spiritDust -= 5;
+      w.money -= 650;
+      eq.setId = setId;
+      eq.setName = setCfg.shortName;
+      eq.name = "【" + setCfg.shortName + "】" + eq.name.replace(/^【[^】]+】/, "");
+      this.syncAtkPreserveRatio(protag, oldMax, w);
+      var setState = this.getEquipSetBonuses(protag);
+      var actHit = setState.activeSets.find(function (s) { return s.id === setId; });
+      this.addLog("【上古套裝銘刻】" + app.pLink(protag) + "耗費器魂石為「" + eq.name + "」刻上「" + setCfg.name + "」古印" + (actHit ? ("，成功激發【" + actHit.name + " " + actHit.count + "件套】羈絆！") : "！"), {
+        aboutProtag: true, highlight: "gold", personIds: [0]
+      });
+      app.Audio.chime();
+      this.emit("toast", "已銘刻「" + setCfg.name + "」印記" + (actHit ? ("（" + actHit.count + "件套羈絆已啟動！）") : "！"));
+      this.emit("tick", w);
+      return true;
+    },
+
+    // v37: Post-Ascension Nine-Heavens Upper-Realm Secret Realms Exploration (太虛仙域 · 九重天秘境)
+    exploreImmortalRealm: function (realmId, companionId) {
+      var w = this.world;
+      var protag = w && w.protagonist;
+      if (!w || !w.inImmortalRealm || !protag || !protag.live) return false;
+      var realm = (app.IMMORTAL_REALMS || []).find(function (r) { return r.id === realmId; });
+      if (!realm) return false;
+      var curM = w.year * 12 + w.month;
+      if (w.lastImmortalRealmMonth === curM) {
+        this.emit("toast", "本月已親探過一次九重天仙境，仙脈星門需待下月重開！");
+        return false;
+      }
+      if ((w.immortalMerit || 0) < realm.costMerit) {
+        this.emit("toast", "開啟「" + realm.name + "」仙門需太虛仙功 " + realm.costMerit + " 點！");
+        return false;
+      }
+      w.immortalMerit -= realm.costMerit;
+      w.lastImmortalRealmMonth = curM;
+
+      var comp = (companionId && companionId > 0) ? this.getPerson(companionId) : null;
+      if (comp && (!comp.live || !comp.fly || !comp.known || comp.age < 16 || this.isBloodKin(protag, comp))) comp = null;
+
+      var choices = [];
+      if (realmId === "jade_pool_ruin") {
+        choices = [
+          {
+            label: "汲取太乙玉露淬煉仙軀 · 奪青蓮天階套裝仙寶",
+            desc: "仙體 Lv+1（滿級轉陽氣 +5）、必得天階通靈【青蓮】套裝法寶 ×1、仙功 +150",
+            onPick: function () {
+              var oldM = Engine.getMaxAtk(protag, w);
+              if ((w.immortalBodyLv || 0) < 10) w.immortalBodyLv = (w.immortalBodyLv || 0) + 1;
+              else w.yang += 5;
+              Engine.syncAtkPreserveRatio(protag, oldM, w);
+              var eqJ = app.createRandomEquipment(7, { setId: "qinglian" });
+              eqJ.spiritMark = true;
+              eqJ.spiritMarkName = "青蓮道紋";
+              w.equips.push(eqJ);
+              w.immortalMerit += 150;
+              w.yang += 3;
+              Engine.appendLifeEpisode(protag, "瑤池探秘", "踏入上界「瑤池太古仙墟」汲取太乙玉露，奪得天階通靈套裝仙寶「" + eqJ.name + "」。");
+              Engine.addLog("【九重天秘境 · 瑤池太古仙墟】" + app.pLink(protag) + "滿載而歸！獲天階【青蓮道紋】「" + eqJ.name + "」、仙體 Lv." + w.immortalBodyLv + "、仙功 +150、陽氣 +3！", { aboutProtag: true, highlight: "gold", personIds: [0] });
+              app.Audio.chime();
+              Engine.emit("tick", w);
+            }
+          },
+          {
+            label: "煉化瑤池靈泉精華 · 換取海量仙功與器魂石",
+            desc: "穩獲太虛仙功 +240、器魂石 +8、靈石 +2200",
+            onPick: function () {
+              w.immortalMerit += 240;
+              w.spiritDust = (w.spiritDust || 0) + 8;
+              w.money += 2200;
+              Engine.addLog("【九重天秘境 · 瑤池採珍】" + app.pLink(protag) + "於瑤池仙墟採收太古仙珍，獲仙功 +240、器魂石 +8、靈石 +2200！", { aboutProtag: true, highlight: "gold", personIds: [0] });
+              app.Audio.chime();
+              Engine.emit("tick", w);
+            }
+          }
+        ];
+      } else if (realmId === "star_river_vault") {
+        choices = [
+          {
+            label: "拔劍挑戰鎮庫古劍仙尊 · 三回合星河問劍！",
+            desc: "戰勝必奪天階通靈【太虛劍尊】套裝仙寶、仙功 +280、陽氣 +4、器魂石 +6！",
+            onPick: function () {
+              var elders = Engine.getAllPersons().filter(function (x) { return !x.isProtagonist && x.live && x.fly && x.id !== (comp ? comp.id : -1); });
+              var boss = elders.length ? pick(elders) : null;
+              if (!boss) {
+                var eqS = app.createRandomEquipment(7, { setId: "taixu_sword" });
+                eqS.spiritMark = true; eqS.spiritMarkName = "星河劍紋";
+                w.equips.push(eqS); w.immortalMerit += 280; w.yang += 4;
+                Engine.addLog("【九重天秘境 · 星河劍庫】" + app.pLink(protag) + "破開無主劍陣，奪得「" + eqS.name + "」與仙功 +280！", { aboutProtag: true, highlight: "gold", personIds: [0] });
+                Engine.emit("tick", w);
+                return;
+              }
+              boss.known = true;
+              var d = Engine.startTacticalDuel(boss.id, "immortal_realm_boss", comp ? comp.id : undefined);
+              if (d) {
+                d.immRealmName = realm.name;
+                d.preferredSet = "taixu_sword";
+              }
+            }
+          },
+          {
+            label: "觀摩星河劍碑領悟劍韻 · 穩妥收寶撤返",
+            desc: "無戰損獲得仙功 +210、器魂石 +7、純粹陽氣 +3",
+            onPick: function () {
+              w.immortalMerit += 210;
+              w.spiritDust = (w.spiritDust || 0) + 7;
+              w.yang += 3;
+              Engine.addLog("【九重天秘境 · 星河觀碑】" + app.pLink(protag) + "於九天星河劍庫悟道得仙功 +210、器魂石 +7、陽氣 +3！", { aboutProtag: true, highlight: "gold", personIds: [0] });
+              app.Audio.chime();
+              Engine.emit("tick", w);
+            }
+          }
+        ];
+      } else {
+        // primordial_chaos_sea
+        if (comp) {
+          choices.push({
+            label: "攜仙侶" + comp.name + "共赴鴻蒙星海雙修 · 證不朽仙緣",
+            desc: "立即展開上界仙侶雙修長篇！對方好感鎖滿 100、默契 +50、仙功 +240、陽氣 +4",
+            onPick: function () {
+              comp.love = 100;
+              comp.sday = (comp.sday || 0) + 50;
+              w.immortalMerit += 240;
+              w.yang += 4;
+              Engine.appendLifeEpisode(protag, "鴻蒙仙緣", "攜飛升仙侶" + comp.name + "共遊九重天「混沌鴻蒙仙海」，星河為帳共參不朽大道。");
+              Engine.addLog("【九重天秘境 · 鴻蒙雙修】" + app.pLink(protag) + "攜" + app.pLink(comp) + "於混沌鴻蒙仙海靈肉交融，獲仙功 +240、陽氣 +4、默契 +50！", { aboutProtag: true, highlight: "pink", personIds: [0, comp.id] });
+              Engine.performImmediateIntimacy(comp.id, undefined, true, { venue: "celestial" });
+            }
+          });
+        }
+        choices.push({
+          label: "凝練「不朽傳承仙印」福澤凡塵血脈 · 兼奪太古龍鳳天寶",
+          desc: "下界所有在世子嗣與門徒突破 +15%、壽元 +40 年，必得天階通靈【太古龍鳳】套裝法寶！",
+          onPick: function () {
+            var eqL = app.createRandomEquipment(7, { setId: "longfeng" });
+            eqL.spiritMark = true;
+            eqL.spiritMarkName = "紫電龍紋";
+            w.equips.push(eqL);
+            w.immortalMerit += 220;
+            var cidsH = protag.childrenIds || [];
+            var cntH = 0;
+            for (var kh in w.persons) {
+              if (!Object.prototype.hasOwnProperty.call(w.persons, kh)) continue;
+              var hp = w.persons[kh];
+              if (!hp.live || hp.fly) continue;
+              var isDesc = (hp.parents && hp.parents.indexOf(0) !== -1) || hp.masterId === 0 || hp.graduatedFromProtag;
+              if (!isDesc && hp.parents) {
+                for (var gi = 0; gi < hp.parents.length; gi++) if (cidsH.indexOf(hp.parents[gi]) !== -1) { isDesc = true; break; }
+              }
+              if (isDesc) {
+                hp.exp = Math.min(Engine.getMaxExp(hp), hp.exp + Math.round(Engine.getMaxExp(hp) * 0.50));
+                hp.lvupBonus = (hp.lvupBonus || 0) + 15;
+                hp.ageBonus = (hp.ageBonus || 0) + 40;
+                cntH++;
+              }
+            }
+            Engine.appendLifeEpisode(protag, "鴻蒙賜印", "於混沌鴻蒙仙海凝練不朽傳承仙印垂蔭凡塵 " + cntH + " 位血脈門徒，並奪天階「" + eqL.name + "」。");
+            Engine.addLog("【九重天秘境 · 鴻蒙傳承印】" + app.pLink(protag) + "降下鴻蒙仙印澤被凡塵 " + cntH + " 位子嗣門徒（突破 +15%、壽元 +40 年），並奪天階【紫電龍紋】「" + eqL.name + "」！", { aboutProtag: true, highlight: "gold", personIds: [0] });
+            app.Audio.chime();
+            Engine.emit("tick", w);
+          }
+        });
+      }
+
+      this.queueModal({
+        type: "choices",
+        title: "九重天仙域秘境 · " + realm.name,
+        body: realm.desc + (comp ? ("\n（同行飛升仙侶：" + comp.name + " 並肩隨行，仙輝共鳴！）") : "") + "\n請抉擇你於此處上古仙境的探秘路線：",
+        choices: choices,
+        onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); }
+      });
+      return true;
+    },
+
+    // v37: Canonize Ascended Lovers as Immortal Empress (1) or Immortal Consorts (up to 4)
+    canonizeImmortalConsort: function (npcId, rankType) {
+      var w = this.world;
+      var protag = w && w.protagonist;
+      var npc = this.getPerson(npcId);
+      if (!w || !w.inImmortalRealm || !protag || !npc) return false;
+      if (!w.immortalConsortIds) w.immortalConsortIds = [];
+      if (rankType === "revoke") {
+        if (w.immortalEmpressId === npc.id) w.immortalEmpressId = null;
+        w.immortalConsortIds = w.immortalConsortIds.filter(function (id) { return id !== npc.id; });
+        npc.immortalRankTitle = "";
+        this.emit("toast", "已收回 " + npc.name + " 的上界仙宮冊封位號。");
+        this.emit("tick", w);
+        return true;
+      }
+      if (!npc.live || !npc.fly || !npc.known || npc.age < 16 || this.isBloodKin(protag, npc) || this.isMarriedToOther(npc) || npc.blessedMarriage) {
+        this.emit("toast", "僅可冊封已共登太虛仙域之非血親未婚故人或正室道侶！");
+        return false;
+      }
+      if (rankType === "empress") {
+        if (w.immortalEmpressId && w.immortalEmpressId !== npc.id) {
+          var prevEmp = this.getPerson(w.immortalEmpressId);
+          if (prevEmp) prevEmp.immortalRankTitle = "";
+        }
+        w.immortalConsortIds = w.immortalConsortIds.filter(function (id) { return id !== npc.id; });
+        w.immortalEmpressId = npc.id;
+        npc.immortalRankTitle = "太虛仙后";
+        npc.love = 100;
+        this.appendLifeEpisode(protag, "仙宮冊封", "於太虛行宮昭告諸天，冊封摯愛" + npc.name + "為「太虛仙后」，共享萬古仙途。");
+        this.appendLifeEpisode(npc, "受封仙后", "得" + protag.name + "於九重天親自冊封為「太虛仙后」，位冠仙宮。");
+        this.addLog("【太虛冊封 · 太虛仙后】" + app.pLink(protag) + "以無上仙禮冊封" + app.pLink(npc) + "為「太虛仙后」，每月自動匯聚太虛仙功 +60！", { aboutProtag: true, highlight: "pink", personIds: [0, npc.id] });
+        this.addMemory({
+          type: "milestone",
+          title: "仙宮大典 · 冊封太虛仙后 " + npc.name,
+          subtitle: "萬仙齊賀 · 永世共主太虛行宮",
+          paragraphs: ["九天仙樂齊鳴，你親手為" + npc.name + "戴上星河鳳冠，當著四大仙庭群仙冊封其為「太虛仙后」。自此漫漫不朽仙途，行宮玉座永遠為他留有一席。"],
+          results: [npc.name + " 榮膺「太虛仙后」尊號", "每月行宮自動進貢仙功 +60"],
+          personIds: [0, npc.id]
+        });
+      } else {
+        if (w.immortalEmpressId === npc.id) {
+          this.emit("toast", npc.name + " 已貴為「太虛仙后」！");
+          return false;
+        }
+        if (w.immortalConsortIds.indexOf(npc.id) !== -1) {
+          this.emit("toast", npc.name + " 已受封「九天仙君」！");
+          return false;
+        }
+        if (w.immortalConsortIds.length >= 4) {
+          this.emit("toast", "上界行宮「九天仙君」席位已滿（上限 4 位）！");
+          return false;
+        }
+        w.immortalConsortIds.push(npc.id);
+        npc.immortalRankTitle = "九天仙君";
+        npc.love = 100;
+        this.appendLifeEpisode(protag, "仙宮冊封", "於太虛行宮冊封" + npc.name + "為「九天仙君」，共伴不朽歲月。");
+        this.addLog("【太虛冊封 · 九天仙君】" + app.pLink(protag) + "冊封上界摯愛" + app.pLink(npc) + "為「九天仙君」，每月自動匯聚太虛仙功 +25！", { aboutProtag: true, highlight: "pink", personIds: [0, npc.id] });
+      }
+      app.Audio.heart();
+      this.emit("toast", "已冊封 " + npc.name + " 為「" + npc.immortalRankTitle + "」！每月自動匯聚仙功！");
+      this.emit("tick", w);
       return true;
     },
 
@@ -21422,6 +22083,15 @@ window.XianApp = window.XianApp || {};
       if (parsed.realmRunsThisMonth === undefined) parsed.realmRunsThisMonth = 0;
       if (!parsed.occupiedVeins) parsed.occupiedVeins = {};
       if (parsed.customArt === undefined) parsed.customArt = null;
+      if (!parsed.abodeArrays) parsed.abodeArrays = { unlocked: [], active: [] };
+      if (!parsed.abodeArrays.unlocked) parsed.abodeArrays.unlocked = [];
+      if (!parsed.abodeArrays.active) parsed.abodeArrays.active = [];
+      if (parsed.lastDivinationMonth === undefined) parsed.lastDivinationMonth = -99;
+      if (parsed.divinationForecast === undefined) parsed.divinationForecast = null;
+      if (parsed.tianjiWardUntilDay === undefined) parsed.tianjiWardUntilDay = 0;
+      if (parsed.immortalEmpressId === undefined) parsed.immortalEmpressId = null;
+      if (!parsed.immortalConsortIds) parsed.immortalConsortIds = [];
+      if (parsed.lastImmortalRealmMonth === undefined) parsed.lastImmortalRealmMonth = -99;
       if (parsed.haremHarmony === undefined) parsed.haremHarmony = 50;
       if (parsed.lastHaremDramaMonth === undefined) parsed.lastHaremDramaMonth = -99;
       if (parsed.lastBirthdayYear === undefined) parsed.lastBirthdayYear = 0;
@@ -21688,6 +22358,7 @@ window.XianApp = window.XianApp || {};
       }
       return out;
     },
+
 
     buildSlotMeta: function (w) {
       var p = w.protagonist;
