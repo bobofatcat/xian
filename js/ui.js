@@ -3802,6 +3802,32 @@ window.XianApp = window.XianApp || {};
             '<div class="abode-grid">' + arrCards + "</div></div>";
         })() +
         (function () {
+          var av = w.avatarClone || { active: false, tier: 0, task: "cultivate", runs: 0 };
+          var avTier = av.active ? (av.tier || 1) : 0;
+          var curAvCfg = avTier >= 1 && app.AVATAR_TIERS ? app.AVATAR_TIERS[avTier] : null;
+          var nextAvCfg = avTier < 3 && app.AVATAR_TIERS ? app.AVATAR_TIERS[avTier + 1] : null;
+          var realmOkAv = !nextAvCfg || w.protagonist.levelL >= nextAvCfg.minRealm;
+          var avUpBtn = nextAvCfg
+            ? '<button type="button" id="btn-avatar-upgrade" class="btn btn-gold btn-sm"' + (!realmOkAv ? " disabled" : "") + '>' +
+                (!realmOkAv ? ("需達" + app.REALMS[nextAvCfg.minRealm].name + "期") : ((avTier === 0 ? "凝練身外化身" : ("進階「" + escHtml(nextAvCfg.name) + "」")) + " (" + nextAvCfg.money + "石+" + nextAvCfg.dust + "魂+" + nextAvCfg.yang + "陽)")) + "</button>"
+            : '<span class="accent-jade" style="font-size:12.5px;font-weight:700;">已修成「一氣化三清」至高極境！</span>';
+          var taskCards = (app.AVATAR_TASKS || []).map(function (t) {
+            var isCurT = av.active && (av.task || "cultivate") === t.id;
+            return '<div class="abode-card" style="border-left:3px solid ' + t.color + ';' + (isCurT ? ("box-shadow:0 0 0 1px " + t.color + " inset;") : "") + '">' +
+              '<div><div class="stat-row"><strong style="color:' + t.color + ';">' + escHtml(t.name) + '</strong><span class="abode-lv-badge">' + (isCurT ? "執行中" : "可指派") + "</span></div>" +
+              '<div class="item-card-desc" style="margin-top:4px;">' + escHtml(t.desc) + "</div></div>" +
+              '<div class="item-card-actions">' +
+                '<button type="button" class="btn ' + (isCurT ? "btn-outline" : "btn-gold") + ' btn-sm" data-avatar-task="' + t.id + '"' + (!av.active || isCurT ? " disabled" : "") + '>' + (!av.active ? "請先凝練化身" : (isCurT ? "當前職責" : "改派此項職責")) + "</button>" +
+              "</div></div>";
+          }).join("");
+          return '<div class="profile-section"><h4>本命身外化身 · 一氣化三清（元嬰期解鎖 · 已收穫 ' + (av.runs || 0) + ' 月）</h4>' +
+            '<div class="stat-card" style="margin-bottom:8px;border-left:3px solid #90cdf4;">' +
+              '<div class="stat-row"><strong class="accent-gold">' + (curAvCfg ? escHtml(curAvCfg.name) : "尚未凝練身外化身") + '</strong>' + avUpBtn + "</div>" +
+              '<div class="muted" style="margin-top:4px;">' + (curAvCfg ? ("策略鬥法自動協戰 +" + Math.round(curAvCfg.duelDmgPct * 100) + "% 傷害並減傷 " + curAvCfg.duelGuardPct + "%，每月 1 日依所派職責自動反哺本體！") : "突破至元嬰期後可剖分神魂凝練身外化身，讓化身代你閉關吐納、四海尋寶、鎮守靈脈或慰問道侶！") + "</div>" +
+            "</div>" +
+            '<div class="abode-grid">' + taskCards + "</div></div>";
+        })() +
+        (function () {
           var curMDiv = w.year * 12 + w.month;
           var canDiv = w.lastDivinationMonth !== curMDiv;
           var isSeerD = w.protagonist.fami === 5 || w.protagonist.originId === "blind_seer" || w.protagonist.originId === "transmigrated_master";
@@ -4679,12 +4705,37 @@ window.XianApp = window.XianApp || {};
           '<button type="button" id="btn-purify-hd" class="btn btn-outline btn-sm"' + (curHd <= 0 ? " disabled" : "") + '>靜心滌魔 (180靈石)</button>' +
           '<button type="button" id="btn-clear-wanted" class="btn btn-danger btn-sm"' + (curWt <= 0 ? " disabled" : "") + '>消災撤榜 (' + clearWtCost + '靈石)</button>' +
         "</div></div>";
+      var terrUi = E.getKyushuTerritoryEffects ? E.getKyushuTerritoryEffects(w) : null;
+      var arrShieldLv = Math.max(1, Math.min(5, w.sectArrayShield || 1));
+      var curHalfArr = w.year * 2 + (w.month >= 7 ? 1 : 0);
+      var canReinArr = !isRogueH && arrShieldLv < 5 && w.lastArrayReinforceHalfYear !== curHalfArr;
+      var canSiegeBtn = !isRogueH && w.lastSectSiegeYear !== w.year;
+      var terrCardHtml = terrUi ? (
+        '<div class="stat-card" style="margin-bottom:12px;border-left:3px solid ' + terrUi.color + ';">' +
+          '<div class="stat-row"><strong style="color:' + terrUi.color + ';">九州宗門領土態勢 · ' + escHtml(terrUi.regimeName) + '</strong>' +
+          '<span class="abode-lv-badge">正道 ' + terrUi.righteousTotal + ' ｜ 魔域 ' + terrUi.demonTotal + ' ｜ 護山大陣 Lv.' + arrShieldLv + '/5</span></div>' +
+          '<div class="muted" style="margin-top:4px;">' + escHtml(terrUi.desc) + "</div>" +
+          '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">' +
+            terrUi.rankedSects.slice(0, 8).map(function (rs) {
+              var isMine = rs.sectId === protagH.fami;
+              return '<span class="mini-pill" style="' + (isMine ? "border-color:var(--border-gold-strong);color:#f6df87;" : "") + '">' + escHtml(rs.name) + ' ' + rs.power + ' 脈</span>';
+            }).join("") +
+          "</div>" +
+          (!isRogueH ? (
+            '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;">' +
+              '<button type="button" id="btn-reinforce-array" class="btn btn-gold btn-sm"' + (!canReinArr ? " disabled" : "") + '>' + (arrShieldLv >= 5 ? "護山大陣已滿級 Lv.5" : (!canReinArr ? "本半年已加固大陣" : ("加固護山大陣 Lv." + (arrShieldLv + 1) + " (" + (450 * arrShieldLv) + "石+" + (2 * arrShieldLv) + "魂)"))) + "</button>" +
+              '<button type="button" id="btn-sect-siege" class="btn btn-danger btn-sm"' + (!canSiegeBtn ? " disabled" : "") + '>' + (canSiegeBtn ? "巡防迎擊 · 護山大陣攻防戰 (每年)" : "今年山門防務已平定") + "</button>" +
+            "</div>"
+          ) : "") +
+        "</div>"
+      ) : "";
 
       body = '<div class="stat-card" style="margin-bottom:12px;">' +
           '<div class="stat-row"><span>當前所屬勢力與職銜</span><strong class="accent-gold">' + escHtml(E.getSectJobText(protagH)) + '（' + escHtml(curSectNameH) + "）</strong></div>" +
           '<div class="muted" style="margin-top:4px;">晉升路徑：於「宗門任務堂 → 職位晉升」累積任務與貢獻，依序晉升長老（解鎖開壇講道）→ 核心長老（高階歲俸）→ 宗主（執掌政令）；亦可拜師大能、改投他宗、歸隱散修或開山建宗！</div>' +
         "</div>" +
         daoStatusBar +
+        terrCardHtml +
         legacyStripHtml +
         masterQuickCard +
         disciplesHallCard +
@@ -4846,6 +4897,7 @@ window.XianApp = window.XianApp || {};
     var unlockedEndings = E.getUnlockedEndings ? E.getUnlockedEndings() : {};
     var endingCount = Object.keys(unlockedEndings).length;
     var galStats = E.getGalleryStats ? E.getGalleryStats() : { seen: {}, collected: 0, total: 237 };
+    var codexSum = E.getSpiritCodexSummary ? E.getSpiritCodexSummary(w) : { totalCollected: 0, maxCollectable: 34 };
     var starredMemCount = mems.filter(function (m) { return !!m.starred; }).length;
     var tabs =
       '<div class="tab-bar">' +
@@ -4858,13 +4910,48 @@ window.XianApp = window.XianApp || {};
         '<button type="button" class="tab-btn' + (memoryTab === "wedding" ? " active" : "") + '" data-mtab="wedding">道侶與冊封</button>' +
         '<button type="button" class="tab-btn' + (memoryTab === "milestone" ? " active" : "") + '" data-mtab="milestone">成長與傳承</button>' +
         '<button type="button" class="tab-btn' + (memoryTab === "chronicle" ? " active" : "") + '" data-mtab="chronicle">生平編年史</button>' +
+        '<button type="button" class="tab-btn' + (memoryTab === "codex" ? " active" : "") + '" data-mtab="codex">九州靈物志 (' + codexSum.totalCollected + '/' + codexSum.maxCollectable + ')</button>' +
         '<button type="button" class="tab-btn' + (memoryTab === "gallery" ? " active" : "") + '" data-mtab="gallery">紅塵畫卷圖鑑 (' + galStats.collected + '/' + galStats.total + ')</button>' +
         '<button type="button" class="tab-btn' + (memoryTab === "achievements" ? " active" : "") + '" data-mtab="achievements">仙途成就 (' + unlockedCount + '/' + (app.ACHIEVEMENTS || []).length + ')</button>' +
         '<button type="button" class="tab-btn' + (memoryTab === "endings" ? " active" : "") + '" data-mtab="endings">輪迴結局圖鑑 (' + endingCount + '/' + (app.ENDINGS_CATALOG || []).length + ')</button>' +
       "</div>";
 
     var body = "";
-    if (memoryTab === "gallery") {
+    if (memoryTab === "codex") {
+      var cxPct = Math.round((codexSum.totalCollected / Math.max(1, codexSum.maxCollectable)) * 100);
+      var cxActive = codexSum.activeMilestone;
+      var cxMsCards = (app.SPIRIT_CODEX_MILESTONES || []).map(function (ms) {
+        var got = codexSum.totalCollected >= ms.need;
+        return '<div class="ach-card' + (got ? " unlocked" : "") + '" style="border-left:3px solid ' + ms.color + ';">' +
+          '<div class="stat-row"><strong style="color:' + (got ? ms.color : "var(--text-muted)") + ';">' + escHtml(ms.title) + '</strong><span class="abode-lv-badge">' + ms.need + ' 種</span></div>' +
+          '<div class="muted" style="margin-top:4px;font-size:12px;">' + escHtml(ms.desc) + '</div>' +
+        "</div>";
+      }).join("");
+      var renderCodexPills = function (items, ownedList) {
+        return '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;">' + items.map(function (it) {
+          var has = ownedList.indexOf(it.id) !== -1;
+          return '<span class="mini-pill" style="' + (has ? ("border-color:" + (it.color || "#f6df87") + ";color:" + (it.color || "#f6df87") + ";") : "opacity:0.45;") + '">' +
+            (has ? ("已收錄 · " + escHtml(it.name)) : ("未收錄 · " + escHtml(it.name))) + "</span>";
+        }).join("") + "</div>";
+      };
+      var spiritItems = Object.keys(app.ARTIFACT_SPIRITS || {}).map(function (k) { return app.ARTIFACT_SPIRITS[k]; });
+      var setItems = Object.keys(app.ANCIENT_EQUIP_SETS || {}).map(function (k) {
+        var s = app.ANCIENT_EQUIP_SETS[k];
+        return { id: k, name: s.name, color: s.color || "#f6df87" };
+      });
+      body = '<div class="stat-card" style="margin-bottom:12px;border-left:3px solid #f6df87;">' +
+        '<div class="stat-row"><strong class="accent-gold">九州靈物奇珍總錄 · 已收錄 ' + codexSum.totalCollected + ' / ' + codexSum.maxCollectable + '（' + cxPct + '%）</strong>' +
+        '<span class="abode-lv-badge">' + (cxActive ? ("當前光環：" + escHtml(cxActive.title)) : "收錄滿 4 種點亮光環") + "</span></div>" +
+        '<div class="bar-track" style="margin:8px 0;"><div class="bar-fill bar-gold" style="width:' + cxPct + '%"></div></div>' +
+        '<div class="muted">' + (cxActive ? ("生效永久加成：" + escHtml(cxActive.desc)) : "廣泛收服天地異火、契約神獸、點化法寶器靈、集齊上古套裝與秘閣奇器即可自動啟用圖錄里程碑光環！") + "</div>" +
+        "</div>" +
+        '<div class="ach-grid" style="margin-bottom:12px;">' + cxMsCards + "</div>" +
+        '<div class="profile-section"><h4>天地異火榜（' + codexSum.flamesOwned.length + '/' + codexSum.flameMax + '）</h4>' + renderCodexPills(app.HEAVENLY_FLAMES || [], codexSum.flamesOwned) + "</div>" +
+        '<div class="profile-section"><h4>太古神獸錄（' + codexSum.beastsOwned.length + '/' + codexSum.beastMax + '）</h4>' + renderCodexPills(app.SPIRIT_BEASTS || [], codexSum.beastsOwned) + "</div>" +
+        '<div class="profile-section"><h4>萬寶器靈譜（' + codexSum.spiritsOwned.length + '/' + codexSum.spiritMax + '）</h4>' + renderCodexPills(spiritItems, codexSum.spiritsOwned) + "</div>" +
+        '<div class="profile-section"><h4>上古套裝錄（' + codexSum.setsOwned.length + '/' + codexSum.setMax + '）</h4>' + renderCodexPills(setItems, codexSum.setsOwned) + "</div>" +
+        '<div class="profile-section"><h4>秘閣奇器譜（' + codexSum.intArtsOwned.length + '/' + codexSum.intMax + '）</h4>' + renderCodexPills(app.INTIMATE_ARTIFACTS || [], codexSum.intArtsOwned) + "</div>";
+    } else if (memoryTab === "gallery") {
       var galPct = Math.round((galStats.collected / Math.max(1, galStats.total)) * 100);
       var galClaimed = w.galleryClaimed || {};
       var msHtml = '<div class="ach-grid" style="margin-bottom:12px;">' + (app.GALLERY_MILESTONES || []).map(function (ms) {
@@ -7500,6 +7587,23 @@ window.XianApp = window.XianApp || {};
       if (homeHeir) {
         var hIdH = parseInt(homeHeir.getAttribute("data-heir-homecoming"), 10);
         if (E.triggerHeirHomecoming(hIdH, true) && currentSheetMode === "person") closeSheet();
+        return;
+      }
+      if (ev.target.id === "btn-avatar-upgrade") {
+        if (E.condenseOrUpgradeAvatar() && currentSheetMode === "abode") openAbodeModal();
+        return;
+      }
+      var avTaskBtn = ev.target.closest("[data-avatar-task]");
+      if (avTaskBtn) {
+        if (E.setAvatarTask(avTaskBtn.getAttribute("data-avatar-task")) && currentSheetMode === "abode") openAbodeModal();
+        return;
+      }
+      if (ev.target.id === "btn-reinforce-array") {
+        if (E.reinforceSectArray() && currentSheetMode === "abode") openAbodeModal();
+        return;
+      }
+      if (ev.target.id === "btn-sect-siege") {
+        if (E.triggerSectArraySiege(true) && currentSheetMode === "abode") closeSheet();
         return;
       }
       if (ev.target.id === "btn-attend-fest") {

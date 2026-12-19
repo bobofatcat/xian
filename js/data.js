@@ -529,7 +529,11 @@ window.XianApp = window.XianApp || {};
     { id: "rogue_syndicate",      name: "江湖散盟",   desc: "以散修身分透過「黑市坊會與散盟」接暗榜、以物易物或組隊探廢墟累計達 2 次", reward: { money: 1600, dust: 4, realmKeys: 1 }, rewardText: "1600 靈石、器魂石 +4、上古秘鑰 ×1" },
     { id: "flame_sovereign",      name: "焚天火帝",   desc: "收服九州「天地靈火」並將異火溫養至二階以上，或完成「雙火融合」",         reward: { money: 2400, dust: 5, yang: 2 }, rewardText: "2400 靈石、器魂石 +5、陽氣 +2" },
     { id: "myriad_arts_one",      name: "萬法歸一",   desc: "兼修陰陽正邪對立之宗門絕學並成功調和功法相沖，修成圓融道基",             reward: { money: 2200, danId: 10, danQty: 2 }, rewardText: "2200 靈石、洗髓丹 ×2" },
-    { id: "illustrious_heir",     name: "麒麟跨灶",   desc: "為成年愛子覺醒血脈天賦，並使其於九州青年大比揚威或攜侶歸寧團圓",           reward: { money: 1800, yang: 2, dust: 3 }, rewardText: "1800 靈石、陽氣 +2、器魂石 +3" }
+    { id: "illustrious_heir",     name: "麒麟跨灶",   desc: "為成年愛子覺醒血脈天賦，並使其於九州青年大比揚威或攜侶歸寧團圓",           reward: { money: 1800, yang: 2, dust: 3 }, rewardText: "1800 靈石、陽氣 +2、器魂石 +3" },
+    { id: "avatar_three_pure",    name: "一氣化三清", desc: "於元嬰期後凝練「身外化身」，並進階至二階以上或累計派遣化身收穫達 3 次",     reward: { money: 2600, dust: 6, yang: 2 }, rewardText: "2600 靈石、器魂石 +6、陽氣 +2" },
+    { id: "spirit_codex_master",  name: "萬物圖錄",   desc: "「九州靈物志」累計收錄異火、神獸、法寶器靈與上古套裝達 8 種以上",           reward: { money: 2400, dust: 5, realmKeys: 1 }, rewardText: "2400 靈石、器魂石 +5、上古秘鑰 ×1" },
+    { id: "sect_array_bulwark",   name: "萬世山門",   desc: "將本宗護山大陣加固至 Lv.3 以上，或於護山大陣攻防戰擊退敵宗反奪領土",        reward: { money: 2200, dust: 4, yang: 2 }, rewardText: "2200 靈石、器魂石 +4、陽氣 +2" },
+    { id: "flame_dual_ecstasy",   name: "焰火雙修",   desc: "身懷天地異火或「萬法歸一」圓融道基之境，與摯愛完成靈焰陰陽雙修",            reward: { money: 1800, yang: 3 }, rewardText: "1800 靈石、陽氣 +3" }
   ];
 
   // 10-Sect Affinity Perks (3 tiers based on total love sum across living known members of each sect)
@@ -3983,6 +3987,33 @@ window.XianApp = window.XianApp || {};
       tourneyAdd: 16,
       desc: "愛子血脈返祖蘊含真龍威壓：武力 +24% 且在大比面對氣運之子時氣勢不落半分。"
     }
+  };
+
+  // v50 System 1: Second Soul Avatar / One Qi Three Purities (本命身外化身 · 一氣化三清)
+  app.AVATAR_TIERS = {
+    1: { tier: 1, name: "一階 · 分神初成",   minRealm: 3, money: 1800, dust: 6,  yang: 2, expPct: 12, atkPct: 8,  duelDmgPct: 0.08, duelGuardPct: 5,  forageGold: 380 },
+    2: { tier: 2, name: "二階 · 金身傀儡",   minRealm: 5, money: 3800, dust: 12, yang: 4, expPct: 20, atkPct: 14, duelDmgPct: 0.14, duelGuardPct: 8,  forageGold: 680 },
+    3: { tier: 3, name: "三階 · 一氣化三清", minRealm: 7, money: 7500, dust: 20, yang: 6, expPct: 30, atkPct: 22, duelDmgPct: 0.22, duelGuardPct: 12, forageGold: 1120 }
+  };
+
+  app.AVATAR_TASKS = [
+    { id: "cultivate",  name: "閉關代修吐納", color: "#68D391", desc: "化身留駐靈脈代本體吐納：常駐每日靈氣大幅提升，每月初額外反哺突破感悟 +1%。" },
+    { id: "forage",     name: "四海遊歷尋寶", color: "#F6DF87", desc: "化身獨自踏遍九州秘境：每月初帶回高額靈石、器魂石與靈草，高機率尋獲上古秘鑰。" },
+    { id: "vein_guard", name: "鎮守靈脈護法", color: "#90CDF4", desc: "化身坐鎮山門與靈脈：常駐總武力大幅強化，大幅提高護山大陣攻防勝率並增益靈脈收益。" },
+    { id: "companion",  name: "分身伴侶巡情", color: "#F687B3", desc: "化身代本體傳信問候散落各宗之摯愛：每月維繫多方情誼、提升後院和諧並滌淨心魔。" }
+  ];
+
+  // v50 System 2: Kyushu Spirit Codex Milestones (九州靈物志 · 全圖鑑里程碑加成)
+  app.SPIRIT_CODEX_MILESTONES = [
+    { tier: 1, need: 4,  title: "初窺靈物",     color: "#90CDF4", atkPct: 4,  expPct: 4,  lvupAdd: 0, deathSub: 0, dualPct: 0,  desc: "總武力 +4% · 每日靈氣 +4%" },
+    { tier: 2, need: 8,  title: "博覽九州",     color: "#68D391", atkPct: 8,  expPct: 8,  lvupAdd: 2, deathSub: 0, dualPct: 0,  desc: "總武力 +8% · 每日靈氣 +8% · 突破 +2%" },
+    { tier: 3, need: 14, title: "奇珍宗師",     color: "#F6DF87", atkPct: 14, expPct: 14, lvupAdd: 3, deathSub: 0, dualPct: 8,  desc: "總武力 +14% · 每日靈氣 +14% · 突破 +3% · 雙修 +8%" },
+    { tier: 4, need: 20, title: "萬物圖錄之主", color: "#F687B3", atkPct: 22, expPct: 20, lvupAdd: 5, deathSub: 4, dualPct: 14, desc: "總武力 +22% · 每日靈氣 +20% · 突破 +5% · 渡劫致死 -4% · 雙修 +14%" }
+  ];
+
+  // v50 System 3: Initial Kyushu Sect Territory Map (九州宗門領土靈脈版圖初始分配)
+  app.SECT_TERRITORY_INIT = {
+    0: 3, 1: 4, 2: 3, 3: 3, 4: 4, 5: 3, 6: 3, 7: 3, 8: 3, 20: 4
   };
 
   // Format large numbers cleanly
