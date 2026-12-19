@@ -1781,18 +1781,20 @@ window.XianApp = window.XianApp || {};
               })() : "") +
             "</div></div>";
         }
-        if (p.live && !p.fly && p.age >= 16 && p.partnerId !== null && p.partnerId !== 0 && !p.specialType && !isBloodKinP && !isAbd && !p.isCauldron) {
+        if (!w.inImmortalRealm && p.live && !p.fly && p.age >= 16 && p.partnerId !== null && p.partnerId !== 0 && !p.specialType && !isBloodKinP && !isAbd && !p.isCauldron) {
           var curSp = E.getPerson(p.partnerId);
-          actionsBar += '<div class="steal-action-bar">' +
-            '<h4>橫刀奪愛 · 此人現為 ' + (curSp ? escHtml(curSp.name) : "他人") + ' 之道侶（高風險主動截胡手段）</h4>' +
-            '<div style="display:flex;flex-wrap:wrap;gap:8px;">' +
-              '<button type="button" class="btn btn-pink btn-sm" data-seduce-married="' + p.id + '">暗中撩撥試探</button>' +
-              '<button type="button" class="btn btn-outline btn-sm" data-sabotage-couple="' + p.id + '">密謀挑撥離間 (220靈石)</button>' +
-              '<button type="button" class="btn btn-danger btn-sm" data-crash-wedding="' + p.id + '">殺上洞府強行搶親</button>' +
-            "</div></div>";
+          if (curSp && curSp.live && !curSp.fly) {
+            actionsBar += '<div class="steal-action-bar">' +
+              '<h4>橫刀奪愛 · 此人現為 ' + escHtml(curSp.name) + ' 之道侶（高風險主動截胡手段）</h4>' +
+              '<div style="display:flex;flex-wrap:wrap;gap:8px;">' +
+                (!p.blessedMarriage ? '<button type="button" class="btn btn-pink btn-sm" data-seduce-married="' + p.id + '">暗中撩撥試探</button>' : '<span class="muted" style="font-size:12px;align-self:center;">（已祝福良緣，須先離間或搶親）</span>') +
+                '<button type="button" class="btn btn-outline btn-sm" data-sabotage-couple="' + p.id + '">密謀挑撥離間 (220靈石)</button>' +
+                '<button type="button" class="btn btn-danger btn-sm" data-crash-wedding="' + p.id + '">殺上洞府強行搶親</button>' +
+              "</div></div>";
+          }
         }
 
-        if (p.live && !p.fly && p.parents && p.parents.indexOf(0) !== -1 && p.age >= 3 && p.age <= 14) {
+        if (!w.inImmortalRealm && p.live && !p.fly && p.parents && p.parents.indexOf(0) !== -1 && p.age >= 3 && p.age <= 14) {
           var tutoredNow = p.lastTutorYear === w.year;
           actionsBar += '<div class="tutor-section">' +
             '<h4>童年啟蒙課業 · 愛子 ' + escHtml(p.name) + '（3～14 歲每年可啟蒙一次，另邀生父同席指點）' + (tutoredNow ? ' <span class="muted">（今年已完成）</span>' : "") + '</h4>' +

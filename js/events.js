@@ -181,8 +181,8 @@ window.XianApp = window.XianApp || {};
   app.getArchetypeVoice = function (npc, protag) {
     var arch = "gentle_elder";
     if (npc) {
-      if (app.Engine && typeof app.Engine.getRomanceArchetype === "function") {
-        arch = app.Engine.getRomanceArchetype(npc);
+      if (app.Engine && typeof app.Engine.getNpcArchetype === "function") {
+        arch = app.Engine.getNpcArchetype(npc);
       } else if (npc.fami === 6) arch = "buddha_vow";
       else if (npc.fami === 4 || (npc.tags && npc.tags.indexOf(13) !== -1)) arch = "sword_cold";
       else if (npc.fami === 20 || (npc.tags && (npc.tags.indexOf(15) !== -1 || npc.tags.indexOf(16) !== -1))) arch = "demon_lord";
@@ -220,6 +220,24 @@ window.XianApp = window.XianApp || {};
         dateLine: "「" + call + "，我整顆心和一身妖靈氣息全都只屬於你，別看別人了！」",
         pillowLine: "「" + call + "，妖族一生只認一個道侶，你這輩子可別想甩開我了！」",
         intimateNote: npc ? (npc.name + "熱烈黏人地連聲喚著「" + call + "」，赤誠直白的眷戀如山間烈陽般灼熱動人。") : ""
+      },
+      spirit_sword: {
+        datePrefix: "他指尖微光流轉出清越劍鳴，眼底倒映著" + call + "的身影帶著本命契印獨有的虔誠，",
+        dateLine: "「" + call + "，我自你精血神識化形而生，此生劍鋒所指唯護你一人。」",
+        pillowLine: "「" + call + "，劍歸鞘、心歸你，只要你在，我便永不離散。」",
+        intimateNote: npc ? (npc.name + "與你靈魂相連地低喚「" + call + "」，凜冽劍意在觸碰你的瞬間盡數化作貼骨溫柔。") : ""
+      },
+      spirit_dragon: {
+        datePrefix: "他俊朗眉目間流露太古真龍的桀驁與專情，修長手臂自然將" + call + "圈進滾燙胸膛，",
+        dateLine: "「" + call + "，真龍逆鱗唯你可觸，誰敢傷你分毫我便焚盡九天！」",
+        pillowLine: "「" + call + "，我的龍魂與元靈早與你性命相繫，生生世世都別想離開我。」",
+        intimateNote: npc ? (npc.name + "滾燙吐息拂過耳畔低喚「" + call + "」，太古龍威盡化作只為你傾覆的偏執守護。") : ""
+      },
+      spirit_phoenix: {
+        datePrefix: "他赤瞳生輝如浴火暖陽，輕挽住" + call + "的手腕指尖帶著令人沉溺的溫熱靈焰，",
+        dateLine: "「" + call + "，鳳凰涅槃百世也唯認你這一位心上人，莫要讓我久等。」",
+        pillowLine: "「" + call + "，有我涅槃真火溫養你經脈，往後歲月你只管安心依偎在我身側。」",
+        intimateNote: npc ? (npc.name + "眸光瀲灩地輕聲喚著「" + call + "」，赤鳳暖焰隨著相擁緩緩渡入你周身經脈。") : ""
       }
     };
     var picked = voices[arch] || voices.gentle_elder;

@@ -3589,7 +3589,77 @@ window.XianApp = window.XianApp || {};
       }
     },
 
-    // v54 Unified NPC death cleanup (clears consort/immortal seats, custom sect officers, captives, rescues, master-disciple & sect succession)
+    // v62 Unified dependent-release & custom-sect seat cleanup whenever an NPC dies, ascends, or is captured as cauldron
+    releaseDependentsAndSeatsOnExit: function (p, exitMode) {
+      var w = this.world;
+      if (!w || !p || p.isProtagonist) return;
+      var homeFallback = this.getHomeLocFami(w);
+      var modeLabel = exitMode === "ascend" ? "已飛升上界" : (exitMode === "cauldron" ? "已淪為爐鼎" : "已不幸隕落");
+
+      // 1. Free any NPC captive previously abducted by this exiting NPC so nobody is softlocked forever!
+      for (var k in w.persons) {
+        if (!Object.prototype.hasOwnProperty.call(w.persons, k)) continue;
+        var vic = w.persons[k];
+        if (!vic || vic.isProtagonist || vic.abductedBy !== p.id) continue;
+        vic.abductedBy = null;
+        vic.longTermCaptive = false;
+        if (vic.live && !vic.fly && !vic.isCauldron) {
+          vic.locFami = this.isAbodePermanentResident(vic, w) ? homeFallback : vic.fami;
+          if (this.resolveAbductionSlips) {
+            this.resolveAbductionSlips(vic.id, "【禁制崩解 · 重獲自由】擄走" + vic.name + "的" + p.name + modeLabel + "，" + vic.name + "已趁機逃出密室重獲自由！");
+          }
+          if (vic.known) {
+            this.addLog("【囚徒脫困】原擄走" + app.pLink(vic) + "的" + app.pLink(p) + modeLabel + "，密室禁制潰散，" + app.pLink(vic) + "已平安逃歸重獲自由！", {
+              aboutProtag: true, highlight: "gold", personIds: [vic.id, p.id]
+            });
+          }
+        }
+      }
+
+      // 2. Release protagonist if imprisoned or held as cauldron by this exiting NPC
+      if (w.imprisonedBy === p.id || w.cauldronMasterId === p.id) {
+        w.imprisonedBy = null;
+        w.cauldronMasterId = null;
+        w.cauldronVigilance = 0;
+        if (w.protagonist && w.protagonist.live) {
+          this.setAction("journey");
+          this.addLog("【鎖陣崩解】囚禁你的" + app.pLink(p) + modeLabel + "，密室禁制隨之瓦解，" + app.pLink(w.protagonist) + "重獲自由！", {
+            aboutProtag: true, highlight: "gold", personIds: [0, p.id]
+          });
+        }
+      }
+
+      // 3. Clear protagonist active target & all custom-sect seats (officers, elders, disciples, 3 halls)
+      if (w.action && w.action.targetId === p.id) {
+        this.setAction("journey");
+      }
+      if (Array.isArray(w.customSectElders)) {
+        w.customSectElders = w.customSectElders.filter(function (id) { return id !== p.id; });
+      }
+      if (w.customSect) {
+        if (w.customSect.officers) {
+          for (var osk in w.customSect.officers) {
+            if (Object.prototype.hasOwnProperty.call(w.customSect.officers, osk) && w.customSect.officers[osk] === p.id) {
+              w.customSect.officers[osk] = 0;
+            }
+          }
+        }
+        if (Array.isArray(w.customSect.discipleIds)) {
+          w.customSect.discipleIds = w.customSect.discipleIds.filter(function (id) { return id !== p.id; });
+        }
+        if (w.customSect.halls) {
+          var hallKeysEx = ["tradeHall", "scoutHall", "craftHall"];
+          for (var hki = 0; hki < hallKeysEx.length; hki++) {
+            var hkName = hallKeysEx[hki];
+            if (Array.isArray(w.customSect.halls[hkName])) {
+              w.customSect.halls[hkName] = w.customSect.halls[hkName].filter(function (id) { return id !== p.id; });
+            }
+          }
+        }
+      }
+    },
+
+    // v54/v62 Unified NPC death cleanup (clears consort/immortal seats, custom sect seats, captives, rescues, master-disciple & sect succession)
     cleanupOnNpcDeath: function (p, reasonText) {
       var w = this.world;
       if (!w || !p || p.isProtagonist) return;
@@ -3608,30 +3678,11 @@ window.XianApp = window.XianApp || {};
       if (Array.isArray(w.immortalConsortIds)) {
         w.immortalConsortIds = w.immortalConsortIds.filter(function (cid) { return cid !== p.id; });
       }
-      // Clear custom sect officer seat if deceased held a high office
-      if (w.customSect && w.customSect.officers) {
-        for (var osk in w.customSect.officers) {
-          if (Object.prototype.hasOwnProperty.call(w.customSect.officers, osk) && w.customSect.officers[osk] === p.id) {
-            w.customSect.officers[osk] = 0;
-          }
-        }
-      }
-      if (w.action && w.action.targetId === p.id) {
-        this.setAction("journey");
-      }
       if (w.activeRescues) w.activeRescues = w.activeRescues.filter(function (r) { return r.victimId !== p.id && r.captorId !== p.id; });
       if (wasAbductedDead && this.resolveAbductionSlips) {
         this.resolveAbductionSlips(p.id, "【" + (reasonText || "不幸隕落") + " · 已結案】" + p.name + "已不幸隕落，此封求救血書已自動結案。");
       }
-      if (w.imprisonedBy === p.id || w.cauldronMasterId === p.id) {
-        w.imprisonedBy = null;
-        w.cauldronMasterId = null;
-        w.cauldronVigilance = 0;
-        this.setAction("journey");
-        this.addLog("【鎖陣崩解】囚禁你的" + app.pLink(p) + "已隕落，密室禁制隨之瓦解，" + app.pLink(w.protagonist) + "重獲自由！", {
-          aboutProtag: true, highlight: "gold", personIds: [0, p.id]
-        });
-      }
+      this.releaseDependentsAndSeatsOnExit(p, "death");
       this.cleanupMasterDiscipleOnExit(p, "death");
       this.handleSectSuccession(p);
     },
@@ -10919,7 +10970,17 @@ window.XianApp = window.XianApp || {};
         return;
       }
 
-      if (!this.isNpcAbducted(npc) && !npc.isCauldron && npc.lust >= 90 && npc.atk > protag.atk) {
+      if (!npc.live) {
+        protag.partnerId = null;
+        npc.partnerId = null;
+        this.addLog("【焚香解亡契】" + app.pLink(protag) + "於亡侶" + app.pLink(npc) + "靈前焚香拜別，平靜解開舊日道侶玉契，重整心境再踏長生路。", {
+          aboutProtag: true, highlight: "gold", personIds: [0, npc.id]
+        });
+        this.emit("toast", "已平靜解開與亡侶 " + npc.name + " 的舊日玉契。");
+        this.emit("tick", w);
+        return;
+      }
+      if (Boolean(npc.fly) === Boolean(w.inImmortalRealm) && !this.isPostpartum(protag) && !this.isNpcAbducted(npc) && !npc.isCauldron && npc.lust >= 90 && npc.atk > protag.atk) {
         this.addLog(app.pLink(npc) + "一口拒絕了解除道侶契約的提議，道侶竟想離開自己這件事令他神色驟然陰沉下來。", {
           aboutProtag: true, highlight: "danger", personIds: [0, npc.id]
         });
@@ -11458,6 +11519,7 @@ window.XianApp = window.XianApp || {};
                 });
                 app.Audio.chime();
               }
+              this.releaseDependentsAndSeatsOnExit(p, "ascend");
               this.cleanupMasterDiscipleOnExit(p, "ascend");
               this.handleSectSuccession(p);
             }
@@ -12895,17 +12957,20 @@ window.XianApp = window.XianApp || {};
           onPick: function () {
             markDone();
             if (protag.atk >= accused.atk * 0.78 && Math.random() < 0.78) {
-              accused.isCauldron = true;
-              accused.cauldronOwnerId = 0;
-              accused.cauldronBreak = Math.min(100, (accused.cauldronBreak || 0) + 18);
-              accused.locFami = Engine.getHomeLocFami(w);
-              accused.love = Math.max(0, (accused.love || 0) - 25);
-              Engine.addReputation("demonic", 14);
-              Engine.adjustHeartDemon(8);
-              Engine.addLog("【執法堂秘囚】" + app.pLink(protag) + "假稱將" + app.pLink(accused) + "押赴思過崖，暗中卻鎖入自己洞府深處充作私密爐鼎（魔威 +14、心魔 +8）！", {
-                aboutProtag: true, highlight: "danger", personIds: [0, accused.id]
-              });
-              app.Audio.heart();
+              if (Engine.captureAsCauldron(accused.id, "captured")) {
+                Engine.addLog("【執法堂秘囚】" + app.pLink(protag) + "假稱將" + app.pLink(accused) + "押赴思過崖，暗中已將其鎖入洞府深處爐鼎閣！", {
+                  aboutProtag: true, highlight: "danger", personIds: [0, accused.id]
+                });
+                app.Audio.heart();
+              } else {
+                var fineAlt = 320 * (protag.levelL + 1);
+                w.money += fineAlt;
+                Engine.addReputation("demonic", 6);
+                Engine.addLog("【執法堂暗扣】因爐鼎閣條件所限，" + app.pLink(protag) + "改以重罪名義暗中抄沒" + app.pLink(accused) + "隨身靈石 +" + fineAlt + " 入私囊！", {
+                  aboutProtag: true, highlight: "gold", personIds: [0, accused.id]
+                });
+                app.Audio.chime();
+              }
             } else {
               Engine.adjustProtagWanted(14);
               Engine.addMutualEnemy(protag, accused);
@@ -16883,6 +16948,7 @@ window.XianApp = window.XianApp || {};
       }
       var cIdx = (protag.concubineIds || []).indexOf(npc.id);
       if (cIdx !== -1) protag.concubineIds.splice(cIdx, 1);
+      this.releaseDependentsAndSeatsOnExit(npc, "cauldron");
       this.cleanupMasterDiscipleOnExit(npc, "cauldron");
       if (prevSpouse && prevSpouse.live && !prevSpouse.fly) {
         this.addMutualEnemy(protag, prevSpouse);
@@ -22760,13 +22826,9 @@ window.XianApp = window.XianApp || {};
       npc.isCauldron = false;
       if (w.activeRescues) w.activeRescues = w.activeRescues.filter(function (r) { return r.victimId !== npc.id && r.captorId !== npc.id; });
       if (this.resolveAbductionSlips) this.resolveAbductionSlips(npc.id, "【仙橋接引 · 已結案】" + npc.name + "已破界飛升太虛仙域，脫離凡塵危困。");
+      this.releaseDependentsAndSeatsOnExit(npc, "ascend");
       this.cleanupMasterDiscipleOnExit(npc, "ascend");
       this.handleSectSuccession(npc);
-      if (w.customSect && w.customSect.officers) {
-        for (var oskS in w.customSect.officers) {
-          if (Object.prototype.hasOwnProperty.call(w.customSect.officers, oskS) && w.customSect.officers[oskS] === npc.id) w.customSect.officers[oskS] = 0;
-        }
-      }
       npc.levelL = 9;
       npc.levelS = 0;
       npc.exp1 = this.getMaxExp1(npc);
@@ -25380,6 +25442,10 @@ window.XianApp = window.XianApp || {};
         return false;
       }
       var spouse = this.getPerson(target.partnerId);
+      if (!spouse || !spouse.live || spouse.fly) {
+        this.emit("toast", target.name + " 的原配已不在凡塵人世，無須再行暗中撩撥他人道侶之計！");
+        return false;
+      }
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("外出私會撩撥他人道侶", w));
         return false;
@@ -25466,6 +25532,10 @@ window.XianApp = window.XianApp || {};
         return false;
       }
       var spouse = this.getPerson(target.partnerId);
+      if (!spouse || !spouse.live || spouse.fly) {
+        this.emit("toast", target.name + " 的原配已不在凡塵人世，無須再行挑撥離間之計！");
+        return false;
+      }
       if (spouse && (this.isNpcAbducted(spouse) || spouse.isCauldron)) {
         this.emit("toast", "對方道侶目前身陷囚禁或爐鼎，無從施計離間！");
         return false;
@@ -26500,8 +26570,8 @@ window.XianApp = window.XianApp || {};
       this.tickFatedProdigiesMonthly();
       this.tickCustomSectHallsMonthly();
       this.tickCustomSectWondersMonthly();
-      // v50 System 3: Organic yearly Sect Protection Array Siege when tensions or demon wave rise
-      if (!this.isProtagRestricted(w) && !this.modalPaused && w.protagonist.fami !== 9 && w.lastSectSiegeYear !== w.year) {
+      // v50/v62: Organic yearly Sect Protection Array Siege & Married Heir Homecoming (mortal realm only!)
+      if (isMortalMonth && !this.isProtagRestricted(w) && !this.modalPaused && w.protagonist.fami !== 9 && w.lastSectSiegeYear !== w.year) {
         var tEffM = this.getKyushuTerritoryEffects ? this.getKyushuTerritoryEffects(w) : null;
         var hasMyConflict = (w.sectDiplomacy || []).some(function (d) {
           return d.type === "conflict" && (d.sectA === w.protagonist.fami || d.sectB === w.protagonist.fami);
@@ -26512,7 +26582,7 @@ window.XianApp = window.XianApp || {};
         }
       }
       // v49 System 4: Organic yearly married adult heir homecoming visit
-      if (!this.isProtagRestricted(w) && !this.modalPaused && w.lastHeirHomecomingYear !== w.year && Math.random() < 0.22) {
+      if (isMortalMonth && !this.isProtagRestricted(w) && !this.modalPaused && w.lastHeirHomecomingYear !== w.year && Math.random() < 0.22) {
         var marriedHeirs = this.getAllPersons().filter(function (c) {
           if (c.isProtagonist || !c.live || c.fly || c.age < 16 || c.isCauldron || this.isNpcAbducted(c)) return false;
           if (!c.parents || c.parents.indexOf(0) === -1) return false;
@@ -34887,11 +34957,21 @@ window.XianApp = window.XianApp || {};
             }
           } else if (ch && ch.act === "capture") {
             if (vanguard && Math.random() < winRateS * 0.90) {
-              Engine.captureNpcAsCauldron(vanguard, "圍剿魔域反中九幽合歡禁制遭生擒");
-              Engine.addReputation("demonic", 12);
-              Engine.addLog("【反擒正道執法】" + app.pLink(protag) + "以合歡魔瘴惑亂陣腳，當場生擒正道強者" + app.pLink(vanguard) + "鎖回靜室作爐鼎！", {
-                aboutProtag: true, highlight: "pink", personIds: [0, vanguard.id]
-              });
+              if (Engine.captureAsCauldron(vanguard.id, "captured")) {
+                Engine.addReputation("demonic", 12);
+                Engine.addLog("【反擒正道執法】" + app.pLink(protag) + "以合歡魔瘴惑亂陣腳，當場生擒正道強者" + app.pLink(vanguard) + "鎖回靜室作爐鼎！", {
+                  aboutProtag: true, highlight: "pink", personIds: [0, vanguard.id]
+                });
+              } else {
+                var capGold = Math.round(lootGoldS * 0.85);
+                w.money += capGold;
+                w.spiritDust = (w.spiritDust || 0) + 3;
+                vanguard.atk = Math.max(1, Math.round(vanguard.atk * 0.30));
+                Engine.addReputation("demonic", 10);
+                Engine.addLog("【震懾繳械】" + app.pLink(protag) + "以魔瘴擊潰正道領隊" + app.pLink(vanguard) + "，因爐鼎閣條件所限遂搜刮其儲物戒得靈石 +" + capGold + " 與器魂石 +3 後縱之遁走！", {
+                  aboutProtag: true, highlight: "gold", personIds: [0, vanguard.id]
+                });
+              }
             } else {
               protag.atk = Math.max(10, Math.round(protag.atk * 0.62));
               if (vanguard) Engine.addMutualEnemy(protag, vanguard);
