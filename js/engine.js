@@ -3028,8 +3028,8 @@ window.XianApp = window.XianApp || {};
       if (isMortalProtag && w.month === 9 && w.day === 15 && w.year % 8 === 0 && !this.isProtagRestricted(w) && !this.isPostpartum(protag)) {
         this.triggerRighteousDemonWar();
       }
-      // v44: High-realm Sect Calamity Crisis (Year 5+, Nascent Soul+, formal/custom sect, min 4-year interval)
-      if (newYear && w.year >= 5 && protag.levelL >= 3 && protag.fami !== 9 && !this.isProtagRestricted(w) && !this.isPostpartum(protag) && (w.year - (w.lastCalamityYear || -99)) >= 4) {
+      // v44: High-realm Sect Calamity Crisis (Year 5+, Nascent Soul+, mortal formal/custom sect, min 4-year interval)
+      if (newYear && isMortalProtag && w.year >= 5 && protag.levelL >= 3 && protag.fami !== 9 && !this.isProtagRestricted(w) && !this.isPostpartum(protag) && (w.year - (w.lastCalamityYear || -99)) >= 4) {
         if (Math.random() < 0.14) {
           this.triggerSectCalamity(false);
         }
@@ -4804,7 +4804,8 @@ window.XianApp = window.XianApp || {};
       var harmonyBonus = (w.haremHarmony || 50) >= 70 ? 0.25 : 0;
       var destinyGroupBonus = (w.destinyMode === "harem_bloom") ? 0.40 : (w.destinyMode === "shura" ? 0.15 : 0);
       var artGroupBonus = artObjG ? ((artObjG.dualExpPct || 0) / 100 + ((artObjG.id === "spirit_bell" || artObjG.id === "dual_jade_dragon") ? 0.20 : 0)) : 0;
-      var markZoneGroupBonus = ((pMarkBG.groupPct || 0) + (pZoneBG.groupPct || 0) + (elixirObjG ? (elixirObjG.dualPct || 0) : 0)) / 100;
+      var setGroupBonusG = (this.getEquipSetBonuses(protag).groupDualBonus || 0);
+      var markZoneGroupBonus = ((pMarkBG.groupPct || 0) + (pZoneBG.groupPct || 0) + setGroupBonusG + (elixirObjG ? (elixirObjG.dualPct || 0) : 0)) / 100;
       var venueCfgG = (app.INTIMATE_VENUES || []).find(function (v) { return v.id === venue; });
       var venueGroupBonus = (venueCfgG && venueCfgG.dualBonusPct) ? (venueCfgG.dualBonusPct / 100) : 0;
       if (venueCfgG && venueCfgG.daoWillAdd) this.adjustDaoWill(venueCfgG.daoWillAdd);
@@ -13596,7 +13597,7 @@ window.XianApp = window.XianApp || {};
     triggerSectCalamity: function (isManual) {
       var w = this.world;
       var protag = w && w.protagonist;
-      if (!w || !protag || !protag.live || protag.fly) return false;
+      if (!w || !protag || !protag.live || protag.fly || w.inImmortalRealm) return false;
       if (this.isProtagRestricted(w)) {
         if (isManual) this.emit("toast", this.getProtagRestrictedMsg("巡察山門大劫徵兆", w));
         return false;
@@ -15392,7 +15393,8 @@ window.XianApp = window.XianApp || {};
     triggerRighteousDemonWar: function () {
       var w = this.world;
       var protag = w.protagonist;
-      if (!w || !protag || !protag.live || protag.fly || this.isProtagRestricted(w) || this.isPostpartum(protag)) return null;
+      if (!w || !protag || !protag.live || protag.fly || w.inImmortalRealm || this.isProtagRestricted(w) || this.isPostpartum(protag)) return null;
+      if (w.lastWarYear === w.year) return null;
       w.lastWarYear = w.year;
       var pn = app.pLink(protag);
       var mySectName = this.getProtagSectName(w);
@@ -16916,6 +16918,7 @@ window.XianApp = window.XianApp || {};
       if (picked.length >= 2 && tops.length >= 1 && bottoms.length >= 1) {
         var yangG = 0;
         var totalExp = 0;
+        var setGrpMultDb = 1 + (this.getEquipSetBonuses(protag).groupDualBonus || 0) / 100;
         var dbLeadLewdBefore = bottoms[0] ? Math.floor(bottoms[0].lewdness || 0) : 0;
         var dbLeadHadYang = bottoms[0] ? !bottoms[0].lostYang : false;
         protag.lostYang = true;
@@ -16928,7 +16931,7 @@ window.XianApp = window.XianApp || {};
           np.lust = clamp((np.lust || 0) + 9, 0, 100);
           np.lastContactDay = this.getTotalDays(w);
           this.gainLewdness(np, 10);
-          totalExp += Math.round(this.getMaxExp(protag) * 0.06);
+          totalExp += Math.round(this.getMaxExp(protag) * 0.06 * setGrpMultDb);
         }
         protag.exp = Math.min(this.getMaxExp(protag), protag.exp + totalExp);
         var brokeList = [];
@@ -18115,11 +18118,13 @@ window.XianApp = window.XianApp || {};
       var list = this.getCauldrons();
       if (list.length === 0) return;
 
-      // 1. Rebellion / Escape attempt by low-obedience cauldron (dampened by Divine Foresight Ward!)
+      // 1. Rebellion / Escape attempt by low-obedience cauldron (dampened by Divine Foresight Ward & Abode Guardian Array!)
+      var arrRaidDef = (this.getAbodeArrayBonuses ? (this.getAbodeArrayBonuses(w).raidDefPct || 0) : 0);
       var rebels = list.filter(function (c) { return (c.cauldronObedience || 0) < 35; });
       var protagWeak = protag.atk < this.getMaxAtk(protag, w) * 0.65;
       var rebChance = protagWeak ? 0.55 : 0.28;
       if ((w.divineWarnUntilDay || 0) >= this.getTotalDays(w)) rebChance *= 0.40;
+      if (arrRaidDef > 0) rebChance *= Math.max(0.25, 1 - arrRaidDef / 100);
       if (rebels.length > 0 && Math.random() < rebChance) {
         var reb = pick(rebels);
         reb.isCauldron = false;
@@ -18137,22 +18142,24 @@ window.XianApp = window.XianApp || {};
         return;
       }
 
-      // 2. Original sect elder rescue raid on Cave Abode (exclude protagonist's own sect & wandering rogues who have no sect elder!)
+      // 2. Original sect elder rescue raid on Cave Abode (exclude protagonist's own sect & wandering rogues; dampened & defended by Abode Guardian Array!)
       var foreign = list.filter(function (c) { return c.fami !== protag.fami && c.fami !== 9; });
-      if (foreign.length > 0 && !this.modalPaused && Math.random() < 0.28) {
+      var raidProb = 0.28 * (arrRaidDef > 0 ? Math.max(0.35, 1 - arrRaidDef / 120) : 1);
+      if (foreign.length > 0 && !this.modalPaused && Math.random() < raidProb) {
         var captive = pick(foreign);
         var sectName = app.SECTS[captive.fami] ? app.SECTS[captive.fami].name : "他宗";
         var raidPower = Math.round(this.getMaxAtk(protag, w) * (0.9 + Math.random() * 0.55));
+        var defAtkEff = Math.round(protag.atk * (1 + arrRaidDef / 100));
         this.queueModal({
           type: "choices",
           title: "山門告警 · " + sectName + "強者上門劫獄！",
-          body: sectName + "長老循著命牌感應率領數名高階弟子殺上你的" + this.getProtagSectName(w) + "靈峰，怒喝你私藏門下修士「" + captive.name + "」作爐鼎，揚言今日不交人便踏平洞府！（來敵估測戰力：" + app.formatNum(raidPower) + " vs 你當前武力：" + app.formatNum(protag.atk) + "）",
+          body: sectName + "長老循著命牌感應率領數名高階弟子殺上你的" + this.getProtagSectName(w) + "靈峰，怒喝你私藏門下修士「" + captive.name + "」作爐鼎，揚言今日不交人便踏平洞府！（來敵估測戰力：" + app.formatNum(raidPower) + " vs 你" + (arrRaidDef > 0 ? ("護陣加成後戰力：" + app.formatNum(defAtkEff) + " [護陣 +" + arrRaidDef + "%]") : ("當前武力：" + app.formatNum(protag.atk))) + "）",
           choices: [
             {
               label: "開啟護山大陣正面死戰到底！",
               desc: "勝則震懾諸宗保住爐鼎 · 敗則爐鼎被奪、洞府降級、賠款並重傷！",
               onPick: function () {
-                if (protag.atk * (0.85 + Math.random() * 0.35) >= raidPower) {
+                if (defAtkEff * (0.85 + Math.random() * 0.35) >= raidPower) {
                   Engine.addReputation("demonic", 15);
                   var lootR = 320 * (protag.levelL + 1);
                   w.money += lootR;
@@ -21380,6 +21387,7 @@ window.XianApp = window.XianApp || {};
               var lBotB = Math.floor(bottoms[0].lewdness || 0);
               var lBotY = !bottoms[0].lostYang;
               var yG3 = 0, expG3 = 0, brokeL = [], pregL = [];
+              var setGrpMult3 = 1 + (Engine.getEquipSetBonuses(protag).groupDualBonus || 0) / 100;
               var lP3 = Engine.gainLewdness(protag, 9);
               protag.lostYang = true;
               pair.forEach(function (d) {
@@ -21389,7 +21397,7 @@ window.XianApp = window.XianApp || {};
                 d.lust = clamp((d.lust || 0) + 16, 0, 100);
                 d.exp = Math.min(Engine.getMaxExp(d), (d.exp || 0) + Math.round(Engine.getMaxExp(d) * 0.18));
                 Engine.gainLewdness(d, 9);
-                expG3 += Math.round(Engine.getMaxExp(protag) * 0.11);
+                expG3 += Math.round(Engine.getMaxExp(protag) * 0.11 * setGrpMult3);
               });
               protag.exp = Math.min(Engine.getMaxExp(protag), protag.exp + expG3);
               bottoms.forEach(function (bObj, bi) {
@@ -21398,8 +21406,11 @@ window.XianApp = window.XianApp || {};
                   brokeL.push({ top: lt, bottom: bObj });
                   if (lt.isProtagonist) yG3 += 2;
                 }
-                if (!bObj.pregnant && Engine.checkCreampiePregnancy(pick(tops), bObj, true, true)) {
-                  pregL.push({ top: tops[0], bottom: bObj, isTwins: !!(bObj.pregnant && bObj.pregnant.isTwins) });
+                if (!bObj.pregnant) {
+                  var dad3 = pick(tops);
+                  if (Engine.checkCreampiePregnancy(dad3, bObj, true, true)) {
+                    pregL.push({ top: dad3, bottom: bObj, isTwins: !!(bObj.pregnant && bObj.pregnant.isTwins) });
+                  }
                 }
               });
               var rOpt3 = Engine.resolveIntimateOptions({ style: "prop_incense", artifactId: "random", venue: "boudoir" }, w);
@@ -22745,6 +22756,7 @@ window.XianApp = window.XianApp || {};
               var scSp = app.buildIntimateScene(w, posSp.top, posSp.bottom, true, pregSp, yGSp, addPExp, isFirstSp, {
                 style: rOptSp.style, styleWasRandom: rOptSp.styleWasRandom, lengthMode: "long", venue: "hotspring",
                 artifactId: rOptSp.effectiveArtifactId, artWasRandom: rOptSp.artWasRandom, zoneUpdates: zUpSp,
+                brokeRearVirgin: brokeRSp,
                 lewdBefore: botLewdBSp, hadUnbrokenYang: botHadYSp, lewdGain: lGainSp, contextTag: "本命靈伴靈紋共修", isTrueLover: true
               });
               scSp.paragraphs.unshift(info.intro + "伴隨本命靈紋在肌膚上逐寸點亮，你們的神魂徹底敞開交融，再無半分阻隔。");
@@ -23747,6 +23759,7 @@ window.XianApp = window.XianApp || {};
               w.yang += 3;
               protag.lostYang = true; npc.lostYang = true;
               var brokeRR = Engine.breakRearVirginity(posR.top, posR.bottom, true);
+              if (brokeRR && posR.top.isProtagonist) yGR += 2;
               var pregR = !posR.bottom.pregnant && Engine.checkCreampiePregnancy(posR.top, posR.bottom, true, true);
               var lGainR = Engine.gainLewdness(protag, 6);
               Engine.gainLewdness(npc, 6);
@@ -23756,6 +23769,7 @@ window.XianApp = window.XianApp || {};
               var scR = app.buildIntimateScene(w, posR.top, posR.bottom, true, pregR, yGR, 0, isFirstR, {
                 style: rOptR.style, styleWasRandom: rOptR.styleWasRandom, lengthMode: "long", venue: "boudoir",
                 artifactId: rOptR.effectiveArtifactId, artWasRandom: rOptR.artWasRandom, zoneUpdates: zUpR,
+                brokeRearVirgin: brokeRR,
                 lewdBefore: botLewdBR, hadUnbrokenYang: botHadYR, lewdGain: lGainR, contextTag: "太虛仙域跨界重逢", isTrueLover: true
               });
               scR.paragraphs.unshift("萬丈金橋消散於九霄星海，太虛行宮的瓊花在夜風中簌簌飄落。" + npc.name + "紅著眼尾緊緊抱住你的腰身，指腹反覆摩挲著你溫熱的臉頰，嗓音微顫道：「跨越仙凡兩界，終於又觸到你了……」星紗帳幔緩緩垂落，漫天仙輝映照著久別重逢的滾燙纏綿。");
@@ -24730,10 +24744,13 @@ window.XianApp = window.XianApp || {};
       cfg = cfg || {};
       var w = this.world;
       var protag = w && w.protagonist;
-      if (!w || !protag || !partners || !partners.length || this.isPostpartum(protag)) return null;
+      if (!w || !protag || !protag.live || w.gameEnded || this.isProtagRestricted(w) || !partners || !partners.length || this.isPostpartum(protag)) return null;
+      var curDayHg = this.getTotalDays(w);
       var validP = partners.filter(function (x) {
         return x && !x.isProtagonist && x.live && Boolean(x.fly) === Boolean(w.inImmortalRealm) && x.age >= 16 &&
-          !this.isPostpartum(x) && !this.isNpcAbducted(x) && !x.isCauldron && !this.isBloodKin(protag, x);
+          !this.isPostpartum(x) && !this.isNpcAbducted(x) && !x.isCauldron && !this.isBloodKin(protag, x) &&
+          curDayHg >= (x.resentmentUntilDay || 0) &&
+          !(x.enemyIds && x.enemyIds.indexOf(0) !== -1) && !(protag.enemyIds && protag.enemyIds.indexOf(x.id) !== -1);
       }.bind(this)).slice(0, 5);
       if (!validP.length) return null;
 
@@ -24764,18 +24781,19 @@ window.XianApp = window.XianApp || {};
       var leadHadY = !bottoms[0].lostYang;
       var yangG = 0;
       var totalExp = 0;
+      var setGrpMultH = 1 + (this.getEquipSetBonuses(protag).groupDualBonus || 0) / 100;
       protag.lostYang = true;
       var lP = this.gainLewdness(protag, 10);
       for (var k = 0; k < validP.length; k++) {
         var pObj = validP[k];
         if (!pObj.lostYang) yangG += this.extractYuanYang(protag, pObj);
         pObj.lostYang = true;
-        pObj.love = clamp(pObj.love + 8, 0, 100);
-        pObj.lust = clamp((pObj.lust || 0) + 10, 0, 100);
+        this.adjustLove(pObj, 8);
+        this.adjustLust(pObj, 10);
         pObj.sday = (pObj.sday || 0) + 15;
-        pObj.lastContactDay = this.getTotalDays(w);
+        pObj.lastContactDay = curDayHg;
         this.gainLewdness(pObj, 10);
-        totalExp += Math.round(this.getMaxExp(protag) * 0.11);
+        totalExp += Math.round(this.getMaxExp(protag) * 0.11 * setGrpMultH);
       }
       protag.exp = Math.min(this.getMaxExp(protag), protag.exp + totalExp);
       var brokeList = [];
@@ -26019,6 +26037,7 @@ window.XianApp = window.XianApp || {};
         var leadHadY = !bottoms[0].lostYang;
         var yangG = 0;
         var totalExp = 0;
+        var setGrpMultRd = 1 + (Engine.getEquipSetBonuses(protag).groupDualBonus || 0) / 100;
         protag.lostYang = true;
         var lP = Engine.gainLewdness(protag, 10);
         for (var k = 0; k < partners.length; k++) {
@@ -26030,7 +26049,7 @@ window.XianApp = window.XianApp || {};
           pObj.sday = (pObj.sday || 0) + 16;
           pObj.lastContactDay = Engine.getTotalDays(w);
           Engine.gainLewdness(pObj, 10);
-          totalExp += Math.round(Engine.getMaxExp(protag) * 0.11);
+          totalExp += Math.round(Engine.getMaxExp(protag) * 0.11 * setGrpMultRd);
         }
         protag.exp = Math.min(Engine.getMaxExp(protag), protag.exp + totalExp);
         var brokeList = [];
@@ -28754,7 +28773,7 @@ window.XianApp = window.XianApp || {};
 
       if (Math.random() * 100 < winPct) {
         var cExpGain = Math.round(this.getMaxExp(child) * 0.40);
-        child.exp = (child.exp || 0) + cExpGain;
+        child.exp = Math.min(this.getMaxExp(child), (child.exp || 0) + cExpGain);
         child.lvupBonus = (child.lvupBonus || 0) + 6;
         child.heirTourneyWins = (child.heirTourneyWins || 0) + 1;
         var prizeG = 520 + child.levelL * 260;
@@ -28781,7 +28800,7 @@ window.XianApp = window.XianApp || {};
         this.emit("toast", "大喜！" + child.name + " 於九州青年大比勇奪魁首！獲靈石 +" + prizeG + "！");
       } else {
         var cExpCons = Math.round(this.getMaxExp(child) * 0.18);
-        child.exp = (child.exp || 0) + cExpCons;
+        child.exp = Math.min(this.getMaxExp(child), (child.exp || 0) + cExpCons);
         child.lvupBonus = (child.lvupBonus || 0) + 2;
         this.adjustLove(child, 4);
         this.addLog("【九州青年大比 · 歷練歸來】愛子" + app.pLink(child) + "於青年大比中激戰" + (rival ? app.pLink(rival) : rivalName) + "雖惜敗半招，卻收穫寶貴實戰感悟（修為小漲、突破 +2%）。", {
@@ -29361,14 +29380,15 @@ window.XianApp = window.XianApp || {};
       var arrLv = clamp(w.sectArrayShield || 1, 1, 5);
       var avGuard = (w.avatarClone && w.avatarClone.active && w.avatarClone.task === "vein_guard") ? (w.avatarClone.tier * 8) : 0;
       var sgSiegeB = this.getCustomSectGovernanceBonuses ? (this.getCustomSectGovernanceBonuses(w).siegeAdd || 0) : 0;
+      var arrRaidSiege = Math.round((this.getAbodeArrayBonuses ? (this.getAbodeArrayBonuses(w).raidDefPct || 0) : 0) * 0.4);
       var divWarnSiege = (w.divineWarnUntilDay || 0) >= this.getTotalDays(w) ? 10 : 0;
-      var arrWinPct = clamp(44 + arrLv * 9 + avGuard + sgSiegeB + divWarnSiege, 45, 96);
+      var arrWinPct = clamp(44 + arrLv * 9 + avGuard + sgSiegeB + arrRaidSiege + divWarnSiege, 45, 96);
 
       this.queueModal({
         type: "choices",
         bypassCooldown: true,
         title: "護山大陣告警 · 「" + attSectName + "」大軍壓境！",
-        body: "山門警鐘長鳴！「" + attSectName + "」趁九州風雲動盪集結數十名精銳修士（先鋒：" + (vanguard ? vanguard.name : "敵宗長老") + "），直撲「" + mySectName + "」護山大陣欲強奪靈脈版圖！\n當前護山大陣：Lv." + arrLv + "/5" + (avGuard ? ("（身外化身鎮守額外 +" + avGuard + "% 勝算）") : "") + "。請立刻下令迎敵：",
+        body: "山門警鐘長鳴！「" + attSectName + "」趁九州風雲動盪集結數十名精銳修士（先鋒：" + (vanguard ? vanguard.name : "敵宗長老") + "），直撲「" + mySectName + "」護山大陣欲強奪靈脈版圖！\n當前護山大陣：Lv." + arrLv + "/5" + (avGuard ? ("（身外化身鎮守 +" + avGuard + "%") : "") + (arrRaidSiege ? ((avGuard ? " · " : "（") + "洞府護陣聯防 +" + arrRaidSiege + "%") : "") + ((avGuard || arrRaidSiege) ? "）" : "") + "。請立刻下令迎敵：",
         choices: [
           {
             label: "催動護山大陣絞殺來敵（陣法大捷機率 " + arrWinPct + "%）",
