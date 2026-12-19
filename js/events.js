@@ -1866,8 +1866,13 @@ window.XianApp = window.XianApp || {};
           },
           {
             label: "與 " + rName44 + " 當眾立下 400 靈石鑑寶賭約",
-            desc: "當眾打臉高回報：勝奪 850 靈石與艷名 +8｜敗則損失 400 靈石",
+            desc: "須備足 400 靈石 · 勝奪 850 靈石與艷名 +8｜敗則損失 400 靈石",
             onPick: function () {
+              if (w.money < 400) {
+                Engine.emit("toast", "隨身靈石不足 400，無法立下鑑寶賭約！");
+                Engine.addLog("【無資對賭】" + pn + "囊中不足 400 靈石，無奈作罷鑑寶賭約。", { aboutProtag: true, personIds: [0] });
+                return;
+              }
               var win44 = Math.random() < clampN(0.54 + protag.levelL * 0.05, 0.54, 0.86);
               if (win44) {
                 w.money += 850;
@@ -1919,29 +1924,33 @@ window.XianApp = window.XianApp || {};
               Engine.addReputation("allure", 6);
               if (genius45) {
                 genius45.known = true;
-                genius45.love = clampN(genius45.love + 32, 0, 100);
+                var lg45a = Engine.adjustLove(genius45, 22);
                 genius45.lvupBonus = (genius45.lvupBonus || 0) + 10;
                 genius45.lastContactDay = curDay;
               }
-              Engine.addLog("【演武撐腰】" + pn + "挺身立於" + (genius45 ? app.pLink(genius45) : gName45) + "身前，朗聲喝退傲慢豪門！滿座看客無不喝彩，" + gName45 + "望向你的目光滿是熾熱感激（好感 +32、清譽 +14）！", {
+              Engine.addLog("【演武撐腰】" + pn + "挺身立於" + (genius45 ? app.pLink(genius45) : gName45) + "身前，朗聲喝退傲慢豪門！滿座看客無不喝彩，" + gName45 + "望向你的目光滿是熾熱感激（好感 +" + (genius45 ? lg45a : 0) + "、清譽 +14）！", {
                 aboutProtag: true, highlight: "gold", personIds: genius45 ? [0, genius45.id] : [0]
               });
             }
           },
           {
             label: "暗中贈予 250 靈石與療傷丹藥，勉其三年雪恥",
-            desc: "耗 250 靈石 · 好感 +28 · 對方修為暴漲 35%",
+            desc: "須備足 250 靈石 · 好感大增 · 對方修為暴漲 35%",
             onPick: function () {
-              var pay45 = Math.min(w.money, 250);
-              w.money -= pay45;
+              if (w.money < 250) {
+                Engine.emit("toast", "隨身靈石不足 250，無法贈金相助！");
+                Engine.addLog("【力有未逮】" + pn + "身上不足 250 靈石，只能在巷口溫言寬慰" + (genius45 ? app.pLink(genius45) : gName45) + "。", { aboutProtag: true, personIds: genius45 ? [0, genius45.id] : [0] });
+                return;
+              }
+              w.money -= 250;
               if (genius45) {
                 genius45.known = true;
-                genius45.love = clampN(genius45.love + 28, 0, 100);
+                var lg45b = Engine.adjustLove(genius45, 20);
                 addExpPct(genius45, 0.35);
                 genius45.lastContactDay = curDay;
               }
               Engine.addReputation("righteous", 8);
-              Engine.addLog("【雪中送炭】散場後，" + pn + "於冷巷中將 " + pay45 + " 靈石與秘丹交給" + (genius45 ? app.pLink(genius45) : gName45) + "，他鄭重立誓他日必以十倍相報（好感 +28）！", {
+              Engine.addLog("【雪中送炭】散場後，" + pn + "於冷巷中將 250 靈石與秘丹交給" + (genius45 ? app.pLink(genius45) : gName45) + "，他鄭重立誓他日必以十倍相報（好感 +" + (genius45 ? lg45b : 0) + "）！", {
                 aboutProtag: true, highlight: "pink", personIds: genius45 ? [0, genius45.id] : [0]
               });
             }
@@ -2392,15 +2401,19 @@ window.XianApp = window.XianApp || {};
           },
           {
             label: "穩妥出價 260 靈石購下青紋溫潤原石",
-            desc: "必賺小漲：鑄劍靈材 ×1 · 器魂石 +3 · 淨賺靈石 +80",
+            desc: "須備足 260 靈石 · 鑄劍靈材 ×1 · 器魂石 +3 · 淨賺靈石 +80",
             onPick: function () {
-              var cost52 = Math.min(w.money, 260);
-              w.money = w.money - cost52 + 340;
+              if (w.money < 260) {
+                Engine.emit("toast", "隨身靈石不足 260，無法標下青紋原石！");
+                Engine.addLog("【無資買石】" + pn + "身上不足 260 靈石，只能目送青紋原石落入他人之手。", { aboutProtag: true, personIds: [0] });
+                return;
+              }
+              w.money = w.money - 260 + 340;
               var o52b = randIntN(0, 7);
               w.ores[o52b] = (w.ores[o52b] || 0) + 1;
               w.spiritDust = (w.spiritDust || 0) + 3;
               Engine.checkForgeNatalSword();
-              Engine.addLog("【穩中求勝】青紋原石切出精純「" + app.ORES[o52b].name + "」與器魂石 ×3，穩健獲利！", {
+              Engine.addLog("【穩中求勝】青紋原石切出精純「" + app.ORES[o52b].name + "」與器魂石 ×3，淨賺 80 靈石！", {
                 aboutProtag: true, highlight: "gold", personIds: [0]
               });
             }
@@ -2516,9 +2529,14 @@ window.XianApp = window.XianApp || {};
           },
           {
             label: "耗 300 靈石佈設防禦陣旗並贈丹助其抵禦雷威",
-            desc: "無傷高回報：渡劫保命 +6% · 修為 +12% · 器魂石 +4 · 清譽 +12",
+            desc: "須備足 300 靈石 · 渡劫保命 +6% · 修為 +12% · 器魂石 +4 · 清譽 +12",
             onPick: function () {
-              w.money = Math.max(0, w.money - 300);
+              if (w.money < 300) {
+                Engine.emit("toast", "隨身靈石不足 300，無法佈設防禦陣旗！");
+                Engine.addLog("【資財不足】" + pn + "囊中不足 300 靈石未能佈設陣旗，只能遠觀散仙自行硬抗天劫。", { aboutProtag: true, personIds: [0] });
+                return;
+              }
+              w.money -= 300;
               protag.fuBonus = (protag.fuBonus || 0) + 6;
               addExpPct(protag, 0.12);
               w.spiritDust = (w.spiritDust || 0) + 4;
@@ -2566,14 +2584,15 @@ window.XianApp = window.XianApp || {};
               if (!win55) protag.atk = Math.max(1, Math.round(protag.atk * 0.76));
               Engine.addReputation("allure", 16);
               Engine.adjustProtagWanted(8);
+              var lg55a = 0;
               if (groom55) {
                 groom55.known = true;
-                groom55.love = clampN(groom55.love + 35, 0, 100);
+                lg55a = Engine.adjustLove(groom55, 22);
                 groom55.locFami = Engine.getHomeLocFami(w);
                 groom55.guestUntilDay = Math.max(groom55.guestUntilDay || 0, curDay + 30);
                 groom55.lastContactDay = curDay;
               }
-              Engine.addLog("【御劍劫親】" + pn + "劍斬喜堂紅綢、破空將" + (groom55 ? app.pLink(groom55) : grName55) + "擁上飛劍帶回洞府小住三十日，滿座仙門目瞪口呆（好感 +35、艷名 +16）！", {
+              Engine.addLog("【御劍劫親】" + pn + "劍斬喜堂紅綢、破空將" + (groom55 ? app.pLink(groom55) : grName55) + "擁上飛劍帶回洞府小住三十日，滿座仙門目瞪口呆（好感 +" + lg55a + "、艷名 +16）！", {
                 aboutProtag: true, highlight: "pink", personIds: groom55 ? [0, groom55.id] : [0]
               });
               Engine.addMemory({
@@ -2581,42 +2600,53 @@ window.XianApp = window.XianApp || {};
                 title: "御劍搶親 · 紅綢下帶走" + grName55,
                 subtitle: "力破聯姻枷鎖 · 轟動九州仙途",
                 paragraphs: ["漫天喜紙紛飛間，你一劍劈斷世家禁制，在萬眾驚呼中伸手握住" + grName55 + "微涼的手腕將他拉上飛劍。他靠在你肩側回望漸遠的喜堂，眼中壓抑已久的淚意終化作釋然笑意。"],
-                results: ["成功解救 " + grName55 + " 並攜回洞府小住 30 日", "好感 +35 · 紅塵艷名 +16"],
+                results: ["成功解救 " + grName55 + " 並攜回洞府小住 30 日", "好感 +" + lg55a + " · 紅塵艷名 +16"],
                 personIds: groom55 ? [0, groom55.id] : [0]
               });
             }
           },
           {
             label: "耗 240 靈石暗送易容符，趁夜帶他悄然私奔",
-            desc: "免生紛爭：好感 +26 · 攜回洞府小住 20 日 · 艷名 +10",
+            desc: "須備足 240 靈石 · 攜回洞府小住 20 日 · 艷名 +10",
             onPick: function () {
-              w.money = Math.max(0, w.money - 240);
+              if (w.money < 240) {
+                Engine.emit("toast", "隨身靈石不足 240，無法籌購易容符！");
+                Engine.addLog("【無符可送】" + pn + "囊中不足 240 靈石未能備妥易容符，錯失暗夜私奔之機。", { aboutProtag: true, personIds: groom55 ? [0, groom55.id] : [0] });
+                return;
+              }
+              w.money -= 240;
               Engine.addReputation("allure", 10);
+              var lg55b = 0;
               if (groom55) {
                 groom55.known = true;
-                groom55.love = clampN(groom55.love + 26, 0, 100);
+                lg55b = Engine.adjustLove(groom55, 18);
                 groom55.locFami = Engine.getHomeLocFami(w);
                 groom55.guestUntilDay = Math.max(groom55.guestUntilDay || 0, curDay + 20);
                 groom55.lastContactDay = curDay;
               }
-              Engine.addLog("【月夜私奔】" + pn + "暗夜潛入喜閣以易容符替換守衛，悄然帶著" + (groom55 ? app.pLink(groom55) : grName55) + "遠走高飛至洞府避風（好感 +26）！", {
+              Engine.addLog("【月夜私奔】" + pn + "暗夜潛入喜閣以易容符替換守衛，悄然帶著" + (groom55 ? app.pLink(groom55) : grName55) + "遠走高飛至洞府避風（好感 +" + lg55b + "）！", {
                 aboutProtag: true, highlight: "pink", personIds: groom55 ? [0, groom55.id] : [0]
               });
             }
           },
           {
             label: "豪擲 700 靈石以名望登門談判，堂堂正正替其贖身",
-            desc: "正道佳話：好感 +24 · 清譽 +14",
+            desc: "須備足 700 靈石 · 正道佳話：好感大增 · 清譽 +14",
             onPick: function () {
-              var pay55 = Math.min(w.money, 700);
-              w.money -= pay55;
+              if (w.money < 700) {
+                Engine.emit("toast", "隨身靈石不足 700，世家族老冷笑拒不退讓！");
+                Engine.addLog("【贖金不足】" + pn + "囊中不足 700 靈石，未能打動世家族老，只得遺憾離去。", { aboutProtag: true, personIds: groom55 ? [0, groom55.id] : [0] });
+                return;
+              }
+              w.money -= 700;
               Engine.addReputation("righteous", 14);
+              var lg55c = 0;
               if (groom55) {
                 groom55.known = true;
-                groom55.love = clampN(groom55.love + 24, 0, 100);
+                lg55c = Engine.adjustLove(groom55, 18);
                 groom55.lastContactDay = curDay;
               }
-              Engine.addLog("【重金贖自由】" + pn + "備下 " + pay55 + " 靈石說服族老廢除聯姻，" + (groom55 ? app.pLink(groom55) : grName55) + "重獲自由身並對你傾心感念（好感 +24、清譽 +14）！", {
+              Engine.addLog("【重金贖自由】" + pn + "備下 700 靈石說服族老廢除聯姻，" + (groom55 ? app.pLink(groom55) : grName55) + "重獲自由身並對你傾心感念（好感 +" + lg55c + "、清譽 +14）！", {
                 aboutProtag: true, highlight: "gold", personIds: groom55 ? [0, groom55.id] : [0]
               });
             }
@@ -2747,9 +2777,17 @@ window.XianApp = window.XianApp || {};
 
     // Event 58: Aphrodisiac Spring-Mist Illusion Grotto
     if (evIdx === 58) {
-      var trap58 = pickLivingNpc(true, false);
+      // v66 fix: Enforce strict top/bottom role compatibility in Event 58 + respect worldRules.pregnancyRate + slow-burn love/lust
+      var compat58Pool = Engine.getAllPersons().filter(function (x) {
+        return x && !x.isProtagonist && x.live && !x.fly && x.age >= 16 && !x.specialType &&
+          !Engine.isNpcAbducted(x) && !x.isCauldron && !Engine.isBloodKin(protag, x) &&
+          !Engine.isMarriedToOther(x) && !x.blessedMarriage && !Engine.isPostpartum(x) &&
+          !(x.enemyIds && x.enemyIds.indexOf(0) !== -1) && !(protag.enemyIds && protag.enemyIds.indexOf(x.id) !== -1) &&
+          Engine.evaluatePairRoles(protag, x, false).allowed;
+      });
+      var trap58 = compat58Pool.length ? pickN(compat58Pool) : pickLivingNpc(true, false);
       var tName58 = trap58 ? trap58.name : "俊雅同道";
-      var canSensual58 = !!(trap58 && !Engine.isPostpartum(protag) && !Engine.isPostpartum(trap58));
+      var canSensual58 = !!(trap58 && !Engine.isPostpartum(protag) && !Engine.isPostpartum(trap58) && Engine.evaluatePairRoles(protag, trap58, false).allowed);
       Engine.queueModal({
         type: "choices",
         title: "春霧迷情幻陣 · 破陣或共赴溫存",
@@ -2757,30 +2795,29 @@ window.XianApp = window.XianApp || {};
         choices: [
           {
             label: canSensual58 ? ("順應春霧迷情，與 " + tName58 + " 相擁雙修化解異香") : ("以純粹靈力隔衣度氣，穩妥替 " + tName58 + " 逼出春霧"),
-            desc: canSensual58 ? "觸發捨身雙修長篇／大幅增進修為、好感與床笫默契" : "產後保護期穩妥度氣：修為 +12% · 好感 +20",
+            desc: canSensual58 ? "觸發捨身雙修長篇／大幅增進修為、好感與床笫默契" : "產後靜養期或攻受不合穩妥度氣：修為 +12% · 好感提升",
             onPick: function () {
               if (canSensual58 && trap58) {
-                // v40 fix: Execute full real intimate encounter (physiology, rear virginity, 15% pregnancy, long story modal & Memory Album — never summarize sex!)
+                // v40/v66 fix: Execute full real intimate encounter respecting top/bottom roles & custom pregnancy rate
                 trap58.known = true;
-                var pairEval58 = Engine.evaluatePairRoles ? Engine.evaluatePairRoles(protag, trap58, false) : { allowed: true, forcedTopId: null };
-                var pos58 = pairEval58.forcedTopId === 0 ? { top: protag, bottom: trap58 }
-                  : (pairEval58.forcedTopId === trap58.id ? { top: trap58, bottom: protag }
-                    : (Math.random() < 0.5 ? { top: protag, bottom: trap58 } : { top: trap58, bottom: protag }));
+                var pairEval58 = Engine.evaluatePairRoles(protag, trap58, false);
+                var pos58 = Engine.resolveTopBottom(protag, trap58, pairEval58.forcedTopId);
                 var isFirst58 = !trap58.lostYang;
                 var botHadYang58 = !pos58.bottom.lostYang;
                 var botLewdBefore58 = Math.floor(pos58.bottom.lewdness || 0);
                 var wasPreg58 = !!pos58.bottom.pregnant;
                 var blockedTea58 = !wasPreg58 && pos58.bottom.contraceptiveBuff > 0;
-                var baseRate58 = (w.worldEra === "blood_moon") ? 0.22 : app.PREGNANCY_CHANCE;
-                var effRate58 = (pos58.bottom.fertilityBuff > 0 || pos58.top.fertilityBuff > 0) ? app.FERTILITY_BOOST_CHANCE : baseRate58;
+                var rulePreg58 = (w.worldRules && w.worldRules.pregnancyRate !== undefined) ? w.worldRules.pregnancyRate : app.PREGNANCY_CHANCE;
+                var baseRate58 = rulePreg58 <= 0 ? 0 : ((w.worldEra === "blood_moon") ? Math.min(0.85, rulePreg58 + 0.07) : rulePreg58);
+                var effRate58 = baseRate58 <= 0 ? 0 : ((pos58.bottom.fertilityBuff > 0 || pos58.top.fertilityBuff > 0) ? Math.max(app.FERTILITY_BOOST_CHANCE, baseRate58) : baseRate58);
                 var yang58 = isFirst58 ? Engine.extractYuanYang(protag, trap58) : 0;
                 protag.lostYang = true;
                 trap58.lostYang = true;
                 var broke58 = Engine.breakRearVirginity(pos58.top, pos58.bottom, true);
                 if (broke58 && pos58.top.isProtagonist) yang58 += 2;
                 var preg58 = Engine.checkCreampiePregnancy(pos58.top, pos58.bottom, true, true);
-                trap58.love = clampN(trap58.love + 26, 0, 100);
-                trap58.lust = clampN((trap58.lust || 0) + 16, 0, 100);
+                var lg58 = Engine.adjustLove(trap58, 18);
+                Engine.adjustLust(trap58, 12);
                 trap58.sday = (trap58.sday || 0) + 12;
                 trap58.lastContactDay = curDay;
                 var lGainP58 = Engine.gainLewdness(protag, 7);
@@ -2815,7 +2852,7 @@ window.XianApp = window.XianApp || {};
                 scene58.bannerKey = (app.SCENE_BANNERS && app.SCENE_BANNERS.herb_valley) ? "herb_valley" : "hotspring";
                 Engine.addLog("【春霧迷情】迷霧玉室之中，" + pn + "與" + app.pLink(trap58) + "在千年合歡春霧裡陰陽交融化散春毒" +
                   (broke58 ? "（初破" + app.pLink(pos58.bottom) + "後穴處男膜）" : "") +
-                  (preg58 ? "，且" + app.pLink(pos58.bottom) + "竟因此有孕！" : "（修為 +16%、好感 +26、默契 +12）！"), {
+                  (preg58 ? "，且" + app.pLink(pos58.bottom) + "竟因此有孕！" : "（修為 +16%、好感 +" + lg58 + "、默契 +12）！"), {
                   aboutProtag: true, highlight: preg58 ? "pregnant" : "pink", personIds: [0, trap58.id]
                 });
                 Engine.addMemory({
@@ -2964,8 +3001,9 @@ window.XianApp = window.XianApp || {};
                 var lewdB60 = Math.floor(pos60.bottom.lewdness || 0);
                 var wasP60 = !!pos60.bottom.pregnant;
                 var bTea60 = !wasP60 && pos60.bottom.contraceptiveBuff > 0;
-                var baseR60 = (w.worldEra === "blood_moon") ? 0.22 : app.PREGNANCY_CHANCE;
-                var effR60 = (pos60.bottom.fertilityBuff > 0 || pos60.top.fertilityBuff > 0) ? app.FERTILITY_BOOST_CHANCE : baseR60;
+                var rulePreg60 = (w.worldRules && w.worldRules.pregnancyRate !== undefined) ? w.worldRules.pregnancyRate : app.PREGNANCY_CHANCE;
+                var baseR60 = rulePreg60 <= 0 ? 0 : ((w.worldEra === "blood_moon") ? Math.min(0.85, rulePreg60 + 0.07) : rulePreg60);
+                var effR60 = baseR60 <= 0 ? 0 : ((pos60.bottom.fertilityBuff > 0 || pos60.top.fertilityBuff > 0) ? Math.max(app.FERTILITY_BOOST_CHANCE, baseR60) : baseR60);
                 var yG60 = isFirst60 ? Engine.extractYuanYang(protag, comp60) : 0;
                 protag.lostYang = true; comp60.lostYang = true;
                 var broke60 = Engine.breakRearVirginity(pos60.top, pos60.bottom, true);
@@ -2976,8 +3014,8 @@ window.XianApp = window.XianApp || {};
                 var eq60 = app.createRandomEquipment(clampN(protag.levelL + 2, 3, 7));
                 w.equips.push(eq60);
                 comp60.known = true;
-                comp60.love = clampN(comp60.love + 28, 0, 100);
-                comp60.lust = clampN((comp60.lust || 0) + 16, 0, 100);
+                var lg60 = Engine.adjustLove(comp60, 18);
+                Engine.adjustLust(comp60, 12);
                 comp60.sday = (comp60.sday || 0) + 16;
                 comp60.lastContactDay = curDay;
                 var lP60 = Engine.gainLewdness(protag, 9);
@@ -3084,8 +3122,9 @@ window.XianApp = window.XianApp || {};
                 var lewdB61 = Math.floor(pos61.bottom.lewdness || 0);
                 var wasP61 = !!pos61.bottom.pregnant;
                 var bTea61 = !wasP61 && pos61.bottom.contraceptiveBuff > 0;
-                var baseR61 = (w.worldEra === "blood_moon") ? 0.22 : app.PREGNANCY_CHANCE;
-                var effR61 = (pos61.bottom.fertilityBuff > 0 || pos61.top.fertilityBuff > 0) ? app.FERTILITY_BOOST_CHANCE : baseR61;
+                var rulePreg61 = (w.worldRules && w.worldRules.pregnancyRate !== undefined) ? w.worldRules.pregnancyRate : app.PREGNANCY_CHANCE;
+                var baseR61 = rulePreg61 <= 0 ? 0 : ((w.worldEra === "blood_moon") ? Math.min(0.85, rulePreg61 + 0.07) : rulePreg61);
+                var effR61 = baseR61 <= 0 ? 0 : ((pos61.bottom.fertilityBuff > 0 || pos61.top.fertilityBuff > 0) ? Math.max(app.FERTILITY_BOOST_CHANCE, baseR61) : baseR61);
                 var yG61 = isFirst61 ? Engine.extractYuanYang(protag, comp61) : 0;
                 protag.lostYang = true; comp61.lostYang = true;
                 var broke61 = Engine.breakRearVirginity(pos61.top, pos61.bottom, true);
@@ -3094,8 +3133,8 @@ window.XianApp = window.XianApp || {};
                 var expG61 = addExpPct(protag, 0.18);
                 w.herbs[5] = (w.herbs[5] || 0) + 2;
                 comp61.known = true;
-                comp61.love = clampN(comp61.love + 26, 0, 100);
-                comp61.lust = clampN((comp61.lust || 0) + 18, 0, 100);
+                Engine.adjustLove(comp61, 18);
+                Engine.adjustLust(comp61, 12);
                 comp61.sday = (comp61.sday || 0) + 14;
                 comp61.lastContactDay = curDay;
                 var lP61 = Engine.gainLewdness(protag, 9);
@@ -3297,8 +3336,9 @@ window.XianApp = window.XianApp || {};
                 var lewdB63 = Math.floor(pos63.bottom.lewdness || 0);
                 var wasP63 = !!pos63.bottom.pregnant;
                 var bTea63 = !wasP63 && pos63.bottom.contraceptiveBuff > 0;
-                var baseR63 = (w.worldEra === "blood_moon") ? 0.22 : app.PREGNANCY_CHANCE;
-                var effR63 = (pos63.bottom.fertilityBuff > 0 || pos63.top.fertilityBuff > 0) ? app.FERTILITY_BOOST_CHANCE : baseR63;
+                var rulePreg63 = (w.worldRules && w.worldRules.pregnancyRate !== undefined) ? w.worldRules.pregnancyRate : app.PREGNANCY_CHANCE;
+                var baseR63 = rulePreg63 <= 0 ? 0 : ((w.worldEra === "blood_moon") ? Math.min(0.85, rulePreg63 + 0.07) : rulePreg63);
+                var effR63 = baseR63 <= 0 ? 0 : ((pos63.bottom.fertilityBuff > 0 || pos63.top.fertilityBuff > 0) ? Math.max(app.FERTILITY_BOOST_CHANCE, baseR63) : baseR63);
                 var yG63 = isFirst63 ? Engine.extractYuanYang(protag, lead63) : 0;
                 protag.lostYang = true; lead63.lostYang = true;
                 var broke63 = Engine.breakRearVirginity(pos63.top, pos63.bottom, true);
@@ -3307,8 +3347,8 @@ window.XianApp = window.XianApp || {};
                 var expG63 = addExpPct(protag, 0.16);
                 w.money += 650;
                 lead63.known = true;
-                lead63.love = clampN(lead63.love + 24, 0, 100);
-                lead63.lust = clampN((lead63.lust || 0) + 20, 0, 100);
+                Engine.adjustLove(lead63, 18);
+                Engine.adjustLust(lead63, 14);
                 lead63.sday = (lead63.sday || 0) + 14;
                 lead63.lastContactDay = curDay;
                 var lP63 = Engine.gainLewdness(protag, 9);

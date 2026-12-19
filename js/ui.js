@@ -813,7 +813,7 @@ window.XianApp = window.XianApp || {};
     realmEl.style.color = realmObj.color;
 
     var maxExp = E.getMaxExp(p);
-    var expPct = Math.min(100, Math.round((p.exp / maxExp) * 100));
+    var expPct = Math.min(100, Math.round((p.exp / Math.max(1, maxExp)) * 100));
     $("hud-exp-rate").textContent = "(+" + app.formatNum(E.getDailyExp(p)) + "/日)";
     $("hud-exp-text").textContent = app.formatNum(p.exp) + " / " + app.formatNum(maxExp);
     $("hud-exp-bar").style.width = expPct + "%";
@@ -845,7 +845,7 @@ window.XianApp = window.XianApp || {};
     $("hud-age").textContent = p.age + " / " + maxAge + " 歲";
     var maxAtk = E.getMaxAtk(p, w);
     $("hud-atk").textContent = app.formatNum(p.atk) + " / " + app.formatNum(maxAtk);
-    $("hud-atk-bar").style.width = Math.min(100, Math.round((p.atk / maxAtk) * 100)) + "%";
+    $("hud-atk-bar").style.width = Math.min(100, Math.round((p.atk / Math.max(1, maxAtk)) * 100)) + "%";
     var needHealBtn = (p.atk < maxAtk || (p.meridianInjuryDays && p.meridianInjuryDays > 0)) && w.dans[0] > 0;
     $("btn-quick-heal").classList.toggle("hidden", !needHealBtn);
     $("btn-quick-heal").title = p.meridianInjuryDays > 0 ? "服用還春丹治癒經脈暗傷並恢復武力" : "服用還春丹療傷";
@@ -940,7 +940,7 @@ window.XianApp = window.XianApp || {};
       progPct = Math.min(100, Math.round((w.egg.exp / w.egg.expMax) * 100));
     } else if (w.action.type === "heal") {
       progName = "療傷恢復進度";
-      progPct = Math.min(100, Math.round((p.atk / maxAtk) * 100));
+      progPct = Math.min(100, Math.round((p.atk / Math.max(1, maxAtk)) * 100));
     } else {
       progName = actMap[w.action.type] || "當前進度";
       progPct = w.action.maxProgress > 0 ? Math.min(100, Math.round((w.action.progress / w.action.maxProgress) * 100)) : 0;
@@ -1077,7 +1077,8 @@ window.XianApp = window.XianApp || {};
         strip.classList.remove("hidden");
         var verb = w.action.type === "act1" ? "增進感情" : (w.action.type === "act2" ? "親密一起修煉" : (w.action.type === "act4" ? "伺機逃離囚禁" : "悉心教導"));
         var pct = Math.min(100, Math.round((w.action.progress / Math.max(1, w.action.maxProgress)) * 100));
-        $("center-act-text").textContent = "當前行動：與 " + target.name + " " + verb + (w.action.type === "act2" ? (w.action.creampie ? "（內射模式·受方15%懷孕）" : "（體外斂息）") : "");
+        var pregRatePctA = Math.round(((w.worldRules && w.worldRules.pregnancyRate !== undefined) ? w.worldRules.pregnancyRate : app.PREGNANCY_CHANCE) * 100);
+        $("center-act-text").textContent = "當前行動：與 " + target.name + " " + verb + (w.action.type === "act2" ? (w.action.creampie ? ("（內射模式·受方" + pregRatePctA + "%懷孕）") : "（體外斂息）") : "");
         $("center-act-pct").textContent = pct + "%";
         $("center-act-bar").style.width = pct + "%";
       } else {
@@ -1106,7 +1107,7 @@ window.XianApp = window.XianApp || {};
     }).filter(function (npc) {
       if (starFilter === "spouses") return npc.partnerId === 0 || npc.isConsortOfProtag;
       if (starFilter === "pregnant") return !!npc.pregnant || (npc.postpartumDays && npc.postpartumDays > 0);
-      if (starFilter === "canDual") return npc.live && (!npc.fly || w.inImmortalRealm) && (npc.love >= E.getFeelThreshold(npc) || w.imprisonedBy === npc.id || npc.isCauldron) && npc.age >= 16;
+      if (starFilter === "canDual") return w.cauldronMasterId === null && npc.live && (Boolean(npc.fly) === Boolean(w.inImmortalRealm)) && !(E.isBloodKin && E.isBloodKin(protag, npc)) && (npc.love >= E.getFeelThreshold(npc) || w.imprisonedBy === npc.id || npc.isCauldron) && npc.age >= 16;
       if (starFilter === "cauldron") return !!npc.isCauldron;
       return true;
     });
@@ -1123,17 +1124,18 @@ window.XianApp = window.XianApp || {};
       var exp1Pct = Math.min(100, Math.round((npc.exp1 / maxExp1) * 100));
       var eff = E.getDualEfficiency(protag, npc, w);
       var isTarget = w.action.targetId === npc.id;
-      var canVisit = npc.live && !npc.fly && npc.lastVisitMonth !== curMonthIdx && w.imprisonedBy === null && w.cauldronMasterId === null;
+      var sameRealmFocus = Boolean(npc.fly) === Boolean(w.inImmortalRealm);
+      var canVisit = npc.live && sameRealmFocus && npc.lastVisitMonth !== curMonthIdx && w.imprisonedBy === null && w.cauldronMasterId === null;
       var isBloodKinFocus = !!(E.isBloodKin && E.isBloodKin(protag, npc));
       var isChildOrDisciple = !npc.isCauldron && ((npc.parents && npc.parents.indexOf(0) !== -1) || (npc.masterId === 0 && npc.levelL < protag.levelL));
-      var canDualNow = w.cauldronMasterId === null && npc.live && (!npc.fly || w.inImmortalRealm) && !isBloodKinFocus && (npc.love >= E.getFeelThreshold(npc) || w.imprisonedBy === npc.id || npc.isCauldron) && npc.age >= 16;
+      var canDualNow = w.cauldronMasterId === null && npc.live && sameRealmFocus && !isBloodKinFocus && (npc.love >= E.getFeelThreshold(npc) || w.imprisonedBy === npc.id || npc.isCauldron) && npc.age >= 16;
       var glowCls = npc.pregnant ? " glow-pregnant" : ((npc.partnerId === 0 || npc.romanceTitle || npc.love >= 100) ? " glow-destined" : "");
 
       var relPills = [];
       if (npc.partnerId === 0) relPills.push('<span class="rel-pill rel-pill-spouse">正室道侶</span>');
       if (npc.isConsortOfProtag) relPills.push('<span class="rel-pill rel-pill-consort">側君道伴</span>');
       if (npc.isCauldron) relPills.push('<span class="rel-pill rel-pill-cauldron">靜室爐鼎 · 順從' + Math.floor(npc.cauldronObedience || 0) + "</span>");
-      if (npc.abductedBy) relPills.push('<span class="rel-pill rel-pill-injury">遭擄待救</span>');
+      if (E.isNpcAbducted(npc)) relPills.push('<span class="rel-pill rel-pill-injury">遭擄待救</span>');
       if (npc.spiritRestDays && npc.spiritRestDays > 0) relPills.push('<span class="rel-pill">靈伴休養 餘' + npc.spiritRestDays + "日</span>");
       if (npc.constitution && app.CONSTITUTIONS && app.CONSTITUTIONS[npc.constitution]) {
         relPills.push('<span class="rel-pill rel-pill-const" title="' + escHtml(app.CONSTITUTIONS[npc.constitution].desc) + '">' + escHtml(app.CONSTITUTIONS[npc.constitution].name) + "</span>");
@@ -1220,14 +1222,17 @@ window.XianApp = window.XianApp || {};
             ) : (
               '<button type="button" class="btn btn-outline" data-npc-act="act1" data-nid="' + npc.id + '">增進感情</button>' +
               (npc.age >= 16 && !isBloodKinFocus ? '<button type="button" class="btn ' + (canDualNow ? "btn-pink" : "btn-ghost") + '" data-npc-act="intimate" data-nid="' + npc.id + '">親密雙修</button>' : "") +
-              '<button type="button" class="btn btn-ghost" data-npc-act="visit" data-nid="' + npc.id + '"' + (!canVisit ? " disabled" : "") + '>' + (canVisit ? "拜訪" : "本月已訪") + "</button>" +
-              (npc.pregnant ? '<button type="button" class="btn btn-pink" data-npc-act="prenatal" data-nid="' + npc.id + '">撫腹安胎</button>' : "") +
-              (npc.postpartumDays > 0 ? '<button type="button" class="btn btn-secondary" data-npc-act="postpartum" data-nid="' + npc.id + '">溫補照料</button>' : "") +
-              (isChildOrDisciple ? '<button type="button" class="btn btn-secondary" data-npc-act="act5" data-nid="' + npc.id + '">教導</button>' : "") +
+              '<button type="button" class="btn btn-ghost" data-npc-act="visit" data-nid="' + npc.id + '"' + (!canVisit ? " disabled" : "") + '>' + (canVisit ? "拜訪" : (!sameRealmFocus ? "隔界難訪" : "本月已訪")) + "</button>" +
+              (sameRealmFocus && npc.pregnant ? '<button type="button" class="btn btn-pink" data-npc-act="prenatal" data-nid="' + npc.id + '">撫腹安胎</button>' : "") +
+              (sameRealmFocus && npc.postpartumDays > 0 ? '<button type="button" class="btn btn-secondary" data-npc-act="postpartum" data-nid="' + npc.id + '">溫補照料</button>' : "") +
+              (sameRealmFocus && isChildOrDisciple ? '<button type="button" class="btn btn-secondary" data-npc-act="act5" data-nid="' + npc.id + '">教導</button>' : "") +
               (npc.partnerId === 0 ? '<button type="button" class="btn btn-danger" data-npc-act="divorce" data-nid="' + npc.id + '">離婚</button>' : "")
             )
           ) : (npc.live && npc.fly && w.inImmortalRealm ? (
-            '<button type="button" class="btn btn-pink" data-npc-act="intimate" data-nid="' + npc.id + '">仙域雙修</button>' +
+            (npc.age >= 16 && !isBloodKinFocus ? '<button type="button" class="btn btn-pink" data-npc-act="intimate" data-nid="' + npc.id + '">仙域雙修</button>' : "") +
+            '<button type="button" class="btn btn-ghost" data-npc-act="visit" data-nid="' + npc.id + '"' + (!canVisit ? " disabled" : "") + '>' + (canVisit ? "仙府拜訪" : "本月已訪") + "</button>" +
+            (npc.pregnant ? '<button type="button" class="btn btn-pink" data-npc-act="prenatal" data-nid="' + npc.id + '">撫腹安胎</button>' : "") +
+            (npc.postpartumDays > 0 ? '<button type="button" class="btn btn-secondary" data-npc-act="postpartum" data-nid="' + npc.id + '">溫補照料</button>' : "") +
             '<button type="button" class="btn btn-outline" data-open-person="' + npc.id + '">查看上界履歷</button>'
           ) : (
             '<button type="button" class="btn btn-outline" data-open-person="' + npc.id + '">查看生平／復活延壽</button>'
@@ -3728,6 +3733,7 @@ window.XianApp = window.XianApp || {};
       var bankRatePct = Math.round((E.getSpiritBankInterestRate ? E.getSpiritBankInterestRate(w) : 0.03) * 1000) / 10;
       var curFut = w.spiritBankFutures || null;
       var curFutMeta = curFut && app.SPIRIT_BANK_FUTURES ? app.SPIRIT_BANK_FUTURES.find(function (f) { return f.id === curFut.id; }) : null;
+      var futSameMonth = !!(curFut && (w.year * 12 + w.month) <= ((curFut.buyYear || 0) * 12 + (curFut.buyMonth || 0)));
       var bankBannerHtml = (app.SCENE_BANNERS && app.SCENE_BANNERS.spirit_bank)
         ? renderSceneBannerHtml(app.SCENE_BANNERS.spirit_bank, "九州天寶靈莊 · 金闕寶庫與紀元期貨") : "";
       var spiritBankCard = '<div id="spirit-bank-card" class="stat-card" style="margin-bottom:12px;border-left:3px solid #F6DF87;">' +
@@ -3743,8 +3749,8 @@ window.XianApp = window.XianApp || {};
         (curFut && curFutMeta
           ? '<div style="margin-top:10px;padding:8px 10px;border:1px solid rgba(246,223,135,0.45);border-radius:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
               '<div><strong style="color:' + curFutMeta.color + ';">持倉期票：' + escHtml(curFutMeta.name) + '</strong>' +
-                '<div class="muted" style="font-size:12px;">投入本金 ' + app.formatNum(curFut.stake) + ' 靈石（第 ' + curFut.buyYear + ' 年 ' + curFut.buyMonth + ' 月建倉 · 下月 1 日自動依天地大勢交割，亦可立即平倉）</div></div>' +
-              '<button type="button" id="btn-settle-future" class="btn btn-pink btn-sm">立即平倉交割</button>' +
+                '<div class="muted" style="font-size:12px;">投入本金 ' + app.formatNum(curFut.stake) + ' 靈石（第 ' + curFut.buyYear + ' 年 ' + curFut.buyMonth + ' 月建倉 · ' + (futSameMonth ? '下月 1 日自動依天地大勢交割；當月提前撤倉須扣 5% 手續費' : '已屆交割月份，可立即依天地大勢平倉結算') + '）</div></div>' +
+              '<button type="button" id="btn-settle-future" class="btn ' + (futSameMonth ? 'btn-outline' : 'btn-pink') + ' btn-sm">' + (futSameMonth ? '當月撤倉（退95%）' : '立即平倉交割') + '</button>' +
             '</div>'
           : '<div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">' +
               '<span class="muted" style="font-size:12px;">商行期貨下注籌碼：</span>' +
@@ -5340,21 +5346,21 @@ window.XianApp = window.XianApp || {};
 
           '<div class="abode-card">' +
             '<div>' +
-              '<div class="stat-row"><strong class="accent-jade">大殿開壇講道</strong><span class="abode-lv-badge">長老以上 · 每季一次</span></div>' +
+              '<div class="stat-row"><strong class="accent-jade">大殿開壇講道</strong><span class="abode-lv-badge">親傳／執事以上 · 每季一次</span></div>' +
               '<div class="item-card-desc" style="margin-top:6px;">登壇演道傳法：' + escHtml(curSectNameH) + '全體在世同門好感 +6 並精進修為，主角獲靈氣 +10%、突破 +2%、清譽 +6、艷名 +6。</div>' +
-              (!isElder ? '<div class="muted" style="margin-top:6px;">尚未解鎖（請於宗門任務堂晉升長老以上）</div>' : "") +
+              (!isElder ? '<div class="muted" style="margin-top:6px;">尚未解鎖（請於宗門堂署晉升親傳弟子或執事以上）</div>' : "") +
             "</div>" +
             '<div class="item-card-actions">' +
-              '<button type="button" id="btn-hold-lecture" class="btn btn-gold btn-sm"' + (!canLecture ? " disabled" : "") + '>' + (!isElder ? "需長老職銜" : (canLecture ? "開壇講道演法" : "本季已講道")) + "</button>" +
+              '<button type="button" id="btn-hold-lecture" class="btn btn-gold btn-sm"' + (!canLecture ? " disabled" : "") + '>' + (!isElder ? "需親傳／執事以上" : (canLecture ? "開壇講道演法" : "本季已講道")) + "</button>" +
             "</div>" +
           "</div>" +
 
           '<div class="abode-card">' +
             '<div>' +
-              '<div class="stat-row"><strong class="accent-pink">宗主外交政令</strong><span class="abode-lv-badge">宗主專屬 · 每年一次</span></div>' +
+              '<div class="stat-row"><strong class="accent-pink">宗主外交政令</strong><span class="abode-lv-badge">掌門／宗主以上 · 每年一次</span></div>' +
               '<div class="item-card-desc" style="margin-top:6px;">號令' + escHtml(curSectNameH) + '與他宗締結正式仙門盟約（該宗全員好感 +10 並引薦特使），或' + (isDemonH ? "號令血淵諸部向正道頒布征伐令。" : "號召正道向魔域頒布聯合討伐令（魔修賞格 +50% 並暴露行蹤）。") + '</div>' +
               '<div style="margin-top:8px;"><select id="sel-decree-sect" style="width:100%;">' + decreeOpts + "</select></div>" +
-              (!isLeader ? '<div class="muted" style="margin-top:6px;">尚未解鎖（請於宗門任務堂晉升宗主或開山立派）</div>' : "") +
+              (!isLeader ? '<div class="muted" style="margin-top:6px;">尚未解鎖（請於宗門堂署晉升掌門宗主或開山立派）</div>' : "") +
             "</div>" +
             '<div class="item-card-actions" style="display:flex;gap:6px;flex-wrap:wrap;">' +
               '<button type="button" id="btn-decree-ally" class="btn btn-gold btn-sm"' + (!canDecree ? " disabled" : "") + '>締結仙門盟約</button>' +
@@ -5369,23 +5375,23 @@ window.XianApp = window.XianApp || {};
             var canCalH = protagH.levelL >= 3 && (w.year - (w.lastCalamityYear || -99)) >= 3;
             return '<div class="abode-card">' +
               '<div>' +
-                '<div class="stat-row"><strong class="accent-gold">執法堂升堂審判</strong><span class="abode-lv-badge">核心長老以上 · 每季一次</span></div>' +
+                '<div class="stat-row"><strong class="accent-gold">執法堂升堂審判</strong><span class="abode-lv-badge">堂主／峰主以上 · 每季一次</span></div>' +
                 '<div class="item-card-desc" style="margin-top:6px;">審理門內違紀大案：可秉公嚴辦樹威、暗中罰沒私吞、收心培植派系、嫁禍政敵或秘密納為私鼎！</div>' +
-                (!isCoreH ? '<div class="muted" style="margin-top:6px;">尚未解鎖（需晉升核心長老或宗主）</div>' : "") +
+                (!isCoreH ? '<div class="muted" style="margin-top:6px;">尚未解鎖（需晉升堂主／峰主第 8 階以上）</div>' : "") +
               "</div>" +
               '<div class="item-card-actions">' +
-                '<button type="button" id="btn-sect-tribunal" class="btn btn-gold btn-sm"' + (!canTribH ? " disabled" : "") + '>' + (!isCoreH ? "需核心長老以上" : (canTribH ? "升堂主持審判" : "本季已審結")) + "</button>" +
+                '<button type="button" id="btn-sect-tribunal" class="btn btn-gold btn-sm"' + (!canTribH ? " disabled" : "") + '>' + (!isCoreH ? "需堂主／峰主以上" : (canTribH ? "升堂主持審判" : "本季已審結")) + "</button>" +
               "</div>" +
             "</div>" +
 
             '<div class="abode-card">' +
               '<div>' +
-                '<div class="stat-row"><strong class="accent-jade">靈脈配額核發</strong><span class="abode-lv-badge">核心長老以上 · 每半年一次</span></div>' +
+                '<div class="stat-row"><strong class="accent-jade">靈脈配額核發</strong><span class="abode-lv-badge">堂主／峰主以上 · 每半年一次</span></div>' +
                 '<div class="item-card-desc" style="margin-top:6px;">拍板山門半年靈脈分紅：公允分派廣收門心、傾斜道侶與門徒助其暴漲，或暗截三成靈髓中飽私囊！</div>' +
-                (!isCoreH ? '<div class="muted" style="margin-top:6px;">尚未解鎖（需晉升核心長老或宗主）</div>' : "") +
+                (!isCoreH ? '<div class="muted" style="margin-top:6px;">尚未解鎖（需晉升堂主／峰主第 8 階以上）</div>' : "") +
               "</div>" +
               '<div class="item-card-actions">' +
-                '<button type="button" id="btn-sect-quota" class="btn btn-gold btn-sm"' + (!canQuotaH ? " disabled" : "") + '>' + (!isCoreH ? "需核心長老以上" : (canQuotaH ? "主持配額分配" : "本半年已核發")) + "</button>" +
+                '<button type="button" id="btn-sect-quota" class="btn btn-gold btn-sm"' + (!canQuotaH ? " disabled" : "") + '>' + (!isCoreH ? "需堂主／峰主以上" : (canQuotaH ? "主持配額分配" : "本半年已核發")) + "</button>" +
               "</div>" +
             "</div>" +
 

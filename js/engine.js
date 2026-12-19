@@ -1397,7 +1397,13 @@ window.XianApp = window.XianApp || {};
     },
 
     isNpcAbducted: function (p) {
-      return !!(p && !p.isProtagonist && p.abductedBy !== null && p.abductedBy !== undefined);
+      if (!p || p.isProtagonist || p.abductedBy === null || p.abductedBy === undefined) return false;
+      var w = this.world;
+      if (w && w.persons) {
+        var cap = w.persons[p.abductedBy];
+        if (!cap || !cap.live || Boolean(cap.fly) !== Boolean(p.fly)) return false;
+      }
+      return true;
     },
 
     // Unified blood-kin check (parent-child in either direction, or shared biological parent for siblings across generations)
@@ -3409,6 +3415,23 @@ window.XianApp = window.XianApp || {};
       w.lastDemonicArtHalfYear = -99;
       w.lastSectDeptQuarter = {};
       w.lastAncestorAidYear = -99;
+      // Reset previous generation's captivity, twin buff, and cooldown trackers
+      w.wasEverCauldron = false;
+      w.cauldronCaptivityDays = 0;
+      w.cauldronNextEndureDay = 0;
+      w.cauldronNextEscapeDay = 0;
+      w.cauldronNextRansomDay = 0;
+      w.cauldronNextRescueDay = 0;
+      w.guaranteedTwinBuff = false;
+      w.lastEmperorTrialYear = -99;
+      w.lastHeartDemonMonth = -99;
+      w.lastWantedAmbushMonth = -99;
+      w.lastBankFutureMonth = -99;
+      w.lastRankingCeremonyYear = 0;
+      w.sectTaskManualRefreshMonth = -99;
+      w.lastStipendMonth = -99;
+      w.lastLectureQuarter = -99;
+      w.lastDecreeYear = -99;
       // Preserve half of prior generation's devoured soul foundation & mortal dao enlightenment as ancestral heritage
       w.soulDevourCount = Math.floor((w.soulDevourCount || 0) / 2);
       w.mortalDaoFruits = Math.floor((w.mortalDaoFruits || 0) / 2);
@@ -3966,7 +3989,7 @@ window.XianApp = window.XianApp || {};
         var maxAtk = this.getMaxAtk(protag, w);
         var healPerDay = Math.max(2, maxAtk / 45);
         protag.atk = Math.min(maxAtk, protag.atk + healPerDay);
-        act.progress = Math.floor((protag.atk / maxAtk) * 100);
+        act.progress = Math.floor((protag.atk / Math.max(1, maxAtk)) * 100);
         if (protag.atk >= maxAtk) {
           this.addLog(app.pLink(protag) + "傷勢盡復，武力恢復如初。", { aboutProtag: true, personIds: [0] });
           this.setAction("journey");
@@ -5146,6 +5169,10 @@ window.XianApp = window.XianApp || {};
         this.emit("toast", "尚未結識對方。");
         return false;
       }
+      if (!target.isProtagonist && Boolean(target.fly) !== Boolean(w.inImmortalRealm)) {
+        this.emit("toast", w.inImmortalRealm ? (target.name + " 尚在凡間九州，仙凡相隔無法親往撫腹安胎！") : (target.name + " 已飛升太虛仙域，凡塵難以相見！"));
+        return false;
+      }
       if (!target.isProtagonist && this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("外出替他人安胎調理", w));
         return false;
@@ -5172,7 +5199,7 @@ window.XianApp = window.XianApp || {};
         // v48 fix: sworn enemies (unless active captor/cauldron master) must NEVER appear tenderly rubbing protagonist's pregnant belly!
         var fatherIsEnemy = !!(father && ((father.enemyIds && father.enemyIds.indexOf(0) !== -1) || (protag.enemyIds && protag.enemyIds.indexOf(father.id) !== -1)));
         var isCaptorFather = !!(father && (father.id === w.cauldronMasterId || father.id === w.imprisonedBy));
-        var fatherPresent = father && father.live && !father.fly && !this.isNpcAbducted(father) && !father.isCauldron &&
+        var fatherPresent = father && father.live && (Boolean(father.fly) === Boolean(w.inImmortalRealm)) && !this.isNpcAbducted(father) && !father.isCauldron &&
           (isCaptorFather || (!this.isProtagRestricted(w) && !fatherIsEnemy && (father.love || 0) >= 20));
         if (fatherPresent) {
           this.adjustLove(father, 5);
@@ -5203,6 +5230,10 @@ window.XianApp = window.XianApp || {};
       var target = this.getPerson(personId);
       if (!target || !target.live || !this.isPostpartum(target)) {
         this.emit("toast", "對方目前未處於產後靜養期。");
+        return false;
+      }
+      if (!target.isProtagonist && Boolean(target.fly) !== Boolean(w.inImmortalRealm)) {
+        this.emit("toast", w.inImmortalRealm ? (target.name + " 尚在凡間九州，仙凡相隔無法親往照料！") : (target.name + " 已飛升太虛仙域，凡塵難以相見！"));
         return false;
       }
       if (!target.isProtagonist && this.isProtagRestricted(w)) {
@@ -5720,7 +5751,11 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var protag = w.protagonist;
       var npc = this.getPerson(npcId);
-      if (!npc || !npc.live || npc.fly || !npc.known || npc.age < 16) return false;
+      if (!npc || !npc.live || !npc.known || npc.age < 16) return false;
+      if (Boolean(npc.fly) !== Boolean(w.inImmortalRealm)) {
+        this.emit("toast", w.inImmortalRealm ? (npc.name + " 尚在凡間九州，仙凡相隔無法切磋武藝！") : (npc.name + " 已飛升太虛仙域，凡塵難以相約演武！"));
+        return false;
+      }
       if (w.imprisonedBy !== null || w.cauldronMasterId !== null) {
         this.emit("toast", w.cauldronMasterId !== null ? "正受禁紋所困淪為爐鼎，無法相約切磋！" : "正遭囚禁中，無法相約切磋！");
         return false;
@@ -6134,6 +6169,10 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var protag = w.protagonist;
       if (!protag.live || w.gameEnded) return null;
+      if (protag.fly || w.inImmortalRealm) {
+        this.emit("toast", "你已飛升太虛仙域，凡間九州秘境已難入仙目！");
+        return null;
+      }
       if (w.imprisonedBy !== null || w.cauldronMasterId !== null) {
         this.emit("toast", w.cauldronMasterId !== null ? "你正淪為他人洞府爐鼎，無法前往秘境歷練！" : "你正遭囚禁中，無法前往秘境歷練！");
         return null;
@@ -6320,6 +6359,10 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var protag = w && w.protagonist;
       if (!w || !protag || !protag.live || w.gameEnded) return false;
+      if (protag.fly || w.inImmortalRealm) {
+        this.emit("toast", "你已飛升太虛仙域，請於太虛仙域界面探索上界機緣！");
+        return false;
+      }
       if (w.imprisonedBy !== null || w.cauldronMasterId !== null) {
         this.emit("toast", w.cauldronMasterId !== null ? "你正淪為他人洞府爐鼎，無法前往秘境歷練！" : "你正遭囚禁中，無法前往秘境歷練！");
         return false;
@@ -7051,6 +7094,10 @@ window.XianApp = window.XianApp || {};
       var protag = w.protagonist;
       var b = w.bounties && w.bounties[idx];
       if (!b || b.done) return false;
+      if (protag.fly || w.inImmortalRealm) {
+        this.emit("toast", "你已飛升太虛仙域，凡間宗門懸賞不再勞煩仙駕！");
+        return false;
+      }
       if (w.imprisonedBy !== null || w.cauldronMasterId !== null) {
         this.emit("toast", w.cauldronMasterId !== null ? "淪為爐鼎受困期間無法承接宗門懸賞！" : "遭囚禁中無法承接宗門懸賞！");
         return false;
@@ -7111,6 +7158,14 @@ window.XianApp = window.XianApp || {};
       if (!w || !protag || !app.SECT_TASK_CATALOG) return false;
       var curM = w.year * 12 + w.month;
       if (isManual) {
+        if (protag.fly || w.inImmortalRealm) {
+          this.emit("toast", "你已飛升太虛仙域，無須再理會凡間宗門任務榜！");
+          return false;
+        }
+        if (this.isProtagRestricted(w)) {
+          this.emit("toast", this.getProtagRestrictedMsg("重刷宗門任務榜", w));
+          return false;
+        }
         if (w.sectTaskManualRefreshMonth === curM) {
           if (w.money < 80) {
             this.emit("toast", "本月免費刷新次數已用罄，額外重刷宗門任務榜需 80 靈石！");
@@ -7348,6 +7403,10 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var protag = w && w.protagonist;
       if (!w || !protag || !app.SECT_CONTRIBUTION_SHOP) return false;
+      if (protag.fly || w.inImmortalRealm) {
+        this.emit("toast", "你已飛升太虛仙域，凡間宗門藏寶閣珍品不復適用，請往太虛仙閣兌換仙寶！");
+        return false;
+      }
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("兌換宗門藏寶閣珍品", w));
         return false;
@@ -9999,7 +10058,11 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var protag = w.protagonist;
       var npc = this.getPerson(npcId);
-      if (!npc || !npc.live || npc.fly) return;
+      if (!npc || !npc.live) return false;
+      if (Boolean(npc.fly) !== Boolean(w.inImmortalRealm)) {
+        this.emit("toast", w.inImmortalRealm ? (npc.name + " 尚在凡間九州，仙凡相隔無法登門拜訪！") : (npc.name + " 已飛升太虛仙域，凡塵難以登門拜訪！"));
+        return false;
+      }
       if (!npc.known) {
         this.emit("toast", "你與 " + npc.name + " 素昧平生，尚無緣登門拜訪，請先透過遊歷或秘境探索結識！");
         return;
@@ -12976,7 +13039,7 @@ window.XianApp = window.XianApp || {};
         return false;
       }
       if (protag.fami === 9) {
-        this.emit("toast", "散修並無所屬宗門執法堂，須先入宗晉升核心長老以上或開山立派！");
+        this.emit("toast", "散修並無所屬宗門執法堂，須先入宗晉升堂主／峰主以上或開山立派！");
         return false;
       }
       var sectName = (app.SECTS[protag.fami] && app.SECTS[protag.fami].name) || "本宗";
@@ -13161,12 +13224,12 @@ window.XianApp = window.XianApp || {};
         return false;
       }
       if (protag.fami === 9) {
-        this.emit("toast", "散修無宗門靈脈寶庫可調配，須先入宗晉升核心長老以上或開山立派！");
+        this.emit("toast", "散修無宗門靈脈寶庫可調配，須先入宗晉升堂主／峰主以上或開山立派！");
         return false;
       }
       var sectName = (app.SECTS[protag.fami] && app.SECTS[protag.fami].name) || "本宗";
       if ((protag.job || 0) < 2) {
-        this.emit("toast", "需晉升「" + sectName + "核心長老」或宗主（job ≥ 2）方可執掌靈脈配額分配！");
+        this.emit("toast", "需晉升「" + sectName + "堂主／峰主（第 8 階）」以上職銜方可執掌靈脈配額分配！");
         return false;
       }
       var curHalfY = w.year * 2 + (w.month >= 7 ? 1 : 0);
@@ -18808,7 +18871,12 @@ window.XianApp = window.XianApp || {};
     challengeTrialTower: function (floorNum) {
       var w = this.world;
       var protag = w && w.protagonist;
-      if (!w || !protag || !protag.live || this.isProtagRestricted(w)) {
+      if (!w || !protag || !protag.live) return null;
+      if (protag.fly || w.inImmortalRealm) {
+        this.emit("toast", "你已飛升太虛仙域，凡間九霄試煉塔難容仙君威壓！");
+        return null;
+      }
+      if (this.isProtagRestricted(w)) {
         this.emit("toast", "受困或狀態異常中，無法進入九霄試煉塔！");
         return null;
       }
@@ -22426,6 +22494,10 @@ window.XianApp = window.XianApp || {};
     purifyHeartDemon: function () {
       var w = this.world;
       if (!w || !w.protagonist) return false;
+      if (this.isProtagRestricted(w)) {
+        this.emit("toast", this.getProtagRestrictedMsg("焚香靜坐滌淨心魔", w));
+        return false;
+      }
       if ((w.heartDemon || 0) <= 0) { this.emit("toast", "你當前道心澄明如鏡，無須淨化心魔！"); return false; }
       if (w.money < 180) { this.emit("toast", "點燃清心白蓮沉香靜坐滌魂需 180 靈石！"); return false; }
       w.money -= 180;
@@ -22444,6 +22516,10 @@ window.XianApp = window.XianApp || {};
 
     payOffWanted: function () {
       var w = this.world;
+      if (w && w.protagonist && (w.protagonist.fly || w.inImmortalRealm)) {
+        this.emit("toast", "你已飛升太虛仙域，凡間九州通緝榜已無權拘束仙身！");
+        return false;
+      }
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("外出疏通撤銷九州通緝榜", w));
         return false;
@@ -27142,6 +27218,10 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var protag = w && w.protagonist;
       if (!w || !protag || !protag.live || w.gameEnded) return false;
+      if (protag.fly || w.inImmortalRealm) {
+        this.emit("toast", "你已飛升太虛仙域，凡間九州靈脈已無須親自爭奪！");
+        return false;
+      }
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("參與九州靈脈爭奪", w));
         return false;
@@ -27162,7 +27242,7 @@ window.XianApp = window.XianApp || {};
         return false;
       }
       if (protag.fami !== 100 && (protag.job || 0) < 1 && protag.levelL < 2) {
-        this.emit("toast", "須晉升宗門長老以上、開山建宗，或達金丹期以上大能方可執掌九州靈脈！");
+        this.emit("toast", "須晉升宗門親傳／執事以上、開山建宗，或達金丹期以上大能方可執掌九州靈脈！");
         return false;
       }
 
@@ -27263,6 +27343,10 @@ window.XianApp = window.XianApp || {};
     dispatchSectVeinCampaign: function (veinId) {
       var w = this.world;
       var protag = w && w.protagonist;
+      if (w && protag && (protag.fly || w.inImmortalRealm)) {
+        this.emit("toast", "你已飛升太虛仙域，凡間宗門遠征爭脈已成過往雲煙！");
+        return false;
+      }
       if (!w || !protag || !this.isSectSovereignCapable(w)) {
         this.emit("toast", "須身居一宗之主高位或自創仙宗，方可調遣宗門遠征軍爭奪九州靈脈！");
         return false;
@@ -27343,6 +27427,10 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var protag = w && w.protagonist;
       var fid = parseInt(targetSectId, 10);
+      if (w && protag && (protag.fly || w.inImmortalRealm)) {
+        this.emit("toast", "你已飛升太虛仙域，無須再闢凡間跨宗靈石商路！");
+        return false;
+      }
       if (!w || !protag || !this.isSectSovereignCapable(w)) {
         this.emit("toast", "須為一宗之主或自創仙宗宗主，方可開通跨宗靈石商路！");
         return false;
@@ -27532,6 +27620,10 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var protag = w && w.protagonist;
       var pr = this.getPerson(npcId);
+      if (w && protag && (protag.fly || w.inImmortalRealm)) {
+        this.emit("toast", "你已飛升太虛仙域，與下界凡塵氣運之子仙凡殊途！");
+        return false;
+      }
       if (!w || !protag || !pr || !pr.live || pr.fly || !pr.isFatedProdigy) {
         this.emit("toast", "該修士目前並非當世在位之氣運之子！");
         return false;
@@ -28621,6 +28713,10 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var protag = w && w.protagonist;
       if (!w || !protag || !protag.live) return false;
+      if (protag.fly || w.inImmortalRealm) {
+        this.emit("toast", "你已飛升太虛仙域，凡間山門護陣交由後輩執掌即可！");
+        return false;
+      }
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("加固本宗護山大陣", w));
         return false;
@@ -29070,6 +29166,14 @@ window.XianApp = window.XianApp || {};
     assignSectOfficer: function (seatKey, personId) {
       var w = this.world;
       var protag = w && w.protagonist;
+      if (w && protag && (protag.fly || w.inImmortalRealm)) {
+        this.emit("toast", "你已飛升太虛仙域，下界自創仙宗職司已交後世繼任執掌！");
+        return false;
+      }
+      if (this.isProtagRestricted(w)) {
+        this.emit("toast", this.getProtagRestrictedMsg("任免自創仙宗護法與傳功長老", w));
+        return false;
+      }
       if (!w || !protag || !w.customSectName || !w.customSect || protag.fami !== 100) {
         this.emit("toast", "須先開山建宗並身為自創仙宗宗主，方可任命護法與傳功長老！");
         return false;
@@ -29691,6 +29795,10 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var protag = w && w.protagonist;
       if (!w || !protag || !protag.live) return false;
+      if (protag.fly || w.inImmortalRealm) {
+        this.emit("toast", "你已飛升太虛仙域，凡間九州演武台盤口已隔界難參！");
+        return false;
+      }
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("赴九州演武台參與盤口", w));
         return false;
@@ -30155,6 +30263,10 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var protag = w && w.protagonist;
       if (!w || !protag || !protag.live) return false;
+      if (protag.fly || w.inImmortalRealm) {
+        this.emit("toast", "你已飛升太虛仙域，凡間九州天地大勢交由下界修士自渡！");
+        return false;
+      }
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("參與天地紀元應劫平亂", w));
         return false;
@@ -30690,6 +30802,10 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var protag = w && w.protagonist;
       if (!w || !protag || !protag.live) return false;
+      if (this.isProtagRestricted(w)) {
+        this.emit("toast", this.getProtagRestrictedMsg("催熟洞府靈藥仙田", w));
+        return false;
+      }
       if (!w.gardenPlot) {
         this.emit("toast", "仙田目前空置，請先播種靈種！");
         return false;
@@ -30723,6 +30839,10 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var protag = w && w.protagonist;
       if (!w || !protag || !protag.live || !w.gardenPlot) return false;
+      if (this.isProtagRestricted(w)) {
+        this.emit("toast", this.getProtagRestrictedMsg("採收洞府靈藥仙田", w));
+        return false;
+      }
       if (!w.gardenPlot.ready) {
         this.emit("toast", "「" + w.gardenPlot.name + "」尚未熟成（進度 " + Math.floor(w.gardenPlot.daysGrown) + "/" + w.gardenPlot.growDays + " 日）！");
         return false;
@@ -30788,6 +30908,10 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var protag = w && w.protagonist;
       if (!w || !protag || !protag.live) return false;
+      if (protag.fly || w.inImmortalRealm) {
+        this.emit("toast", "你已飛升太虛仙域，凡間九幽暗網殺手不再與仙界互通！");
+        return false;
+      }
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("赴九幽暗網發佈暗殺懸賞", w));
         return false;
@@ -31130,6 +31254,10 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var protag = w && w.protagonist;
       if (!w || !protag || !protag.live) return false;
+      if (protag.fly || w.inImmortalRealm) {
+        this.emit("toast", "你已飛升太虛仙域，凡間九州行商船隊未抵太虛天門！");
+        return false;
+      }
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("登船與萬界行商以物易物", w));
         return false;
@@ -31399,6 +31527,10 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var protag = w && w.protagonist;
       if (!w || !protag || !protag.live) return false;
+      if (protag.fly || w.inImmortalRealm) {
+        this.emit("toast", "你已飛升太虛仙域，身證仙位不再重返下界化凡入塵！");
+        return false;
+      }
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("封印修為化凡入塵歷練", w));
         return false;
@@ -31566,6 +31698,10 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var protag = w && w.protagonist;
       if (!w || !protag || !protag.live) return false;
+      if (protag.fly || w.inImmortalRealm) {
+        this.emit("toast", "你已飛升太虛仙域，凡間家族祖塚遺陣已隔界難返！");
+        return false;
+      }
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("踏入家族先祖遺塚試煉", w));
         return false;
@@ -31660,6 +31796,10 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var protag = w && w.protagonist;
       if (!w || !protag || !protag.live) return false;
+      if (protag.fly || w.inImmortalRealm) {
+        this.emit("toast", "你已飛升太虛仙域，九州凡塵論道大會不再邀仙尊降臨！");
+        return false;
+      }
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("赴百曉生台參加九州天驕論道大會", w));
         return false;
@@ -34717,6 +34857,10 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var protag = w && w.protagonist;
       if (!w || !protag || !protag.live) return false;
+      if (protag.fly || w.inImmortalRealm) {
+        if (force) this.emit("toast", "你已飛升太虛仙域，凡間九州天機金榜已不列仙界尊號！");
+        return false;
+      }
       if (this.isProtagRestricted(w)) {
         if (force) this.emit("toast", this.getProtagRestrictedMsg("出席九州天機揭榜大典", w));
         return false;
@@ -34846,8 +34990,16 @@ window.XianApp = window.XianApp || {};
     bankDepositOrWithdraw: function (mode, amount) {
       var w = this.world;
       if (!w || !w.protagonist) return false;
+      if (this.isProtagRestricted(w)) {
+        this.emit("toast", this.getProtagRestrictedMsg("進出天寶靈莊存提靈石", w));
+        return false;
+      }
       var curDep = Math.max(0, Math.floor(w.spiritBankDeposit || 0));
       if (mode === "deposit") {
+        if (w.protagonist.fly || w.inImmortalRealm) {
+          this.emit("toast", "你已飛升太虛仙域，凡間天寶靈莊不再受理新存款（舊存仍可提取結清）！");
+          return false;
+        }
         var amtD = Math.floor(amount || 0);
         if (amtD < 200) {
           this.emit("toast", "天寶靈莊起存額為 200 靈石！");
@@ -34886,8 +35038,21 @@ window.XianApp = window.XianApp || {};
     investBankFuture: function (futureId, stake) {
       var w = this.world;
       if (!w || !w.protagonist) return false;
+      if (w.protagonist.fly || w.inImmortalRealm) {
+        this.emit("toast", "你已飛升太虛仙域，凡間天寶商行期票不涉仙域行情！");
+        return false;
+      }
+      if (this.isProtagRestricted(w)) {
+        this.emit("toast", this.getProtagRestrictedMsg("於天寶靈莊下單商行期貨", w));
+        return false;
+      }
       if (w.spiritBankFutures) {
-        this.emit("toast", "目前已有未結算的商行期貨持倉，請待次月自動結算或先手動平倉！");
+        this.emit("toast", "目前已有未結算的商行期貨持倉，請待次月自動結算或先手動撤倉！");
+        return false;
+      }
+      var curM = w.year * 12 + w.month;
+      if (w.lastBankFutureMonth === curM) {
+        this.emit("toast", "本月已於天寶靈莊建倉過一次商行期貨，須待下月開市方可再度下單！");
         return false;
       }
       var cfg = (app.SPIRIT_BANK_FUTURES || []).find(function (f) { return f.id === futureId; });
@@ -34898,6 +35063,7 @@ window.XianApp = window.XianApp || {};
         return false;
       }
       w.money -= amt;
+      w.lastBankFutureMonth = curM;
       w.spiritBankFutures = {
         id: cfg.id,
         stake: amt,
@@ -34916,11 +35082,31 @@ window.XianApp = window.XianApp || {};
     settleBankFuture: function (isAuto) {
       var w = this.world;
       if (!w || !w.protagonist || !w.spiritBankFutures) return null;
+      if (!isAuto && this.isProtagRestricted(w)) {
+        this.emit("toast", this.getProtagRestrictedMsg("於天寶靈莊平倉交割", w));
+        return null;
+      }
       var pos = w.spiritBankFutures;
       var cfg = (app.SPIRIT_BANK_FUTURES || []).find(function (f) { return f.id === pos.id; }) || (app.SPIRIT_BANK_FUTURES && app.SPIRIT_BANK_FUTURES[0]);
       if (!cfg) { w.spiritBankFutures = null; return null; }
       var eraId = w.worldEra || "normal";
       var eraMeta = (app.WORLD_ERAS && app.WORLD_ERAS[eraId]) || { name: "仙界安瀾" };
+      // Prevent same-month buy/settle arbitrage: manual cancel in purchase month refunds 95% principal (-5% brokerage fee)
+      var boughtM = (pos.buyYear || 0) * 12 + (pos.buyMonth || 0);
+      var curM = w.year * 12 + w.month;
+      if (!isAuto && curM <= boughtM) {
+        var fee = Math.max(1, Math.round(pos.stake * 0.05));
+        var refund = Math.max(0, pos.stake - fee);
+        w.money += refund;
+        w.spiritBankFutures = null;
+        this.addLog("【天寶期貨提前撤倉 · " + cfg.name + "】" + app.pLink(w.protagonist) + "於當月交割日前主動撤銷期票，扣除 5% 牙行手續費（-" + app.formatNum(fee) + " 靈石），退回本金 " + app.formatNum(refund) + " 靈石。", {
+          aboutProtag: true, highlight: "danger", personIds: [0]
+        });
+        this.emit("toast", cfg.name + " 當月提前撤倉：扣 5% 手續費，退回 " + app.formatNum(refund) + " 靈石（須跨月交割方享行情盈虧）！");
+        app.Audio.click();
+        this.emit("tick", w);
+        return { ok: true, earlyCancel: true, profit: -fee, payout: refund, ratePct: -5, futureName: cfg.name, eraName: eraMeta.name };
+      }
       var ratePct = 0;
       if (cfg.bullEras && cfg.bullEras.indexOf(eraId) !== -1) {
         ratePct = randInt(45, 72);
