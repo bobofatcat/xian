@@ -589,9 +589,9 @@ window.XianApp = window.XianApp || {};
     poor:   { id: "poor",   name: "下等寒微", short: "寒微", color: "#FC8181", pillCls: "origin-tier-poor" }
   };
 
-  // 18 Diverse Origins across Good (6) / Medium (6) / Poor (6) for both Protagonist (manual or random) and NPCs
+  // 28 Diverse Origins across Good (9) / Medium (9) / Poor (10) for both Protagonist (manual or random) and NPCs
   app.PROTAG_ORIGINS = [
-    // --- GOOD (上等吉命, 6) ---
+    // --- GOOD (上等吉命, 9) ---
     {
       id: "hehuan_heir", tier: "good", name: "合歡秘傳少主", tag: "人脈與艷名",
       desc: "自幼得仙門長老親授情道心法，出身顯赫受盡寵愛。開局靈石 +350、陽氣 +2、艷名 +15、體質「魅骨天成」，並結識同門師兄。",
@@ -628,8 +628,26 @@ window.XianApp = window.XianApp || {};
       npcDesc: "據傳乃上古大能轉世重修，道心通透、破境如飲水。",
       constitution: "qinglian", expRatePct: 12, lvupAdd: 12, bonusMoney: 200, bonusYang: 2, bonusLvup: 12, extraTags: [12, 2]
     },
+    {
+      id: "transmigrated_master", tier: "good", name: "穿書反派師尊魂", tag: "先知與修羅場",
+      desc: "攜帶異世記憶穿入修仙長卷的絕美師尊魂，洞悉機緣與紅塵情劫。開局靈石 +420、艷名 +18、修煉 +10%、突破 +8%、築基丹與辟雷符各一、體質「青蓮道胎」。",
+      npcDesc: "言行偶露先知洞見，常於絕境前早一步奪得稀世機緣，深不可測。",
+      constitution: "qinglian", expRatePct: 10, lvupAdd: 8, bonusMoney: 420, bonusAllure: 18, bonusDan: { 1: 1, 11: 1 }, extraTags: [4, 2]
+    },
+    {
+      id: "fallen_prince", tier: "good", name: "亡國絕世美皇子", tag: "帝王心術 · 艷名",
+      desc: "昔日人間帝朝傾城太子，國破後憑絕世容姿與帝王手腕踏足仙門。開局靈石 +650、艷名 +22、清譽 +10、武力 +6%、黃階法寶 ×1，結識妙音門同道。",
+      npcDesc: "曾為人間古國皇族貴冑，舉手投足猶帶天家氣度與傲骨風姿。",
+      atkRatePct: 6, bonusMoney: 650, bonusAllure: 22, bonusRighteous: 10, bonusEquipGrade: 4, extraSectFriend: 3, extraTags: [1, 19]
+    },
+    {
+      id: "star_prophet", tier: "good", name: "天機星宿轉生子", tag: "觀星護劫",
+      desc: "降生之夜紫微星動，天生洞悉氣運吉凶與渡劫天機。開局靈石 +260、突破 +10%、渡劫死率 -8%、清譽 +14、器魂石 +3，結識天機閣同道。",
+      npcDesc: "精研星象氣運之道的異稟奇才，每逢凶劫總能逢凶化吉。",
+      lvupAdd: 10, deathDelta: -8, bonusMoney: 260, bonusRighteous: 14, bonusDust: 3, extraSectFriend: 5, extraTags: [2, 4]
+    },
 
-    // --- MEDIUM (中等凡命, 6) ---
+    // --- MEDIUM (中等凡命, 9) ---
     {
       id: "yaowang_disciple", tier: "medium", name: "藥鄉學徒出身", tag: "丹藥與靈草",
       desc: "曾隨藥王谷外門丹師辨識百草，根基平穩擅長療傷。開局靈石 +150、靈草 ×4、還春丹 ×2、築基丹 ×1，並結識藥王谷醫修。",
@@ -666,8 +684,26 @@ window.XianApp = window.XianApp || {};
       npcDesc: "早年曾於古剎聽經修禪，心境澄明淡泊，臨劫不亂。",
       deathDelta: -5, bonusMoney: 80, bonusRighteous: 12, bonusDan: { 11: 1 }, extraSectFriend: 6, extraTags: [9]
     },
+    {
+      id: "herb_handyman", tier: "medium", name: "靈田卑微雜役弟", tag: "百草通靈",
+      desc: "自幼在仙門最外圍照料百草靈田，吃苦耐勞且意外修出草木通靈之感。開局靈石 +160、修煉 +4%、三品階靈草共 7 株、還春丹 ×2，結識藥王谷同道。",
+      npcDesc: "早年由靈田雜役一步步熬出頭，深諳靈草習性、性情踏實堅韌。",
+      expRatePct: 4, bonusMoney: 160, bonusHerbs: { 0: 3, 1: 2, 2: 2 }, bonusDan: { 0: 2 }, extraSectFriend: 2, extraTags: [0, 9]
+    },
+    {
+      id: "battlefield_scavenger", tier: "medium", name: "古戰場拾荒散修", tag: "煉器與靈材",
+      desc: "專在仙魔古戰場邊緣撿拾殘寶遺骸維生的狠角色，眼光毒辣且長於煉器。開局靈石 +320、武力 +5%、器魂石 +4、鑄劍靈材 ×2，結識游方散修。",
+      npcDesc: "長年行走於仙魔古戰場拾荒奪寶，處事冷靜果斷、渾身殺伐氣息。",
+      atkRatePct: 5, bonusMoney: 320, bonusDust: 4, bonusOres: [2, 3], extraSectFriend: 9, extraTags: [6]
+    },
+    {
+      id: "demon_hostage", tier: "medium", name: "魔域私生質子", tag: "正魔雙棲",
+      desc: "正魔兩道皆難容的俊美私生質子，在夾縫中學會左右逢源與雙修制衡。開局靈石 +220、雙修效率 +10%、魔威 +14、艷名 +12，結識魔域修士。",
+      npcDesc: "身負魔域血統卻久居正道作質子，心思深沉莫測、善於以情馭人。",
+      bonusDualPct: 10, bonusMoney: 220, bonusDemonic: 14, bonusAllure: 12, extraSectFriend: 20, extraTags: [10, 19]
+    },
 
-    // --- POOR (下等寒微, 6) ---
+    // --- POOR (下等寒微, 10) ---
     {
       id: "penniless_orphan", tier: "poor", name: "孤苦乞兒出身", tag: "身無分文 · 苦修",
       desc: "自幼流落荒野食不果腹，咬牙求得一線仙緣。開局靈石 -280（囊空如洗）、武力上限 -5%，然刻苦堅毅（特質「身負血仇」修煉 +15%）。",
@@ -703,6 +739,30 @@ window.XianApp = window.XianApp || {};
       desc: "體內意外沾染殘缺魔種，常遭正道側目且極易惹禍。開局靈石 -200、清譽 -20、魔威 +15、突破 -8%、渡劫死率 +5%，但帶「身懷魔種」。",
       npcDesc: "生來沾染不祥魔種，屢遭正道排擠，修行迅疾卻心魔深重。",
       lvupAdd: -8, deathDelta: 5, bonusMoney: -200, bonusRighteous: -20, bonusDemonic: 15, bonusLvup: -8, extraTags: [16]
+    },
+    {
+      id: "blind_seer", tier: "poor", name: "盲眼算命天機客", tag: "失明 · 神識通微",
+      desc: "雙目失明卻鍛出敏銳神識，昔年靠街頭測字算命維生、常遭惡霸欺凌。開局靈石 -160、武力上限 -8%，但修煉 +8%、渡劫死率 -6%、器魂石 +2。",
+      npcDesc: "雙目雖盲卻神識敏銳如鏡，能憑呼吸與靈氣微瀾看穿人心虛實。",
+      expRatePct: 8, atkRatePct: -8, deathDelta: -6, bonusMoney: -160, bonusRighteous: 8, bonusDust: 2, extraTags: [9, 2]
+    },
+    {
+      id: "expelled_disciple", tier: "poor", name: "蒙冤被逐宗門棄徒", tag: "棄徒 · 復仇悟性",
+      desc: "曾是正道名門外門奇才，遭同門誣陷私通魔道被逐出山門。開局靈石 -240、清譽 -18、魔威 +10 且開局即有仇敵，但刻骨怨志令修煉 +12%、武力 +4%。",
+      npcDesc: "昔年蒙冤遭大宗逐出山門的棄徒，性情孤僻桀驁、矢志血洗舊怨。",
+      expRatePct: 12, atkRatePct: 4, bonusMoney: -240, bonusRighteous: -18, bonusDemonic: 10, startWithEnemy: true, extraTags: [25, 6]
+    },
+    {
+      id: "tomb_keeper", tier: "poor", name: "古塚守陵孤冷客", tag: "陰煞 · 古墓秘寶",
+      desc: "世代看守太古仙陵的孤僻男修，常年與陰煞古碑為伴、少與人言。開局靈石 -180、突破 -4%、魔威 +10，但武力 +6%、陽氣 +1、自帶宇階古墓法寶。",
+      npcDesc: "長年獨守太古荒陵的冷峻男修，週身縈繞陰冷靈氣卻藏有古墓秘傳。",
+      atkRatePct: 6, lvupAdd: -4, bonusMoney: -180, bonusDemonic: 10, bonusEquipGrade: 3, bonusYang: 1, extraTags: [1, 13]
+    },
+    {
+      id: "poison_tester", tier: "poor", name: "萬毒谷試藥藥人", tag: "百毒淬骨 · 敏體",
+      desc: "幼時被邪醫強擄作試毒藥人，歷經百毒淬骨殘留暗傷卻練成奇異敏體。開局帶暗傷 14 日、靈石 -220、武力 -4% 與宿敵，但雙修效率 +14%、攜靈草 ×3。",
+      npcDesc: "早年曾淪為毒修試藥之軀，活下來後體質異於常人、血脈暗藏奇香。",
+      atkRatePct: -4, bonusDualPct: 14, startInjuryDays: 14, bonusMoney: -220, bonusHerbs: { 2: 2, 3: 1 }, startWithEnemy: true, extraTags: [25]
     }
   ];
 
@@ -797,6 +857,56 @@ window.XianApp = window.XianApp || {};
       tag: "魔種妖冶躁動",
       asBot: "體內殘缺魔種隨情慾升溫隱隱發燙，催發出一股近乎妖冶惑人的熾熱春潮，讓他雙眸泛起勾魂暗紅、呼吸滾燙得灼人肌膚。",
       asTop: "體內魔種沸騰令他帳中氣息充滿危險狂野的侵略感，啃咬鎖骨與深重抽插皆帶著霸道煞氣，逼得懷中人顫抖求歡不已。"
+    },
+    transmigrated_master: {
+      tag: "穿書師尊破防",
+      asBot: "素來端著高冷師尊架子、自以為熟知一切劇情的他此刻徹底算漏了懷中熾熱失控，衣襟散落間連耳根都紅得滴血。",
+      asTop: "早已洞悉對方軟肋與命運脈絡的他低笑著步步緊逼，指腹摩挲著懷中人戰慄腰線，將所有修羅場變數皆鎖入掌心。"
+    },
+    fallen_prince: {
+      tag: "亡國皇子傲骨",
+      asBot: "昔日金枝玉葉的絕世太子平日眉宇自帶凌人貴氣，被壓入錦被深處時眼尾泛紅含淚卻仍咬牙傲然仰頸，風情絕代。",
+      asTop: "天生帝王氣魄即使在床第間也分毫不減，不容違逆地執起懷中人下頷深吻，每一記貫入皆如君王巡幸疆土般霸道熾熱。"
+    },
+    star_prophet: {
+      tag: "星宿天機失算",
+      asBot: "能推演萬古星軌的天機奇才唯獨算不準今夜情潮洶湧，指尖抓緊雲錦微顫低喘，清冷眉眼徹底融化在滾燙吻意裡。",
+      asTop: "洞徹陰陽星律的他以緩急交錯的節奏撩撥身下每一處靈竅，讓懷中人在漫長蓄勢後迎來排山倒海般的崩潰絕頂。"
+    },
+    herb_handyman: {
+      tag: "靈田清芬純樸",
+      asBot: "常年沾染山露百草清香的肌膚溫潤微熱，平日樸實堅韌的他動情時格外坦誠赤熱，忍不住雙腿纏腰低泣著喚出對方名字。",
+      asTop: "多年靈田勞作鍛出結實修長的腰臂力道，溫厚掌心托緊懷中人臀腿，一記記踏實沉穩地深頂撞得對方軟聲連連。"
+    },
+    battlefield_scavenger: {
+      tag: "古戰拾荒野性",
+      asBot: "在古戰場刀尖舐血活下來的精瘦身軀佈滿淡色舊痕，壓在榻上時繃緊的肌理與失守洩出的低啞呻吟形成致命張力。",
+      asTop: "歷經生死殺伐的冷硬作風帶到榻上格外直接兇悍，反手扣住懷中人雙腕壓過頭頂，粗礪指腹揉得雪肌一片緋紅。"
+    },
+    demon_hostage: {
+      tag: "魔域質子魅影",
+      asBot: "久居異宗夾縫中練就一身察言觀色與撩撥本事，微微偏首露出修長雪頸，半是示弱半是誘哄地勾得攻方徹底失控。",
+      asTop: "正魔兩道手段兼收並蓄的他極懂軟硬兼施，時而低語誘哄時而狠頂深磨，將懷中人徹底納入掌控難以自拔。"
+    },
+    blind_seer: {
+      tag: "盲眼感官倍敏",
+      asBot: "雙目失明令他的聽覺與觸覺敏銳百倍，呼吸微拂與每一下挺進摩擦都被無限放大，很快渾身泛粉輕顫著哭喘失聲。",
+      asTop: "不憑雙眼而憑神識與指尖細細描摹懷中人每一寸起伏曲線，準確無誤地找到最脆弱的深處反覆碾壓，撩人至極。"
+    },
+    expelled_disciple: {
+      tag: "棄徒孤傲熾烈",
+      asBot: "蒙冤被逐後孤高戒備的心防唯有在極致歡愉裡寸寸瓦解，緊攥被角忍住不肯求饒的模樣反倒惹得攻方越發狠烈佔有。",
+      asTop: "滿腔壓抑的不甘與熾熱愛憎盡數傾注在床第之間，緊擁懷中人反覆深撞，彷彿唯有此刻才能證明世間尚有歸處。"
+    },
+    tomb_keeper: {
+      tag: "守陵冷肌暖融",
+      asBot: "長年獨守古陵浸染陰寒的修長身軀微涼如玉，在滾燙交融裡一點點染上鮮活緋紅，冷峻眉眼洩出破碎喘息美得驚心。",
+      asTop: "素來冷清寡言的守陵客一動情便如冰川裂火，沉默卻滾燙地將懷中人緊鎖懷裡反覆研磨，直至徹底浸滿自己的氣息。"
+    },
+    poison_tester: {
+      tag: "藥人異香敏感",
+      asBot: "百毒淬骨留下的奇異敏體遇熱便自肌理滲出淡淡幽香，只需指尖輕捏便泛起細密電流般的戰慄，穴口瞬息軟化迎合。",
+      asTop: "歷經百草奇毒淬鍊的氣息帶著微醺異香，貼耳低喘間令懷中人神魂昏沉酥軟，任由他施為毫無招架之力。"
     }
   };
 
@@ -833,6 +943,85 @@ window.XianApp = window.XianApp || {};
     var pool = app.PROTAG_ORIGINS.filter(function (o) { return o.tier === targetTier; });
     if (!pool.length) pool = app.PROTAG_ORIGINS;
     return pool[Math.floor(Math.random() * pool.length)];
+  };
+
+  // v34: Procedural Rich Character Backstory & Life Episodes Generator (for Protagonist & ALL NPCs!)
+  app.generateCharacterBackstory = function (p, originObj) {
+    if (!p) return [];
+    var sectName = (app.SECTS && app.SECTS[p.fami]) ? app.SECTS[p.fami].name : "九州仙門";
+    var seed = Math.abs((p.id || 1) * 9301 + (p.birthMonth || 1) * 49297 + (p.birthDay || 1) * 233);
+    var pickS = function (arr, offset) { return arr[(seed + (offset || 0)) % arr.length]; };
+    var eps = [];
+
+    if (p.specialType === "sword") {
+      return [
+        "【本命化形】歷經主角以心血靈氣長年溫養，終在劍鳴沖霄之夜自本命神劍中脫殼生靈。",
+        "【神魂相繫】自誕生起便只認主角一人為主，劍意與主人性命交修、榮辱與共。",
+        "【劍靈心願】暗自發誓要隨主人斬盡九州強敵，並永遠守護在洞府劍台之畔。"
+      ];
+    }
+    if (p.specialType === "dragon" || p.specialType === "phoenix") {
+      var kindNm = p.specialType === "dragon" ? "太古蒼龍" : "九霄赤鳳";
+      return [
+        "【神蛋破殼】於秘境遺落千年，直至被主角拾回洞府細心溫養方才破殼渡劫化為人形。",
+        "【真靈覺醒】體內流淌" + kindNm + "遠古血脈，平素清傲難馴，唯獨對主角百依百順。",
+        "【護主執念】最厭見旁人覬覦主角，時常想著早日覺醒三階真靈以震懾十方仙門。"
+      ];
+    }
+    if (p.parents && p.parents.length > 0 && p.isChild) {
+      return [
+        "【仙門降世】含著靈氣金湯匙降生於仙門洞府，自幼便得雙親悉心庇佑與靈丹滋養。",
+        "【啟蒙問道】稚齡之際便展露過人靈性，常在洞府書閣與演武坪間聽講修真典故。",
+        "【少年志向】憧憬早日獨當一面外出歷練，為家族與宗門立下赫赫功業。"
+      ];
+    }
+
+    // Chapter 1: Childhood & Origin Roots
+    var og = originObj || (p.originId && app.getOriginById ? app.getOriginById(p.originId) : null);
+    if (og) {
+      eps.push("【早年身世 · " + og.name + "】" + (p.isProtagonist ? og.desc : (og.npcDesc || og.desc)));
+    } else {
+      eps.push("【早年身世】生於九州靈脈交匯之地的凡俗山村，幼時因一次機緣覺醒修真靈根。");
+    }
+
+    // Chapter 2: Turning Point Entering the Sect
+    var entryPool = [
+      "年少時曾於暴雨荒山中偶得一卷殘缺古訣，苦熬三載方憑堅毅道心叩開" + sectName + "山門。",
+      "十三歲赴仙門測靈大典時引動靈鐘三響，被" + sectName + "執事一眼相中破格收入門牆。",
+      "早年歷經家族變故後孤身負劍遠行千里，歷經九死一生終在" + sectName + "覓得安身立命之所。",
+      "曾於坊市舊書攤撿漏一枚古修遺留玉簡，順藤摸瓜破開試煉陣法後拜入" + sectName + "修行。",
+      "幼時曾蒙" + sectName + "游歷長老出手搭救於妖獸爪下，自此矢志追隨仙道踏入宗門。"
+    ];
+    eps.push("【入道契機】" + pickS(entryPool, 1));
+
+    // Chapter 3: Recent Experience, Scar or Secret Aspiration (scales with realm/rank/tags)
+    var expPool = [];
+    if ((p.job || 0) >= 2 || (p.levelL || 0) >= 4) {
+      expPool = [
+        "早年曾在古修秘境中以一敵三奪得鎮派重寶，自此名揚九州，成為" + sectName + "炙手可熱的高階修士。",
+        "歷經數次生死劫難與同門明爭暗鬥方坐穩今日高位，表面從容淡然，實則極少輕易交心。",
+        "曾在正魔邊境大戰中獨守隘口三日三夜，雖在肩頭留下一道淡白劍痕，卻也由此領悟無上道意。"
+      ];
+    } else if (p.fami === 20) {
+      expPool = [
+        "在魔域弱肉強食的血池試煉裡踩著數十名對手爬出死牢，練就一身殺伐果決與深沉城府。",
+        "表面放浪不羈、嗜酒好戰，心底卻始終藏著一樁當年被迫入魔的隱秘舊恨。"
+      ];
+    } else if (p.fami === 0) {
+      expPool = [
+        "踏入合歡宗後見慣紅塵男歡女愛與真心錯付，雖深諳撩撥人心之術，骨子裡卻渴望尋得一位真正相知者。",
+        "曾因出塵容貌遭外宗狂徒暗中覬覦，靠著凌厲手段反殺脫身，從此明白美貌唯有配以實力方能自保。"
+      ];
+    } else {
+      expPool = [
+        "前歲隨同門遠赴荒古秘境採藥，險些折損在千年妖陣之中，歸宗後更發憤苦修以求破境。",
+        "曾於雲江畫舫與外宗天驕鬥法惜敗半招，至今仍將那枚斷折的劍穗繫在腰間以作砥礪。",
+        "平日醉心煉丹問劍鮮少涉足紅塵紛爭，卻在某次燈會人潮裡暗暗萌生了尋覓道侶共赴長生的念頭。",
+        "多年前曾無意救過一名身負重傷的神秘散修，獲贈半張殘破古圖，至今仍在暗中查訪其下落。"
+      ];
+    }
+    eps.push("【修真歷練】" + pickS(expPool, 3));
+    return eps;
   };
 
   // Kyushu 11-Faction interactive map coordinates (0..100 viewport space) & regional specialty goods
@@ -1731,6 +1920,46 @@ window.XianApp = window.XianApp || {};
         { label: "考校對方一番人品與修為再作定奪", desc: "結識 {GUEST} · 好感 +8 · 清譽 +4", mode: "test", love: 8, righteous: 4 },
         { label: "嚴詞叮囑修行未成切莫沉溺兒女私情", desc: "愛子專注苦修突破 +8% · 但親子好感 -10", mode: "strict", love: -10, childLvup: 8 }
       ]
+    },
+    {
+      id: "child_sect_bully_faceslap",
+      title: "愛子遭欺 · 「敢動我兒？」登門護短",
+      body: "愛子「{CHILD}」眼眶微紅地回到洞府，原來外峰一名仗勢欺人的高階師兄竟克扣他的修煉份例，還當眾口出狂言譏諷他無靠山！聽聞此事，你頓時殺意湧動——",
+      choices: [
+        { label: "親自御劍殺上對方山峰當眾撐腰打臉！", desc: "檢定武力（大勝奪雙倍賠償、愛子好感 +18、清譽 +10）", mode: "combat" },
+        { label: "暗賜高階法寶與破境丹，助愛子明日擂台親手雪恥", desc: "耗 280 靈石 · 愛子修為暴漲 35% 與突破率 +12% · 好感 +16", mode: "gift_boost", costMoney: 280, love: 16, childLvup: 12 },
+        { label: "勉勵他記住今日屈辱，閉關破境後堂堂正正找回場子", desc: "60% 激發鬥志突破 +10% / 40% 委屈失落好感 -10", mode: "tough" }
+      ]
+    },
+    {
+      id: "child_grand_wedding",
+      title: "豪門聯姻盛典 · 仙門世家遣使提親",
+      body: "十里紅妝、仙樂盈空！名門大派竟遣使前來提親，欲與你風采出眾的愛子「{CHILD}」及世家俊彥「{GUEST}」締結跨宗聯姻盛典，並奉上厚重聘禮！",
+      choices: [
+        { label: "大開洞府喜宴促成這樁跨宗聯姻盛典！", desc: "耗 200 靈石備嫁妝 · 愛子喜結良緣 · 聲望與後院和睦大漲", mode: "bless", costMoney: 200, love: 16 },
+        { label: "婉拒豪門聯姻，言明愛子終身大事唯憑其本心作主", desc: "愛子深受感動（好感 +15 · 清譽 +10）", mode: "free", love: 15, righteous: 10 },
+        { label: "藉機宴請來使並考校 {GUEST} 人品修為，收下見面賀禮", desc: "結識 {GUEST} · 靈石 +450 · 愛子好感 +8", mode: "test", money: 450, love: 8, righteous: 4 }
+      ]
+    },
+    {
+      id: "child_secret_inheritance",
+      title: "愛子奇遇 · 墜崖誤入古修洞府",
+      body: "愛子「{CHILD}」外出採藥時失足墜落青苔古崖，卻因禍得福撞破一座塵封千年的古修傳承洞府，急忙傳訊向你請示該如何處置洞中重寶！",
+      choices: [
+        { label: "命其安心獨享古修傳承，厚積薄發衝擊大境界", desc: "愛子修為暴漲 40% · 突破率 +12% · 親子好感 +16", mode: "return", childLvup: 12, love: 16 },
+        { label: "親赴古府助愛子破除深層禁制，父子聯手平分重寶", desc: "獲靈石 +900 與高階法寶 ×1 · 愛子好感 +14", mode: "accept", money: 900, love: 14, righteous: 4 },
+        { label: "囑其將多餘上古典籍捐獻宗門藏書閣以揚家族清名", desc: "清譽 +16 · 宗門貢獻 +50 · 愛子好感 +10", mode: "peace", love: 10, righteous: 16, contrib: 50 }
+      ]
+    },
+    {
+      id: "child_rival_duel_wager",
+      title: "九州青年擂台 · 愛子受邀賭戰天驕",
+      body: "九州青年天驕擂台人聲鼎沸，愛子「{CHILD}」受他宗年輕翹楚公開挑戰，賭注乃是一件罕見靈寶與千枚靈石！愛子望向觀禮台上的你，目光熾熱。",
+      choices: [
+        { label: "臨陣指點絕招並豪押 500 靈石力挺愛子登台必勝！", desc: "72% 奪魁大贏（靈石 +1400 · 愛子突破 +10% · 艷名 +10）｜28% 惜敗失賭資", mode: "wager", love: 14 },
+        { label: "耗 260 靈石為愛子備妥護體靈符與療傷秘丹穩中求勝", desc: "愛子突破 +10% · 好感 +14 · 清譽 +6", mode: "pay", costMoney: 260, childLvup: 10, love: 14, righteous: 6 },
+        { label: "叮囑點到為止切磋交流，無需計較台下賭注輸贏", desc: "愛子心境沉穩（突破 +8% · 清譽 +8 · 好感 +10）", mode: "peace", childLvup: 8, righteous: 8, love: 10 }
+      ]
     }
   ];
 
@@ -1888,6 +2117,86 @@ window.XianApp = window.XianApp || {};
       failText: "魔修煞氣沖天，你捨身護寺反受重創暗傷 18 日，靈石與丹藥損耗不輕！",
       yieldText: "你趁亂帶走古經抄本並捐出 260 靈石重修偏殿，保得性命無虞。",
       winMoney: 860, winLvup: 9, winRighteous: 24, cureHeartDemon: 25, yieldMoney: 260, riskCauldron: false
+    },
+    transmigrated_master: {
+      title: "宿命支線 · 原著天命劇本反噬劫",
+      body: "熟知原著情節的你驚覺世界線強行修正——本該在原著裡將你拉下神壇的宿命強敵「{FOE}」竟提前殺至洞府外，冷笑要奪走你的機緣與尊位！",
+      winText: "你反手撕碎原著劇本以實力強破殺局，反奪本屬於原著主角的珍稀重寶（靈石 +1200、玄階法寶 ×1、艷名 +16、突破 +9%）！",
+      failText: "世界線修正之力過於兇猛，你遭重創暗傷 16 日且遺失 22% 靈石！",
+      yieldText: "你熟諳原著破綻，擲出 320 靈石與假情報順利將對方引入他處脫身。",
+      winMoney: 1200, winLvup: 9, winAllure: 16, winEquip: 5, yieldMoney: 320, riskCauldron: false
+    },
+    fallen_prince: {
+      title: "宿命支線 · 滅國仇家仙門追殺",
+      body: "當年覆滅你人間皇朝的幕後仙門爪牙「{FOE}」竟認出了你這名前朝絕世太子，率眾殺上山道叫囂要斬草除根、奪取傳國龍玉！",
+      winText: "你劍展帝王威儀當場重創滅國仇敵，奪回前朝秘藏並聲震九州（靈石 +1350、高階神兵 ×1、清譽 +20、艷名 +12）！",
+      failText: "仇敵蓄謀已久，你浴血突圍添暗傷 18 日且損耗 22% 靈石！",
+      yieldText: "你以帝王權謀奉上 380 靈石換取他宗庇護，暫避鋒芒以圖來日復仇。",
+      winMoney: 1350, winLvup: 8, winRighteous: 20, winAllure: 12, winEquip: 5, yieldMoney: 380, riskCauldron: true
+    },
+    star_prophet: {
+      title: "宿命支線 · 窺破天機招致煞星截殺",
+      body: "因你推演出一座未世古仙墓的星軌座標，遭兇名昭著的散修強者「{FOE}」暗中截道，逼你交出星盤與推演口訣！",
+      winText: "你借星辰陣紋反噬來敵，奪其儲物袋並悟出紫微避劫秘訣（靈石 +1050、器魂石 +6、突破 +10%）！",
+      failText: "敵修煞器擊碎星盤，你遭天機反噬添暗傷 16 日並損失兩成靈石！",
+      yieldText: "你順手交出外層星圖並附 280 靈石打發來敵，獨留核心密鑰全身而退。",
+      winMoney: 1050, winLvup: 10, winDust: 6, winRighteous: 14, yieldMoney: 280, riskCauldron: false
+    },
+    herb_handyman: {
+      title: "宿命支線 · 靈田古種遭內門惡霸強搶",
+      body: "你當年於外門雜役靈田偷偷種出的一株千年變異仙苗終於成熟，卻遭昔日欺凌你的內門強敵「{FOE}」帶人強闖搶苗！",
+      winText: "你以如今修為當眾反壓昔日惡霸，收獲千年靈苗與賠償重金，揚眉吐氣（靈石 +920、器魂石 +5、突破 +9%、清譽 +16）！",
+      failText: "對方依仗高階法寶壓境，你護苗負傷暗傷 15 日且損財兩成！",
+      yieldText: "你機警拔走靈苗主根並丟出 240 靈石息事寧人，暗自留得後手。",
+      winMoney: 920, winLvup: 9, winDust: 5, winRighteous: 16, yieldMoney: 240, riskCauldron: false
+    },
+    battlefield_scavenger: {
+      title: "宿命支線 · 古戰場殘兵引來煞修奪寶",
+      body: "你昔年自仙魔古戰場撿得的一塊太古神金竟引來兇殘煉器狂人「{FOE}」跨洲尋蹤，冷笑揚言要殺你奪金並將你煉作器魂！",
+      winText: "你憑戰場殺伐狠勁反殺奪寶狂徒，順勢將神金鍛成絕世法寶（靈石 +1080、玄階法寶 ×1、器魂石 +6、突破 +8%）！",
+      failText: "對方煉器傀儡圍攻極猛，你負傷殺出重圍添暗傷 16 日且失財兩成！",
+      yieldText: "你巧妙以贗品神金與 300 靈石誘敵退去，保得性命無損。",
+      winMoney: 1080, winLvup: 8, winDust: 6, winEquip: 5, yieldMoney: 300, riskCauldron: false
+    },
+    demon_hostage: {
+      title: "宿命支線 · 魔域王族清算質子舊賬",
+      body: "魔域權貴派來使者「{FOE}」於月夜截住你，冷笑稱你既已擺脫質子枷鎖、便該交出身上正道密報或重回魔宮受罰！",
+      winText: "你反客為主以凌厲手段震懾魔使，從此真正掙脫質子宿命（靈石 +1100、陽氣 +2、魔威 +16、艷名 +12）！",
+      failText: "魔使煞陣凌厲，你落敗受創暗傷 18 日，險些被鎖鏈拖回魔域！",
+      yieldText: "你以三寸不爛之舌周旋並奉上 360 靈石打點，雙方暫成暗盟。",
+      winMoney: 1100, winLvup: 8, winYang: 2, winDemonic: 16, winAllure: 12, yieldMoney: 360, riskCauldron: true
+    },
+    blind_seer: {
+      title: "宿命支線 · 靈眸重明古藥爭奪戰",
+      body: "你終於尋得傳說能令盲眼重見天日、練成太古破妄靈眸的「九葉清瞳蓮」，卻遭貪婪強敵「{FOE}」半道劫殺！",
+      winText: "你憑超凡神識破招制敵並服下清瞳仙蓮，從此神目洞幽、洗盡早年武力枷鎖（靈石 +880、突破 +10%、永久解除出身減益）！",
+      failText: "靈蓮遭奪且遭暗器重創，添經脈暗傷 16 日並損耗靈石！",
+      yieldText: "你冷靜以神識避過殺招，僅採得數片蓮葉離去（靈石 +200）。",
+      winMoney: 880, winLvup: 10, winRighteous: 16, cureOriginDebuff: true, yieldMoney: -200, riskCauldron: false
+    },
+    expelled_disciple: {
+      title: "宿命支線 · 昔日誣陷叛徒當眾對質",
+      body: "當年陷害你私通魔道、害你慘遭逐出山門的真兇「{FOE}」竟在九州坊市趾高氣揚現身！仇人見面分外眼紅，今日正是血債血償之時！",
+      winText: "你當著無數仙門同道之面一劍斬碎仇敵護甲並公佈鐵證，沉冤得雪且奪其全部家當（靈石 +1150、玄階法寶 ×1、清譽 +28、突破 +9%）！",
+      failText: "真兇勾結勢力反撲，你浴血敗退添暗傷 18 日且遺失兩成靈石！",
+      yieldText: "你按捺殺意記下對方爪牙底細，花費 260 靈石暗中佈網靜待良機。",
+      winMoney: 1150, winLvup: 9, winRighteous: 28, winEquip: 4, cureOriginDebuff: true, yieldMoney: 260, riskCauldron: false
+    },
+    tomb_keeper: {
+      title: "宿命支線 · 盜墓梟雄夜闖太古仙陵",
+      body: "一夥兇惡盜墓修士由「{FOE}」率領夜闖你世代守護的太古仙陵，試圖炸開主棺奪取仙尊遺骸！",
+      winText: "你催動古陵機關聯手鎮殺盜墓賊首，獲仙尊殘靈感激賜下無上傳承與重寶（靈石 +1250、地階古寶 ×1、突破 +10%、解除出身減益）！",
+      failText: "盜墓賊陣法兇悍，你護陵負傷暗傷 17 日並失財兩成！",
+      yieldText: "你開啟秘道帶走主棺遺寶避開正面衝突（靈石 +250）。",
+      winMoney: 1250, winLvup: 10, winEquip: 6, cureOriginDebuff: true, yieldMoney: -250, riskCauldron: false
+    },
+    poison_tester: {
+      title: "宿命支線 · 萬毒邪醫重返收割藥人",
+      body: "當年折磨你多年的萬毒谷邪醫「{FOE}」竟循著藥香找上門來，陰森獰笑著稱你如今百毒大成、正適合煉成他夢寐以求的活藥鼎！",
+      winText: "你反以百毒敏體吞噬邪醫劇毒並將其徹底擊潰，從此毒體大成、盡祛早年暗傷（靈石 +1050、陽氣 +2、突破 +10%、永久解除出身減益）！",
+      failText: "邪醫毒霧籠罩四方，你毒傷發作暗傷 18 日且險些被拖回萬毒谷！",
+      yieldText: "你以自煉解毒散破開毒瘴並棄置 320 靈石引開追蹤，驚險脫險。",
+      winMoney: 1050, winLvup: 10, winYang: 2, cureOriginDebuff: true, yieldMoney: 320, riskCauldron: true
     },
     default_good: {
       title: "宿命支線 · 顯赫出身招致同輩嫉恨",

@@ -269,7 +269,7 @@ window.XianApp = window.XianApp || {};
     function renderStartOriginSelection() {
       if (!oSelStrip) return;
       if (draft.originId === "random") {
-        oSelStrip.innerHTML = '<span class="rel-pill rel-pill-cauldron">命運盲抽</span><span>開局時將於全部 18 種上等／中等／寒微出身中完全隨機指派命運！</span>';
+        oSelStrip.innerHTML = '<span class="rel-pill rel-pill-cauldron">命運盲抽</span><span>開局時將於全部 ' + (app.PROTAG_ORIGINS ? app.PROTAG_ORIGINS.length : 28) + ' 種上等／中等／寒微出身中完全隨機指派命運！</span>';
       } else {
         var curOg = app.getOriginById ? app.getOriginById(draft.originId) : null;
         if (curOg) {
@@ -1840,6 +1840,16 @@ window.XianApp = window.XianApp || {};
           })() +
         "</div>" +
       "</div>" +
+      (function () {
+        var epsP = (p.lifeEpisodes && p.lifeEpisodes.length)
+          ? p.lifeEpisodes
+          : (app.generateCharacterBackstory ? app.generateCharacterBackstory(p, origInfo) : []);
+        if (!epsP.length) return "";
+        return '<details class="profile-section profile-collapsible" open><summary>角色生平與過往經歷</summary>' +
+          '<div style="display:flex;flex-direction:column;gap:6px;margin-top:8px;font-size:13px;line-height:1.65;">' +
+            epsP.map(function (ep) { return '<div style="padding:6px 10px;border-left:2px solid var(--border-gold);background:rgba(255,255,255,0.03);border-radius:4px;">' + escHtml(ep) + "</div>"; }).join("") +
+          "</div></details>";
+      })() +
       '<details class="profile-section profile-collapsible" open><summary>命格特質</summary><div class="tag-list" style="margin-top:8px;">' + tagsHtml + "</div></details>" +
       '<details class="profile-section profile-collapsible" open><summary>隨身法寶裝備</summary>' +
         (function () {
@@ -2936,6 +2946,7 @@ window.XianApp = window.XianApp || {};
     var tabs =
       '<div class="tab-bar">' +
         '<button type="button" class="tab-btn' + (expeditionTab === "realms" ? " active" : "") + '" data-etab="realms">五大秘境定向歷練</button>' +
+        '<button type="button" class="tab-btn' + (expeditionTab === "storyArcs" ? " active" : "") + '" data-etab="storyArcs">宿命連環卷</button>' +
         '<button type="button" class="tab-btn' + (expeditionTab === "tower" ? " active" : "") + '" data-etab="tower">九霄試煉塔 (' + clearedFloors + '/9)</button>' +
         '<button type="button" class="tab-btn' + (expeditionTab === "bounties" ? " active" : "") + '" data-etab="bounties">宗門月度懸賞板</button>' +
       "</div>";
@@ -3004,7 +3015,7 @@ window.XianApp = window.XianApp || {};
             "</div>" +
           "</div>";
         }).join("") + "</div>";
-    } else {
+    } else if (expeditionTab === "bounties") {
       var bounties = w.bounties || [];
       body = '<div class="stat-card" style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
           '<span class="muted">每月 1 日自動刷新三項宗門懸賞委託（完成同計入宗門任務與 +15 貢獻；第 ' + w.year + ' 年 ' + w.month + ' 月）。</span>' +
@@ -3019,6 +3030,42 @@ window.XianApp = window.XianApp || {};
             "</div>" +
             '<div class="item-card-actions">' +
               '<button type="button" class="btn ' + (b.done ? "btn-ghost" : "btn-gold") + ' btn-sm" data-do-bounty="' + idx + '"' + (b.done ? " disabled" : "") + '>' + (b.done ? "已領賞" : "承接並完成") + "</button>" +
+            "</div>" +
+          "</div>";
+        }).join("") + "</div>";
+    } else if (expeditionTab === "storyArcs") {
+      var arcMetaMap = E.STORY_ARC_META || {};
+      var arcStateMap = w.storyArcs || {};
+      body = '<div class="stat-card" style="margin-bottom:12px;">' +
+          '<strong class="accent-gold">長篇多章連環奇遇 · 宿命連環卷</strong>' +
+          '<div class="muted" style="margin-top:4px;">取材經典修仙長篇小說脈絡，隨境界提升分三幕推進抉擇，終章可獲天階通靈重寶或令萬年古尊化形歸來加入仙途！</div>' +
+        "</div>" +
+        '<div class="abode-grid">' + Object.keys(arcMetaMap).map(function (aid) {
+          var m = arcMetaMap[aid];
+          var st = arcStateMap[aid] || { stage: 0, done: false };
+          var curAct = !st.done && m.acts[st.stage] ? m.acts[st.stage] : null;
+          var meetsLv = !!(curAct && protag.levelL >= curAct.minL);
+          var actsListHtml = m.acts.map(function (a, ai) {
+            var isDoneA = st.done || ai < st.stage;
+            var isCurA = !st.done && ai === st.stage;
+            return '<div style="margin-top:6px;padding:6px 8px;border-radius:6px;background:rgba(255,255,255,' + (isCurA ? "0.06" : "0.02") + ');border-left:2px solid ' + (isDoneA ? "#68d391" : (isCurA ? "#f6df87" : "rgba(255,255,255,0.12)")) + ';">' +
+              '<div class="stat-row"><strong style="font-size:12.5px;color:' + (isDoneA ? "#68d391" : (isCurA ? "#f6df87" : "#a0aec0")) + ';">' + escHtml(a.name) + '</strong>' +
+                '<span class="muted" style="font-size:11px;">' + (isDoneA ? "已完結" : ("需 " + app.REALMS[a.minL].name)) + "</span></div>" +
+              '<div class="muted" style="font-size:12px;margin-top:2px;">' + escHtml(a.desc) + "</div>" +
+            "</div>";
+          }).join("");
+          return '<div class="abode-card">' +
+            '<div>' +
+              '<div class="stat-row"><strong class="accent-gold">' + escHtml(m.title) + '</strong>' +
+                '<span class="abode-lv-badge">' + (st.done ? "全三幕完結" : ("進度 " + st.stage + " / 3")) + "</span></div>" +
+              actsListHtml +
+            "</div>" +
+            '<div class="item-card-actions">' +
+              (st.done
+                ? '<span class="accent-jade" style="font-size:12px;">本卷已圓滿收官</span>'
+                : '<button type="button" class="btn btn-gold btn-sm" data-advance-arc="' + aid + '"' + (!meetsLv ? " disabled" : "") + '>' +
+                    (meetsLv ? ("推進第 " + (st.stage + 1) + " 幕劇情") : ("需達 " + app.REALMS[curAct.minL].name)) +
+                  "</button>") +
             "</div>" +
           "</div>";
         }).join("") + "</div>";
@@ -3385,9 +3432,10 @@ window.XianApp = window.XianApp || {};
         var dCost = (curR + 1) * 2;
         var gCost = (curR + 1) * 250;
         var canRef = curR < 5 && dustHave >= dCost && w.money >= gCost;
-        return '<div class="item-card" style="border-color:' + (curR > 0 ? "var(--border-gold-strong)" : "var(--border-subtle)") + ';">' +
-          '<div class="item-card-top"><strong style="color:' + gr.color + '">' + escHtml(eq.name) + (curR > 0 ? " +" + curR : "") + '</strong><span class="abode-lv-badge">+' + curR + ' / +5</span></div>' +
-          '<div class="item-card-desc">' + sl.name + " · " + (ef ? ef.name + " +" + effV + ef.suffix : "") + "（每階強化 +20% 詞條威力）</div>" +
+        var markBadgeF = eq.spiritMark ? (' <span class="rel-pill rel-pill-const">通靈·' + escHtml(eq.spiritMarkName || "靈紋") + "</span>") : "";
+        return '<div class="item-card" style="border-color:' + (eq.spiritMark || curR > 0 ? "var(--border-gold-strong)" : "var(--border-subtle)") + ';">' +
+          '<div class="item-card-top"><div><strong style="color:' + gr.color + '">' + escHtml(eq.name) + (curR > 0 ? " +" + curR : "") + '</strong>' + markBadgeF + '</div><span class="abode-lv-badge">+' + curR + ' / +5</span></div>' +
+          '<div class="item-card-desc">' + sl.name + " · " + (ef ? ef.name + " +" + effV + ef.suffix : "") + (eq.spiritMark ? "（含通靈生紋 +25% 加成）" : "（每階強化 +20% 詞條威力）") + "</div>" +
           '<div class="item-card-actions">' +
             (curR < 5
               ? '<button type="button" class="btn btn-gold btn-sm" data-refine-slot="' + sl.id + '"' + (!canRef ? " disabled" : "") + '>精煉 +' + (curR + 1) + "（" + dCost + "器魂石+" + gCost + "靈石）</button>"
@@ -6471,6 +6519,12 @@ window.XianApp = window.XianApp || {};
       if (stStart) {
         var stIdx = parseInt(stStart.getAttribute("data-start-stask"), 10);
         E.startSectTask(stIdx);
+        return;
+      }
+      var advArc = ev.target.closest("[data-advance-arc]");
+      if (advArc) {
+        var arcIdV = advArc.getAttribute("data-advance-arc");
+        if (E.advanceStoryArc && E.advanceStoryArc(arcIdV)) closeSheet();
         return;
       }
       var stRedeem = ev.target.closest("[data-redeem-sect]");
