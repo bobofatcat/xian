@@ -3547,7 +3547,7 @@ window.XianApp = window.XianApp || {};
       this.modalPaused = false;
       w.lastBatchGreetMonth = -99;
       w.lastCustomTributeMonth = -99;
-      w.lastAbodeBanquetMonth = -99;
+      w.lastBanquetMonth = -99;
       w.lastSeasonalGatherKey = "";
       w.lastVisitorMonth = -99;
       // Preserve half of prior generation's devoured soul foundation & mortal dao enlightenment as ancestral heritage
@@ -9951,7 +9951,7 @@ window.XianApp = window.XianApp || {};
     // v32: Feed spare artifact (grade >= 2) into Natal Sword to raise permanent sword temperLv (0..5)
     feedEquipToNatalSword: function (equipIdx) {
       var w = this.world;
-      if (!w || !w.protagonist) return false;
+      if (!w || !w.protagonist || !w.protagonist.live || w.gameEnded) return false;
       var protag = w.protagonist;
       if (!w.sword || !w.sword.forged) {
         this.emit("toast", "尚未鑄成本命神劍，請先集齊八大靈材煉劍！");
@@ -12170,6 +12170,7 @@ window.XianApp = window.XianApp || {};
 
     sellEquip: function (idx) {
       var w = this.world;
+      if (!w || !w.protagonist || !w.protagonist.live || w.gameEnded) return;
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("前往坊市變賣法寶", w));
         return;
@@ -12189,7 +12190,7 @@ window.XianApp = window.XianApp || {};
     consignEquipToMarket: function (idx) {
       var w = this.world;
       var protag = w && w.protagonist;
-      if (!w || !protag) return false;
+      if (!w || !protag || !protag.live || w.gameEnded) return false;
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("前往仙坊寄賣高階法寶", w));
         return false;
@@ -12221,9 +12222,12 @@ window.XianApp = window.XianApp || {};
       w.consignCountThisMonth = (w.consignCountThisMonth || 0) + 1;
       if (w.stats) w.stats.marketProfitTotal = (w.stats.marketProfitTotal || 0) + saleVal;
       this.checkAchievements();
+      var curDayCon = this.getTotalDays(w);
       var buyerPool = this.getAllPersons().filter(function (x) {
-        return !x.isProtagonist && x.live && !x.fly && x.age >= 18 && !x.specialType && !x.isCauldron && !this.isNpcAbducted(x) &&
-          (!x.enemyIds || x.enemyIds.indexOf(0) === -1);
+        return !x.isProtagonist && x.live && Boolean(x.fly) === Boolean(w.inImmortalRealm) && x.age >= 18 &&
+          !x.specialType && !x.isCauldron && !this.isNpcAbducted(x) &&
+          curDayCon >= (x.resentmentUntilDay || 0) &&
+          (!x.enemyIds || x.enemyIds.indexOf(0) === -1) && (!protag.enemyIds || protag.enemyIds.indexOf(x.id) === -1);
       }.bind(this));
       var buyer = buyerPool.length ? pick(buyerPool) : null;
       var buyerNote = "";
@@ -12245,7 +12249,7 @@ window.XianApp = window.XianApp || {};
     barterAtBlackMarket: function (kind) {
       var w = this.world;
       var protag = w && w.protagonist;
-      if (!w || !protag) return false;
+      if (!w || !protag || !protag.live || w.gameEnded) return false;
       if (protag.fly || w.inImmortalRealm) {
         this.emit("toast", "你已飛升太虛仙域，無須再赴凡間九州暗市以物易物！");
         return false;
@@ -14072,6 +14076,7 @@ window.XianApp = window.XianApp || {};
 
     salvageEquip: function (equipIdx) {
       var w = this.world;
+      if (!w || !w.protagonist || !w.protagonist.live || w.gameEnded) return 0;
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("於洞府熔煉法寶", w));
         return 0;
@@ -14089,7 +14094,8 @@ window.XianApp = window.XianApp || {};
 
     refineEquipped: function (slotId) {
       var w = this.world;
-      var protag = w.protagonist;
+      var protag = w && w.protagonist;
+      if (!w || !protag || !protag.live || w.gameEnded) return false;
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("於洞府精煉法寶", w));
         return false;
@@ -16350,6 +16356,24 @@ window.XianApp = window.XianApp || {};
           });
           continue;
         }
+        if (Boolean(br.fly) !== Boolean(w.inImmortalRealm)) {
+          this.addLog("【仙凡兩隔 · 舊債銷契】昔日與" + app.pLink(br) + "之 " + ln.principal + " 靈石借據因仙凡相隔再難相逢，遂一笑勾銷。", {
+            aboutProtag: true, personIds: [0, br.id]
+          });
+          continue;
+        }
+        if (this.isNpcAbducted(br)) {
+          // Defer loan repayment while borrower is abducted in captivity
+          ln.dueDay = curDay + 30;
+          remaining.push(ln);
+          continue;
+        }
+        if (br.isCauldron) {
+          this.addLog("【舊債銷契】昔日借走 " + ln.principal + " 靈石的" + app.pLink(br) + "如今既已收於洞府爐鼎閣，舊帳便就此勾銷。", {
+            aboutProtag: true, personIds: [0, br.id]
+          });
+          continue;
+        }
         var repayOdds = 0.72 + (br.love >= 50 ? 0.14 : 0) - (br.fami === 20 ? 0.18 : 0);
         if (Math.random() < clamp(repayOdds, 0.35, 0.94)) {
           var repayG = Math.round(ln.principal * (ln.fullLoan ? 1.42 : 1.25));
@@ -16372,6 +16396,10 @@ window.XianApp = window.XianApp || {};
                   label: "親自登門強討連本帶利！（勝率 " + collectPct + "%）",
                   desc: "成則強收 1.5 倍靈石並震懾對方（立結仇怨）；敗則負傷無功而返",
                   onPick: function () {
+                    if (!borrower || !borrower.live || Engine.isNpcAbducted(borrower) || borrower.isCauldron || Boolean(borrower.fly) !== Boolean(w.inImmortalRealm)) {
+                      Engine.emit("toast", "對方行蹤已變，此行討債無從成行。");
+                      return;
+                    }
                     if (Math.random() * 100 < collectPct) {
                       var forcedG = Math.round(loanObj.principal * 1.5);
                       w.money += forcedG;
@@ -19424,6 +19452,7 @@ window.XianApp = window.XianApp || {};
 
     salvageLowGradeEquips: function (maxGrade) {
       var w = this.world;
+      if (!w || !w.protagonist || !w.protagonist.live || w.gameEnded) return 0;
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("於洞府熔煉分解法寶", w));
         return 0;
@@ -29018,7 +29047,7 @@ window.XianApp = window.XianApp || {};
     tickAvatarCloneMonthly: function () {
       var w = this.world;
       var protag = w && w.protagonist;
-      if (!w || !protag || !protag.live || !w.avatarClone || !w.avatarClone.active || !(w.avatarClone.tier >= 1)) return false;
+      if (!w || !protag || !protag.live || protag.fly || w.inImmortalRealm || !w.avatarClone || !w.avatarClone.active || !(w.avatarClone.tier >= 1)) return false;
       var tier = clamp(w.avatarClone.tier, 1, 3);
       var cfg = (app.AVATAR_TIERS && app.AVATAR_TIERS[tier]) || { forageGold: 380 };
       var task = w.avatarClone.task || "cultivate";
@@ -29027,7 +29056,7 @@ window.XianApp = window.XianApp || {};
 
       if (task === "cultivate") {
         var bonusExp = Math.round(this.getDailyExp(protag) * (3 + tier * 2));
-        protag.exp = (protag.exp || 0) + bonusExp;
+        protag.exp = Math.min(this.getMaxExp(protag), (protag.exp || 0) + bonusExp);
         protag.lvupBonus = (protag.lvupBonus || 0) + 1;
         this.addLog("【化身月報 · 閉關代修】本命化身於靈脈深處苦修一月反哺本體，額外匯入靈氣 +" + app.formatNum(bonusExp) + "、突破感悟 +1%！", {
           aboutProtag: true, highlight: "gold", personIds: [0]
@@ -29057,10 +29086,15 @@ window.XianApp = window.XianApp || {};
           aboutProtag: true, highlight: "gold", personIds: [0]
         });
       } else if (task === "companion") {
+        var curDayAv = this.getTotalDays(w);
+        var pureAv = !!(this.getDestinyConfig(w).pureLoveOnly && protag.partnerId !== null);
         var loversA = this.getAllPersons().filter(function (x) {
-          return !x.isProtagonist && x.live && !x.fly && x.age >= 16 && !x.isCauldron && !this.isNpcAbducted(x) &&
-            !this.isBloodKin(protag, x) && !this.isMarriedToOther(x) && !x.blessedMarriage &&
-            (x.enemyIds || []).indexOf(0) === -1 && (x.partnerId === 0 || x.isConsortOfProtag || (x.love || 0) >= 55);
+          if (x.isProtagonist || !x.live || x.fly || x.age < 16 || x.isCauldron || this.isNpcAbducted(x)) return false;
+          if (this.isBloodKin(protag, x) || this.isMarriedToOther(x) || x.blessedMarriage) return false;
+          if ((x.enemyIds || []).indexOf(0) !== -1 || (protag.enemyIds || []).indexOf(x.id) !== -1) return false;
+          if (curDayAv < (x.resentmentUntilDay || 0)) return false;
+          if (pureAv && x.id !== protag.partnerId) return false;
+          return x.partnerId === 0 || x.isConsortOfProtag || (x.love || 0) >= 55;
         }.bind(this));
         var pickedL = loversA.slice().sort(function () { return Math.random() - 0.5; }).slice(0, tier + 1);
         for (var i = 0; i < pickedL.length; i++) this.adjustLove(pickedL[i], 3);
@@ -30792,7 +30826,7 @@ window.XianApp = window.XianApp || {};
       }
       w.immortalMerit -= 200;
       w.lastPeachBanquetYear = w.year;
-      protag.extraAge = (protag.extraAge || 0) + 50;
+      protag.ageBonus = (protag.ageBonus || 0) + 50;
       w.yang = (w.yang || 0) + 3;
       var eqP = app.createRandomEquipment(7);
       eqP.spiritMark = true;
@@ -30803,7 +30837,7 @@ window.XianApp = window.XianApp || {};
           !(x.enemyIds && x.enemyIds.indexOf(0) !== -1) && !(protag.enemyIds && protag.enemyIds.indexOf(x.id) !== -1);
       });
       for (var gi = 0; gi < guestsP.length; gi++) {
-        guestsP[gi].extraAge = (guestsP[gi].extraAge || 0) + 50;
+        guestsP[gi].ageBonus = (guestsP[gi].ageBonus || 0) + 50;
         this.adjustLove(guestsP[gi], 12);
       }
       if (w.stats) w.stats.immortalPeachCount = (w.stats.immortalPeachCount || 0) + 1;
@@ -31097,7 +31131,7 @@ window.XianApp = window.XianApp || {};
               eqT.spiritMarkName = "魔魂血契紋";
               w.equips.push(eqT);
               w.money += 1200;
-              protag.extraAge = (protag.extraAge || 0) - 12;
+              protag.ageBonus = (protag.ageBonus || 0) - 12;
               Engine.adjustHeartDemon(8);
               Engine.addReputation("demonic", 12);
               Engine.addLog("【殘魂血契交易】" + app.pLink(protag) + "忍痛割讓十二載壽元予「" + sp.title + "」借道遁去，換得對方指點的靈紋重寶「" + eqT.name + "」與 1200 靈石（壽元 -12 年、心魔 +8）！", {
@@ -31237,13 +31271,14 @@ window.XianApp = window.XianApp || {};
         return true;
       } else {
         // Mode B: divine_lifespan (窺劫改命續壽)
-        protag.extraAge = (protag.extraAge || 0) + 4;
+        protag.ageBonus = (protag.ageBonus || 0) + 4;
         protag.lvupBonus = (protag.lvupBonus || 0) + 5;
         this.adjustDaoWill(3);
         this.adjustHeartDemon(2);
         var extraNote = "";
         var foesK = this.getAllPersons().filter(function (x) {
-          return !x.isProtagonist && x.live && x.enemyIds && x.enemyIds.indexOf(0) !== -1;
+          return !x.isProtagonist && x.live && Boolean(x.fly) === Boolean(w.inImmortalRealm) &&
+            ((x.enemyIds && x.enemyIds.indexOf(0) !== -1) || (protag.enemyIds && protag.enemyIds.indexOf(x.id) !== -1));
         });
         if (foesK.length > 0) {
           var pacK = pick(foesK);
@@ -31334,7 +31369,11 @@ window.XianApp = window.XianApp || {};
     plantGardenSeed: function (seedId) {
       var w = this.world;
       var protag = w && w.protagonist;
-      if (!w || !protag || !protag.live || !w.abode) return false;
+      if (!w || !protag || !protag.live || w.gameEnded || !w.abode) return false;
+      if (protag.fly || w.inImmortalRealm) {
+        this.emit("toast", "你已飛升太虛仙域，凡間洞府藥圃已無須親手播種！");
+        return false;
+      }
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("於洞府仙田播種靈藥", w));
         return false;
@@ -31374,7 +31413,7 @@ window.XianApp = window.XianApp || {};
     accelerateGardenPlot: function (useYang) {
       var w = this.world;
       var protag = w && w.protagonist;
-      if (!w || !protag || !protag.live) return false;
+      if (!w || !protag || !protag.live || w.gameEnded) return false;
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("催熟洞府靈藥仙田", w));
         return false;
@@ -31411,7 +31450,7 @@ window.XianApp = window.XianApp || {};
     harvestGardenPlot: function (sellForGold) {
       var w = this.world;
       var protag = w && w.protagonist;
-      if (!w || !protag || !protag.live || !w.gardenPlot) return false;
+      if (!w || !protag || !protag.live || w.gameEnded || !w.gardenPlot) return false;
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("採收洞府靈藥仙田", w));
         return false;
@@ -31459,7 +31498,7 @@ window.XianApp = window.XianApp || {};
         w.yang = (w.yang || 0) + 1;
         msgH = "獲「" + app.DANS[dIdxG].name + "」×1、靈氣 +" + app.formatNum(expDr) + "、陽氣 +1";
       } else {
-        protag.extraAge = (protag.extraAge || 0) + 8;
+        protag.ageBonus = (protag.ageBonus || 0) + 8;
         w.spiritDust = (w.spiritDust || 0) + 4;
         w.herbs[hIdxG] = (w.herbs[hIdxG] || 0) + 3;
         msgH = "延壽 +8 年、器魂石 +4、「" + app.HERBS[hIdxG].name + "」×3";
@@ -32163,7 +32202,7 @@ window.XianApp = window.XianApp || {};
             onPick: function () {
               var payM = Math.min(w.money, 200);
               w.money -= payM;
-              protag.extraAge = (protag.extraAge || 0) + 6;
+              protag.ageBonus = (protag.ageBonus || 0) + 6;
               Engine.addReputation("righteous", 18);
               var unk = Engine.pickEncounterCandidate ? Engine.pickEncounterCandidate(w, null, false) : null;
               var meetNote = "清譽 +18、延壽 +6 年";
@@ -36786,14 +36825,23 @@ window.XianApp = window.XianApp || {};
       if (parsed.config.autoPauseMinorEvents === undefined) parsed.config.autoPauseMinorEvents = true;
       if (parsed.config.notifyOnSlip === undefined) parsed.config.notifyOnSlip = true;
       if (!parsed.config.narrativePref) parsed.config.narrativePref = "balanced";
-      // Pad dans array to 17 slots cleanly for saves created before fertility items existed
+      // Pad dans array to 17 slots cleanly & sanitize corrupted NaN/null/non-finite numeric currencies on load
       while (parsed.dans.length < app.DANS.length) parsed.dans.push(0);
+      if (typeof parsed.money !== "number" || !isFinite(parsed.money)) parsed.money = 0;
+      if (typeof parsed.yang !== "number" || !isFinite(parsed.yang)) parsed.yang = 0;
+      if (typeof parsed.spiritDust !== "number" || !isFinite(parsed.spiritDust)) parsed.spiritDust = 0;
+      if (typeof parsed.spiritBankDeposit !== "number" || !isFinite(parsed.spiritBankDeposit)) parsed.spiritBankDeposit = 0;
       var all = [parsed.protagonist];
       for (var k in parsed.persons) {
         if (Object.prototype.hasOwnProperty.call(parsed.persons, k)) all.push(parsed.persons[k]);
       }
       for (var i = 0; i < all.length; i++) {
         var p = all[i];
+        // Migrate legacy extraAge field (never read by getMaxAge) into canonical ageBonus!
+        if (typeof p.extraAge === "number" && isFinite(p.extraAge) && p.extraAge !== 0) {
+          p.ageBonus = (p.ageBonus || 0) + p.extraAge;
+          delete p.extraAge;
+        }
         if (p.rearVirgin === undefined) p.rearVirgin = !p.lostYang;
         if (p.fertilityBuff === undefined) p.fertilityBuff = 0;
         if (p.contraceptiveBuff === undefined) p.contraceptiveBuff = 0;
