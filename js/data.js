@@ -509,7 +509,11 @@ window.XianApp = window.XianApp || {};
     { id: "tribunal_arbiter",    name: "執法鐵面",   desc: "身居核心長老或宗主高位，於執法堂親自主持審判達 3 次", reward: { money: 1600, dust: 4 }, rewardText: "1600 靈石、器魂石 +4" },
     { id: "calamity_savior",     name: "護宗砥柱",   desc: "於長生劫難或宗門浩劫中親祭護山大陣浴血護宗力挽狂瀾", reward: { yang: 2, money: 2600 }, rewardText: "陽氣 +2、2600 靈石" },
     { id: "disciple_dynasty",    name: "桃李成林",   desc: "累計遣派座下親傳弟子代師執務或下山歷練達 5 次", reward: { money: 1500, dust: 3 }, rewardText: "1500 靈石、器魂石 +3" },
-    { id: "lineage_legacy",      name: "薪火長傳",   desc: "於輪迴繼承中承接先親師門故舊遺澤，延續不朽仙脈", reward: { yang: 2, money: 1800 }, rewardText: "陽氣 +2、1800 靈石" }
+    { id: "lineage_legacy",      name: "薪火長傳",   desc: "於輪迴繼承中承接先親師門故舊遺澤，延續不朽仙脈", reward: { yang: 2, money: 1800 }, rewardText: "陽氣 +2、1800 靈石" },
+    { id: "auction_predator",    name: "懷璧奪寶",   desc: "於拍賣散場護寶反殺或暗林截胡肥羊中全身而退並奪得戰利", reward: { money: 1800, dust: 4 }, rewardText: "1800 靈石、器魂石 +4" },
+    { id: "soul_vanquisher",     name: "斬滅奪舍",   desc: "於古修遺府深處力抗上古殘魂奪舍並反噬煉化老怪傳承", reward: { yang: 2, money: 2200, realmKeys: 1 }, rewardText: "陽氣 +2、2200 靈石、上古秘鑰 ×1" },
+    { id: "sword_soul_eternal",  name: "人劍合一",   desc: "以神識溫養本命劍靈劍魄至極境 Lv.5，神魂永世相連", reward: { yang: 3, dust: 6 }, rewardText: "陽氣 +3、器魂石 +6" },
+    { id: "ally_vanguard",       name: "生死護道",   desc: "召喚道侶、恩師、本命劍靈或門徒千里馳援退敵或代擊仇敵達 2 次", reward: { money: 1600, dust: 3 }, rewardText: "1600 靈石、器魂石 +3" }
   ];
 
   // 10-Sect Affinity Perks (3 tiers based on total love sum across living known members of each sect)

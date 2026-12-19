@@ -1614,6 +1614,7 @@ window.XianApp = window.XianApp || {};
             (canMatchmake ? '<button type="button" class="btn btn-gold" data-open-matchmake="' + p.id + '">為愛子撮合道侶</button>' : "") +
             (!isAbd ? '<button type="button" class="btn btn-secondary" data-extend-life="' + p.id + '">賜仙靈延壽丹 +100年 (持' + w.dans[13] + ')</button>' : "") +
             (!isAbd ? '<button type="button" class="btn btn-outline" data-start-duel="' + p.id + '">三回合策略鬥法</button>' : "") +
+            (!isAbd && isFoeOfProtag && !p.isCauldron ? '<button type="button" class="btn btn-pink" data-ally-strike="' + p.id + '">請親友代擊宿敵（每季）</button>' : "") +
             (!isAbd ? '<button type="button" class="btn btn-danger" data-npc-act="attack" data-nid="' + p.id + '">' + atkLabel + "</button>" : "");
         } else if (p.live && p.fly) {
           var canImmRecDual = w.inImmortalRealm && p.age >= 16 && !isBloodKinP && !E.isMarriedToOther(p) && !p.blessedMarriage && !(p.enemyIds && p.enemyIds.indexOf(0) !== -1);
@@ -1691,8 +1692,17 @@ window.XianApp = window.XianApp || {};
                 (spRest ? ("休養中餘 " + p.spiritRestDays + " 日") : (spPatrolled ? "本月已外出巡遊" : "遣靈伴破界巡遊尋寶（每月一次）")) +
               "</button>" +
               '<button type="button" class="btn btn-pink btn-sm" data-spirit-bond="' + p.id + '"' + (spRest || spBondDone ? " disabled" : "") + '>' +
-                (spBondDone ? "今年已靈紋共鳴" : "靈紋羈絆共鳴劇情（每年一次）") +
+                (spBondDone ? "今年已靈紋共鳴" : "靈紋羈絆共鳴雙修（每年一次）") +
               "</button>" +
+              (p.specialType === "sword" && w.sword && w.sword.spiritId === p.id ? (function () {
+                var swLv = w.sword.spiritBondLv || 0;
+                var curQS = w.year * 4 + Math.floor((w.month - 1) / 3);
+                var swDone = w.sword.lastNurtureQuarter === curQS;
+                var swCostD = 1 + swLv;
+                var swCostM = 200 * (swLv + 1);
+                var swLbl = swDone ? ("本季已溫養劍魄 (Lv." + swLv + "/5)") : (swLv >= 5 ? "人劍合一圓融共鳴（每季）" : ("神識溫養劍魄 Lv." + swLv + "→" + (swLv + 1) + "（" + swCostD + "器魂石+" + swCostM + "靈石）"));
+                return '<button type="button" class="btn btn-gold btn-sm" id="btn-nurture-sword"' + (spRest || swDone ? " disabled" : "") + '>' + swLbl + "</button>";
+              })() : "") +
             "</div></div>";
         }
         if (p.live && !p.fly && p.age >= 16 && p.partnerId !== null && p.partnerId !== 0 && !p.specialType && !isBloodKinP && !isAbd && !p.isCauldron) {
@@ -3171,7 +3181,16 @@ window.XianApp = window.XianApp || {};
             '<div class="muted" style="margin-top:4px;">' + escHtml(phenInfo.desc) + '（通關第三層後可憑秘鑰或天象異變免費開啟「隱藏第四層 · 太古遺府」！）</div>' +
           "</div>"
         : "";
-      body = realmBannerHtml + phenBannerHtml + '<div style="margin-bottom:12px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;">' +
+      var curHalfYT = w.year * 2 + (w.month >= 7 ? 1 : 0);
+      var canTombR = protag.levelL >= 1 && w.lastAncientTombHalfYear !== curHalfYT;
+      var tombBannerHtml = '<div class="stat-card" style="margin-bottom:12px;border-left:3px solid #f6df87;">' +
+        '<div class="stat-row" style="flex-wrap:wrap;gap:8px;align-items:center;">' +
+          '<div><strong class="accent-gold">古修坐化遺府 · 三層禁制探秘</strong> <span class="abode-lv-badge">築基期以上 · 每半年一次</span></div>' +
+          '<button type="button" id="btn-explore-tomb" class="btn btn-gold btn-sm"' + (!canTombR ? " disabled" : "") + '>' + (protag.levelL < 1 ? "需築基期以上" : (canTombR ? "破陣探尋坐化遺府" : "本半年已探遺府")) + "</button>" +
+        "</div>" +
+        '<div class="muted" style="margin-top:4px;">三層連環奇遇（外圍迷陣 → 荒廢古藥圃 → 坐化大能密室）：煉器／丹道資格可享無傷破陣與古藥滿載，然心魔過重恐遭太古殘魂暴起奪舍，需靠道心或本命劍靈反噬斬魂！</div>' +
+      "</div>";
+      body = realmBannerHtml + phenBannerHtml + tombBannerHtml + '<div style="margin-bottom:12px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;">' +
           '<span>持有靈石：<strong class="accent-gold">' + app.formatNum(w.money) + '</strong> · 深入八大秘境結識十宗男修、奪取靈紋重寶與隱藏遺府</span>' +
           '<div style="display:flex;align-items:center;gap:6px;"><span class="muted">同行旅伴：</span><select id="sel-exp-comp" style="width:auto;">' + compOpts + "</select></div>" +
         "</div>" +
@@ -7201,6 +7220,20 @@ window.XianApp = window.XianApp || {};
       if (spBondBtn) {
         var sbPid = parseInt(spBondBtn.getAttribute("data-spirit-bond"), 10);
         if (E.triggerSpiritBondEvent && E.triggerSpiritBondEvent(sbPid)) closeSheet();
+        return;
+      }
+      if (ev.target.id === "btn-nurture-sword") {
+        if (E.nurtureSwordSpirit && E.nurtureSwordSpirit() && currentSheetMode === "person") openPersonModal(currentSheetArg);
+        return;
+      }
+      var allyStrBtn = ev.target.closest("[data-ally-strike]");
+      if (allyStrBtn) {
+        var asFoeId = parseInt(allyStrBtn.getAttribute("data-ally-strike"), 10);
+        if (E.dispatchAllyCounterstrike && E.dispatchAllyCounterstrike(asFoeId) && currentSheetMode === "person") openPersonModal(asFoeId);
+        return;
+      }
+      if (ev.target.id === "btn-explore-tomb") {
+        if (E.exploreAncientTomb && E.exploreAncientTomb(expeditionCompanionId)) closeSheet();
         return;
       }
       if (ev.target.id === "btn-export-bio") {
