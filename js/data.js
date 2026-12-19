@@ -557,7 +557,11 @@ window.XianApp = window.XianApp || {};
     { id: "heart_demon_conqueror",   name: "斬魔明心",   desc: "直面「心魔幻境反噬」危機並藉摯愛喚醒或道心硬斬成功破劫累計達 2 次",        reward: { money: 2200, dust: 4, yang: 2 }, rewardText: "2200 靈石、器魂石 +4、陽氣 +2" },
     { id: "planar_caravan_vip",      name: "萬界商尊",   desc: "與巡迴九州的「萬界行商船隊」完成跨界以物易物奇貨交易累計達 3 次",          reward: { money: 2600, dust: 5 }, rewardText: "2600 靈石、器魂石 +5" },
     { id: "ancestral_spirit_bond",   name: "真靈返祖",   desc: "護持已化形之本命劍靈或蒼龍赤鳳神獸渡過「血脈返祖大劫」晉升 Lv.1 以上",      reward: { money: 3200, dust: 6, yang: 3 }, rewardText: "3200 靈石、器魂石 +6、陽氣 +3" },
-    { id: "clan_doctrine_founder",   name: "開山立訓",   desc: "於家族祖祠頒立世代傳承「開山家訓」並親行祭祖大禮庇佑全族",                reward: { money: 2400, dust: 4, yang: 1 }, rewardText: "2400 靈石、器魂石 +4、陽氣 +1" }
+    { id: "clan_doctrine_founder",   name: "開山立訓",   desc: "於家族祖祠頒立世代傳承「開山家訓」並親行祭祖大禮庇佑全族",                reward: { money: 2400, dust: 4, yang: 1 }, rewardText: "2400 靈石、器魂石 +4、陽氣 +1" },
+    { id: "mortal_dao_enlightened",  name: "化凡問道",   desc: "元嬰期以上封修入塵完成「紅塵歷劫 · 化凡問道」凝聚紅塵道果達 2 層以上",      reward: { money: 2800, dust: 5, yang: 2 }, rewardText: "2800 靈石、器魂石 +5、陽氣 +2" },
+    { id: "immortal_spirit_reunion", name: "真靈共飛",   desc: "於飛升太虛仙域之際與化形本命劍靈或神獸破界共飛、同享上界長生",            reward: { money: 3600, dust: 8, yang: 3 }, rewardText: "3600 靈石、器魂石 +8、陽氣 +3" },
+    { id: "ancestral_tomb_heir",     name: "祖塚傳薪",   desc: "踏入家族祖祠「先祖遺塚試煉」向歷代靈位問劍悟道累計達 2 次",                reward: { money: 2600, dust: 5, yang: 1 }, rewardText: "2600 靈石、器魂石 +5、陽氣 +1" },
+    { id: "kyushu_debate_champion",  name: "論道魁首",   desc: "登臨「九州天驕論道大會」力壓群倫摘得魁首，名揚百曉生天驕榜首",            reward: { money: 3500, dust: 6, yang: 2 }, rewardText: "3500 靈石、器魂石 +6、陽氣 +2" }
   ];
 
   // 10-Sect Affinity Perks (3 tiers based on total love sum across living known members of each sect)

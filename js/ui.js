@@ -3614,7 +3614,26 @@ window.XianApp = window.XianApp || {};
           '</div>';
         }).join("") + '</div></div>';
 
-      body = v54WorldOpsCard + heartDemonCard + caravanCard + karmaCard + ghostCard + assassinCard + treasureCard + divineCard + arenaCard;
+      var mFruits = Math.max(0, Math.min(5, w.mortalDaoFruits || 0));
+      var canMortalR = protag.levelL >= 3 && (w.year - (w.lastMortalRefineYear || -99)) >= 3;
+      var canDebateK = protag.levelL >= 1 && (w.year - (w.lastDaoDebateYear || -99)) >= 2;
+      var debateHaloDays = Math.max(0, (w.daoDebateChampionUntilDay || 0) - E.getTotalDays(w));
+      var v57GrandOpsCard = '<div class="abode-grid" style="margin-bottom:12px;">' +
+        '<div class="abode-card" style="border-left:3px solid #D6BCFA;">' +
+          '<div><div class="stat-row"><strong style="color:#D6BCFA;">紅塵歷劫 · 化凡問道（元嬰期 · 每 3 年一次）</strong>' +
+            '<span class="abode-lv-badge">紅塵道果 ' + mFruits + ' / 5 層</span></div>' +
+          '<div class="item-card-desc" style="margin-top:4px;">封修入塵體驗凡俗生老病死，每層道果永久提升破境率 +3%、修煉靈氣 +4%（當前破境 +' + (mFruits * 3) + '% / 修煉 +' + (mFruits * 4) + '%）！</div></div>' +
+          '<div class="item-card-actions"><button type="button" id="btn-mortal-refine" class="btn btn-gold btn-sm"' + (!canMortalR ? " disabled" : "") + '>' + (protag.levelL < 3 ? "需達元嬰期" : (canMortalR ? "封修化凡 · 步入紅塵歷劫" : "塵緣沉澱冷卻中")) + '</button></div>' +
+        '</div>' +
+        '<div class="abode-card" style="border-left:3px solid #F6DF87;">' +
+          '<div><div class="stat-row"><strong class="accent-gold">九州天驕論道大會（築基期 · 每 2 年一次）</strong>' +
+            '<span class="abode-lv-badge">' + (debateHaloDays > 0 ? ("魁首光環餘 " + debateHaloDays + " 日") : (canDebateK ? "百曉生發帖開台" : "下屆籌備中")) + '</span></div>' +
+          '<div class="item-card-desc" style="margin-top:4px;">登百曉生玉台與九州頂尖天驕三輪論道演武，奪魁獲巨額賞金、器魂石 +5 與 365 日「論道魁首」修煉 +12% 光環！</div></div>' +
+          '<div class="item-card-actions"><button type="button" id="btn-kyushu-debate" class="btn btn-pink btn-sm"' + (!canDebateK ? " disabled" : "") + '>' + (protag.levelL < 1 ? "需達築基期" : (canDebateK ? "登台參加九州論道大會" : "本屆已落幕")) + '</button></div>' +
+        '</div>' +
+      '</div>';
+
+      body = v54WorldOpsCard + v57GrandOpsCard + heartDemonCard + caravanCard + karmaCard + ghostCard + assassinCard + treasureCard + divineCard + arenaCard;
     }
 
     openSheet("秘境歷練與暗林算計", tabs + body, "expedition");
@@ -4651,6 +4670,7 @@ window.XianApp = window.XianApp || {};
               '<button type="button" class="btn btn-gold btn-xs" data-worship-anc="tribulation"' + (!canWors ? " disabled" : "") + '>祈先祖護劫 (220石 · 下次破境+4%/致死-5%)</button>' +
               '<button type="button" class="btn btn-outline btn-xs" data-worship-anc="lineage"' + (!canWors ? " disabled" : "") + '>祈血脈福澤 (220石 · 全部後輩修為+25%)</button>' +
               '<button type="button" class="btn btn-pink btn-xs" data-worship-anc="enlightenment"' + (!canWors ? " disabled" : "") + '>參先祖道韻 (220石 · 頓悟靈氣+道心+魂石)</button>' +
+              '<button type="button" id="btn-ancestral-tomb" class="btn btn-gold btn-xs"' + ((w.year - (w.lastAncestralTombYear || -99)) < 2 ? " disabled" : "") + '>' + ((w.year - (w.lastAncestralTombYear || -99)) < 2 ? "先祖遺塚冷卻中(每2年)" : "踏入先祖遺塚試煉（問劍奪傳家寶）") + '</button>' +
             "</div>" +
             (function () {
               var curDoc = w.clanDoctrine && app.CLAN_DOCTRINES && app.CLAN_DOCTRINES[w.clanDoctrine];
@@ -6060,6 +6080,32 @@ window.XianApp = window.XianApp || {};
         "</div>";
       }).join("") + "</div>";
 
+    var mortalSpirits = [];
+    if (w.sword && w.sword.spiritId !== null) {
+      var mSw = E.getPerson(w.sword.spiritId);
+      if (mSw && mSw.live && !mSw.fly) mortalSpirits.push(mSw);
+    }
+    if (w.egg && w.egg.petId !== null) {
+      var mPt = E.getPerson(w.egg.petId);
+      if (mPt && mPt.live && !mPt.fly) mortalSpirits.push(mPt);
+    }
+    var spSummonHtml = mortalSpirits.length === 0 ? "" : (
+      '<div class="section-title">本命真靈魂契 · 免費破界共飛上界（免仙功 · 免好感門檻 · 額外贈仙功 +120）</div>' +
+      '<div class="item-grid" style="margin-bottom:14px;">' + mortalSpirits.map(function (sp) {
+        var spRoleT = sp.specialType === "dragon" ? "蒼龍龍君" : (sp.specialType === "phoenix" ? "赤鳳鳳君" : "本命劍靈");
+        return '<div class="item-card">' +
+          '<div style="display:flex;align-items:center;gap:10px;">' +
+            '<img src="' + app.getPortraitSrc(sp) + '" alt="" style="width:46px;height:46px;border-radius:6px;object-fit:cover;border:1px solid var(--gold-bright);" />' +
+            '<div>' +
+              '<div><span class="p-link" data-pid="' + sp.id + '">' + escHtml(sp.name) + '</span> <span class="rel-pill rel-pill-spouse">' + spRoleT + '</span></div>' +
+              '<div class="muted" style="font-size:11.5px;">返祖 Lv.' + (sp.ancestralRank || 0) + ' · 好感 ' + Math.floor(sp.love || 0) + '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="item-card-actions"><button type="button" class="btn btn-pink btn-sm" data-summon-spirit-imm="' + sp.id + '">魂契共飛太虛 (+120仙功)</button></div>' +
+        '</div>';
+      }).join("") + "</div>"
+    );
+
     var sumHtml = '<div class="section-title">破界仙橋 · 接引下界摯愛飛升（好感 ≥ 90 · 耗 100 仙功或 800 靈石）</div>' +
       (summonCands.length === 0
         ? '<div class="muted">目前下界暫無好感 ≥ 90 的待接引摯愛。</div>'
@@ -6079,7 +6125,7 @@ window.XianApp = window.XianApp || {};
             "</div>";
           }).join("") + "</div>");
 
-    openSheet("太虛仙域 · 上界行宮", banner + factionsHtml + actsHtml + immVeinsHtml + immMountsHtml + immRealmsHtml + ascHtml + sumHtml, "immortal", null);
+    openSheet("太虛仙域 · 上界行宮", banner + factionsHtml + actsHtml + immVeinsHtml + immMountsHtml + immRealmsHtml + ascHtml + spSummonHtml + sumHtml, "immortal", null);
   }
 
   function openGazetteModal(issueIdx) {
@@ -8207,6 +8253,24 @@ window.XianApp = window.XianApp || {};
       var docBtn = ev.target.closest("[data-set-doctrine]");
       if (docBtn) {
         if (E.setClanDoctrine && E.setClanDoctrine(docBtn.getAttribute("data-set-doctrine")) && currentSheetMode === "abode") openAbodeModal();
+        return;
+      }
+      // v57 Delegated Controls: Mortal Refinement, Kyushu Debate, Ancestral Tomb & Spirit Ascension
+      if (ev.target.id === "btn-mortal-refine") {
+        if (E.enterMortalRefinement && E.enterMortalRefinement()) closeSheet();
+        return;
+      }
+      if (ev.target.id === "btn-kyushu-debate") {
+        if (E.enterKyushuDaoDebate && E.enterKyushuDaoDebate()) closeSheet();
+        return;
+      }
+      if (ev.target.id === "btn-ancestral-tomb") {
+        if (E.enterAncestralTombTrial && E.enterAncestralTombTrial()) closeSheet();
+        return;
+      }
+      var spAscBtn = ev.target.closest("[data-summon-spirit-imm]");
+      if (spAscBtn) {
+        if (E.summonSpiritToImmortal && E.summonSpiritToImmortal(parseInt(spAscBtn.getAttribute("data-summon-spirit-imm"), 10)) && currentSheetMode === "immortal") openImmortalModal();
         return;
       }
       if (ev.target.id === "btn-attend-fest") {
