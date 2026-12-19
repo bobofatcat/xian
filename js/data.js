@@ -520,8 +520,12 @@ window.XianApp = window.XianApp || {};
     { id: "immortal_reunion",    name: "仙凡重圓",   desc: "飛升太虛仙域後降下萬丈仙橋接引凡間摯愛或血脈親眷上界團圓", reward: { yang: 3, money: 2500 }, rewardText: "陽氣 +3、2500 靈石" },
     { id: "trust_or_betray",     name: "人心莫測",   desc: "於秘境臨時同盟共斬妖王後，在分寶問心之局親手做出抉擇",     reward: { money: 1500, dust: 3 }, rewardText: "1500 靈石、器魂石 +3" },
     { id: "beast_atavism",       name: "太古返祖",   desc: "為任一契約靈獸淬煉太古返祖血脈並於策略鬥法中喚其施放神通", reward: { yang: 2, dust: 4, money: 1600 }, rewardText: "陽氣 +2、器魂石 +4、1600 靈石" },
-    { id: "pill_lightning",      name: "五色丹雷",   desc: "於洞府九轉丹爐引動五色丹雷凝煉極品丹紋累計達 3 次",         reward: { money: 1800, danId: 10, danQty: 2 }, rewardText: "1800 靈石、洗髓丹 ×2" },
-    { id: "epistle_network",     name: "飛鴻傳情",   desc: "透過紅塵私信箱親筆回覆各方傳訊玉簡累計達 5 封",             reward: { money: 1200, yang: 2 }, rewardText: "1200 靈石、陽氣 +2" }
+    { id: "pill_lightning",       name: "五色丹雷",   desc: "於洞府九轉丹爐引動五色丹雷凝煉極品丹紋累計達 3 次",         reward: { money: 1800, danId: 10, danQty: 2 }, rewardText: "1800 靈石、洗髓丹 ×2" },
+    { id: "epistle_network",      name: "飛鴻傳情",   desc: "透過紅塵私信箱親筆回覆各方傳訊玉簡累計達 5 封",             reward: { money: 1200, yang: 2 }, rewardText: "1200 靈石、陽氣 +2" },
+    { id: "fate_contender",       name: "截天奪運",   desc: "與當世「氣運之子」正道問劍取勝，或暗中截胡其天命機緣得手",   reward: { money: 2000, dust: 4, realmKeys: 1 }, rewardText: "2000 靈石、器魂石 +4、上古秘鑰 ×1" },
+    { id: "artifact_spirit_lord", name: "萬寶生靈",   desc: "將穿戴中且達 +5 通靈生紋之法寶成功點化覺醒「法寶器靈」",     reward: { money: 2200, dust: 6 }, rewardText: "2200 靈石、器魂石 +6" },
+    { id: "sect_hegemon_trade",   name: "仙道商脈",   desc: "以宗主身分遣隊遠征奪下九州靈脈，或同時開通 2 條跨宗商路",    reward: { money: 2600, yang: 2 }, rewardText: "2600 靈石、陽氣 +2" },
+    { id: "tender_prenatal",      name: "舐犢情深",   desc: "於懷孕期間與伴侶累計完成 2 次以上「溫情伴孕 · 胎教小傳」",   reward: { danId: 14, danQty: 3, money: 1200 }, rewardText: "安胎靈丹 ×3、1200 靈石" }
   ];
 
   // 10-Sect Affinity Perks (3 tiers based on total love sum across living known members of each sect)
@@ -3686,6 +3690,108 @@ window.XianApp = window.XianApp || {};
       body: "緋色靈霞覆蓋千里！傳說中以情證道的上古仙帝行宮「萬古紅塵仙帝陵」於玄冰瑤池深處重現人間，唯道心契合之摯愛攜手方能以陰陽真元開啟最深處的情緣秘殿！"
     }
   ];
+
+  // v48 System 1: World Fated Prodigies / Chosen-One Rivals (當世氣運之子 · 天命對手)
+  app.FATED_PRODIGY_ARCHETYPES = {
+    rebirth_sword: {
+      id: "rebirth_sword",
+      title: "劍尊轉世",
+      color: "#90CDF4",
+      preferredSects: [4, 1],
+      rumorVerb: "於古劍冢斬殺守陣妖王奪得上古劍訣殘卷",
+      desc: "身懷前世劍道記憶的冷峻天驕，破境如破竹、同階劍鋒銳不可當。"
+    },
+    ancient_alchemy: {
+      id: "ancient_alchemy",
+      title: "丹帝重修",
+      color: "#68D391",
+      preferredSects: [2, 8],
+      rumorVerb: "在萬藥谷深處採獲千年奇藥並煉出五色丹紋極品仙丹",
+      desc: "識海藏有上古丹經的儒雅奇才，財富與靈藥源源不絕，各大宗門爭相拉攏。"
+    },
+    star_emperor: {
+      id: "star_emperor",
+      title: "紫微帝命",
+      color: "#F6DF87",
+      preferredSects: [5, 6, 3],
+      rumorVerb: "夜觀星軌算中秘境開合先機，捷足先登捲走星辰古寶",
+      desc: "天生紫微星命、氣運加身的絕世俊傑，逢凶化吉、所到之處奇緣自來。"
+    },
+    abyss_heir: {
+      id: "abyss_heir",
+      title: "魔尊遺脈",
+      color: "#FC8181",
+      preferredSects: [20, 0, 7],
+      rumorVerb: "於幽冥血裂谷生吞太古異獸精血，魔威震動方圓千里",
+      desc: "覺醒上古魔神血脈的桀驁妖孽，行事殺伐果決，與正道天驕針鋒相對。"
+    }
+  };
+
+  // v48 System 2: Awakened Artifact Spirits for +5 Spirit-Marked Worn Artifacts (法寶器靈覺醒)
+  app.ARTIFACT_SPIRITS = {
+    crimson_blade: {
+      id: "crimson_blade",
+      name: "赤霄劍靈",
+      color: "#FC8181",
+      duelDmgPct: 14,
+      duelTrueDmg: 0.08,
+      desc: "策略鬥法全招傷害 +14%，每回合額外附帶敵方最大氣血 8% 之赤霄穿刺劍芒。"
+    },
+    jade_lotus: {
+      id: "jade_lotus",
+      name: "青蓮寶靈",
+      color: "#68D391",
+      duelHealPct: 0.07,
+      duelGuardPct: 10,
+      desc: "策略鬥法每回合自動回復 7% 最大氣血，並常駐減免 10% 敵方傷害。"
+    },
+    void_mirror: {
+      id: "void_mirror",
+      name: "太虛鏡靈",
+      color: "#D6BCFA",
+      duelReflectPct: 0.18,
+      lvupAdd: 3,
+      desc: "策略鬥法自動反震敵方 18% 攻擊傷害，且常駐提升主角突破機率 +3%。"
+    },
+    gold_cauldron: {
+      id: "gold_cauldron",
+      name: "九轉鼎靈",
+      color: "#F6AD55",
+      alcDouble: 8,
+      duelGuardPct: 12,
+      desc: "洞府煉丹雙丹率 +8%，策略鬥法受擊減傷 12% 並穩固真元。"
+    },
+    star_compass: {
+      id: "star_compass",
+      name: "星衍盤靈",
+      color: "#90CDF4",
+      expPct: 10,
+      duelCounterPct: 18,
+      desc: "每日自然修煉靈氣 +10%，策略鬥法招式相剋時傷害額外 +18%。"
+    },
+    peach_bell: {
+      id: "peach_bell",
+      name: "合歡鈴靈",
+      color: "#F687B3",
+      dualPct: 12,
+      duelRound1Debuff: 20,
+      desc: "全體雙修靈氣轉化效率 +12%，策略鬥法首回合攝魂干擾令敵傷害 -20%。"
+    }
+  };
+
+  // v48 System 3: Cross-Sect Trade Route Monthly Cargo Specialties (跨宗靈石商路特產收益)
+  app.SECT_TRADE_SPECIALTIES = {
+    0:  { gold: 380, bonusDesc: "靈石 +380 · 有機率進貢純粹陽氣 +1", kind: "yang" },
+    1:  { gold: 420, bonusDesc: "靈石 +420 · 突破感悟 +1%", kind: "lvup" },
+    2:  { gold: 340, bonusDesc: "靈石 +340 · 當階靈草 ×2 · 還春丹 ×1", kind: "herb" },
+    3:  { gold: 390, bonusDesc: "靈石 +390 · 心魔淨化 -2 · 後院和諧 +2", kind: "harmony" },
+    4:  { gold: 360, bonusDesc: "靈石 +360 · 鑄劍靈材 ×1 · 器魂石 +1", kind: "ore" },
+    5:  { gold: 380, bonusDesc: "靈石 +380 · 器魂石 +2（有機率獲上古秘鑰）", kind: "dust" },
+    6:  { gold: 370, bonusDesc: "靈石 +370 · 滌除心魔 -4 · 護劫辟雷 +1%", kind: "buddha" },
+    7:  { gold: 350, bonusDesc: "靈石 +350 · 當階靈草 ×2 · 器魂石 +1", kind: "beast_mat" },
+    8:  { gold: 540, bonusDesc: "靈石 +540（世家金脈暴利商道）", kind: "gold_heavy" },
+    20: { gold: 480, bonusDesc: "靈石 +480 · 器魂石 +2（黑市血脈貨源）", kind: "demon_cargo" }
+  };
 
   // Format large numbers cleanly
   app.formatNum = function (n) {

@@ -1606,7 +1606,8 @@ window.XianApp = window.XianApp || {};
             (canApprentice ? '<button type="button" class="btn btn-gold" data-apprentice="' + p.id + '" title="' + escHtml(appTitleTip) + '">行禮拜師求藝（基礎 ' + appPct + '%）</button>' : "") +
             (canRecruit ? '<button type="button" class="btn btn-gold" data-recruit-disciple="' + p.id + '">收為親傳弟子</button>' : "") +
             (p.age >= 16 && !isAbd && !isBloodKinP ? '<button type="button" class="btn btn-pink" data-npc-act="intimate" data-nid="' + p.id + '">親密雙修 / 多人共修</button>' : "") +
-            (p.pregnant && !isAbd ? '<button type="button" class="btn btn-pink" data-npc-act="prenatal" data-nid="' + p.id + '">撫腹安胎</button>' : "") +
+            (p.pregnant && !isAbd ? '<button type="button" class="btn btn-pink" data-npc-act="prenatal" data-nid="' + p.id + '">撫腹安胎</button><button type="button" class="btn btn-outline" data-prenatal-story="' + p.id + '">溫情伴孕小傳</button>' : "") +
+            (p.isFatedProdigy && !isAbd && !p.isCauldron ? '<button type="button" class="btn btn-gold" data-prodigy-act="' + p.id + ':befriend">天驕論道</button><button type="button" class="btn btn-danger" data-prodigy-act="' + p.id + ':snatch">截胡氣運機緣</button>' : "") +
             (p.postpartumDays > 0 && !isAbd ? '<button type="button" class="btn btn-secondary" data-npc-act="postpartum" data-nid="' + p.id + '"' + (ppWaitLeft > 0 ? " disabled" : "") + '>' + (ppWaitLeft > 0 ? ("產後溫補（冷卻 " + ppWaitLeft + " 日）") : "產後溫補照料") + "</button>" : "") +
             (canPropose ? '<button type="button" class="btn btn-gold" data-propose-npc="' + p.id + '">' + (p.isConsortOfProtag ? "扶正為正室道侶" : "主動求婚結契") + "</button>" : "") +
             (canConsort ? '<button type="button" class="btn btn-secondary" data-bestow-consort="' + p.id + '">冊封側君道伴</button>' : "") +
@@ -2281,7 +2282,28 @@ window.XianApp = window.XianApp || {};
     } else if (rankingTab === "kyushu") {
       var kBoards = E.getKyushuLeaderboards ? E.getKyushuLeaderboards(E.world) : [];
       var canHoldCeremony = E.world && (E.world.lastRankingCeremonyYear || 0) < E.world.year;
-      rowsHtml = '<div class="stat-card" style="margin-bottom:12px;">' +
+      var prodsUi = E.getActiveFatedProdigies ? E.getActiveFatedProdigies(E.world) : [];
+      var prodigyPanelHtml = '<div class="stat-card" style="margin-bottom:12px;border-left:3px solid #fc8181;">' +
+        '<div class="stat-row"><strong class="accent-gold">當世氣運之子 · 天命競爭對手（大世黃金時代同代天驕）</strong>' +
+          '<span class="abode-lv-badge">當世在位 ' + prodsUi.length + ' 位</span></div>' +
+        '<div class="muted" style="margin-top:4px;margin-bottom:8px;">修仙大世氣運所鍾的絕世俊傑，每月修為精進神速且頻奪秘境頭條！你可選擇正道論道結盟、正面問劍奪取天命道韻，或暗林半路截胡其古窟機緣！</div>' +
+        '<div class="abode-grid">' + (prodsUi.length ? prodsUi.map(function (pr) {
+          var ar = (app.FATED_PRODIGY_ARCHETYPES && app.FATED_PRODIGY_ARCHETYPES[pr.prodigyArchetype]) || { title: "氣運之子", color: "#f6df87", desc: "" };
+          return '<div class="abode-card" style="border-left:3px solid ' + ar.color + ';">' +
+            '<div style="display:flex;gap:10px;align-items:center;">' +
+              '<img src="' + app.getPortraitSrc(pr) + '" alt="" data-pid="' + pr.id + '" style="width:58px;height:58px;border-radius:8px;object-fit:cover;cursor:pointer;border:1px solid ' + ar.color + ';" />' +
+              '<div style="flex:1;min-width:0;">' +
+                '<div class="stat-row"><strong class="p-link" data-pid="' + pr.id + '" style="color:' + ar.color + ';">' + escHtml(pr.name) + '</strong><span class="abode-lv-badge">' + escHtml(ar.title) + ' · 氣運 ' + (pr.prodigyFortune || 75) + '</span></div>' +
+                '<div class="muted" style="font-size:12px;margin-top:2px;">' + escHtml(E.getSectJobText(pr)) + ' · ' + escHtml(app.getRealmText(pr.levelL, pr.levelS)) + ' · 武力 ' + app.formatNum(pr.atk) + '</div>' +
+              '</div></div>' +
+            '<div class="item-card-desc" style="margin-top:5px;">' + escHtml(ar.desc) + '</div>' +
+            '<div class="item-card-actions" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">' +
+              '<button type="button" class="btn btn-gold btn-sm" data-prodigy-act="' + pr.id + ':befriend">論道結盟(每季)</button>' +
+              '<button type="button" class="btn btn-pink btn-sm" data-prodigy-act="' + pr.id + ':duel">問劍奪運(鬥法)</button>' +
+              '<button type="button" class="btn btn-danger btn-sm" data-prodigy-act="' + pr.id + ':snatch">暗林截胡(半年)</button>' +
+            '</div></div>';
+        }).join("") : '<div class="muted">大世氣運正在重新醞釀中……</div>') + "</div></div>";
+      rowsHtml = prodigyPanelHtml + '<div class="stat-card" style="margin-bottom:12px;">' +
         '<div class="stat-row"><strong class="accent-gold">五年一度 · 九州天機揭榜大典（逢五年八月十五自動開榜）</strong>' +
           '<button type="button" class="btn btn-gold btn-sm" id="btn-kyushu-ceremony"' + (!canHoldCeremony ? " disabled" : "") + '>' + (canHoldCeremony ? "立即觀禮本屆揭榜結算" : ("第 " + E.world.year + " 年大典已結算")) + "</button></div>" +
         '<div class="muted" style="margin-top:4px;">任一金榜名列前三甲即可獲天機閣敕賞靈石、突破悟性、紅塵聲望，並吸引慕名修士特來結交！</div>' +
@@ -3920,14 +3942,22 @@ window.XianApp = window.XianApp || {};
         var gCost = (curR + 1) * 250;
         var canRef = curR < 5 && dustHave >= dCost && w.money >= gCost;
         var markBadgeF = eq.spiritMark ? (' <span class="rel-pill rel-pill-const">通靈·' + escHtml(eq.spiritMarkName || "靈紋") + "</span>") : "";
-        return '<div class="item-card" style="border-color:' + (eq.spiritMark || curR > 0 ? "var(--border-gold-strong)" : "var(--border-subtle)") + ';">' +
-          '<div class="item-card-top"><div><strong style="color:' + gr.color + '">' + escHtml(eq.name) + (curR > 0 ? " +" + curR : "") + '</strong>' + markBadgeF + '</div><span class="abode-lv-badge">+' + curR + ' / +5</span></div>' +
+        var spCfgF = (eq.artifactSpirit && app.ARTIFACT_SPIRITS) ? app.ARTIFACT_SPIRITS[eq.artifactSpirit] : null;
+        var spBadgeF = spCfgF ? (' <span class="rel-pill" style="border-color:' + spCfgF.color + ';color:' + spCfgF.color + ';">器靈·' + escHtml(spCfgF.name) + "</span>") : "";
+        var canAwakenSp = curR >= 5 && !!eq.spiritMark && !spCfgF && dustHave >= 6 && w.money >= 1200 && (w.yang || 0) >= 1;
+        var canRerollSp = !!spCfgF && dustHave >= 4 && w.money >= 600;
+        return '<div class="item-card" style="border-color:' + (spCfgF ? spCfgF.color : (eq.spiritMark || curR > 0 ? "var(--border-gold-strong)" : "var(--border-subtle)")) + ';">' +
+          '<div class="item-card-top"><div><strong style="color:' + gr.color + '">' + escHtml(eq.name) + (curR > 0 ? " +" + curR : "") + '</strong>' + markBadgeF + spBadgeF + '</div><span class="abode-lv-badge">+' + curR + ' / +5</span></div>' +
           '<div class="item-card-desc">' + sl.name + " · " + (ef ? ef.name + " +" + effV + ef.suffix : "") + (eq.spiritMark ? "（含通靈生紋 +25% 加成）" : "（每階強化 +20% 詞條威力）") + "</div>" +
+          (spCfgF ? ('<div style="font-size:12px;margin-top:4px;color:' + spCfgF.color + ';">器靈神通：' + escHtml(spCfgF.desc) + "</div>") : "") +
           '<div class="item-card-actions">' +
             (curR < 5
               ? '<button type="button" class="btn btn-gold btn-sm" data-refine-slot="' + sl.id + '"' + (!canRef ? " disabled" : "") + '>精煉 +' + (curR + 1) + "（" + dCost + "器魂石+" + gCost + "靈石）</button>"
-              : '<span class="accent-jade" style="font-size:12px;">已精煉至極境 +5</span>') +
+              : '<span class="accent-jade" style="font-size:12px;">已精煉 +5</span>') +
             '<button type="button" class="btn btn-outline btn-sm" data-reroll-slot="' + sl.id + '"' + (dustHave < 3 || w.money < 320 ? " disabled" : "") + '>重洗詞條 (3石+320靈石)</button>' +
+            (!spCfgF
+              ? '<button type="button" class="btn btn-pink btn-sm" data-awaken-spirit="' + sl.id + ':0"' + (!canAwakenSp ? " disabled" : "") + '>' + (curR < 5 || !eq.spiritMark ? "覺醒器靈(需+5通靈)" : "點化覺醒器靈(6魂+1200石+1陽)") + "</button>"
+              : '<button type="button" class="btn btn-outline btn-sm" data-awaken-spirit="' + sl.id + ':1"' + (!canRerollSp ? " disabled" : "") + '>重塑器靈真魂(4魂+600石)</button>') +
           "</div></div>";
       }).join("");
 
@@ -4653,10 +4683,38 @@ window.XianApp = window.XianApp || {};
                 (occ
                   ? '<span class="accent-jade" style="font-size:12px;">已納入版圖 · 每月自動產出</span>'
                   : '<button type="button" class="btn btn-danger btn-sm" data-contest-vein="conquer:' + vn.id + '"' + (!canQualify ? " disabled" : "") + '>武力奪脈（三合鬥法）</button>' +
-                    '<button type="button" class="btn btn-gold btn-sm" data-contest-vein="lease:' + vn.id + '"' + (!canQualify ? " disabled" : "") + '>盟約租借 (' + vn.leaseCost + '靈石)</button>') +
+                    '<button type="button" class="btn btn-gold btn-sm" data-contest-vein="lease:' + vn.id + '"' + (!canQualify ? " disabled" : "") + '>盟約租借 (' + vn.leaseCost + '靈石)</button>' +
+                    (E.isSectSovereignCapable && E.isSectSovereignCapable(w)
+                      ? '<button type="button" class="btn btn-pink btn-sm" data-sect-vein-campaign="' + vn.id + '">遣部遠征奪脈 (600靈石)</button>'
+                      : "")) +
               "</div></div>";
           }).join("") + "</div>" +
         "</div>" +
+        (function () {
+          if (!E.isSectSovereignCapable || !E.isSectSovereignCapable(w)) return "";
+          var curRoutes = w.sectTradeRoutes || [];
+          var tradeSects = app.SECT_LIST.filter(function (fid) { return fid !== 9 && fid !== protagH.fami && app.SECT_TRADE_SPECIALTIES && app.SECT_TRADE_SPECIALTIES[fid]; });
+          var tradeOpts = tradeSects.map(function (fid) {
+            var spT = app.SECT_TRADE_SPECIALTIES[fid];
+            var afT = E.getSectAffinity(fid, w);
+            return '<option value="' + fid + '">' + escHtml(app.SECTS[fid].name) + "（交好Lv." + afT.tier + " · " + escHtml(spT.bonusDesc) + "）</option>";
+          }).join("");
+          var routesListHtml = curRoutes.length
+            ? curRoutes.map(function (rt) {
+                var spR = app.SECT_TRADE_SPECIALTIES && app.SECT_TRADE_SPECIALTIES[rt.sectId];
+                return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--border-gold-strong);border-radius:6px;margin-bottom:6px;">' +
+                  '<span><strong class="accent-gold">' + escHtml(rt.sectName) + '商路</strong> <span class="muted">（' + escHtml(spR ? spR.bonusDesc : "每月進貢靈石") + '）</span></span>' +
+                  '<button type="button" class="btn btn-ghost btn-xs" data-close-trade="' + rt.sectId + '">撤銷商路</button>' +
+                "</div>";
+              }).join("")
+            : '<div class="muted" style="margin-bottom:6px;">尚未開通任何跨宗商路（與他宗交好 Lv.1 以上或結盟後，可同時維運最多 2 條高產商路）。</div>';
+          return '<div class="profile-section"><h4>宗主內政 · 跨宗靈石商路（已開通 ' + curRoutes.length + ' / 2 · 每月 1 日自動回繳）</h4>' +
+            routesListHtml +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' +
+              '<select id="sel-trade-sect" style="flex:1;min-width:220px;">' + tradeOpts + "</select>" +
+              '<button type="button" id="btn-open-trade-route" class="btn btn-gold btn-sm"' + (curRoutes.length >= 2 ? " disabled" : "") + '>開通跨宗商路 (800靈石)</button>' +
+            "</div></div>";
+        })() +
         ownSectSection;
     }
 
@@ -6095,6 +6153,9 @@ window.XianApp = window.XianApp || {};
     if ($("nav-expedition")) $("nav-expedition").addEventListener("click", function () { app.Audio.click(); openExpeditionModal(); });
     if ($("nav-sect-tasks")) $("nav-sect-tasks").addEventListener("click", function () { app.Audio.click(); openSectTasksModal(); });
     if ($("btn-protag-prenatal")) $("btn-protag-prenatal").addEventListener("click", function () { E.carePregnant(0); });
+    if ($("btn-protag-prenatal-story")) $("btn-protag-prenatal-story").addEventListener("click", function () {
+      if (E.triggerPrenatalBondingEvent) E.triggerPrenatalBondingEvent(0, true);
+    });
     if ($("btn-protag-postpartum")) $("btn-protag-postpartum").addEventListener("click", function () { E.carePostpartum(0); });
     if ($("btn-open-lifespan-panel")) $("btn-open-lifespan-panel").addEventListener("click", function () {
       app.Audio.click();
@@ -7415,6 +7476,47 @@ window.XianApp = window.XianApp || {};
       if (ev.target.id === "btn-csect-war") {
         var dSelW = $("sel-csect-dip");
         if (dSelW && E.setCustomSectDiplomacy(parseInt(dSelW.value, 10), "conflict")) openAbodeModal();
+        return;
+      }
+      // v48 Delegated Controls: Artifact Spirit Awakening, Sect Vein Campaign, Cross-Sect Trade Routes, Fated Prodigies & Prenatal Bonding
+      var awakenSpBtn = ev.target.closest("[data-awaken-spirit]");
+      if (awakenSpBtn) {
+        var asp = awakenSpBtn.getAttribute("data-awaken-spirit").split(":");
+        if (E.awakenArtifactSpirit && E.awakenArtifactSpirit(parseInt(asp[0], 10), asp[1] === "1")) openAbodeModal();
+        return;
+      }
+      var veinCampBtn = ev.target.closest("[data-sect-vein-campaign]");
+      if (veinCampBtn) {
+        if (E.dispatchSectVeinCampaign && E.dispatchSectVeinCampaign(veinCampBtn.getAttribute("data-sect-vein-campaign"))) openAbodeModal();
+        return;
+      }
+      if (ev.target.id === "btn-open-trade-route") {
+        var tSel = $("sel-trade-sect");
+        if (tSel && E.openSectTradeRoute && E.openSectTradeRoute(parseInt(tSel.value, 10))) openAbodeModal();
+        return;
+      }
+      var closeTrBtn = ev.target.closest("[data-close-trade]");
+      if (closeTrBtn) {
+        if (E.closeSectTradeRoute && E.closeSectTradeRoute(parseInt(closeTrBtn.getAttribute("data-close-trade"), 10))) openAbodeModal();
+        return;
+      }
+      var prodActBtn = ev.target.closest("[data-prodigy-act]");
+      if (prodActBtn) {
+        var paParts = prodActBtn.getAttribute("data-prodigy-act").split(":");
+        var prId = parseInt(paParts[0], 10);
+        var prMode = paParts[1];
+        if (E.interactFatedProdigy && E.interactFatedProdigy(prId, prMode)) {
+          if (prMode !== "duel") {
+            if (currentSheetMode === "ranking") openRankingModal();
+            else if (currentSheetMode === "person") openPersonModal(prId);
+          }
+        }
+        return;
+      }
+      var prenStoryBtn = ev.target.closest("[data-prenatal-story]");
+      if (prenStoryBtn) {
+        var psId = parseInt(prenStoryBtn.getAttribute("data-prenatal-story"), 10);
+        if (E.triggerPrenatalBondingEvent && E.triggerPrenatalBondingEvent(psId, true)) closeSheet();
         return;
       }
       if (ev.target.id === "btn-rand-art-name") {
