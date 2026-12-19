@@ -1,5 +1,5 @@
-/* Offline PWA Service Worker for Xianxia Cultivation Sim (v68) */
-var CACHE_NAME = "xian-sim-v68-cache";
+/* Offline PWA Service Worker for Xianxia Cultivation Sim (v69) */
+var CACHE_NAME = "xian-sim-v69-cache";
 var CORE_ASSETS = [
   "./",
   "./index.html",
@@ -72,16 +72,36 @@ self.addEventListener("activate", function (ev) {
 
 self.addEventListener("fetch", function (ev) {
   if (ev.request.method !== "GET") return;
+  var url = ev.request.url || "";
+  var isStaticMedia = /\/assets\/.*\.(jpg|jpeg|png|webp|svg|gif|mp3|ogg|wav)(\?.*)?$/i.test(url);
+
+  if (isStaticMedia) {
+    // Cache-first for heavy immutable portrait/CG/background assets
+    ev.respondWith(
+      caches.match(ev.request).then(function (cached) {
+        if (cached) return cached;
+        return fetch(ev.request).then(function (resp) {
+          if (resp && resp.status === 200 && resp.type === "basic") {
+            var clone = resp.clone();
+            caches.open(CACHE_NAME).then(function (cache) { cache.put(ev.request, clone); });
+          }
+          return resp;
+        }).catch(function () { return cached; });
+      })
+    );
+    return;
+  }
+
+  // Network-first (no-cache revalidation) for HTML/JS/CSS/JSON so online players always receive the newest version while preserving full offline fallback
   ev.respondWith(
-    caches.match(ev.request).then(function (cached) {
-      if (cached) return cached;
-      return fetch(ev.request).then(function (resp) {
-        if (resp && resp.status === 200 && resp.type === "basic") {
-          var clone = resp.clone();
-          caches.open(CACHE_NAME).then(function (cache) { cache.put(ev.request, clone); });
-        }
-        return resp;
-      }).catch(function () { return cached; });
+    fetch(ev.request, { cache: "no-cache" }).then(function (resp) {
+      if (resp && resp.status === 200 && resp.type === "basic") {
+        var clone = resp.clone();
+        caches.open(CACHE_NAME).then(function (cache) { cache.put(ev.request, clone); });
+      }
+      return resp;
+    }).catch(function () {
+      return caches.match(ev.request);
     })
   );
 });

@@ -2287,7 +2287,7 @@ window.XianApp = window.XianApp || {};
             "</div></div>";
         }).join("") +
         app.ORES.map(function (o, i) {
-          var op = E.getShopPrice ? E.getShopPrice(o.price) : o.price;
+          var op = E.getShopCommodityPrice ? E.getShopCommodityPrice("ore", i, w) : (E.getShopPrice ? E.getShopPrice(o.price) : o.price);
           return '<div class="item-card"><div class="item-card-top"><strong>靈材 · ' + o.name + '</strong><span class="muted">持 ' + w.ores[i] + '</span></div>' +
             '<div class="item-card-desc">鑄造本命劍素材</div>' +
             '<div class="item-card-actions"><button type="button" class="btn btn-outline btn-sm" data-buy="ore:' + i + ':0">' + op + ' 靈石</button></div></div>';
@@ -6139,7 +6139,7 @@ window.XianApp = window.XianApp || {};
       else if (sp.cat === "herb") { baseP = app.HERBS[sp.idx].price; nm = app.HERBS[sp.idx].name; }
       else if (sp.cat === "ore") { baseP = app.ORES[sp.idx].price; nm = app.ORES[sp.idx].name; }
       else { baseP = 800; nm = "當地高階盲拍法寶"; }
-      var discP = Math.max(10, Math.round(E.getShopPrice(baseP) * (sp.disc || 0.85)));
+      var discP = E.getLocalSpecialtyPrice ? E.getLocalSpecialtyPrice(sp, w) : Math.max(10, Math.round(E.getShopPrice(baseP) * (sp.disc || 0.85)));
       return '<div class="item-card">' +
         '<div class="item-card-top"><strong>' + escHtml(nm) + '</strong><span class="accent-jade">特產折價</span></div>' +
         '<div class="item-card-actions"><button type="button" class="btn btn-gold btn-sm" data-buy-spec="' + selectedMapSect + ":" + idx + '"' + (!isHereNow ? " disabled" : "") + '>' + (isHereNow ? ("特惠購入 (" + discP + "靈石)") : "須親臨購買 (" + discP + "靈石)") + "</button></div>" +
@@ -6381,7 +6381,10 @@ window.XianApp = window.XianApp || {};
             var canImmDual = !isKinImm && !isFoeImm && !E.isMarriedToOther(p) && !p.blessedMarriage && !E.isPostpartum(protag) && !E.isPostpartum(p);
             var isEmpImm = w.immortalEmpressId === p.id;
             var isConsImm = (w.immortalConsortIds || []).indexOf(p.id) !== -1;
-            var canCanon = !isKinImm && !isFoeImm && !E.isMarriedToOther(p) && !p.blessedMarriage && p.age >= 16;
+            var isPureLoveImmUI = !!(E.getDestinyConfig && E.getDestinyConfig(w).pureLoveOnly);
+            var canCanon = !isKinImm && !isFoeImm && !E.isMarriedToOther(p) && !p.blessedMarriage && p.age >= 16 && ((p.love || 0) >= 75 || p.partnerId === 0 || p.isConsortOfProtag);
+            var canCanonEmp = canCanon && !isEmpImm && (!isPureLoveImmUI || protag.partnerId === null || protag.partnerId === p.id);
+            var canCanonCons = canCanon && !isEmpImm && !isConsImm && !isPureLoveImmUI;
             return '<div class="item-card">' +
               '<div style="display:flex;align-items:center;gap:10px;">' +
                 '<img src="' + app.getPortraitSrc(p) + '" alt="" style="width:48px;height:48px;border-radius:6px;object-fit:cover;border:1px solid var(--gold-bright);" />' +
@@ -6394,8 +6397,8 @@ window.XianApp = window.XianApp || {};
               "</div>" +
               '<div class="item-card-actions" style="display:flex;flex-wrap:wrap;gap:5px;">' +
                 (canImmDual ? '<button type="button" class="btn btn-pink btn-xs" data-immortal-dual="' + p.id + '">仙域雙修</button>' : "") +
-                (canCanon && !isEmpImm ? '<button type="button" class="btn btn-gold btn-xs" data-canonize-imm="empress:' + p.id + '">冊封仙后</button>' : "") +
-                (canCanon && !isEmpImm && !isConsImm ? '<button type="button" class="btn btn-outline btn-xs" data-canonize-imm="consort:' + p.id + '">冊封仙君</button>' : "") +
+                (canCanonEmp ? '<button type="button" class="btn btn-gold btn-xs" data-canonize-imm="empress:' + p.id + '">冊封仙后</button>' : "") +
+                (canCanonCons ? '<button type="button" class="btn btn-outline btn-xs" data-canonize-imm="consort:' + p.id + '">冊封仙君</button>' : "") +
                 ((isEmpImm || isConsImm) ? '<button type="button" class="btn btn-ghost btn-xs" data-canonize-imm="revoke:' + p.id + '">收回位號</button>' : "") +
               "</div>" +
             "</div>";

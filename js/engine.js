@@ -167,6 +167,11 @@ window.XianApp = window.XianApp || {};
       lastPrenatalMonth: -99,
       locFami: fami,
       guestUntilDay: 0,
+      guestVisitCooldownDay: 0,
+      lastProactiveGiftDay: -999,
+      lastProactiveActionDay: -999,
+      resentmentUntilDay: 0,
+      protagHelpedRescue: false,
       wantedBounty: (fami === 20 && !opts.isProtagonist && Math.random() < 0.35) ? (400 * (levelL + 1)) : 0,
       postpartumDays: 0,
       lastSparMonth: -99,
@@ -1465,14 +1470,18 @@ window.XianApp = window.XianApp || {};
       return false;
     },
 
-    // Temporary Cave Abode guest stay (expires strictly after guestUntilDay; never permanent and never married-to-other)
+    // Temporary Cave Abode guest stay (expires strictly after guestUntilDay; never permanent, married-to-other, enemy, resentful, or cross-realm)
     isAbodeGuest: function (p, world) {
       var w = world || this.world;
       if (!p || !w || p.isProtagonist) return false;
-      if (this.isNpcAbducted(p)) return false;
+      if (Boolean(p.fly) !== Boolean(w.inImmortalRealm)) return false;
+      if (this.isNpcAbducted(p) || p.isCauldron) return false;
       if (this.isAbodePermanentResident(p, w)) return false;
       if (this.isMarriedToOther(p)) return false;
-      return !!(p.guestUntilDay && p.guestUntilDay >= this.getTotalDays(w));
+      if ((p.enemyIds && p.enemyIds.indexOf(0) !== -1) || (w.protagonist && w.protagonist.enemyIds && w.protagonist.enemyIds.indexOf(p.id) !== -1)) return false;
+      var curDayG = this.getTotalDays(w);
+      if (curDayG < (p.resentmentUntilDay || 0)) return false;
+      return !!(p.guestUntilDay && p.guestUntilDay >= curDayG);
     },
 
     // Consummate an NPC x NPC Dao-partner marriage so virginity & Yuan Yang match their roles accurately
@@ -1892,11 +1901,13 @@ window.XianApp = window.XianApp || {};
       var distantCount = 0;
       var protag = w.protagonist;
       var all = this.getAllPersons();
+      var curDayNear = this.getTotalDays(w);
       for (var i = 0; i < all.length; i++) {
         var x = all[i];
         if (x.isProtagonist || x.id === primary.id || !x.live || (Boolean(x.fly) !== Boolean(w.inImmortalRealm)) || !x.known || x.age < 16) continue;
         if (this.isNpcAbducted(x) || this.isPostpartum(x) || x.isCauldron || this.isBloodKin(protag, x)) continue;
         if ((x.enemyIds && x.enemyIds.indexOf(0) !== -1) || (protag.enemyIds && protag.enemyIds.indexOf(x.id) !== -1)) continue;
+        if (curDayNear < (x.resentmentUntilDay || 0)) continue;
         if (x.exp1 < 15) continue;
         var sect = app.SECTS[x.fami];
         if (sect && sect.skill0Req && w.skills.skill0 < sect.skill0Req && !x.specialType) continue;
@@ -1921,7 +1932,15 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var protag = w.protagonist;
       var npc = this.getPerson(npcId);
-      if (!npc || !npc.live || npc.fly || npc.isProtagonist) return false;
+      if (!protag || !protag.live || !npc || !npc.live || npc.isProtagonist) return false;
+      if (protag.fly || w.inImmortalRealm || npc.fly) {
+        this.emit("toast", "仙凡兩隔，無法飛鴿傳書邀凡間修士前來凡界洞府小住！");
+        return false;
+      }
+      if (npc.isCauldron) {
+        this.emit("toast", npc.name + " 目前已囚於靜室爐鼎閣，無需另行邀約小住。");
+        return false;
+      }
       if (!npc.known) {
         this.emit("toast", "尚未與對方正式結識，無從飛鴿傳書。");
         return false;
@@ -1951,16 +1970,22 @@ window.XianApp = window.XianApp || {};
         this.emit("toast", npc.name + " 已與他人結為道侶，不便留宿你的洞府小住。");
         return false;
       }
-      if (npc.enemyIds && npc.enemyIds.indexOf(0) !== -1) {
+      var curDay = this.getTotalDays(w);
+      if ((npc.enemyIds && npc.enemyIds.indexOf(0) !== -1) || (protag.enemyIds && protag.enemyIds.indexOf(npc.id) !== -1)) {
         this.emit("toast", npc.name + " 與你有仇怨在身，冷然拒收了你的傳書！");
+        return false;
+      }
+      if (curDay < (npc.resentmentUntilDay || 0)) {
+        this.emit("toast", npc.name + " 對你尚存心死怨懟，冷然退回了你的邀約玉簡！");
         return false;
       }
       if (npc.love < 50) {
         this.emit("toast", "邀至洞府小住需對方好感達 50 以上（目前 " + Math.floor(npc.love) + "）。");
         return false;
       }
-      var curDay = this.getTotalDays(w);
       npc.guestUntilDay = curDay + 29;
+      npc.guestVisitCooldownDay = Math.max(npc.guestVisitCooldownDay || 0, curDay + 120);
+      npc.locFami = this.getHomeLocFami(w);
       npc.lastContactDay = curDay;
       npc.love = clamp(npc.love + 3, 0, 100);
       this.addLog(
@@ -1979,12 +2004,28 @@ window.XianApp = window.XianApp || {};
       if (!b.enemyIds) b.enemyIds = [];
       if (a.enemyIds.indexOf(b.id) === -1) a.enemyIds.push(b.id);
       if (b.enemyIds.indexOf(a.id) === -1) b.enemyIds.push(a.id);
+      // Immediately end any temporary Cave Abode guest stay when becoming sworn enemies with protagonist
+      var foeNpc = a.isProtagonist ? b : (b.isProtagonist ? a : null);
+      if (foeNpc && !foeNpc.isProtagonist) {
+        if (foeNpc.guestUntilDay) foeNpc.guestUntilDay = 0;
+        if (this.world && !foeNpc.isCauldron && !this.isNpcAbducted(foeNpc)) {
+          var homeLocF = this.getHomeLocFami(this.world);
+          if (!this.isAbodePermanentResident(foeNpc, this.world) && foeNpc.locFami === homeLocF && foeNpc.fami !== homeLocF) {
+            foeNpc.locFami = foeNpc.fami;
+          }
+        }
+      }
     },
 
     removeMutualEnemy: function (a, b) {
       if (!a || !b) return;
       if (a.enemyIds) a.enemyIds = a.enemyIds.filter(function (id) { return id !== b.id; });
       if (b.enemyIds) b.enemyIds = b.enemyIds.filter(function (id) { return id !== a.id; });
+      // Reconciling blood feud with protagonist also clears lingering resentment lockout
+      var recNpc = a.isProtagonist ? b : (b.isProtagonist ? a : null);
+      if (recNpc && !recNpc.isProtagonist && recNpc.resentmentUntilDay) {
+        recNpc.resentmentUntilDay = 0;
+      }
     },
 
     getJourneyDays: function (world) {
@@ -2884,10 +2925,10 @@ window.XianApp = window.XianApp || {};
         this.tickCauldronPassiveYield();
       }
 
-      // 3. Pregnancy ticks, Urgent 30-day NPC Rescue countdowns & Abducted Captivity Extraction ticks
+      // 3. Pregnancy ticks, Abducted Captivity Extraction ticks (before deadline check so Day-30 rescue/escape finishes cleanly) & Urgent 30-day Rescue countdowns
       this.tickPregnancies();
-      this.tickActiveRescues();
       this.tickAbductedNpcs();
+      this.tickActiveRescues();
 
       // 3b. Cave Abode daily spirit vein & spirit garden production
       this.tickAbode();
@@ -3033,15 +3074,19 @@ window.XianApp = window.XianApp || {};
         }
       }
 
-      // Expire temporary Cave Abode guest stay cleanly when guestUntilDay passes (v48 fix: never overwrite location or log departure if abducted/cauldron!)
+      // Expire temporary Cave Abode guest stay cleanly when guestUntilDay passes (never log polite departure if abducted/cauldron/enemy/resentful/ascended, and apply 90-day visit cooldown!)
       if (!p.isProtagonist && p.guestUntilDay && totalDays > p.guestUntilDay) {
         p.guestUntilDay = 0;
+        p.guestVisitCooldownDay = Math.max(p.guestVisitCooldownDay || 0, totalDays + 90);
         if (!p.isCauldron && !this.isNpcAbducted(p)) {
           var homeLocExp = this.getHomeLocFami(w);
           if (!this.isAbodePermanentResident(p, w) && p.locFami === homeLocExp && p.fami !== homeLocExp) {
             p.locFami = p.fami;
           }
-          if (p.known && p.live && !p.fly && !this.isAbodePermanentResident(p, w)) {
+          var isHostileExp = (p.enemyIds && p.enemyIds.indexOf(0) !== -1) ||
+            (w.protagonist && w.protagonist.enemyIds && w.protagonist.enemyIds.indexOf(p.id) !== -1) ||
+            totalDays < (p.resentmentUntilDay || 0);
+          if (p.known && p.live && !p.fly && !w.inImmortalRealm && !isHostileExp && !this.isMarriedToOther(p) && !this.isAbodePermanentResident(p, w)) {
             this.addLog("【小住期滿】" + app.pLink(p) + "在洞府小住期滿，向你拱手辭別返回原宗。", {
               aboutProtag: true, personIds: [0, p.id]
             });
@@ -3117,7 +3162,10 @@ window.XianApp = window.XianApp || {};
             personIds: [0, giver.id]
           });
         }
-      } else if (p.starred && p.love >= 35 && !this.isProtagRestricted(w) && !this.isNpcAbducted(p) && !p.isCauldron && Math.random() < 0.6) {
+      } else if (p.starred && p.love >= 35 && !protag.fly && !w.inImmortalRealm && !this.isProtagRestricted(w) && !this.isNpcAbducted(p) && !p.isCauldron &&
+          this.getTotalDays(w) >= (p.resentmentUntilDay || 0) &&
+          !(p.enemyIds && p.enemyIds.indexOf(0) !== -1) && !(protag.enemyIds && protag.enemyIds.indexOf(p.id) !== -1) &&
+          Math.random() < 0.6) {
         p.love = clamp(p.love + 3, 0, 100);
         var bNote = this.isMarriedToOther(p)
           ? (app.pLink(protag) + "遣鶴致贈生辰賀禮予故交" + app.pLink(p) + "，" + app.pLink(p) + "與道侶欣然致謝。")
@@ -5493,7 +5541,7 @@ window.XianApp = window.XianApp || {};
       var all = this.getAllPersons();
       for (var i = 0; i < all.length; i++) {
         var p = all[i];
-        if (p.isProtagonist || !p.live || p.fly || !p.known) continue;
+        if (p.isProtagonist || !p.live || (Boolean(p.fly) !== Boolean(w.inImmortalRealm)) || !p.known || this.isNpcAbducted(p)) continue;
         var isPerm = this.isAbodePermanentResident(p, w);
         var isGuest = !isPerm && this.isAbodeGuest(p, w);
         if (!isPerm && !isGuest) continue;
@@ -5518,6 +5566,7 @@ window.XianApp = window.XianApp || {};
     hostAbodeBanquet: function () {
       var w = this.world;
       var protag = w.protagonist;
+      if (!w || !protag || !protag.live || w.gameEnded) return false;
       if (w.imprisonedBy !== null || w.cauldronMasterId !== null) {
         this.emit("toast", w.cauldronMasterId !== null ? "身陷他人爐鼎靜室，無法回洞府設宴！" : "正遭囚禁中，無法在洞府設宴！");
         return false;
@@ -5548,7 +5597,7 @@ window.XianApp = window.XianApp || {};
       var banquetLove = 6 + hsLoveBonus;
       for (var i = 0; i < slice.length; i++) {
         var gp = slice[i].person;
-        gp.love = clamp(gp.love + banquetLove, 0, 100);
+        this.adjustLove(gp, banquetLove);
         if (!this.isBloodKin(protag, gp) && !this.isMarriedToOther(gp) && !gp.blessedMarriage) {
           gp.sday = (gp.sday || 0) + 4;
         }
@@ -5598,7 +5647,7 @@ window.XianApp = window.XianApp || {};
       ];
       var sCfg = seasons[clamp(sIdx, 0, 3)];
       var guests = this.getAllPersons().filter(function (x) {
-        if (!x || x.isProtagonist || !x.live || x.fly || !x.known || x.age < 16) return false;
+        if (!x || x.isProtagonist || !x.live || (Boolean(x.fly) !== Boolean(w.inImmortalRealm)) || !x.known || x.age < 16) return false;
         if (this.isNpcAbducted(x) || x.isCauldron) return false;
         if ((x.enemyIds && x.enemyIds.indexOf(0) !== -1) || (protag.enemyIds && protag.enemyIds.indexOf(x.id) !== -1)) return false;
         return x.partnerId === 0 || x.isConsortOfProtag || x.love >= 40 || this.isBloodKin(protag, x);
@@ -10755,8 +10804,9 @@ window.XianApp = window.XianApp || {};
         return;
       }
       var isBloodFoeG = (npc.enemyIds && npc.enemyIds.indexOf(0) !== -1) || (protag.enemyIds && protag.enemyIds.indexOf(npc.id) !== -1);
-      if (isBloodFoeG && (category === "herb" || category === "ore")) {
-        this.emit("toast", npc.name + " 與你尚有血仇在身，冷哼退回了區區靈草靈材（須先化解血仇或贈予珍貴丹藥／法寶賠罪）！");
+      var isResentfulG = this.getTotalDays(w) < (npc.resentmentUntilDay || 0);
+      if ((isBloodFoeG || isResentfulG) && (category === "herb" || category === "ore")) {
+        this.emit("toast", npc.name + (isBloodFoeG ? " 與你尚有血仇在身，" : " 對你尚存心死怨懟，") + "冷哼退回了區區靈草靈材（須先化解仇怨或贈予珍貴丹藥／法寶賠罪）！");
         return;
       }
 
@@ -11813,7 +11863,11 @@ window.XianApp = window.XianApp || {};
           // Tribulation lethal hit! Check if high-love friend shields them!
           var savior = null;
           if (p.isProtagonist) {
-            var lovers = this.getStarredPersons().filter(function (x) { return x.live && !x.fly && x.love >= 95 && x.levelL >= p.levelL - 1; });
+            var lovers = this.getStarredPersons().filter(function (x) {
+              return x.live && !x.fly && x.love >= 95 && x.levelL >= p.levelL - 1 &&
+                !this.isNpcAbducted(x) && !x.isCauldron && !this.isPostpartum(x) &&
+                !(x.enemyIds && x.enemyIds.indexOf(0) !== -1);
+            }.bind(this));
             if (lovers.length > 0 && Math.random() < 0.5) savior = pick(lovers);
           }
           if (savior) {
@@ -11873,8 +11927,13 @@ window.XianApp = window.XianApp || {};
 
     useYang: function (kind) {
       var w = this.world;
-      var protag = w.protagonist;
+      var protag = w && w.protagonist;
+      if (!w || !protag || !protag.live || w.gameEnded) return false;
       if (kind === "lvup") {
+        if (protag.fly || protag.levelL >= 9) {
+          this.emit("toast", "你已證道飛升太虛仙域，無須再消耗陽氣提升凡間突破率！");
+          return false;
+        }
         if (this.getBreakthroughRate(protag) >= 100) {
           this.emit("toast", "突破機率已達 100%，無需再提升。");
           return false;
@@ -11888,6 +11947,10 @@ window.XianApp = window.XianApp || {};
         protag.lvupBonus += 5;
         this.emit("toast", "消耗 " + lvCost + " 點陽氣，突破機率 +5%！");
       } else {
+        if (kind === "age" && (protag.fly || protag.levelL >= 9)) {
+          this.emit("toast", "你已證道飛升壽元無盡，無須再耗陽氣延壽！");
+          return false;
+        }
         if (w.yang < 1) {
           this.emit("toast", "未持有足夠的陽氣！可透過與尚未破身的男修雙修獲取元陽。");
           return false;
@@ -11916,7 +11979,8 @@ window.XianApp = window.XianApp || {};
 
     useItemSelf: function (category, idx) {
       var w = this.world;
-      var protag = w.protagonist;
+      var protag = w && w.protagonist;
+      if (!w || !protag || !protag.live || w.gameEnded) return;
       if (category === "dan") {
         if (w.dans[idx] <= 0) return;
         var dan = app.DANS[idx];
@@ -11953,6 +12017,7 @@ window.XianApp = window.XianApp || {};
           protag.fuBonus += dan.bonus;
           this.emit("toast", "啟用辟雷符，渡劫死亡率 -" + dan.bonus + "%！");
         } else if (dan.type === "lifespan") {
+          if (protag.fly || protag.levelL >= 9) { this.emit("toast", "你已證道飛升壽元無盡，無須再服仙靈延壽丹！"); return; }
           w.dans[idx]--;
           protag.ageBonus += 100;
           w.pillToxicity = clamp((w.pillToxicity || 0) + 8, 0, 100);
@@ -11964,10 +12029,15 @@ window.XianApp = window.XianApp || {};
           protag.pregnant.prenatalBoost = (protag.pregnant.prenatalBoost || 0) + 1;
           this.emit("toast", "服用安胎靈丹，孕期縮短 60 日且胎兒靈根資質大幅提升！");
         } else if (dan.type === "fertility") {
+          var rulePregF = (w.worldRules && w.worldRules.pregnancyRate !== undefined) ? w.worldRules.pregnancyRate : app.PREGNANCY_CHANCE;
+          if (rulePregF <= 0) { this.emit("toast", "當前世界法則已將受孕率設為 0%，燃燒送子靈香不會生效，已替你保留此丹！"); return; }
           w.dans[idx]--;
           protag.fertilityBuff = (protag.fertilityBuff || 0) + dan.bonus;
-          this.emit("toast", "點燃送子靈香！接下來 3 次親密內射受孕率提升至 45%！");
+          var boostPctF = Math.round(this.getEffectivePregnancyRate(protag, null, w) * 100);
+          this.emit("toast", "點燃送子靈香！接下來 3 次親密內射受孕率提升至 " + boostPctF + "%！");
         } else if (dan.type === "contraceptive") {
+          var rulePregC = (w.worldRules && w.worldRules.pregnancyRate !== undefined) ? w.worldRules.pregnancyRate : app.PREGNANCY_CHANCE;
+          if (rulePregC <= 0) { this.emit("toast", "當前世界法則已將受孕率設為 0%，無需再飲用避子靈茶！"); return; }
           if (protag.pregnant) { this.emit("toast", "你目前已有身孕在身，無需再飲用避子靈茶。"); return; }
           w.dans[idx]--;
           protag.contraceptiveBuff = (protag.contraceptiveBuff || 0) + dan.bonus;
@@ -12238,8 +12308,35 @@ window.XianApp = window.XianApp || {};
       return Math.max(1, Math.round(basePrice * (1 - disc) * eraPriceMult));
     },
 
+    // Anti-arbitrage canonical shop price for tradable commodities (herbs/ores track boom market buy price)
+    getShopCommodityPrice: function (category, idx, world) {
+      var w = world || this.world;
+      var item = category === "herb" ? (app.HERBS && app.HERBS[idx]) : (app.ORES && app.ORES[idx]);
+      if (!item) return 100;
+      var baseShop = this.getShopPrice(item.price);
+      var mktBuy = this.getMarketPrice ? this.getMarketPrice(category, idx, "buy", w) : baseShop;
+      return Math.max(baseShop, mktBuy);
+    },
+
+    // Anti-arbitrage canonical price for sect local specialties (never below same-day market sell price)
+    getLocalSpecialtyPrice: function (sp, world) {
+      var w = world || this.world;
+      if (!sp) return 100;
+      var basePrice = 800;
+      if (sp.cat === "dan" && app.DANS && app.DANS[sp.idx]) basePrice = app.DANS[sp.idx].price;
+      else if (sp.cat === "herb" && app.HERBS && app.HERBS[sp.idx]) basePrice = app.HERBS[sp.idx].price;
+      else if (sp.cat === "ore" && app.ORES && app.ORES[sp.idx]) basePrice = app.ORES[sp.idx].price;
+      var discP = Math.max(10, Math.round(this.getShopPrice(basePrice) * (sp.disc || 0.85)));
+      if ((sp.cat === "herb" || sp.cat === "ore") && this.getMarketPrice) {
+        var mktSell = this.getMarketPrice(sp.cat, sp.idx, "sell", w);
+        discP = Math.max(discP, Math.ceil(mktSell * 1.06));
+      }
+      return discP;
+    },
+
     buyFromShop: function (category, idx, useYang) {
       var w = this.world;
+      if (!w || !w.protagonist || !w.protagonist.live) return;
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("前往坊市採購丹藥靈材", w));
         return;
@@ -12258,15 +12355,15 @@ window.XianApp = window.XianApp || {};
         this.emit("toast", "成功購入「" + dan.name + "」！");
       } else if (category === "herb") {
         var herb = app.HERBS[idx];
-        var hPrice = this.getShopPrice(herb.price);
-        if (w.money < hPrice) { this.emit("toast", "靈石不足！"); return; }
+        var hPrice = this.getShopCommodityPrice("herb", idx, w);
+        if (w.money < hPrice) { this.emit("toast", "靈石不足（當前行市價需 " + hPrice + " 靈石）！"); return; }
         w.money -= hPrice;
         w.herbs[idx]++;
-        this.emit("toast", "成功購入「" + herb.name + "」！");
+        this.emit("toast", "成功購入「" + herb.name + "」！") ;
       } else if (category === "ore") {
         var ore = app.ORES[idx];
-        var oPrice = this.getShopPrice(ore.price);
-        if (w.money < oPrice) { this.emit("toast", "靈石不足！"); return; }
+        var oPrice = this.getShopCommodityPrice("ore", idx, w);
+        if (w.money < oPrice) { this.emit("toast", "靈石不足（當前行市價需 " + oPrice + " 靈石）！"); return; }
         w.money -= oPrice;
         w.ores[idx]++;
         this.emit("toast", "成功購入「" + ore.name + "」！");
@@ -13818,7 +13915,7 @@ window.XianApp = window.XianApp || {};
       else if (sp.cat === "ore") { basePrice = app.ORES[sp.idx].price; label = app.ORES[sp.idx].name; }
       else if (sp.cat === "mysteryEquip") { basePrice = 800; label = "當地盲拍法寶"; }
 
-      var price = Math.max(10, Math.round(this.getShopPrice(basePrice) * (sp.disc || 0.85)));
+      var price = this.getLocalSpecialtyPrice(sp, w);
       if (w.money < price) {
         this.emit("toast", "靈石不足（特產折後需 " + price + " 靈石）！");
         return false;
@@ -14459,7 +14556,11 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var protag = w.protagonist;
       var enemy = this.getPerson(enemyId);
-      if (!enemy || !enemy.live || (enemy.fly && context !== "immortal")) return null;
+      if (!enemy || !enemy.live) return null;
+      if (Boolean(enemy.fly) !== Boolean(w.inImmortalRealm)) {
+        this.emit("toast", w.inImmortalRealm ? (enemy.name + " 尚在凡間九州，仙凡相隔無法直接開戰鬥法！") : (enemy.name + " 已飛升太虛仙域，凡塵難以約戰！"));
+        return null;
+      }
       if (context !== "immortal" && this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("主動向他人發起鬥法", w));
         return null;
@@ -16001,6 +16102,10 @@ window.XianApp = window.XianApp || {};
       var choiceList = (slip.choices && slip.choices.length) ? slip.choices : (tpl && tpl.choices ? tpl.choices : null);
       if (!choiceList || !choiceList[choiceIdx]) return { ok: false, msg: "無效的回覆選項。" };
       var ch = choiceList[choiceIdx];
+      if (ch.actionType === "rescueNow" && (protag.fly || w.inImmortalRealm)) {
+        this.emit("toast", "你已飛升太虛仙域，仙凡相隔無法親身下界強闖凡間敵巢！");
+        return { ok: false, msg: "仙凡相隔" };
+      }
       if (ch.actionType === "rescueNow" && this.isPostpartum(protag)) {
         this.emit("toast", "產後靜養保護期內暫不可動武強闖敵巢營救，請待靜養期滿或改選他策！");
         return { ok: false, msg: "產後靜養期" };
@@ -16030,9 +16135,11 @@ window.XianApp = window.XianApp || {};
       var jointHuntTriggered = false;
       if (ch.actionType === "sectPressure" && npc && npc.live) {
         npc.sectRescueBoost = Math.min(0.65, (npc.sectRescueBoost || 0) + 0.30);
+        npc.protagHelpedRescue = true;
         this.addReputation("righteous", 5);
       } else if (ch.actionType === "smuggleEscape" && npc && npc.live) {
         npc.escapeBoost = Math.min(0.65, (npc.escapeBoost || 0) + 0.32);
+        npc.protagHelpedRescue = true;
       } else if (ch.actionType === "rescueNow") {
         rescueTriggered = true;
       } else if (ch.actionType === "jointDemonHunt") {
@@ -16067,8 +16174,11 @@ window.XianApp = window.XianApp || {};
         if (ch.targetExp) npc.exp = Math.min(this.getMaxExp(npc), npc.exp + ch.targetExp);
         if (ch.targetLvup) npc.lvupBonus = (npc.lvupBonus || 0) + ch.targetLvup;
         if (ch.guestArrive && !w.inImmortalRealm && !protag.fly && !npc.fly && !this.isMarriedToOther(npc) && !this.isNpcAbducted(npc) &&
-            !npc.isCauldron && !this.isAbodePermanentResident(npc, w) && (!npc.enemyIds || npc.enemyIds.indexOf(0) === -1)) {
+            !npc.isCauldron && !this.isAbodePermanentResident(npc, w) &&
+            (!npc.enemyIds || npc.enemyIds.indexOf(0) === -1) && (!protag.enemyIds || protag.enemyIds.indexOf(npc.id) === -1) &&
+            curDay >= (npc.resentmentUntilDay || 0)) {
           npc.guestUntilDay = Math.max(npc.guestUntilDay || 0, curDay + 14);
+          npc.guestVisitCooldownDay = Math.max(npc.guestVisitCooldownDay || 0, curDay + 105);
           npc.locFami = this.getHomeLocFami(w);
         }
         npc.lastContactDay = curDay;
@@ -22911,6 +23021,7 @@ window.XianApp = window.XianApp || {};
       victim.longTermCaptive = false;
       victim.sectRescueBoost = 0;
       victim.escapeBoost = 0;
+      victim.protagHelpedRescue = false;
       victim.guestUntilDay = 0;
       captor.known = true;
       var mission = {
@@ -22989,22 +23100,33 @@ window.XianApp = window.XianApp || {};
         var c = this.getPerson(r.captorId);
         if (!v || !v.live || !c || !c.live || c.fly) {
           if (v) {
-            v.abductedBy = null; v.longTermCaptive = false; v.abductedDays = 0;
+            v.abductedBy = null; v.longTermCaptive = false; v.abductedDays = 0; v.protagHelpedRescue = false;
             this.resolveAbductionSlips(v.id, "【鎖鏈瓦解 · 自動結案】囚禁者已不在人世，" + v.name + "已自行脫困。");
           }
           continue;
         }
+        if (!this.isNpcAbducted(v)) continue;
         r.daysLeft--;
         if (r.daysLeft <= 0) {
           v.longTermCaptive = true;
           v.guestUntilDay = 0;
-          v.love = Math.max(0, v.love - 45);
           v.lust = clamp((v.lust || 0) + 15, 0, 100);
-          v.resentmentUntilDay = this.getTotalDays(w) + 360;
-          if (v.love <= 20) this.addMutualEnemy(w.protagonist, v);
-          this.addLog("【逾時淪為長期爐鼎】三十日急援已過仍未見你來援，" + app.pLink(v) + "已被" + app.pLink(c) + "種下深層鎖靈紋長期關押採補，對你徹底心灰意冷（好感 -45、一年內絕不主動來訪示好）；在原宗長老救出、自行逃脫或你日後強闖營救前，皆無法重獲自由！", {
-            aboutProtag: true, highlight: "danger", personIds: [0, v.id, c.id]
-          });
+          var curDayExpR = this.getTotalDays(w);
+          if (v.protagHelpedRescue) {
+            v.love = Math.max(0, v.love - 15);
+            this.addLog("【逾時淪為長期爐鼎】雖你曾飛訊施援，但" + app.pLink(c) + "密室大陣森嚴，三十日已過" + app.pLink(v) + "仍遭長期關押採補（好感 -15）；在原宗長老破陣、其自行脫逃或你日後強闖營救前，暫難重獲自由。", {
+              aboutProtag: true, highlight: "danger", personIds: [0, v.id, c.id]
+            });
+          } else {
+            // Unassisted 30-day abandonment caps love <= 25 so heartbroken NPC never acts affectionate right after!
+            v.love = Math.max(0, Math.min(25, v.love - 45));
+            v.resentmentUntilDay = curDayExpR + 360;
+            v.guestVisitCooldownDay = Math.max(v.guestVisitCooldownDay || 0, curDayExpR + 360);
+            if (v.love <= 20) this.addMutualEnemy(w.protagonist, v);
+            this.addLog("【逾時淪為長期爐鼎】三十日急援已過仍未見你來援，" + app.pLink(v) + "已被" + app.pLink(c) + "種下深層鎖靈紋長期關押採補，對你徹底心灰意冷（好感驟降至 " + Math.floor(v.love) + "、一年內絕不主動來訪示好）；在原宗長老救出、自行逃脫或你日後強闖營救前，皆無法重獲自由！", {
+              aboutProtag: true, highlight: "danger", personIds: [0, v.id, c.id]
+            });
+          }
           app.Audio.alert();
         } else {
           remain.push(r);
@@ -23066,22 +23188,32 @@ window.XianApp = window.XianApp || {};
             if (Math.random() < sectChance) {
               var sName = app.SECTS[v.fami].name;
               var daysHeldS = v.abductedDays;
-              var wasAbandonedS = !!v.longTermCaptive;
-              v.abductedBy = null; v.longTermCaptive = false; v.abductedDays = 0; v.sectRescueBoost = 0; v.escapeBoost = 0;
+              var wasAbandonedS = !!v.longTermCaptive && !v.protagHelpedRescue;
+              v.abductedBy = null; v.longTermCaptive = false; v.abductedDays = 0; v.sectRescueBoost = 0; v.escapeBoost = 0; v.protagHelpedRescue = false;
               v.guestUntilDay = 0;
               v.locFami = v.fami;
               c.atk = Math.max(1, Math.round(c.atk * 0.55));
               if (w.activeRescues) w.activeRescues = w.activeRescues.filter(function (r) { return r.victimId !== v.id; });
               this.resolveAbductionSlips(v.id, "【宗門救回 · 已結案】" + sName + "長老已將" + v.name + "救回宗門療傷。");
+              var brokeBondS = "";
               if (wasAbandonedS) {
+                var curDayAbS = this.getTotalDays(w);
                 v.love = Math.max(0, Math.min(v.love, 15));
-                v.resentmentUntilDay = this.getTotalDays(w) + 360;
+                v.resentmentUntilDay = curDayAbS + 360;
+                v.guestVisitCooldownDay = Math.max(v.guestVisitCooldownDay || 0, curDayAbS + 360);
+                if (v.partnerId === 0) {
+                  v.partnerId = null;
+                  if (w.protagonist && w.protagonist.partnerId === v.id) w.protagonist.partnerId = null;
+                  brokeBondS = "並寄回休書與你割席斷義，";
+                }
                 if (v.isConsortOfProtag) {
                   v.isConsortOfProtag = false;
                   w.protagonist.concubineIds = (w.protagonist.concubineIds || []).filter(function (id) { return id !== v.id; });
+                  if (!brokeBondS) brokeBondS = "並辭去側君名分與你斷絕往來，";
                 }
+                if (v.love <= 10) this.addMutualEnemy(w.protagonist, v);
               }
-              this.addLog("【宗門長老救出】「" + sName + "」護法長老終查明密室所在，殺入" + app.pLink(c) + "洞府擊傷敵酋，將受困採補 " + daysHeldS + " 日的" + app.pLink(v) + "接回宗門療傷" + (wasAbandonedS ? "；因你當初逾時未救，他心寒至極閉關謝客、絕不輕易原諒！" : "！"), {
+              this.addLog("【宗門長老救出】「" + sName + "」護法長老終查明密室所在，殺入" + app.pLink(c) + "洞府擊傷敵酋，將受困採補 " + daysHeldS + " 日的" + app.pLink(v) + "接回宗門療傷" + (wasAbandonedS ? ("；因你當初逾時見死不救，他心寒至極，" + brokeBondS + "閉關謝客一年內絕不主動來訪！") : "！"), {
                 aboutProtag: v.known || v.starred, highlight: wasAbandonedS ? "danger" : "gold", personIds: [v.id, c.id]
               });
               rescued = true;
@@ -23091,22 +23223,32 @@ window.XianApp = window.XianApp || {};
             var escRate = clamp(0.14 + (v.atk / Math.max(1, c.atk)) * 0.20 + (v.escapeBoost || 0), 0.08, 0.78);
             if (Math.random() < escRate) {
               var daysHeldE = v.abductedDays;
-              var wasAbandonedE = !!v.longTermCaptive;
-              v.abductedBy = null; v.longTermCaptive = false; v.abductedDays = 0; v.sectRescueBoost = 0; v.escapeBoost = 0;
+              var wasAbandonedE = !!v.longTermCaptive && !v.protagHelpedRescue;
+              v.abductedBy = null; v.longTermCaptive = false; v.abductedDays = 0; v.sectRescueBoost = 0; v.escapeBoost = 0; v.protagHelpedRescue = false;
               v.guestUntilDay = 0;
               v.locFami = v.fami;
               v.atk = Math.max(1, Math.round(v.atk * 0.65));
               if (w.activeRescues) w.activeRescues = w.activeRescues.filter(function (r) { return r.victimId !== v.id; });
               this.resolveAbductionSlips(v.id, "【自行逃脫 · 已結案】" + v.name + "已拚死逃離敵手返回原宗。");
+              var brokeBondE = "";
               if (wasAbandonedE) {
+                var curDayAbE = this.getTotalDays(w);
                 v.love = Math.max(0, Math.min(v.love, 15));
-                v.resentmentUntilDay = this.getTotalDays(w) + 360;
+                v.resentmentUntilDay = curDayAbE + 360;
+                v.guestVisitCooldownDay = Math.max(v.guestVisitCooldownDay || 0, curDayAbE + 360);
+                if (v.partnerId === 0) {
+                  v.partnerId = null;
+                  if (w.protagonist && w.protagonist.partnerId === v.id) w.protagonist.partnerId = null;
+                  brokeBondE = "並寄回休書與你割席斷義，";
+                }
                 if (v.isConsortOfProtag) {
                   v.isConsortOfProtag = false;
                   w.protagonist.concubineIds = (w.protagonist.concubineIds || []).filter(function (id) { return id !== v.id; });
+                  if (!brokeBondE) brokeBondE = "並辭去側君名分與你斷絕往來，";
                 }
+                if (v.love <= 10) this.addMutualEnemy(w.protagonist, v);
               }
-              this.addLog("【絕境自行逃脫】遭囚禁採補 " + daysHeldE + " 日後，" + app.pLink(v) + "終於逮到破綻拚死震斷鎖靈鏈，滿身傷痕地逃離" + app.pLink(c) + "魔掌返回原宗" + (wasAbandonedE ? "；對你見死不救徹底心死，閉門療傷絕不再主動登門！" : "！"), {
+              this.addLog("【絕境自行逃脫】遭囚禁採補 " + daysHeldE + " 日後，" + app.pLink(v) + "終於逮到破綻拚死震斷鎖靈鏈，滿身傷痕地逃離" + app.pLink(c) + "魔掌返回原宗" + (wasAbandonedE ? ("；對你見死不救徹底心死，" + brokeBondE + "閉門療傷一年內絕不再主動登門！") : "！"), {
                 aboutProtag: v.known || v.starred, highlight: wasAbandonedE ? "danger" : "gold", personIds: [v.id, c.id]
               });
             }
@@ -23212,10 +23354,14 @@ window.XianApp = window.XianApp || {};
         victim.abductedDays = 0;
         victim.sectRescueBoost = 0;
         victim.escapeBoost = 0;
+        victim.protagHelpedRescue = false;
         victim.love = clamp(victim.love + 28, 0, 100);
         victim.lust = clamp(victim.lust + 12, 0, 100);
         if (!this.isMarriedToOther(victim) && !this.isAbodePermanentResident(victim, w)) {
-          victim.guestUntilDay = Math.max(victim.guestUntilDay || 0, this.getTotalDays(w) + 20);
+          var rescueDay = this.getTotalDays(w);
+          victim.guestUntilDay = Math.max(victim.guestUntilDay || 0, rescueDay + 20);
+          victim.guestVisitCooldownDay = Math.max(victim.guestVisitCooldownDay || 0, rescueDay + 110);
+          victim.locFami = this.getHomeLocFami(w);
         }
         victim.resentmentUntilDay = 0;
         this.resolveAbductionSlips(victim.id, "【營救大捷 · 已結案】你已成功殺入敵巢力挫" + captor.name + "，將" + victim.name + "安全救回洞府！");
@@ -24115,12 +24261,17 @@ window.XianApp = window.XianApp || {};
       var target = this.getPerson(targetId);
       var mark = app.CARNAL_MARKS && app.CARNAL_MARKS[markId];
       if (!w || !protag || !target || !target.live || !mark) return false;
+      if (!target.isProtagonist && Boolean(target.fly) !== Boolean(w.inImmortalRealm)) {
+        this.emit("toast", w.inImmortalRealm ? (target.name + " 尚在凡間九州，仙凡相隔無法烙印合歡靈紋！") : (target.name + " 已飛升太虛仙域，凡塵無法近身烙紋！"));
+        return false;
+      }
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("烙印合歡靈紋", w));
         return false;
       }
-      if (this.isPostpartum(target) || (!target.isProtagonist && (this.isNpcAbducted(target) || target.age < 16 || this.isBloodKin(protag, target)))) {
-        this.emit("toast", "對方當前狀態不適合烙印合歡靈紋！");
+      if (this.isPostpartum(target) || (!target.isProtagonist && (this.isNpcAbducted(target) || target.age < 16 || this.isBloodKin(protag, target) ||
+          (!target.isCauldron && (this.isMarriedToOther(target) || target.blessedMarriage || (target.enemyIds && target.enemyIds.indexOf(0) !== -1)))))) {
+        this.emit("toast", "對方當前狀態或身分不適合烙印合歡靈紋！");
         return false;
       }
       if (!target.isProtagonist && target.love < 75 && !(target.isCauldron && (target.cauldronObedience || 0) >= 75)) {
@@ -24144,8 +24295,8 @@ window.XianApp = window.XianApp || {};
       target.carnalMark = markId;
       this.addReputation("allure", 8);
       if (!target.isProtagonist) {
-        target.love = clamp(target.love + 6, 0, 100);
-        target.lust = clamp((target.lust || 0) + 12, 0, 100);
+        this.adjustLove(target, 6);
+        this.adjustLust(target, 12);
       }
       this.addLog(
         "【合歡靈紋烙印】" + app.pLink(protag) + "以靈墨真元於" + (target.isProtagonist ? "自身小腹丹田" : (app.pLink(target) + "雪白小腹")) + "親手繪成「" + mark.name + "」，妖冶粉光一閃而隱（" + mark.desc + "）！",
@@ -24902,6 +25053,10 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var p = w && w.protagonist;
       if (!w || !p || !p.live) return false;
+      if (p.fly || w.inImmortalRealm) {
+        this.emit("toast", "你已飛升太虛仙域證得不朽長生，無須再涉凡間壽元險招！");
+        return false;
+      }
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("施展壽元逆命之法", w));
         return false;
@@ -26751,13 +26906,15 @@ window.XianApp = window.XianApp || {};
         }
       }
 
-      // 9. Proactive Friendly NPC Actions toward Protagonist (Mortal realm only; exclude abducted, cauldrons, resentful, blood kin & married!)
+      // 9. Proactive Friendly NPC Actions toward Protagonist (Mortal realm only; strict dedup, cooldowns, no remote crane mail while staying in abode!)
       if (r < 0.88 && !protag.fly && !w.inImmortalRealm) {
         var curDayNow = this.getTotalDays(w);
         var admirers = alive.filter(function (x) {
-          return x.known && x.age >= 16 && x.love >= 35 && (x.enemyIds || []).indexOf(0) === -1 &&
+          return x.known && x.age >= 16 && x.love >= 35 &&
+            (x.enemyIds || []).indexOf(0) === -1 && (protag.enemyIds || []).indexOf(x.id) === -1 &&
             !x.specialType && !this.isBloodKin(protag, x) && !this.isMarriedToOther(x) && !x.blessedMarriage &&
-            !this.isNpcAbducted(x) && !x.isCauldron && curDayNow >= (x.resentmentUntilDay || 0);
+            !this.isNpcAbducted(x) && !x.isCauldron && curDayNow >= (x.resentmentUntilDay || 0) &&
+            (x.lastProactiveActionDay || -999) !== curDayNow;
         }.bind(this));
         if (admirers.length > 0) {
           var adm = pick(admirers);
@@ -26765,12 +26922,18 @@ window.XianApp = window.XianApp || {};
           if (adm.love >= 85 && adm.partnerId === null && protag.partnerId === null &&
               this.areRolesNaturalPair(protag.role, adm.role) &&
               curDayNow >= (adm.proposalCooldownDay || 0) && !this.modalPaused && !this.isProtagRestricted(w) && Math.random() < 0.35) {
+            adm.lastProactiveActionDay = curDayNow;
             this.triggerProposal(adm);
             return;
           }
-          // Proactive visit to stay at Protagonist's Cave Abode for 15 days (only when protagonist is free & not already staying!)
-          if (!this.isProtagRestricted(w) && !this.isAbodePermanentResident(adm, w) && !this.isAbodeGuest(adm, w) && adm.love >= 50 && Math.random() < 0.45) {
+          var isAtAbodeNow = this.isAbodePermanentResident(adm, w) || this.isAbodeGuest(adm, w);
+          // Proactive visit to stay at Protagonist's Cave Abode for 15 days (enforce 90-day post-stay cooldown & max 3 concurrent temporary guests!)
+          var curTempGuestCnt = alive.filter(function (gx) { return this.isAbodeGuest(gx, w); }.bind(this)).length;
+          if (!this.isProtagRestricted(w) && !isAtAbodeNow && curTempGuestCnt < 3 && adm.love >= 50 &&
+              curDayNow >= (adm.guestVisitCooldownDay || 0) && curDayNow >= (adm.lastProactiveActionDay || -999) + 15 && Math.random() < 0.35) {
             adm.guestUntilDay = curDayNow + 14;
+            adm.guestVisitCooldownDay = curDayNow + 105; // 15-day stay + 90-day cooldown after leaving
+            adm.lastProactiveActionDay = curDayNow;
             adm.locFami = this.getHomeLocFami(w);
             var admLg1 = this.adjustLove(adm, 4);
             adm.lastContactDay = curDayNow;
@@ -26779,40 +26942,48 @@ window.XianApp = window.XianApp || {};
             });
             return;
           }
-          // Proactive gift delivery!
-          var giftRoll = randInt(0, 2);
-          var giftTxt = "";
-          if (giftRoll === 0) {
-            var dh = clamp(protag.levelL, 0, 7);
-            w.herbs[dh]++;
-            giftTxt = "一株「" + app.HERBS[dh].name + "」";
-          } else if (giftRoll === 1) {
-            var gm = 110 * (protag.levelL + 1);
-            w.money += gm;
-            giftTxt = gm + " 靈石";
-          } else {
-            var dp2 = pick([0, 10, 11, 14]);
-            w.dans[dp2]++;
-            giftTxt = "一枚「" + app.DANS[dp2].name + "」";
+          // Proactive remote gift delivery (ONLY when NPC is NOT currently residing/staying in Cave Abode, with 60-day per-NPC cooldown!)
+          if (!isAtAbodeNow && curDayNow >= (adm.lastProactiveGiftDay || -999) + 60) {
+            var giftRoll = randInt(0, 2);
+            var giftTxt = "";
+            if (giftRoll === 0) {
+              var dh = clamp(protag.levelL, 0, 7);
+              w.herbs[dh]++;
+              giftTxt = "一株「" + app.HERBS[dh].name + "」";
+            } else if (giftRoll === 1) {
+              var gm = 110 * (protag.levelL + 1);
+              w.money += gm;
+              giftTxt = gm + " 靈石";
+            } else {
+              var dp2 = pick([0, 10, 11, 14]);
+              w.dans[dp2]++;
+              giftTxt = "一枚「" + app.DANS[dp2].name + "」";
+            }
+            adm.lastProactiveGiftDay = curDayNow;
+            adm.lastProactiveActionDay = curDayNow;
+            var admLg2 = this.adjustLove(adm, 3);
+            this.addLog("【飛鴿贈禮】" + app.pLink(adm) + "惦記" + app.pLink(protag) + "修行辛苦，主動遣靈鶴送來" + giftTxt + "與一封溫言書信（好感 +" + admLg2 + "）。", {
+              aboutProtag: true, highlight: "pink", personIds: [0, adm.id]
+            });
           }
-          var admLg2 = this.adjustLove(adm, 3);
-          this.addLog("【飛鴿贈禮】" + app.pLink(adm) + "惦記" + app.pLink(protag) + "修行辛苦，主動遣靈鶴送來" + giftTxt + "與一封溫言書信（好感 +" + admLg2 + "）。", {
-            aboutProtag: true, highlight: "pink", personIds: [0, adm.id]
-          });
           return;
         }
       }
 
       // 10. Signature Drama Arcs (Amnesia / Stand-in Romance / Demon Raid / Harem / Neglected Lover)
       if (r < 0.91) {
-        if (a.starred && !a.amnesia && a.love >= 65 && !this.isMarriedToOther(a) && !a.blessedMarriage && Math.random() < 0.25) {
+        var canAmnesiaA = !protag.fly && !w.inImmortalRealm && !this.isNpcAbducted(a) && !a.isCauldron &&
+          !this.isBloodKin(protag, a) && !this.isMarriedToOther(a) && !a.blessedMarriage &&
+          (a.enemyIds || []).indexOf(0) === -1 && (protag.enemyIds || []).indexOf(a.id) === -1 &&
+          curDayAuto >= (a.resentmentUntilDay || 0);
+        if (canAmnesiaA && a.starred && !a.amnesia && a.love >= 65 && Math.random() < 0.25) {
           a.amnesia = true;
           a.amnesiaOldLove = a.love;
           a.love = 15;
           this.addLog(an + "在除魔之戰中身受重創，醒來後竟失去了過往記憶，望著" + app.pLink(protag) + "時神色陌生卻隱隱心悸。", {
             aboutProtag: true, highlight: "danger", personIds: [0, a.id]
           });
-        } else if (a.amnesia) {
+        } else if (canAmnesiaA && a.amnesia) {
           a.amnesia = false;
           a.love = Math.max(a.love, a.amnesiaOldLove || 80);
           this.adjustLust(a, 15);
@@ -26960,6 +27131,9 @@ window.XianApp = window.XianApp || {};
                   vis.love = clamp(vis.love + 8, 0, 100);
                   vis.lust = clamp(vis.lust + 5, 0, 100);
                   vis.guestUntilDay = Math.max(vis.guestUntilDay || 0, totalDaysNow + 14);
+                  vis.guestVisitCooldownDay = Math.max(vis.guestVisitCooldownDay || 0, totalDaysNow + 105);
+                  vis.lastProactiveActionDay = totalDaysNow;
+                  vis.locFami = Engine.getHomeLocFami(w);
                   Engine.addLog("【主動登門】" + app.pLink(vis) + "久未見你主動上門尋人，被" + app.pLink(protag) + "一記深吻哄得耳根透紅並順勢留下小住十五日。", {
                     aboutProtag: true, highlight: "pink", personIds: [0, vis.id]
                   });
@@ -26992,11 +27166,19 @@ window.XianApp = window.XianApp || {};
           });
           return;
         }
-        var starred = this.getStarredPersons().filter(function (x) {
-          return x.live && !x.fly && x.love >= 40 && !this.isMarriedToOther(x) && !x.blessedMarriage && !this.isNpcAbducted(x) && !x.isCauldron;
-        }.bind(this));
+        var starred = (!protag.fly && !w.inImmortalRealm) ? this.getStarredPersons().filter(function (x) {
+          return x.live && !x.fly && x.love >= 40 && !this.isMarriedToOther(x) && !x.blessedMarriage &&
+            !this.isBloodKin(protag, x) && !this.isNpcAbducted(x) && !x.isCauldron &&
+            !this.isAbodePermanentResident(x, w) && !this.isAbodeGuest(x, w) &&
+            (x.enemyIds || []).indexOf(0) === -1 && (protag.enemyIds || []).indexOf(x.id) === -1 &&
+            totalDaysNow >= (x.resentmentUntilDay || 0) &&
+            (x.lastProactiveActionDay || -999) !== totalDaysNow &&
+            totalDaysNow >= (x.lastProactiveGiftDay || -999) + 30;
+        }.bind(this)) : [];
         if (starred.length > 0 && Math.random() < 0.55) {
           var writer = pick(starred);
+          writer.lastProactiveGiftDay = totalDaysNow;
+          writer.lastProactiveActionDay = totalDaysNow;
           var letters = [
             "放飛紙鳶傳信給" + app.pLink(protag) + "，滿紙墨跡皆寫著思念二字",
             "寄來一枚留影珠，裡頭錄著他遊歷時偶見的絕美雲海霞光",
@@ -30574,6 +30756,10 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var protag = w && w.protagonist;
       if (!w || !protag || !protag.live) return false;
+      if (protag.fly || w.inImmortalRealm) {
+        if (!fromExplore) this.emit("toast", "你已飛升太虛仙域，凡間太古殘魂再無力覬覦仙君識海！");
+        return false;
+      }
       if (this.isProtagRestricted(w)) {
         if (!fromExplore) this.emit("toast", this.getProtagRestrictedMsg("感應太古殘玉試煉", w));
         return false;
@@ -36392,6 +36578,11 @@ window.XianApp = window.XianApp || {};
         if (p.lastPrenatalMonth === undefined) p.lastPrenatalMonth = -99;
         if (p.locFami === undefined) p.locFami = p.fami;
         if (p.guestUntilDay === undefined) p.guestUntilDay = 0;
+        if (p.guestVisitCooldownDay === undefined) p.guestVisitCooldownDay = 0;
+        if (p.lastProactiveGiftDay === undefined) p.lastProactiveGiftDay = -999;
+        if (p.lastProactiveActionDay === undefined) p.lastProactiveActionDay = -999;
+        if (p.resentmentUntilDay === undefined) p.resentmentUntilDay = 0;
+        if (p.protagHelpedRescue === undefined) p.protagHelpedRescue = false;
         if (p.wantedBounty === undefined) p.wantedBounty = 0;
         if (p.postpartumDays === undefined) p.postpartumDays = 0;
         if (p.lastPostpartumCareDay === undefined) p.lastPostpartumCareDay = 0;
@@ -36600,10 +36791,18 @@ window.XianApp = window.XianApp || {};
       }
       // Repair existing married NPC couples: ensure proper consummation (lostYang & rearVirgin), clear invalid guest stays & sync consort slots
       var repairedPairs = {};
+      var curDaySan = this.getTotalDays(parsed);
+      var protagFoesSan = (parsed.protagonist && parsed.protagonist.enemyIds) ? parsed.protagonist.enemyIds : [];
       for (var mk in parsed.persons) {
         if (!Object.prototype.hasOwnProperty.call(parsed.persons, mk)) continue;
         var mp = parsed.persons[mk];
-        if (mp && mp.partnerId !== null && mp.partnerId !== undefined && mp.partnerId !== 0) {
+        if (!mp) continue;
+        if (!mp.isProtagonist && mp.guestUntilDay && (this.isNpcAbducted(mp) || mp.isCauldron ||
+            (mp.enemyIds && mp.enemyIds.indexOf(0) !== -1) || protagFoesSan.indexOf(mp.id) !== -1 ||
+            curDaySan < (mp.resentmentUntilDay || 0) || Boolean(mp.fly) !== Boolean(parsed.inImmortalRealm))) {
+          mp.guestUntilDay = 0;
+        }
+        if (mp.partnerId !== null && mp.partnerId !== undefined && mp.partnerId !== 0) {
           mp.guestUntilDay = 0;
           mp.isConsortOfProtag = false;
           var mate = parsed.persons[mp.partnerId];
