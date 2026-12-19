@@ -35,6 +35,7 @@ window.XianApp = window.XianApp || {};
   var expeditionCompanionId = 0;
   var lastExpeditionResult = null;
   var rankingTab = "realm";
+  var gazetteTab = "monthly";
   var familyFilter = "all";
   var starFilter = "all";
   var starWebCenterId = 0;
@@ -3503,7 +3504,32 @@ window.XianApp = window.XianApp || {};
         "</div>";
       }).join("") + "</div></div>";
 
-      body = schemeBanner + pactCard + statusCard + gambitHtml + schemeHtml;
+      var canUseDem = E.canUseDemonicArts ? E.canUseDemonicArts(w) : false;
+      var banLvUi = Math.max(0, Math.min(3, w.demonicBannerLv || 0));
+      var demReadyHY = w.lastDemonicArtHalfYear !== curHalfS;
+      var demonicCard = '<div id="demonic-arts-card" class="profile-section" style="border-top-color:rgba(252,129,129,0.4);">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">' +
+          '<h4 style="margin:0;color:#FC8181;">魔道禁術 · 血祭萬魂陰兵與圍剿反殺（魔域或魔威 ≥ 35 · 築基期 · 每半年一次）</h4>' +
+          '<span class="abode-lv-badge">萬魂陰兵陣 Lv.' + banLvUi + ' / 3 · 當前魔威 ' + Math.round((w.reputation && w.reputation.demonic) || 0) + '</span>' +
+        '</div>' +
+        '<div class="muted" style="margin-bottom:8px;">萬魂陰兵陣每階永久提供總武力 +4%、策略鬥法陰兵噬魂增傷 +8%（當前總武力 +' + (banLvUi * 4) + '% / 噬魂 +' + (banLvUi * 8) + '%）。</div>' +
+        '<div class="abode-grid">' + (app.DEMONIC_ARTS || []).map(function (da) {
+          var isMaxBan = (da.id === "soul_banner" && banLvUi >= 3);
+          var hasResD = w.money >= (da.costMoney || 0) && (!da.costDust || (w.spiritDust || 0) >= da.costDust);
+          var disD = !canUseDem || protag.levelL < 1 || !demReadyHY || isMaxBan || !hasResD;
+          var btnD = !canUseDem ? "需魔域或魔威≥35"
+            : (protag.levelL < 1 ? "需築基期以上"
+            : (isMaxBan ? "萬魂陣已臻 Lv.3"
+            : (!demReadyHY ? "本半年已施法"
+            : (!hasResD ? "靈石或魂石不足" : ("施展禁術 (" + da.costMoney + "石" + (da.costDust ? "+" + da.costDust + "魂" : "") + ")")))));
+          return '<div class="abode-card" style="border-left:3px solid ' + da.color + ';">' +
+            '<div><strong style="color:' + da.color + ';">' + escHtml(da.name) + '</strong>' +
+            '<div class="item-card-desc" style="margin-top:5px;">' + escHtml(da.desc) + '</div></div>' +
+            '<div class="item-card-actions"><button type="button" class="btn btn-danger btn-sm" data-demonic-art="' + da.id + '"' + (disD ? " disabled" : "") + '>' + escHtml(btnD) + "</button></div>" +
+          "</div>";
+        }).join("") + "</div></div>";
+
+      body = schemeBanner + pactCard + statusCard + gambitHtml + schemeHtml + demonicCard;
     } else if (expeditionTab === "treasure") {
       var shardsT = w.treasureMapShards || 0;
       var curQT = w.year * 4 + Math.floor((w.month - 1) / 3);
@@ -4370,13 +4396,14 @@ window.XianApp = window.XianApp || {};
         var canRef = curR < 5 && dustHave >= dCost && w.money >= gCost;
         var markBadgeF = eq.spiritMark ? (' <span class="rel-pill rel-pill-const">通靈·' + escHtml(eq.spiritMarkName || "靈紋") + "</span>") : "";
         var spCfgF = (eq.artifactSpirit && app.ARTIFACT_SPIRITS) ? app.ARTIFACT_SPIRITS[eq.artifactSpirit] : null;
-        var spBadgeF = spCfgF ? (' <span class="rel-pill" style="border-color:' + spCfgF.color + ';color:' + spCfgF.color + ';">器靈·' + escHtml(spCfgF.name) + "</span>") : "";
+        var spBadgeF = spCfgF ? (' <span class="rel-pill" style="border-color:' + spCfgF.color + ';color:' + spCfgF.color + ';">' + (eq.spiritAscended ? "器靈二階·化靈·" : "器靈·") + escHtml(spCfgF.name) + "</span>") : "";
         var canAwakenSp = curR >= 5 && !!eq.spiritMark && !spCfgF && dustHave >= 6 && w.money >= 1200 && (w.yang || 0) >= 1;
         var canRerollSp = !!spCfgF && dustHave >= 4 && w.money >= 600;
+        var canAscendSp = !!spCfgF && !eq.spiritAscended && dustHave >= 8 && w.money >= 1800 && (w.yang || 0) >= 1;
         return '<div class="item-card" style="border-color:' + (spCfgF ? spCfgF.color : (eq.spiritMark || curR > 0 ? "var(--border-gold-strong)" : "var(--border-subtle)")) + ';">' +
           '<div class="item-card-top"><div><strong style="color:' + gr.color + '">' + escHtml(eq.name) + (curR > 0 ? " +" + curR : "") + '</strong>' + markBadgeF + spBadgeF + '</div><span class="abode-lv-badge">+' + curR + ' / +5</span></div>' +
           '<div class="item-card-desc">' + sl.name + " · " + (ef ? ef.name + " +" + effV + ef.suffix : "") + (eq.spiritMark ? "（含通靈生紋 +25% 加成）" : "（每階強化 +20% 詞條威力）") + "</div>" +
-          (spCfgF ? ('<div style="font-size:12px;margin-top:4px;color:' + spCfgF.color + ';">器靈神通：' + escHtml(spCfgF.desc) + "</div>") : "") +
+          (spCfgF ? ('<div style="font-size:12px;margin-top:4px;color:' + spCfgF.color + ';">器靈神通：' + escHtml(spCfgF.desc) + (eq.spiritAscended ? "（二階化靈全神通 ×1.5 倍 · 額外武力 +6% · 修煉 +4%）" : "") + "</div>") : "") +
           '<div class="item-card-actions">' +
             (curR < 5
               ? '<button type="button" class="btn btn-gold btn-sm" data-refine-slot="' + sl.id + '"' + (!canRef ? " disabled" : "") + '>精煉 +' + (curR + 1) + "（" + dCost + "器魂石+" + gCost + "靈石）</button>"
@@ -4384,12 +4411,15 @@ window.XianApp = window.XianApp || {};
             '<button type="button" class="btn btn-outline btn-sm" data-reroll-slot="' + sl.id + '"' + (dustHave < 3 || w.money < 320 ? " disabled" : "") + '>重洗詞條 (3石+320靈石)</button>' +
             (!spCfgF
               ? '<button type="button" class="btn btn-pink btn-sm" data-awaken-spirit="' + sl.id + ':0"' + (!canAwakenSp ? " disabled" : "") + '>' + (curR < 5 || !eq.spiritMark ? "覺醒器靈(需+5通靈)" : "點化覺醒器靈(6魂+1200石+1陽)") + "</button>"
-              : '<button type="button" class="btn btn-outline btn-sm" data-awaken-spirit="' + sl.id + ':1"' + (!canRerollSp ? " disabled" : "") + '>重塑器靈真魂(4魂+600石)</button>') +
+              : '<button type="button" class="btn btn-outline btn-sm" data-awaken-spirit="' + sl.id + ':1"' + (!canRerollSp ? " disabled" : "") + '>重塑器靈真魂(4魂+600石)</button>' +
+                (!eq.spiritAscended
+                  ? '<button type="button" class="btn btn-gold btn-sm" data-ascend-spirit="' + sl.id + '"' + (!canAscendSp ? " disabled" : "") + '>二階化靈昇華(8魂+1800石+1陽)</button>'
+                  : '<span class="accent-gold" style="font-size:12px;">已臻二階化靈</span>')) +
           "</div></div>";
       }).join("");
 
       var salvageHtml = '<div class="bulk-qol-bar">' +
-          '<span class="muted">一鍵批次熔解低階閒置法寶（亦可逐件點擊下方熔煉）</span>' +
+          '<span class="muted">一鍵批次熔解低階閒置法寶（自動保護通靈／套裝／器靈／高精煉珍品）</span>' +
           '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
             '<button type="button" class="btn btn-outline btn-sm" data-bulk-salvage="3">一鍵熔解黃階以下</button>' +
             '<button type="button" class="btn btn-ghost btn-sm" data-bulk-salvage="4">一鍵熔解玄階以下</button>' +
@@ -4397,7 +4427,7 @@ window.XianApp = window.XianApp || {};
         "</div>" +
         (w.equips.length
           ? '<div class="group-invite-list">' + w.equips.slice(0, 12).map(function (eq, idx) {
-              var estDust = (eq.grade + 1) * 2 + (eq.refineLv || 0) + (eq.spiritMark ? 3 : 0);
+              var estDust = (eq.grade + 1) * 2 + (eq.refineLv || 0) + (eq.spiritMark ? 3 : 0) + (eq.artifactSpirit ? 6 : 0) + (eq.spiritAscended ? 6 : 0);
               return '<button type="button" class="group-invite-chip" data-salvage-eq="' + idx + '">熔煉「' + escHtml(eq.name) + '」(+ ' + estDust + ' 器魂石)</button>';
             }).join("") + "</div>"
           : '<div class="muted">儲物戒中暫無閒置法寶可供熔煉。</div>');
@@ -6284,29 +6314,68 @@ window.XianApp = window.XianApp || {};
     renderTopbar();
     var idx = Math.max(0, Math.min((w.gazettes.length || 1) - 1, issueIdx || 0));
     var g = w.gazettes[idx];
-    var opts = w.gazettes.map(function (it, i) {
-      return '<option value="' + i + '"' + (i === idx ? " selected" : "") + ">第 " + it.issue + " 期 · " + escHtml(it.date) + "</option>";
-    }).join("");
+    var gTabs = '<div class="tab-bar" style="margin-bottom:10px;">' +
+      '<button type="button" class="tab-btn' + (gazetteTab === "monthly" ? " active" : "") + '" data-gtab="monthly">仙途月報</button>' +
+      '<button type="button" class="tab-btn' + (gazetteTab === "annual" ? " active" : "") + '" data-gtab="annual">年度大事記與十宗版圖</button>' +
+    "</div>";
 
-    var html =
-      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap;">' +
-        '<span class="muted">每月自動彙整修仙界情緣喜訊、十宗外交異動與通緝榜首</span>' +
-        '<select id="sel-gazette-issue" style="width:auto;">' + opts + "</select>" +
-      "</div>" +
-      '<div class="gazette-sheet">' +
-        '<div class="gazette-masthead">' +
-          "<h3>仙 途 月 報</h3>" +
-          '<div class="muted">第 ' + g.issue + " 期 · " + escHtml(g.date) + " · 天象：" + escHtml(g.eraName) + "</div>" +
+    var html = gTabs;
+    if (gazetteTab === "annual") {
+      if ((!w.annualChronicles || w.annualChronicles.length === 0) && E.compileAnnualChronicle) {
+        E.compileAnnualChronicle(w.year, true);
+      }
+      var tMapG = E.ensureSectTerritories ? E.ensureSectTerritories(w) : (w.sectTerritories || {});
+      var tRows = Object.keys(tMapG).map(function (k) {
+        var fid = parseInt(k, 10);
+        return app.SECTS[fid] && fid !== 9 ? { fid: fid, name: app.SECTS[fid].name, val: tMapG[fid] || 0, color: app.SECTS[fid].accent || "#F6DF87" } : null;
+      }).filter(Boolean).sort(function (a, b) { return b.val - a.val; });
+      var maxTVal = Math.max(1, tRows.length ? tRows[0].val : 1);
+      var territoryCard = '<div id="annual-chronicle-card" class="stat-card" style="margin-bottom:12px;border-left:3px solid #F6DF87;">' +
+        '<div class="stat-row" style="margin-bottom:8px;"><strong class="accent-gold">九州十宗靈脈勢力版圖總覽（即時動態消長）</strong>' +
+          '<button type="button" id="btn-refresh-chronicle" class="btn btn-gold btn-xs">即時彙編第 ' + w.year + ' 年大事記</button></div>' +
+        '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px;">' + tRows.map(function (r) {
+          var pct = Math.max(8, Math.round((r.val / maxTVal) * 100));
+          var isMine = w.protagonist && w.protagonist.fami === r.fid;
+          return '<div style="padding:5px 8px;border:1px solid ' + (isMine ? "rgba(246,223,135,0.6)" : "var(--border-subtle)") + ';border-radius:6px;">' +
+            '<div style="display:flex;justify-content:space-between;font-size:12px;"><strong>' + escHtml(r.name) + (isMine ? "（本宗）" : "") + '</strong><span class="accent-gold">' + r.val + ' 處靈域</span></div>' +
+            '<div class="bar-track" style="height:5px;margin-top:4px;"><div class="bar-fill" style="width:' + pct + '%;background:' + r.color + ';"></div></div>' +
+          "</div>";
+        }).join("") + "</div></div>";
+
+      var chrons = w.annualChronicles || [];
+      var chronListHtml = chrons.map(function (c) {
+        return '<div class="stat-card" style="margin-bottom:10px;border-left:3px solid #90CDF4;">' +
+          '<div class="stat-row"><strong class="accent-gold">第 ' + c.year + ' 年 · 九州修仙大事記（天象：' + escHtml(c.eraName) + '）</strong>' +
+            '<span class="abode-lv-badge">' + escHtml(c.protagSect) + " · " + escHtml(c.protagRealm) + "</span></div>" +
+          '<div class="muted" style="font-size:12px;margin:4px 0;">年末戰力 ' + app.formatNum(c.protagAtk) + " · " + escHtml(c.repSummary) + "</div>" +
+          '<div style="font-size:12.5px;line-height:1.6;">' + (c.highlights || []).map(function (h) { return "<div>· " + escHtml(h) + "</div>"; }).join("") + "</div>" +
+        "</div>";
+      }).join("");
+      html += territoryCard + (chronListHtml || '<div class="empty-state">尚無年度大事記卷軸，請點擊上方按鈕即時彙編。</div>');
+    } else {
+      var opts = w.gazettes.map(function (it, i) {
+        return '<option value="' + i + '"' + (i === idx ? " selected" : "") + ">第 " + it.issue + " 期 · " + escHtml(it.date) + "</option>";
+      }).join("");
+      html +=
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap;">' +
+          '<span class="muted">每月自動彙整修仙界情緣喜訊、十宗外交異動與通緝榜首</span>' +
+          '<select id="sel-gazette-issue" style="width:auto;">' + opts + "</select>" +
         "</div>" +
-        '<div class="gazette-headline"><strong>【本月頭條】</strong>' + escHtml(g.headline) + "</div>" +
-        '<div class="gazette-cols">' +
-          '<div class="gazette-box"><h4>九州情緣與血脈佳話</h4>' + g.romanceLines.map(function (l) { return "<div>· " + escHtml(l) + "</div>"; }).join("") + "</div>" +
-          '<div class="gazette-box"><h4>仙門風雲與大能動態</h4>' + g.sectLines.map(function (l) { return "<div>· " + escHtml(l) + "</div>"; }).join("") + "</div>" +
-          '<div class="gazette-box"><h4>最新十宗外交局勢</h4>' + (g.dipLines.length ? g.dipLines.map(function (l) { return "<div>· " + escHtml(l) + "</div>"; }).join("") : '<div class="muted">十宗暫無重大外交變動</div>') + "</div>" +
-          '<div class="gazette-box"><h4>通緝榜首與下期預告</h4><div><strong class="accent-red">頭號通緝：</strong>' + escHtml(g.wantedTop) + '</div><div style="margin-top:6px;" class="accent-gold">' + escHtml(g.nextNotice) + "</div></div>" +
-        "</div>" +
-      "</div>";
-    openSheet("修真界《仙途月報》", html, "gazette", idx);
+        '<div class="gazette-sheet">' +
+          '<div class="gazette-masthead">' +
+            "<h3>仙 途 月 報</h3>" +
+            '<div class="muted">第 ' + g.issue + " 期 · " + escHtml(g.date) + " · 天象：" + escHtml(g.eraName) + "</div>" +
+          "</div>" +
+          '<div class="gazette-headline"><strong>【本月頭條】</strong>' + escHtml(g.headline) + "</div>" +
+          '<div class="gazette-cols">' +
+            '<div class="gazette-box"><h4>九州情緣與血脈佳話</h4>' + g.romanceLines.map(function (l) { return "<div>· " + escHtml(l) + "</div>"; }).join("") + "</div>" +
+            '<div class="gazette-box"><h4>仙門風雲與大能動態</h4>' + g.sectLines.map(function (l) { return "<div>· " + escHtml(l) + "</div>"; }).join("") + "</div>" +
+            '<div class="gazette-box"><h4>最新十宗外交局勢</h4>' + (g.dipLines.length ? g.dipLines.map(function (l) { return "<div>· " + escHtml(l) + "</div>"; }).join("") : '<div class="muted">十宗暫無重大外交變動</div>') + "</div>" +
+            '<div class="gazette-box"><h4>通緝榜首與下期預告</h4><div><strong class="accent-red">頭號通緝：</strong>' + escHtml(g.wantedTop) + '</div><div style="margin-top:6px;" class="accent-gold">' + escHtml(g.nextNotice) + "</div></div>" +
+          "</div>" +
+        "</div>";
+    }
+    openSheet("修真界《仙途月報》與年度史冊", html, "gazette", idx);
   }
 
   function openDuelModal() {
@@ -8462,6 +8531,33 @@ window.XianApp = window.XianApp || {};
         var alSel = $("sel-alliance-sect");
         var alSectId = alSel ? parseInt(alSel.value, 10) : null;
         if (E.launchAllianceExpedition && E.launchAllianceExpedition(alSectId)) closeSheet();
+        return;
+      }
+      // v60 Delegated Controls: Demonic Forbidden Arts, Tier-2 Artifact Spirit Ascension & Annual Chronicles
+      var demArtBtn = ev.target.closest("[data-demonic-art]");
+      if (demArtBtn) {
+        var dArtId = demArtBtn.getAttribute("data-demonic-art");
+        if (E.performDemonicArt && E.performDemonicArt(dArtId)) {
+          if (dArtId === "break_siege") closeSheet();
+          else if (currentSheetMode === "expedition") openExpeditionModal();
+        }
+        return;
+      }
+      var ascSpBtn = ev.target.closest("[data-ascend-spirit]");
+      if (ascSpBtn) {
+        var spSlot = parseInt(ascSpBtn.getAttribute("data-ascend-spirit"), 10);
+        if (E.ascendArtifactSpirit && E.ascendArtifactSpirit(spSlot) && currentSheetMode === "abode") openAbodeModal();
+        return;
+      }
+      var gTabBtn = ev.target.closest("[data-gtab]");
+      if (gTabBtn) {
+        gazetteTab = gTabBtn.getAttribute("data-gtab") || "monthly";
+        openGazetteModal(0);
+        return;
+      }
+      if (ev.target.id === "btn-refresh-chronicle") {
+        if (E.compileAnnualChronicle && E.world) E.compileAnnualChronicle(E.world.year, true);
+        openGazetteModal(0);
         return;
       }
       if (ev.target.id === "btn-attend-fest") {

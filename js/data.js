@@ -4563,6 +4563,32 @@ window.XianApp = window.XianApp || {};
     }
   ];
 
+  // v60 System 1: Demonic Cultivation Forbidden Arts (魔道秘法 · 血祭陰兵與圍剿突圍)
+  app.DEMONIC_ARTS = [
+    {
+      id: "soul_banner",
+      name: "血祭萬魂幡 · 陰兵護道陣",
+      color: "#FC8181",
+      costMoney: 350,
+      desc: "耗 350 靈石（心魔 +8、通緝 +12）：煉成或升階「萬魂陰兵陣」（最高 Lv.3），每階永久提升主角總武力 +4% 並於策略鬥法附帶 +8% 陰兵噬魂增傷！"
+    },
+    {
+      id: "blood_temper",
+      name: "煞魂血煉 · 魔紋灌寶",
+      color: "#D6BCFA",
+      costMoney: 400,
+      costDust: 2,
+      desc: "耗 400 靈石＋器魂石 ×2（心魔 +6）：引九幽血煞強煉隨身法寶直接精煉 +1；若隨身法寶皆已 +5 則強制催生「九幽血煞紋（+25%）」！"
+    },
+    {
+      id: "break_siege",
+      name: "誘敵圍山 · 反殺正道聯盟",
+      color: "#F6AD55",
+      costMoney: 260,
+      desc: "耗 260 靈石（通緝 +15）：故意放出假行蹤誘使凌霄、萬劍、金剛等正道執法強者合圍，藉地利展開三路反殺、生擒高階爐鼎或反抄正道靈庫！"
+    }
+  ];
+
   // Format large numbers cleanly
   app.formatNum = function (n) {
     if (n === undefined || n === null || isNaN(n)) return "0";
