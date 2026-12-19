@@ -4224,13 +4224,13 @@ window.XianApp = window.XianApp || {};
         return false;
       }
 
-      // Leaving a high-lust (>95) stronger NPC may trigger imprisonment! (Exclude abducted, cauldrons, blood kin & postpartum protag)
-      if (w.action.targetId && w.action.targetId !== targetId && !this.isProtagRestricted(w) && !this.isPostpartum(protag)) {
+      // Leaving a high-lust (100) stronger NPC may trigger imprisonment! (Exclude pureLoveOnly, immortal realm, abducted, cauldrons, blood kin & postpartum protag)
+      if (w.action.targetId && w.action.targetId !== targetId && !this.getDestinyConfig(w).pureLoveOnly &&
+          !protag.fly && !w.inImmortalRealm && !this.isProtagRestricted(w) && !this.isPostpartum(protag)) {
         var prevNpc = this.getPerson(w.action.targetId);
         if (prevNpc && prevNpc.live && (Boolean(prevNpc.fly) === Boolean(w.inImmortalRealm)) && prevNpc.lust >= 100 && prevNpc.atk > protag.atk &&
             !prevNpc.specialType && !prevNpc.isCauldron && !this.isNpcAbducted(prevNpc) && !this.isBloodKin(protag, prevNpc)) {
-          if (Math.random() < 0.55) {
-            this.triggerImprisonment(prevNpc);
+          if (Math.random() < 0.55 && this.triggerImprisonment(prevNpc)) {
             return false;
           }
         }
@@ -11663,6 +11663,7 @@ window.XianApp = window.XianApp || {};
       app.Audio.alert();
       this.emit("toast", "警告：你被高獨佔欲的 " + captor.name + " 囚禁了！");
       this.emit("tick", w);
+      return true;
     },
 
     resolveEscapeAttempt: function (captor) {
@@ -11826,7 +11827,9 @@ window.XianApp = window.XianApp || {};
         this.emit("tick", w);
         return;
       }
-      if (Boolean(npc.fly) === Boolean(w.inImmortalRealm) && !this.isPostpartum(protag) && !this.isNpcAbducted(npc) && !npc.isCauldron && npc.lust >= 90 && npc.atk > protag.atk) {
+      var pureLoveDiv = this.getDestinyConfig(w).pureLoveOnly;
+      if (!pureLoveDiv && !protag.fly && !w.inImmortalRealm && Boolean(npc.fly) === Boolean(w.inImmortalRealm) &&
+          !this.isPostpartum(protag) && !this.isNpcAbducted(npc) && !npc.isCauldron && npc.lust >= 90 && npc.atk > protag.atk) {
         this.addLog(app.pLink(npc) + "一口拒絕了解除道侶契約的提議，道侶竟想離開自己這件事令他神色驟然陰沉下來。", {
           aboutProtag: true, highlight: "danger", personIds: [0, npc.id]
         });
@@ -11837,6 +11840,11 @@ window.XianApp = window.XianApp || {};
       protag.partnerId = null;
       npc.partnerId = null;
       this.clearImmortalPalaceSeat(npc);
+      if (w.weddingCeremonyDoneForId === npc.id) w.weddingCeremonyDoneForId = null;
+      if (w.action && w.action.targetId === npc.id) {
+        var needHealDiv = protag.atk < this.getMaxAtk(protag, w) * 0.3;
+        w.action = { type: needHealDiv ? "heal" : "journey", targetId: null, progress: 0, maxProgress: needHealDiv ? 100 : this.getJourneyDays(w), topId: null, creampie: true };
+      }
       npc.guestUntilDay = 0;
       if (!this.isAbodePermanentResident(npc, w) && !this.isNpcAbducted(npc)) {
         npc.locFami = npc.fami;
@@ -17638,6 +17646,7 @@ window.XianApp = window.XianApp || {};
         if (!Object.prototype.hasOwnProperty.call(w.persons, k)) continue;
         var np = w.persons[k];
         if (!np.live || !np.known || this.isNpcAbducted(np) || np.isCauldron) continue;
+        if (this.getSectRank(np) === 11) continue;
         if (curDayB < (np.resentmentUntilDay || 0)) continue;
         if ((np.enemyIds && np.enemyIds.indexOf(0) !== -1) || (protag.enemyIds && protag.enemyIds.indexOf(np.id) !== -1)) continue;
         if (Boolean(np.fly) !== Boolean(w.inImmortalRealm)) continue;
@@ -17675,12 +17684,14 @@ window.XianApp = window.XianApp || {};
       }
       if (moneyTotal > 0) w.money += moneyTotal;
 
-      // Strictly exclude NPCs married to others (especially blessed marriages), blood kin, and postpartum companions from romantic birthday-night choices!
+      // Strictly exclude NPCs married to others (especially blessed marriages), blood kin, postpartum companions & non-spouse in pureLoveOnly!
+      var pureLoveBday = this.getDestinyConfig(w).pureLoveOnly;
       var nightEligible = topGuests.filter(function (x) {
         if (x.age < 16) return false;
         if (this.isMarriedToOther(x) || x.blessedMarriage) return false;
         if (this.isBloodKin(protag, x)) return false;
         if (this.isPostpartum(x)) return false;
+        if (pureLoveBday && protag.partnerId !== null && x.id !== protag.partnerId) return false;
         return true;
       }.bind(this));
       var protagPostpartum = this.isPostpartum(protag);
@@ -18646,6 +18657,14 @@ window.XianApp = window.XianApp || {};
       var npc = this.getPerson(npcId);
       extraOpts = extraOpts || {};
       if (!w || !protag || !npc || !npc.live || !npc.isCauldron) return null;
+      if (protag.fly || w.inImmortalRealm || Boolean(npc.fly) !== Boolean(w.inImmortalRealm)) {
+        this.emit("toast", "你已飛升太虛仙域，仙凡兩隔無法對凡塵靜室爐鼎行採補之術！");
+        return null;
+      }
+      if (this.getDestinyConfig(w).pureLoveOnly) {
+        this.emit("toast", "「一生一世」純愛天命模式下嚴禁對爐鼎進行強制採補！");
+        return null;
+      }
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("於自家洞府採補爐鼎", w));
         return null;
@@ -18772,6 +18791,14 @@ window.XianApp = window.XianApp || {};
       var protag = w && w.protagonist;
       var primary = this.getPerson(primaryCauldronId);
       if (!w || !protag || !primary || !primary.live || !primary.isCauldron) return null;
+      if (protag.fly || w.inImmortalRealm || Boolean(primary.fly) !== Boolean(w.inImmortalRealm)) {
+        if (!silentIfUnavailable) this.emit("toast", "你已飛升太虛仙域，仙凡兩隔無法於凡塵靜室多人共採！");
+        return null;
+      }
+      if (this.getDestinyConfig(w).pureLoveOnly) {
+        if (!silentIfUnavailable) this.emit("toast", "「一生一世」純愛天命模式下嚴禁展開靜室多人爐鼎共採！");
+        return null;
+      }
       if (this.isProtagRestricted(w)) {
         if (!silentIfUnavailable) this.emit("toast", this.getProtagRestrictedMsg("於自家靜室多人共採", w));
         return null;
@@ -18792,10 +18819,13 @@ window.XianApp = window.XianApp || {};
       }.bind(this));
       for (var i = 0; i < otherCauldrons.length && extras.length < 4; i++) extras.push(otherCauldrons[i]);
       if (extras.length < 2) {
+        var curDayCgExt = this.getTotalDays(w);
         var abodeAllies = this.getAbodeResidents().map(function (r) { return r.person; }).filter(function (x) {
           return x && x.id !== primary.id && !x.isCauldron && x.live && !x.fly && x.age >= 16 &&
             x.love >= 60 && !this.isPostpartum(x) && !this.isMarriedToOther(x) && !x.blessedMarriage &&
-            !this.isBloodKin(protag, x) && extras.indexOf(x) === -1;
+            !this.isBloodKin(protag, x) && curDayCgExt >= (x.resentmentUntilDay || 0) &&
+            !(x.enemyIds && x.enemyIds.indexOf(0) !== -1) && !(protag.enemyIds && protag.enemyIds.indexOf(x.id) !== -1) &&
+            extras.indexOf(x) === -1;
         }.bind(this));
         for (var j = 0; j < abodeAllies.length && extras.length < 3; j++) extras.push(abodeAllies[j]);
       }
@@ -20989,6 +21019,14 @@ window.XianApp = window.XianApp || {};
       }
       var npc = this.getPerson(npcId);
       if (!npc || !npc.live || npc.fly || npc.isProtagonist || npc.isCauldron || this.isNpcAbducted(npc)) return false;
+      if (npc.age < 16) {
+        this.emit("toast", npc.name + " 尚屬年幼稚童（未滿 16 歲），不可出任宗門護法長老！");
+        return false;
+      }
+      if (npc.fami !== 100 && npc.fami !== 9 && this.getSectRank(npc) >= 10) {
+        this.emit("toast", npc.name + " 貴為他宗掌門或閉死關太上老祖，豈會棄宗屈就本宗長老！");
+        return false;
+      }
       if ((npc.enemyIds && npc.enemyIds.indexOf(0) !== -1) || (w.protagonist.enemyIds && w.protagonist.enemyIds.indexOf(npc.id) !== -1)) {
         this.emit("toast", npc.name + " 與你結有血仇，斷不會受任為本宗護法長老！");
         return false;
@@ -24622,6 +24660,10 @@ window.XianApp = window.XianApp || {};
       var npc = this.getPerson(npcId);
       if (!npc || !npc.live || npc.fly || !npc.known) return false;
       var isKinSummon = this.isBloodKin(w.protagonist, npc);
+      if (!isKinSummon && npc.partnerId !== 0 && !npc.isConsortOfProtag && this.getSectRank(npc) === 11) {
+        this.emit("toast", npc.name + " 乃宗門閉死關太上老祖，執守下界道統不肯輕易隨行飛升！");
+        return false;
+      }
       if (!isKinSummon && (this.isMarriedToOther(npc) || npc.blessedMarriage)) {
         this.emit("toast", npc.name + " 於凡塵已有明媒正娶之道侶，不宜橫加拆散強行接引！");
         return false;
@@ -24685,7 +24727,8 @@ window.XianApp = window.XianApp || {};
       // Non-kin lovers get an interactive Immortal Reunion Ceremony (with long-form Immortal Dual option!)
       var protag = w.protagonist;
       if (!isKinSummon && npc.age >= 16) {
-        var canReunionDual = !this.isPostpartum(protag) && !this.isPostpartum(npc) && this.evaluatePairRoles(protag, npc, false).allowed;
+        var pureBlockImm = this.getDestinyConfig(w).pureLoveOnly && protag.partnerId !== null && npc.id !== protag.partnerId;
+        var canReunionDual = !pureBlockImm && !this.isPostpartum(protag) && !this.isPostpartum(npc) && this.evaluatePairRoles(protag, npc, false).allowed;
         var reuChoices = [];
         if (canReunionDual) {
           reuChoices.push({
@@ -25554,6 +25597,14 @@ window.XianApp = window.XianApp || {};
       var npc = this.getPerson(npcId);
       var course = (app.CAULDRON_TRAINING_COURSES || []).find(function (c) { return c.id === courseId; });
       if (!w || !protag || !npc || !npc.live || !npc.isCauldron || !course) return null;
+      if (protag.fly || w.inImmortalRealm || Boolean(npc.fly) !== Boolean(w.inImmortalRealm)) {
+        this.emit("toast", "你已飛升太虛仙域，仙凡兩隔無法對凡塵靜室爐鼎展開調教！");
+        return null;
+      }
+      if (this.getDestinyConfig(w).pureLoveOnly) {
+        this.emit("toast", "「一生一世」純愛天命模式下嚴禁展開靜室爐鼎調教課程！");
+        return null;
+      }
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("進行靜室爐鼎深度調教", w));
         return null;
@@ -26464,6 +26515,10 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var p = w && w.protagonist;
       if (!w || !p || !p.live) return false;
+      if (p.fly || w.inImmortalRealm) {
+        this.emit("toast", "你已飛升太虛仙域，不復插手凡間暗林商市算計！");
+        return false;
+      }
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("佈置暗林仙途算計", w));
         return false;
@@ -26489,7 +26544,7 @@ window.XianApp = window.XianApp || {};
         var explicit = targetId ? Engine.getPerson(targetId) : null;
         var isValid = function (x) {
           if (!x || x.isProtagonist || !x.live || x.fly || x.age < 16 || x.specialType) return false;
-          if (Engine.isNpcAbducted(x) || x.isCauldron || Engine.isBloodKin(p, x)) return false;
+          if (Engine.isNpcAbducted(x) || x.isCauldron || Engine.isBloodKin(p, x) || Engine.getSectRank(x) === 11) return false;
           if (needUnmarriedCompat) {
             if (Engine.isMarriedToOther(x) || x.blessedMarriage || Engine.isPostpartum(x)) return false;
             if (!Engine.evaluatePairRoles(p, x, false).allowed) return false;
@@ -26532,6 +26587,7 @@ window.XianApp = window.XianApp || {};
         });
         this.queueModal({
           type: "alert",
+          bypassCooldown: true,
           bannerKey: "cg_blood_contract",
           bannerTag: "劇情CG · 操控九州商市",
           title: "奇貨可居 · 商市暴漲分紅入手",
@@ -26659,6 +26715,7 @@ window.XianApp = window.XianApp || {};
           });
           this.queueModal({
             type: "choices",
+            bypassCooldown: true,
             bannerKey: "cg_ambush_scheme",
             bannerTag: "劇情CG · 暗林殺陣伏擊",
             title: "扮豬吃虎大勝 · " + tBa.name + " 落入殺陣！",
@@ -26676,6 +26733,7 @@ window.XianApp = window.XianApp || {};
           });
           this.queueModal({
             type: "alert",
+            bypassCooldown: true,
             bannerKey: "cg_ambush_scheme",
             bannerTag: "劇情CG · 獵人反成獵物",
             title: "暗林設局失手 · 反遭老狐狸暗算",
@@ -26707,6 +26765,7 @@ window.XianApp = window.XianApp || {};
         var highDanger = tHt.levelL >= p.levelL + 2;
         this.queueModal({
           type: "choices",
+          bypassCooldown: true,
           bannerKey: "cg_blood_contract",
           bannerTag: "劇情CG · 以身作餌紅塵局",
           title: "紅塵媚局 · 誘「" + tHt.name + "」入帳套秘",
@@ -27419,6 +27478,10 @@ window.XianApp = window.XianApp || {};
         this.emit("toast", "不可對未成年人或血脈至親行暗中撩撥之舉！");
         return false;
       }
+      if (this.getSectRank(target) === 11 || this.getSectRank(spouse) === 11) {
+        this.emit("toast", "閉死關太上老祖禁地森嚴，斷無暗中私會撩撥之機！");
+        return false;
+      }
       if (target.blessedMarriage) {
         this.emit("toast", "你已親口祝福過這段良緣，若執意介入須先改行挑撥離間！");
         return false;
@@ -27589,6 +27652,10 @@ window.XianApp = window.XianApp || {};
       }
       if (this.isNpcAbducted(target) || target.isCauldron || this.isNpcAbducted(spouse) || spouse.isCauldron) {
         this.emit("toast", "對方目前身陷囚禁或爐鼎之中，並無喜堂可闖！");
+        return false;
+      }
+      if (this.getSectRank(target) === 11 || this.getSectRank(spouse) === 11) {
+        this.emit("toast", "閉死關太上老祖豈會大開喜堂任人強闖！");
         return false;
       }
       var dCfg = this.getDestinyConfig(w);
@@ -32637,6 +32704,14 @@ window.XianApp = window.XianApp || {};
         this.emit("toast", "血脈至親與洞府正側道侶不可列入暗網買兇名單！");
         return false;
       }
+      if (target.age < 16) {
+        this.emit("toast", "九幽暗網亦守江湖底線，不接未滿十六歲稚童之暗殺單！");
+        return false;
+      }
+      if (this.getSectRank(target) === 11) {
+        this.emit("toast", target.name + " 乃閉死關之太上老祖，九幽暗網殺手無力破開其護關古陣，拒接此單！");
+        return false;
+      }
       var useBreakTfA = false;
       if (tier.lethal) {
         if (w.talismans && (w.talismans.break_armor || 0) >= 1) useBreakTfA = true;
@@ -35015,12 +35090,20 @@ window.XianApp = window.XianApp || {};
         this.emit("toast", "須執掌自創仙宗後方可調派三堂執事！");
         return false;
       }
+      if (protag.fly || w.inImmortalRealm) {
+        this.emit("toast", "你已飛升太虛仙域，下界三堂人事已委由留守長老自理！");
+        return false;
+      }
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("調派本宗三堂執事", w));
         return false;
       }
       var target = this.getPerson(personId);
       if (!target || !target.live || target.fly || target.isProtagonist) return false;
+      if (target.isCauldron || this.isNpcAbducted(target) || target.age < 16) {
+        this.emit("toast", target.name + " 年幼未冠或身陷囚禁爐鼎之中，無法調派執掌宗門堂務！");
+        return false;
+      }
       var isMember = (w.customSectElders || []).indexOf(target.id) !== -1 || target.fami === 100;
       if (!isMember) {
         this.emit("toast", "僅可調派本宗護法長老與在籍門下弟子！");
