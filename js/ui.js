@@ -26,7 +26,7 @@ window.XianApp = window.XianApp || {};
   var pointerResetTimer = null;
   var currentSheetMode = null; // 'people' | 'person' | 'items' | 'abode' | 'ranking' | 'config' | 'logs' | 'gift' | 'personHistory' | 'memories' | 'memoryDetail' | 'saveSlots' | 'worldMap' | 'gazette' | 'duel' | 'auction'
   var currentSheetArg = null;
-  var peopleState = { tab: "known", sect: "all", role: "all", originTier: "all", sort: "level", desc: true, showDead: false, q: "", onlyRearVirgin: false, onlyHasYang: false, onlyCanDual: false, onlyHostile: false, onlyCauldron: false, onlyConstitution: false, onlySpouse: false, onlyMasterDisciple: false, onlyNearby: false, onlySameSect: false, onlyAbducted: false, onlyProdigy: false, onlyHeirTalent: false, onlyOfficerElig: false, onlyAscended: false };
+  var peopleState = { tab: "known", sect: "all", role: "all", originTier: "all", rankFilter: "all", sort: "level", desc: true, showDead: false, q: "", onlyRearVirgin: false, onlyHasYang: false, onlyCanDual: false, onlyHostile: false, onlyCauldron: false, onlyConstitution: false, onlySpouse: false, onlyMasterDisciple: false, onlyNearby: false, onlySameSect: false, onlyAbducted: false, onlyProdigy: false, onlyHeirTalent: false, onlyOfficerElig: false, onlyAscended: false };
   var startOriginTier = "all";
   var itemsTab = "dan";
   var abodeTab = "facility";
@@ -212,6 +212,7 @@ window.XianApp = window.XianApp || {};
     draft.linggen = { typeId: typeId, elements: elems };
     $("start-linggen-name").textContent = elems.join("") + info.name;
     $("start-linggen-desc").textContent = "修煉速度倍率 ×" + info.expMult.toFixed(2) + " · 武力倍率 ×" + info.atkMult.toFixed(2);
+    if (typeof window._syncStartRankPreview === "function") window._syncStartRankPreview();
   }
 
   function initStartScreen() {
@@ -285,15 +286,20 @@ window.XianApp = window.XianApp || {};
 
     function renderStartOriginSelection() {
       if (!oSelStrip) return;
+      var lgIdNow = (draft.linggen && typeof draft.linggen.typeId === "number") ? draft.linggen.typeId : 0;
       if (draft.originId === "random") {
-        oSelStrip.innerHTML = '<span class="rel-pill rel-pill-cauldron">命運盲抽</span><span>開局時將於全部 ' + (app.PROTAG_ORIGINS ? app.PROTAG_ORIGINS.length : 28) + ' 種上等／中等／寒微出身中完全隨機指派命運！</span>';
+        oSelStrip.innerHTML = '<span class="rel-pill rel-pill-cauldron">命運盲抽</span><span>開局時將於全部 ' + (app.PROTAG_ORIGINS ? app.PROTAG_ORIGINS.length : 28) + ' 種出身中隨機指派，並依出身與靈根自動決定入宗起步位階（雜役／外門／內門弟子）！</span>';
       } else {
         var curOg = app.getOriginById ? app.getOriginById(draft.originId) : null;
         if (curOg) {
-          oSelStrip.innerHTML = originBadgeHtml(curOg.id, false) + '<span>' + escHtml(curOg.desc) + "</span>";
+          var startR = E.getOpeningSectRankPreview ? E.getOpeningSectRankPreview(curOg.id, lgIdNow) : (curOg.tier === "poor" ? 0 : (curOg.tier === "good" ? 2 : 1));
+          var startRCfg = (app.SECT_RANKS && app.SECT_RANKS[startR]) || { name: "外門弟子" };
+          var rankPreviewPill = ' <span class="rel-pill rel-pill-spouse" title="依開局出身檔次與靈根自動配發之宗門十二階起點">入宗起步 · 第 ' + (startR + 1) + '/12 階「' + escHtml(startRCfg.name) + '」</span>';
+          oSelStrip.innerHTML = originBadgeHtml(curOg.id, false) + rankPreviewPill + '<span>' + escHtml(curOg.desc) + "</span>";
         }
       }
     }
+    window._syncStartRankPreview = renderStartOriginSelection;
 
     function renderStartOrigins() {
       if (!oList || !app.PROTAG_ORIGINS) return;
@@ -636,11 +642,22 @@ window.XianApp = window.XianApp || {};
     var rObj = app.ROLES[p.role] || app.ROLES.shou;
     rBadge.textContent = rObj.name;
     rBadge.className = "role-badge role-" + rObj.id;
-    $("hud-protag-job").textContent = E.getSectJobText(p);
+    var pRankHud = E.getSectRank ? E.getSectRank(p) : 0;
+    var pRankSuffix = (p.fami !== 9 && !p.fly && !w.inImmortalRealm) ? (" · 第 " + (pRankHud + 1) + "/12 階") : "";
+    $("hud-protag-job").textContent = E.getSectJobText(p) + pRankSuffix;
     $("hud-protag-linggen").textContent = E.getLinggenText(p);
 
-    // Protagonist origin, constitution, meridian injury, rear virginity, travel location & fertility buff badges
+    // Protagonist origin, sect rank/treasure, constitution, meridian injury, rear virginity, travel location & fertility buff badges
     var pb = [];
+    if (p.fami !== 9 && !p.fly && !w.inImmortalRealm && app.SECT_RANKS && app.SECT_RANKS[pRankHud]) {
+      var rObjHud = app.SECT_RANKS[pRankHud];
+      var rGroupTag = rObjHud.group === "elder" ? "高層" : "弟子線";
+      pb.push('<span class="rel-pill rel-pill-spouse" title="' + escHtml(rObjHud.desc) + '">' + rGroupTag + ' · ' + escHtml(rObjHud.name) + "</span>");
+    }
+    var heldTrHud = E.getHeldSectTreasure ? E.getHeldSectTreasure(w) : null;
+    if (heldTrHud) {
+      pb.push('<span class="rel-pill rel-pill-const" title="在位宗主專屬鎮宗之寶：' + escHtml(heldTrHud.activeDesc) + '">鎮宗寶 · ' + escHtml(heldTrHud.name) + "</span>");
+    }
     if (p.originId) {
       var oBadge = originBadgeHtml(p.originId, true);
       if (oBadge) pb.push(oBadge);
@@ -1381,6 +1398,18 @@ window.XianApp = window.XianApp || {};
         var pOg = p.originId && app.getOriginById ? app.getOriginById(p.originId) : null;
         if (!pOg || pOg.tier !== peopleState.originTier) return false;
       }
+      if (peopleState.rankFilter && peopleState.rankFilter !== "all") {
+        if (p.specialType) return false;
+        if (peopleState.rankFilter === "rogue") {
+          if (p.fami !== 9) return false;
+        } else {
+          if (p.fami === 9) return false;
+          var pRf = E.getSectRank ? E.getSectRank(p) : 0;
+          if (peopleState.rankFilter === "group_disciple") { if (pRf > 5) return false; }
+          else if (peopleState.rankFilter === "group_elder") { if (pRf < 6) return false; }
+          else if (String(pRf) !== peopleState.rankFilter) return false;
+        }
+      }
       if (peopleState.onlyRearVirgin && (!p.rearVirgin || p.age < 16)) return false;
       if (peopleState.onlyHasYang && (p.lostYang || p.age < 16)) return false;
       if (peopleState.onlyCanDual && (!p.live || (Boolean(p.fly) !== Boolean(w.inImmortalRealm)) || p.age < 16 || p.love < E.getFeelThreshold(p) || (E.isBloodKin && E.isBloodKin(w.protagonist, p)) || (E.isNpcAbducted && E.isNpcAbducted(p)) || p.isCauldron || (E.isPostpartum && E.isPostpartum(p)))) return false;
@@ -1449,6 +1478,15 @@ window.XianApp = window.XianApp || {};
           '<option value="good"' + (peopleState.originTier === "good" ? " selected" : "") + '>上等吉命出身</option>' +
           '<option value="medium"' + (peopleState.originTier === "medium" ? " selected" : "") + '>中等凡命出身</option>' +
           '<option value="poor"' + (peopleState.originTier === "poor" ? " selected" : "") + '>下等寒微出身</option>' +
+        "</select>" +
+        '<select id="people-rank">' +
+          '<option value="all"' + (peopleState.rankFilter === "all" ? " selected" : "") + '>全部宗門位階</option>' +
+          '<option value="group_disciple"' + (peopleState.rankFilter === "group_disciple" ? " selected" : "") + '>弟子與接班人 (1-6階)</option>' +
+          '<option value="group_elder"' + (peopleState.rankFilter === "group_elder" ? " selected" : "") + '>管理與戰力高層 (7-12階)</option>' +
+          '<option value="rogue"' + (peopleState.rankFilter === "rogue" ? " selected" : "") + '>自由散修</option>' +
+          (app.SECT_RANKS || []).map(function (rk) {
+            return '<option value="' + rk.rank + '"' + (peopleState.rankFilter === String(rk.rank) ? " selected" : "") + '>第' + (rk.rank + 1) + '階 · ' + escHtml(rk.name) + "</option>";
+          }).join("") +
         "</select>" +
         '<select id="people-sort">' +
           '<option value="level"' + (peopleState.sort === "level" ? " selected" : "") + '>按境界</option>' +
@@ -1551,7 +1589,9 @@ window.XianApp = window.XianApp || {};
               (atAbode && p.known ? ' <span class="rel-pill rel-pill-near">身處洞府</span>' : "") +
               (!p.live ? ' <span class="muted">已隕落</span>' : "") +
             "</div>" +
-            '<div class="npc-sub">' + escHtml(E.getSectJobText(p)) + " · " + app.getRealmText(p.levelL, p.levelS) + "</div>" +
+            '<div class="npc-sub">' + escHtml(E.getSectJobText(p)) +
+              (p.fami !== 9 && !p.specialType && E.getSectRank ? (' <span class="muted">（第' + (E.getSectRank(p) + 1) + '階' + (E.getSectRank(p) === 11 ? ' · 閉死關' : '') + '）</span>') : "") +
+              " · " + app.getRealmText(p.levelL, p.levelS) + "</div>" +
             '<div class="muted">好感 ' + Math.floor(p.love) + " · 武力 " + app.formatNum(p.atk) + (!p.lostYang && p.age >= 16 ? " · 元陽未失" : "") + "</div>" +
           "</div>" +
           (p.known
@@ -1877,8 +1917,9 @@ window.XianApp = window.XianApp || {};
       var varBtns = (app.PORTRAIT_VARIANTS || []).map(function (v) {
         return '<button type="button" class="chip-btn' + ((p.portraitVariant || 0) === v.id ? " active" : "") + '" data-protag-var="' + v.id + '">' + escHtml(v.name) + "</button>";
       }).join("");
-      extraMetaHtml = '<div class="profile-section"><h4>主角易容換裝（5 款絕世美男專屬容貌 · 支援本機自訂頭像上傳）</h4>' +
-        '<div class="muted" style="margin-bottom:4px;">主角專屬絕世美男容貌（5 款）</div>' +
+      var protagFaceCnt = app.PROTAG_EXCLUSIVE_COUNT || 8;
+      extraMetaHtml = '<div class="profile-section"><h4>主角易容換裝（' + protagFaceCnt + ' 款絕世美男專屬容貌 · 支援本機自訂頭像上傳）</h4>' +
+        '<div class="muted" style="margin-bottom:4px;">主角專屬絕世美男容貌（' + protagFaceCnt + ' 款）</div>' +
         '<div class="mini-face-grid" style="grid-template-columns:repeat(5, 1fr);margin-bottom:10px;">' + exFaceBtns.join("") + "</div>" +
         '<div class="custom-portrait-bar" style="margin-bottom:10px;">' +
           '<button type="button" class="btn btn-gold btn-sm" data-upload-portrait="0">上傳本機自訂主角頭像（離線儲存）</button>' +
@@ -1961,6 +2002,33 @@ window.XianApp = window.XianApp || {};
           '<div class="sub-line" style="margin-top:4px;">' + escHtml(E.getSectJobText(p)) + " · " + escHtml(E.getCultTypeText(p)) + ' <span class="muted">（點擊頭像可放大鑑賞）</span></div>' +
           pregHtml + ppBanner + injuryBanner + spiritRestBanner + abductedBanner + cauldronBanner + hostileBanner + sameRoleBanner +
           '<div class="profile-stats-grid">' +
+            '<div style="grid-column:1 / -1;"><span class="muted">宗門位階：</span>' + (function () {
+              if (p.specialType) return '<strong class="accent-gold">' + escHtml(E.getSectJobText(p)) + '</strong> <span class="muted">（本命靈伴 · 獨立於宗門體系）</span>';
+              if (p.fami === 9) {
+                var rGuestStr = (p.isProtagonist && w.guestSectId !== null && w.guestSectId !== undefined && app.SECTS[w.guestSectId])
+                  ? (' <span class="rel-pill rel-pill-spouse">兼任 ' + escHtml(app.SECTS[w.guestSectId].name) + ' 客卿長老</span>') : "";
+                return '<strong class="accent-gold">' + escHtml(E.getSectJobText(p)) + '</strong>' + rGuestStr + ' <span class="muted">（無拘無束 · 自由散修）</span>';
+              }
+              var rNum = E.getSectRank ? E.getSectRank(p) : 0;
+              var rCfgP = (app.SECT_RANKS && app.SECT_RANKS[rNum]) || { name: "外門弟子", group: "disciple", stipendGold: 95, expPct: 2, atkPct: 0, shopDisc: 0, desc: "" };
+              var gLbl = rCfgP.group === "elder" ? "管理與戰力高層" : "弟子與接班人階層";
+              var extraTag = "";
+              if (p.isProtagonist && rNum >= 7 && w.sectHallRole && app.SECT_HALL_PEAKS && app.SECT_HALL_PEAKS[w.sectHallRole]) {
+                extraTag += ' <span class="rel-pill rel-pill-const">執掌 · ' + escHtml(app.SECT_HALL_PEAKS[w.sectHallRole].name) + '</span>';
+              }
+              if (p.isProtagonist && rNum === 8 && w.elderBranch) {
+                extraTag += ' <span class="rel-pill rel-pill-spouse">' + (w.elderBranch === "guest_elder" ? "客卿長老（免雜務+25%俸）" : "外門長老（管外門與外交）") + '</span>';
+              }
+              if (rNum === 11) {
+                extraTag += ' <span class="rel-pill rel-pill-const">退居幕後閉死關 · 鎮宗終極核武</span>';
+              }
+              if (p.isProtagonist && E.getHeldSectTreasure) {
+                var trP = E.getHeldSectTreasure(w);
+                if (trP) extraTag += ' <span class="rel-pill rel-pill-spouse">鎮宗之寶 · ' + escHtml(trP.name) + '</span>';
+              }
+              return '<strong class="accent-gold">' + escHtml(E.getSectJobText(p)) + '</strong> <span class="rel-pill">第 ' + (rNum + 1) + '/12 階 · ' + gLbl + '（' + escHtml(rCfgP.name) + '）</span>' + extraTag +
+                '<div class="muted" style="font-size:12px;margin-top:3px;">' + escHtml(rCfgP.desc) + '（月俸 ' + rCfgP.stipendGold + ' 石 · 修煉 +' + rCfgP.expPct + '% · 武力 +' + rCfgP.atkPct + '% · 藏寶閣 -' + rCfgP.shopDisc + '%）</div>';
+            })() + "</div>" +
             '<div><span class="muted">境界：</span><strong>' + app.getRealmText(p.levelL, p.levelS) + "</strong></div>" +
             '<div><span class="muted">靈根：</span><strong class="accent-jade">' + escHtml(E.getLinggenText(p)) + "</strong></div>" +
             '<div style="grid-column:1 / -1;"><span class="muted">出身背景：</span>' + (origInfo ? (originBadgeHtml(origInfo.id, false) + ' <span class="muted" style="margin-left:4px;">' + escHtml(origDescText) + "</span>") : '<span class="muted">天生地養 · 靈體化生</span>') + "</div>" +
@@ -3979,7 +4047,7 @@ window.XianApp = window.XianApp || {};
             '<div class="item-card-desc" style="margin-top:6px;">' + escHtml(pr.stipendNote) + "</div>" +
             '<div style="margin-top:8px;font-size:12.5px;line-height:1.7;">' +
               '境界門檻：<strong style="color:' + (protag.levelL >= pr.minRealm ? "#68d391" : "#fc8181") + '">' + app.REALMS[pr.minRealm].name + '期以上</strong><br/>' +
-              '本宗任務門檻：<strong style="color:' + (curSectTasks >= pr.minTasks ? "#68d391" : "#fc8181") + '">' + curSectTasks + ' / ' + pr.minTasks + ' 次</strong><br/>' +
+              '本宗任務門檻：<strong style="color:' + (curSectTasks >= (isPrimaryNext && promoInfo && promoInfo.effMinTasks !== undefined ? promoInfo.effMinTasks : pr.minTasks) ? "#68d391" : "#fc8181") + '">' + curSectTasks + ' / ' + (isPrimaryNext && promoInfo && promoInfo.effMinTasks !== undefined ? promoInfo.effMinTasks : pr.minTasks) + ' 次</strong>' + (isPrimaryNext && promoInfo && promoInfo.isGuestExempt ? ' <span class="accent-jade">（客卿免雜務折半）</span>' : "") + '<br/>' +
               '考核宗門貢獻：<strong style="color:' + (contrib >= reqCost ? "#f6df87" : "#fc8181") + '">' + reqCost + ' 點</strong>' + (hasDisc ? (' <span class="muted" style="text-decoration:line-through;">' + pr.costContrib + '</span> <span class="accent-jade">(-' + promoInfo.discPct + '%)</span>') : "") +
             "</div>" +
           "</div>" +
@@ -4144,7 +4212,13 @@ window.XianApp = window.XianApp || {};
       var abodeBannerHtml = (app.SCENE_BANNERS && app.SCENE_BANNERS.abode_array)
         ? renderSceneBannerHtml(app.SCENE_BANNERS.abode_array, "洞府五行護法陣 · 天機觀星台")
         : "";
-      body = abodeBannerHtml + '<div style="margin-bottom:12px;">當前持有：<strong class="accent-gold">' + app.formatNum(w.money) + ' 靈石</strong> · 累計自主成丹 <strong>' + (ab.totalCrafted || 0) + '</strong> 枚 · 累計鍛造法寶 <strong>' + (ab.totalForged || 0) + "</strong> 件</div>" +
+      var resCapLv = E.getAbodeMaxFacilityLv ? E.getAbodeMaxFacilityLv(w) : 5;
+      var resLabel = E.getAbodeResidenceLabel ? E.getAbodeResidenceLabel(w) : "修行洞府";
+      var resBannerCard = '<div class="stat-card" style="margin-bottom:10px;border-left:3px solid ' + (resCapLv >= 5 ? "#68D391" : "#F6DF87") + ';">' +
+        '<div class="stat-row"><strong class="accent-gold">當前居所層級：' + escHtml(resLabel) + '</strong><span class="abode-lv-badge">設施上限 Lv.' + resCapLv + ' / 5</span></div>' +
+        (resCapLv < 5 ? '<div class="muted" style="margin-top:4px;">雜役居簡舍（上限 Lv.1）、外門居外圍山峰院舍（上限 Lv.2）；通過外門大比晉升「內門弟子」即可獲賜獨立靈峰洞府並全數解鎖至 Lv.5！</div>' : "") +
+      "</div>";
+      body = abodeBannerHtml + resBannerCard + '<div style="margin-bottom:12px;">當前持有：<strong class="accent-gold">' + app.formatNum(w.money) + ' 靈石</strong> · 累計自主成丹 <strong>' + (ab.totalCrafted || 0) + '</strong> 枚 · 累計鍛造法寶 <strong>' + (ab.totalForged || 0) + "</strong> 件</div>" +
         '<div class="abode-grid">' +
           '<div class="abode-card">' +
             '<div>' +
@@ -5269,10 +5343,22 @@ window.XianApp = window.XianApp || {};
                 '<div class="item-card-desc" style="margin-top:6px;">不失自由之身受聘交好 Lv.1 以上大宗門出任客卿講學，領取重金供奉與特產丹藥！</div>' +
                 '<div style="margin-top:8px;"><select id="sel-rogue-patron" style="width:100%;">' + patronOpts + "</select></div>" +
               "</div>" +
-              '<div class="item-card-actions">' +
-                '<button type="button" class="btn btn-gold btn-sm" data-rogue-act="patronage"' + (!canPatH ? " disabled" : "") + '>' + (protagH.levelL < 2 ? "需金丹期以上" : (canPatH ? "受聘領客卿供奉" : "本月已受聘")) + "</button>" +
+              '<div class="item-card-actions" style="display:flex;gap:6px;flex-wrap:wrap;">' +
+                '<button type="button" class="btn btn-gold btn-sm" data-rogue-act="patronage"' + (!canPatH ? " disabled" : "") + '>' + (protagH.levelL < 2 ? "需金丹期以上" : (canPatH ? "受聘領客卿講學" : "本月已受聘")) + "</button>" +
+                '<button type="button" id="btn-rogue-guest-elder" class="btn btn-outline btn-sm"' + (protagH.levelL < 3 ? " disabled" : "") + '>' + (protagH.levelL < 3 ? "客卿長老需元嬰+" : (w.guestSectId !== null && w.guestSectId !== undefined ? "改聘為此宗客卿長老" : "受聘常任客卿長老 (Lv.2交好)")) + "</button>" +
               "</div>" +
             "</div>" +
+            (w.guestSectId !== null && w.guestSectId !== undefined && app.SECTS[w.guestSectId] ? (
+            '<div class="abode-card" style="border-left:3px solid #F6DF87;">' +
+              '<div>' +
+                '<div class="stat-row"><strong class="accent-gold">常任客卿長老月俸 · ' + escHtml(app.SECTS[w.guestSectId].name) + '</strong><span class="abode-lv-badge">免雜務 · 每月供奉</span></div>' +
+                '<div class="item-card-desc" style="margin-top:6px;">保留散修自由之身且免除日常宗門雜務，每月可領 ' + (680 + (protagH.levelL || 0) * 160) + ' 靈石＋器魂石 ×1 供奉！</div>' +
+              "</div>" +
+              '<div class="item-card-actions">' +
+                '<button type="button" id="btn-claim-stipend" class="btn btn-gold btn-sm"' + (w.lastStipendMonth === curMonthH ? " disabled" : "") + '>' + (w.lastStipendMonth === curMonthH ? "本月客卿供奉已領" : "領取本月客卿供奉") + "</button>" +
+              "</div>" +
+            "</div>"
+            ) : "") +
             '<div class="abode-card">' +
               '<div>' +
                 '<div class="stat-row"><strong class="accent-red">黑市暗榜血金懸賞</strong><span class="abode-lv-badge">江湖散盟 · 每月一次</span></div>' +
@@ -5341,10 +5427,61 @@ window.XianApp = window.XianApp || {};
       ) : "";
 
       body = '<div class="stat-card" style="margin-bottom:12px;">' +
-          '<div class="stat-row" style="flex-wrap:wrap;gap:8px;"><span>當前所屬勢力與職銜：<strong class="accent-gold">' + escHtml(E.getSectJobText(protagH)) + '（' + escHtml(curSectNameH) + "）</strong></span>" +
+          '<div class="stat-row" style="flex-wrap:wrap;gap:8px;"><span>當前所屬勢力與職銜：<strong class="accent-gold">' + escHtml(E.getSectJobText(protagH)) + '（' + escHtml(curSectNameH) + (isRogueH ? "" : (' · 第 ' + (curRankH + 1) + '/12 階')) + "）</strong></span>" +
           (!isRogueH ? '<div style="display:flex;gap:6px;flex-wrap:wrap;"><button type="button" id="btn-jump-sect-halls" class="btn btn-gold btn-xs">走訪五大堂殿閣</button><button type="button" id="btn-jump-sect-rank" class="btn btn-outline btn-xs">十二階職位晉升</button></div>' : "") + "</div>" +
           '<div class="muted" style="margin-top:4px;">十二階晉升體系：雜役 → 外門 → 內門 → 核心真傳 → 親傳關門 → 聖子／道子（或自內門轉任執事管事）→ 堂主峰主 → 外門／客卿長老 → 內門大長老 → 掌門宗主 → 太上老祖！</div>' +
         "</div>" +
+        (!isRogueH ? (function () {
+          var curHalfSH = w.year * 2 + (w.month >= 7 ? 1 : 0);
+          var rankCards = [];
+          if (curRankH >= 3 && curRankH <= 5) {
+            var canCoreC = w.lastCoreCouncilHalfYear !== curHalfSH;
+            rankCards.push('<div class="abode-card" style="border-left:3px solid #68D391;"><div><div class="stat-row"><strong class="accent-jade">核心真傳 · 資源優先與議事權</strong><span class="abode-lv-badge">每半年一次</span></div><div class="item-card-desc" style="margin-top:6px;">領取真傳優先傾斜靈草與器魂石，或列席長老會建言立威！</div></div><div class="item-card-actions"><button type="button" id="btn-core-privilege" class="btn btn-gold btn-sm"' + (!canCoreC ? " disabled" : "") + '>' + (canCoreC ? "行使真傳特權" : "本半年已行使") + '</button></div></div>');
+          }
+          if (curRankH >= 4 && protagH.masterId !== null && protagH.masterId !== undefined) {
+            var mstObjP = E.getPerson(protagH.masterId);
+            if (mstObjP && mstObjP.live && !mstObjP.fly) {
+              var canMstP = w.lastMasterPrivateQuarter !== curQuarterH;
+              rankCards.push('<div class="abode-card" style="border-left:3px solid #90CDF4;"><div><div class="stat-row"><strong style="color:#90CDF4;">關門親傳 · 恩師一對一私授</strong><span class="abode-lv-badge">每季一次</span></div><div class="item-card-desc" style="margin-top:6px;">赴恩師「' + escHtml(mstObjP.name) + '」秘殿領受一對一親授衣缽：修為 +14%、突破 +4%，好感 ≥ 65 更傳師門絕學！</div></div><div class="item-card-actions"><button type="button" id="btn-master-private" class="btn btn-gold btn-sm"' + (!canMstP ? " disabled" : "") + '>' + (canMstP ? "赴秘殿領受親傳" : "本季已請益") + '</button></div></div>');
+            }
+          }
+          if (curRankH === 5) {
+            var canDzF = w.lastDaoziFaceHalfYear !== curHalfSH;
+            rankCards.push('<div class="abode-card" style="border-left:3px solid #F6DF87;"><div><div class="stat-row"><strong class="accent-gold">聖子道子 · 宗門門面揚威九州</strong><span class="abode-lv-badge">第一順位繼承人 · 每半年</span></div><div class="item-card-desc" style="margin-top:6px;">代表本宗迎戰他宗天驕或巡禮十宗仙坊；日後宗主退位或飛升將由你享第一順位繼承大典！</div></div><div class="item-card-actions"><button type="button" id="btn-daozi-face" class="btn btn-gold btn-sm"' + (!canDzF ? " disabled" : "") + '>' + (canDzF ? "代表本宗揚威立威" : "本半年已巡禮") + '</button></div></div>');
+          }
+          if (curRankH >= 6) {
+            var canDea = w.lastDeaconQuarter !== curQuarterH;
+            rankCards.push('<div class="abode-card" style="border-left:3px solid #90CDF4;"><div><div class="stat-row"><strong style="color:#90CDF4;">執事管事 · 具體公務督辦</strong><span class="abode-lv-badge">每季一次</span></div><div class="item-card-desc" style="margin-top:6px;">擇一坐鎮：值守傳功閣審批、主持任務堂派單抽成，或帶隊巡邏坊市稽查收稅！</div></div><div class="item-card-actions"><button type="button" id="btn-deacon-duty" class="btn btn-gold btn-sm"' + (!canDea ? " disabled" : "") + '>' + (canDea ? "督辦執事公務" : "本季已督辦") + '</button></div></div>');
+          }
+          if (curRankH >= 7 && app.SECT_HALL_PEAKS) {
+            var curPk = w.sectHallRole || "law_peak";
+            var pkBtns = Object.keys(app.SECT_HALL_PEAKS).map(function (pkId) {
+              var pk = app.SECT_HALL_PEAKS[pkId];
+              return '<button type="button" class="group-invite-chip' + (curPk === pkId ? " active" : "") + '" data-pick-hall-peak="' + pkId + '" title="' + escHtml(pk.desc) + '">' + escHtml(pk.name) + '</button>';
+            }).join("");
+            var curPkObj = app.SECT_HALL_PEAKS[curPk] || app.SECT_HALL_PEAKS.law_peak;
+            rankCards.push('<div class="abode-card" style="border-left:3px solid ' + curPkObj.color + ';grid-column:1 / -1;"><div><div class="stat-row"><strong style="color:' + curPkObj.color + ';">堂主／峰主專屬山頭：' + escHtml(curPkObj.name) + '</strong><span class="abode-lv-badge">第 8 階起自選執掌</span></div><div class="item-card-desc" style="margin-top:4px;">' + escHtml(curPkObj.desc) + '</div><div class="group-invite-list" style="margin-top:8px;">' + pkBtns + '</div></div></div>');
+          }
+          if (curRankH === 8) {
+            var curBr = w.elderBranch || "outer_elder";
+            rankCards.push('<div class="abode-card" style="border-left:3px solid #D6BCFA;"><div><div class="stat-row"><strong style="color:#D6BCFA;">長老雙軌路線：' + (curBr === "guest_elder" ? "客卿長老" : "外門長老") + '</strong><span class="abode-lv-badge">第 9 階專屬</span></div><div class="item-card-desc" style="margin-top:4px;">外門長老：統管外門與外交；客卿長老：月俸 +25%、免日常雜務（晉升任務減半）、大劫圍山賞金翻倍！</div></div><div class="item-card-actions" style="display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="btn ' + (curBr === "outer_elder" ? "btn-gold" : "btn-outline") + ' btn-sm" data-pick-elder-branch="outer_elder">轉任外門長老</button><button type="button" class="btn ' + (curBr === "guest_elder" ? "btn-gold" : "btn-outline") + ' btn-sm" data-pick-elder-branch="guest_elder">轉任客卿長老</button></div></div>');
+          }
+          if (curRankH >= 8) {
+            var canOutE = w.lastOuterElderQuarter !== curQuarterH;
+            rankCards.push('<div class="abode-card" style="border-left:3px solid #68D391;"><div><div class="stat-row"><strong class="accent-jade">外門拔擢與外事外交</strong><span class="abode-lv-badge">長老以上 · 每季</span></div><div class="item-card-desc" style="margin-top:6px;">評核拔擢外內門新血並代表本宗出面斡旋他宗外事（貢獻 +110、靈石 +380）！</div></div><div class="item-card-actions"><button type="button" id="btn-outer-elder-duty" class="btn btn-gold btn-sm"' + (!canOutE ? " disabled" : "") + '>' + (canOutE ? "主持外門與外事" : "本季已辦妥") + '</button></div></div>');
+          }
+          if (curRankH === 9) {
+            var canGeC = w.lastGrandElderHalfYear !== curHalfSH;
+            rankCards.push('<div class="abode-card" style="border-left:3px solid #FC8181;"><div><div class="stat-row"><strong class="accent-red">內門大長老 · 長老決策院制衡宗主</strong><span class="abode-lv-badge">第 10 階權柄 · 每半年</span></div><div class="item-card-desc" style="margin-top:6px;">聯署審計否決宗主開支、威壓彈劾施壓讓渡實權，或聯手宗主共固山門加速禪讓！</div></div><div class="item-card-actions"><button type="button" id="btn-grand-elder-council" class="btn btn-danger btn-sm"' + (!canGeC ? " disabled" : "") + '>' + (canGeC ? "召開長老決策院" : "本半年已召開") + '</button></div></div>');
+          }
+          var heldTrSH = E.getHeldSectTreasure ? E.getHeldSectTreasure(w) : null;
+          if (heldTrSH) {
+            var canTrSH = w.lastSectTreasureYear !== w.year;
+            rankCards.push('<div class="abode-card" style="border-left:3px solid #F6DF87;grid-column:1 / -1;"><div><div class="stat-row"><strong class="accent-gold">鎮宗至寶 · ' + escHtml(heldTrSH.name) + '（在位掌門專屬）</strong><span class="abode-lv-badge">每年催動一次</span></div><div class="item-card-desc" style="margin-top:4px;">常駐光環：武力 +' + heldTrSH.atkPct + '% · 修煉 +' + heldTrSH.expPct + '% · 突破 +' + heldTrSH.lvupAdd + '%' + (heldTrSH.dualPct ? (' · 雙修 +' + heldTrSH.dualPct + '%') : '') + '。年度催動特效：' + escHtml(heldTrSH.activeDesc) + '！</div></div><div class="item-card-actions"><button type="button" id="btn-invoke-sect-treasure" class="btn btn-gold btn-sm"' + (!canTrSH ? " disabled" : "") + '>' + (canTrSH ? ('催動鎮宗至寶 ' + escHtml(heldTrSH.name)) : "今年已催動（溫養中）") + '</button></div></div>');
+          }
+          if (!rankCards.length) return "";
+          return '<div class="profile-section" style="margin-bottom:12px;"><h4>當前職階專屬權柄與山頭職能</h4><div class="abode-grid">' + rankCards.join("") + '</div></div>';
+        })() : "") +
         daoStatusBar +
         terrCardHtml +
         legacyStripHtml +
@@ -6556,13 +6693,16 @@ window.XianApp = window.XianApp || {};
             '</div>' +
             '<div class="abode-grid">' + intelList.map(function (ia, aIdx) {
               var iaColor = ia.id === "market_arb" ? "#F6DF87" : (ia.id === "secret_lead" ? "#68D391" : (ia.id === "person_track" ? (ia.isWanted ? "#FC8181" : "#F687B3") : "#90CDF4"));
+              var isBackIssue = idx > 0;
+              var disabledG = ia.done || isBackIssue;
+              var lblG = ia.done ? "本期已執行" : (isBackIssue ? "往期史料僅供查閱" : (ia.btnLabel || "立即執行"));
               return '<div class="abode-card" style="border-left:3px solid ' + iaColor + ';">' +
                 '<div>' +
                   '<div class="stat-row"><strong style="color:' + iaColor + ';">' + escHtml(ia.title) + '</strong><span class="abode-lv-badge">' + escHtml(ia.tag || "情報") + '</span></div>' +
                   '<div class="item-card-desc" style="margin-top:6px;">' + escHtml(ia.desc) + '</div>' +
                 '</div>' +
                 '<div class="item-card-actions">' +
-                  '<button type="button" class="btn ' + (ia.done ? "btn-ghost" : "btn-gold") + ' btn-sm" data-gazette-intel="' + idx + ":" + aIdx + '"' + (ia.done ? " disabled" : "") + '>' + escHtml(ia.done ? "本期已執行" : (ia.btnLabel || "立即執行")) + '</button>' +
+                  '<button type="button" class="btn ' + (disabledG ? "btn-ghost" : "btn-gold") + ' btn-sm" data-gazette-intel="' + idx + ":" + aIdx + '"' + (disabledG ? " disabled" : "") + '>' + escHtml(lblG) + '</button>' +
                 '</div>' +
               '</div>';
             }).join("") + '</div>' +
@@ -9314,6 +9454,28 @@ window.XianApp = window.XianApp || {};
         if (E.promoteSectRank(pTargetNum === 6 ? 6 : undefined)) closeSheet();
         return;
       }
+      if (ev.target.id === "btn-core-privilege") { if (E.triggerCoreDisciplePrivilege && E.triggerCoreDisciplePrivilege()) closeSheet(); return; }
+      if (ev.target.id === "btn-master-private") { if (E.triggerMasterPrivateGuidance && E.triggerMasterPrivateGuidance()) openAbodeModal(); return; }
+      if (ev.target.id === "btn-daozi-face") { if (E.triggerDaoziFaceEvent && E.triggerDaoziFaceEvent()) closeSheet(); return; }
+      if (ev.target.id === "btn-deacon-duty") { if (E.triggerDeaconDuty && E.triggerDeaconDuty()) closeSheet(); return; }
+      if (ev.target.id === "btn-outer-elder-duty") { if (E.triggerOuterElderDuty && E.triggerOuterElderDuty()) openAbodeModal(); return; }
+      if (ev.target.id === "btn-grand-elder-council") { if (E.triggerGrandElderCouncil && E.triggerGrandElderCouncil()) closeSheet(); return; }
+      if (ev.target.id === "btn-invoke-sect-treasure") { if (E.invokeSectTreasure && E.invokeSectTreasure()) openAbodeModal(); return; }
+      if (ev.target.id === "btn-rogue-guest-elder") {
+        var selRg = $("sel-rogue-patron");
+        if (selRg && E.acceptRogueGuestElder && E.acceptRogueGuestElder(selRg.value)) openAbodeModal();
+        return;
+      }
+      var pickPeakBtn = ev.target.closest("[data-pick-hall-peak]");
+      if (pickPeakBtn) {
+        if (E.chooseSectHallPeak && E.chooseSectHallPeak(pickPeakBtn.getAttribute("data-pick-hall-peak"))) openAbodeModal();
+        return;
+      }
+      var pickBranchBtn = ev.target.closest("[data-pick-elder-branch]");
+      if (pickBranchBtn) {
+        if (E.chooseElderBranch && E.chooseElderBranch(pickBranchBtn.getAttribute("data-pick-elder-branch"))) openAbodeModal();
+        return;
+      }
     });
 
     // Delegated inputs inside People / Expedition / Logs / Memories / Matchmake modals
@@ -9321,6 +9483,7 @@ window.XianApp = window.XianApp || {};
       if (ev.target.id === "people-sect") { peopleState.sect = ev.target.value; openPeopleModal(); }
       else if (ev.target.id === "people-role") { peopleState.role = ev.target.value; openPeopleModal(); }
       else if (ev.target.id === "people-origin-tier") { peopleState.originTier = ev.target.value; openPeopleModal(); }
+      else if (ev.target.id === "people-rank") { peopleState.rankFilter = ev.target.value; openPeopleModal(); }
       else if (ev.target.id === "people-sort") { peopleState.sort = ev.target.value; openPeopleModal(); }
       else if (ev.target.id === "sel-exp-comp") { expeditionCompanionId = parseInt(ev.target.value, 10) || 0; }
       else if (ev.target.id === "sel-duel-ally") { E.setDuelAlly(parseInt(ev.target.value, 10) || null); openDuelModal(); }

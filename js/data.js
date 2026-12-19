@@ -2940,101 +2940,129 @@ window.XianApp = window.XianApp || {};
     harmony: { name: "紅塵同心合歡訣", dmgMult: 1.26, shieldMult: 0.38, healPct: 0.12, lifesteal: 0.0,  reflect: false, desc: "合歡／妙音／凌霄／世家／散修連攜奧義：攻守兼備並額外提升雙方好感 +8！" }
   };
 
-  // v23: Rich Xianxia Sect Task Hall Catalog (12 archetypes across 3 difficulty tiers, scaled to realm!)
+  // v23/v74: Rich Xianxia Sect Task Hall Catalog (Handyman chores + Outer/Inner/Core realm-tiered missions!)
   app.SECT_TASK_CATALOG = [
     {
-      id: "st_patrol", name: "巡山清剿山外邪修", tier: "乙級", minRealm: 0, category: "巡山鎮邪",
-      desc: "近日山門外圍頻現散修劫匪騷擾靈藥田，執事堂命弟子下山巡查並驅離宵小。",
+      id: "st_chore_water", name: "靈潭挑水灌溉靈田", tier: "丁級", minRealm: 0, onlyHandyman: true, category: "雜役庶務",
+      desc: "晨霧未散，管事催促雜役弟子赴後山靈潭挑運清泉，逐畝澆灌外門藥圃靈苗。",
+      safeChoice: { label: "腳踏實地往返挑水澆滿十畝靈田", desc: "100% 穩妥 · 貢獻 +14 · 靈石 · 體魄磨礪靈氣微漲", risk: 0.0 },
+      boldChoice: { label: "引氣入體一次挑起四桶寒潭靈水", desc: "貢獻 +22 · 靈草 ×1 · 修為小進（18% 氣力不濟閃腰輕傷）", risk: 0.18 },
+      baseMoney: 55, baseContrib: 14, boldContrib: 22, rewardKind: "herb", repType: "righteous"
+    },
+    {
+      id: "st_chore_farm", name: "藥圃種田鋤草除蟲", tier: "丁級", minRealm: 0, onlyHandyman: true, category: "雜役庶務",
+      desc: "外門靈田雜草叢生且時有蝕靈蟲啃咬幼苗，雜役房點名派你下田鬆土除害。",
+      safeChoice: { label: "細心除草捉蟲並培土施肥", desc: "100% 穩妥 · 貢獻 +14 · 靈石 · 獲一階靈草 ×1", risk: 0.0 },
+      boldChoice: { label: "連夜翻墾邊角荒地試種殘餘靈種", desc: "貢獻 +24 · 靈草 ×2（16% 勞累過度微損氣血）", risk: 0.16 },
+      baseMoney: 50, baseContrib: 14, boldContrib: 24, rewardKind: "herb", repType: "righteous"
+    },
+    {
+      id: "st_chore_mine", name: "後山寒脈採掘靈礦", tier: "丁級", minRealm: 0, onlyHandyman: true, category: "雜役庶務",
+      desc: "器堂急需粗煉靈石礦胚，庶務管事令記名與雜役弟子入後山礦洞輪班開採。",
+      safeChoice: { label: "於礦洞淺層按額鑿取粗靈礦", desc: "100% 穩妥 · 貢獻 +16 · 靈石 · 基礎礦材機會", risk: 0.0 },
+      boldChoice: { label: "深入寒脈裂隙多掘精純靈礦", desc: "貢獻 +26 · 鑄劍靈材 ×1（22% 落石擦傷）", risk: 0.22 },
+      baseMoney: 65, baseContrib: 16, boldContrib: 26, rewardKind: "ore", repType: "righteous"
+    },
+    {
+      id: "st_chore_sweep", name: "山門石階打掃清塵", tier: "丁級", minRealm: 0, onlyHandyman: true, category: "雜役庶務",
+      desc: "宗門廣場與傳功閣青石台階積滿落葉，雜役須於卯時前清掃潔淨方可領取微薄工錢。",
+      safeChoice: { label: "靜心揮帚掃淨千級青石長階", desc: "100% 穩妥 · 貢獻 +14 · 心魔 -3 · 領悟基礎吐納", risk: 0.0 },
+      boldChoice: { label: "打掃傳功閣外廊時留心偷記師兄練氣口訣", desc: "貢獻 +20 · 突破率 +2% · 靈氣增長（15% 遭執事訓斥扣半俸）", risk: 0.15 },
+      baseMoney: 48, baseContrib: 14, boldContrib: 20, rewardKind: "calm", repType: "righteous"
+    },
+    {
+      id: "st_patrol", name: "巡山清剿山外邪修", tier: "乙級", minRealm: 0, minRank: 1, category: "巡山鎮邪",
+      desc: "近日山門外圍頻現散修劫匪騷擾靈藥田，執事堂命外門以上弟子下山巡查並驅離宵小。",
       safeChoice: { label: "沿途布設預警靈陣驅離宵小", desc: "穩妥完成 · 貢獻 +24 · 靈石 · 清譽 +3", risk: 0.08 },
       boldChoice: { label: "孤身深入峽谷正面剿滅首惡", desc: "高回報（貢獻 +40、額外靈石與鑄劍靈材）· 武力不足恐負輕傷", risk: 0.30 },
       baseMoney: 160, baseContrib: 24, boldContrib: 40, rewardKind: "ore", repType: "righteous"
     },
     {
-      id: "st_herb_gather", name: "丹堂靈草採集繳納", tier: "丙級", minRealm: 0, category: "採藥煉丹",
+      id: "st_herb_gather", name: "丹堂靈草採集繳納", tier: "丙級", minRealm: 0, minRank: 1, category: "採藥煉丹",
       desc: "宗門丹堂急需新鮮靈草開爐煉丹，請前往後山藥谷採集或自備藥材上繳。",
       safeChoice: { label: "於外圍藥坡細心採集普通靈草", desc: "100% 穩妥 · 貢獻 +20 · 靈石 · 獲隨機靈草 ×1", risk: 0.0 },
       boldChoice: { label: "攀赴懸崖靈霧處摘取高階珍草", desc: "高回報（貢獻 +34、靈草 ×3）· 25% 機率滑落微傷", risk: 0.25 },
       baseMoney: 130, baseContrib: 20, boldContrib: 34, rewardKind: "herb", repType: "righteous"
     },
     {
-      id: "st_guest_host", name: "迎賓閣接待他宗男修使者", tier: "丙級", minRealm: 0, category: "仙門外交",
+      id: "st_guest_host", name: "迎賓閣接待他宗男修使者", tier: "丙級", minRealm: 0, minRank: 1, category: "仙門外交",
       desc: "九州友宗遣派俊雅使者前來拜會論道，長老委派你於迎賓花廳奉茶款待。",
       safeChoice: { label: "備齊靈茶佳釀以禮相待談經論道", desc: "穩妥完成 · 貢獻 +22 · 必結識 1 位他宗男修並漲好感 +10", risk: 0.0 },
       boldChoice: { label: "私下邀赴桃花水閣品酒切磋風月", desc: "貢獻 +32 · 艷名 +6 · 結識男修並大幅提升好感 +16", risk: 0.12 },
       baseMoney: 140, baseContrib: 22, boldContrib: 32, rewardKind: "meet_foreign", repType: "allure"
     },
     {
-      id: "st_mentor_junior", name: "傳功閣指點同門師弟", tier: "丙級", minRealm: 0, category: "師門傳功",
+      id: "st_mentor_junior", name: "傳功閣指點同門師弟", tier: "丙級", minRealm: 0, minRank: 2, category: "師門傳功",
       desc: "新入門的年輕師弟吐納屢遇瓶頸，傳功長老請你前往演武坪示範心法運轉。",
       safeChoice: { label: "循序漸進拆解吐納要訣", desc: "100% 穩妥 · 貢獻 +22 · 自身靈氣微漲 · 結識同門男修", risk: 0.0 },
       boldChoice: { label: "親身對練印證實戰劍勢與合氣法門", desc: "貢獻 +35 · 自身靈氣大增 · 同門好感 +14", risk: 0.10 },
       baseMoney: 120, baseContrib: 22, boldContrib: 35, rewardKind: "meet_sect", repType: "righteous"
     },
     {
-      id: "st_incense_trial", name: "合歡秘閣調香驗方", tier: "乙級", minRealm: 0, category: "本宗秘務", onlySects: [0],
+      id: "st_incense_trial", name: "合歡秘閣調香驗方", tier: "乙級", minRealm: 0, minRank: 1, category: "本宗秘務", onlySects: [0],
       desc: "秘閣長老研製新款紅塵催靈香，急需熟悉靈脈流轉的弟子協助試藥校準火候。",
       safeChoice: { label: "依古方穩火慢燉校準藥性", desc: "穩妥完成 · 貢獻 +26 · 艷名 +5 · 獲還春丹 ×1", risk: 0.06 },
       boldChoice: { label: "以自身真元催化九轉秘香", desc: "貢獻 +42 · 純粹陽氣 +1 · 艷名 +8（20% 遭香霧嗆傷）", risk: 0.20 },
       baseMoney: 170, baseContrib: 26, boldContrib: 42, rewardKind: "yang_or_dan", repType: "allure"
     },
     {
-      id: "st_sect_elixir", name: "秘堂煉製養脈靈膏", tier: "乙級", minRealm: 0, category: "宗門秘務", excludeSects: [0],
+      id: "st_sect_elixir", name: "秘堂煉製養脈靈膏", tier: "乙級", minRealm: 0, minRank: 1, category: "宗門秘務", excludeSects: [0],
       desc: "堂內長老研製新款養脈凝元靈膏，急需根基穩固的修士協助把控文武火候並校準藥性。",
       safeChoice: { label: "依古方穩火慢煉校準藥性", desc: "穩妥完成 · 貢獻 +26 · 清譽 +3 · 獲還春丹 ×1", risk: 0.06 },
       boldChoice: { label: "以自身真元溫養提純九轉靈膏", desc: "貢獻 +42 · 純粹陽氣 +1 · 清譽 +6（20% 遭丹氣反震）", risk: 0.20 },
       baseMoney: 170, baseContrib: 26, boldContrib: 42, rewardKind: "yang_or_dan", repType: "righteous"
     },
     {
-      id: "st_vein_calm", name: "鎮壓後山靈脈異動", tier: "乙級", minRealm: 0, category: "護山陣務",
+      id: "st_vein_calm", name: "鎮壓後山靈脈異動", tier: "乙級", minRealm: 0, minRank: 1, category: "護山陣務",
       desc: "地底主靈脈忽生躁動，靈氣倒灌恐損及修煉洞府，急須弟子前往陣眼疏導穩固。",
       safeChoice: { label: "協同陣堂同門輪班引導靈流", desc: "穩妥完成 · 貢獻 +28 · 靈石 · 突破率 +2%", risk: 0.08 },
       boldChoice: { label: "獨自坐鎮陣眼硬納狂暴地脈靈氣", desc: "貢獻 +46 · 靈氣暴增 · 突破率 +4%（28% 經脈反震）", risk: 0.28 },
       baseMoney: 190, baseContrib: 28, boldContrib: 46, rewardKind: "lvup", repType: "righteous"
     },
     {
-      id: "st_escort_boat", name: "護送雲江宗門靈舟", tier: "乙級", minRealm: 0, category: "商路護航",
+      id: "st_escort_boat", name: "護送雲江宗門靈舟", tier: "乙級", minRealm: 0, minRank: 1, category: "商路護航",
       desc: "宗門商隊滿載丹藥靈石沿雲江北上，傳聞沿途有水寇與魔修窺伺，急需精銳隨船護衛。",
       safeChoice: { label: "嚴守甲板結陣示警震懾水寇", desc: "穩妥完成 · 貢獻 +28 · 豐厚靈石 · 隨機結緣機會", risk: 0.10 },
       boldChoice: { label: "主動設餌誘敵反殺劫舟邪修", desc: "貢獻 +48 · 雙倍戰利靈石 · 器魂石 +2（30% 血戰負傷）", risk: 0.30 },
       baseMoney: 230, baseContrib: 28, boldContrib: 48, rewardKind: "dust", repType: "righteous"
     },
     {
-      id: "st_library_copy", name: "藏書閣校勘上古殘卷", tier: "丙級", minRealm: 0, category: "典籍清修",
+      id: "st_library_copy", name: "藏書閣校勘上古殘卷", tier: "丙級", minRealm: 0, minRank: 1, category: "典籍清修",
       desc: "藏書閣尋獲一批年代久遠的雙修與劍道殘卷，須由心細弟子抄錄整理並校對錯漏。",
       safeChoice: { label: "靜心焚香逐頁抄錄校對", desc: "100% 穩妥 · 貢獻 +20 · 心魔 -6 · 自身靈氣增長", risk: 0.0 },
       boldChoice: { label: "一邊校勘一邊以神識參悟殘卷劍意", desc: "貢獻 +32 · 突破率 +3% · 心魔 -10（15% 神識微耗）", risk: 0.15 },
       baseMoney: 120, baseContrib: 20, boldContrib: 32, rewardKind: "calm", repType: "righteous"
     },
     {
-      id: "st_crane_care", name: "靈獸園照料傳訊仙鶴", tier: "丙級", minRealm: 0, category: "靈園庶務",
+      id: "st_crane_care", name: "靈獸園照料傳訊仙鶴", tier: "丙級", minRealm: 0, minRank: 0, category: "靈園庶務",
       desc: "宗門飛鶴園正值換羽季，幾頭高階青鸞與傳訊靈鶴躁動不安，需弟子以靈草安撫。",
       safeChoice: { label: "以靈泉清露溫和餵養梳理羽翼", desc: "100% 穩妥 · 貢獻 +18 · 靈石 · 獲靈草 ×2", risk: 0.0 },
       boldChoice: { label: "乘高階靈鶴巡視百里山谷並採集雲芝", desc: "貢獻 +30 · 靈草 ×3 · 遊歷經驗 +1（15% 氣流微傷）", risk: 0.15 },
       baseMoney: 130, baseContrib: 18, boldContrib: 30, rewardKind: "herb", repType: "righteous"
     },
     {
-      id: "st_ruin_scout", name: "外圍古修秘窟勘探", tier: "甲級", minRealm: 1, category: "秘窟探險",
+      id: "st_ruin_scout", name: "外圍古修秘窟勘探", tier: "甲級", minRealm: 1, minRank: 2, category: "秘窟探險",
       desc: "宗門斥候於群山深處發現一座新裂開的上古洞府外圍，須先遣弟子查探陣法虛實並帶回靈材。",
       safeChoice: { label: "只測繪外圍地形並採集散落靈礦", desc: "較穩妥 · 貢獻 +36 · 靈石 · 獲鑄劍靈材 ×1（同時計入秘境歷練！）", risk: 0.12 },
       boldChoice: { label: "破開偏殿古禁搶奪前人遺寶", desc: "貢獻 +58 · 器魂石 +3 · 機率得法寶（35% 觸發殺陣重傷！）", risk: 0.35 },
       baseMoney: 260, baseContrib: 36, boldContrib: 58, rewardKind: "scout_exp", repType: "righteous"
     },
     {
-      id: "st_spy_hunt", name: "暗查魔淵潛伏暗樁", tier: "甲級", minRealm: 1, category: "執法緝拿", excludeSects: [20],
+      id: "st_spy_hunt", name: "暗查魔淵潛伏暗樁", tier: "甲級", minRealm: 1, minRank: 2, category: "執法緝拿", excludeSects: [20],
       desc: "執法堂密報坊市中藏有刺探本宗靈脈與竊擄弟子的魔修暗樁，命精銳暗中揪出斬草除根。",
       safeChoice: { label: "暗中尾隨查清名單回報執法長老", desc: "穩妥 · 貢獻 +38 · 靈石 · 清譽 +8", risk: 0.12 },
       boldChoice: { label: "趁夜單刀直入窩點當場擒殺暗樁", desc: "貢獻 +64 · 器魂石 +3 · 陽氣 +1（36% 遭伏暗傷！）", risk: 0.36 },
       baseMoney: 280, baseContrib: 38, boldContrib: 64, rewardKind: "dust_yang", repType: "righteous"
     },
     {
-      id: "st_demon_purge", name: "血淵清剿正道細作", tier: "甲級", minRealm: 1, category: "魔域鎮壓", onlySects: [20],
+      id: "st_demon_purge", name: "血淵清剿正道細作", tier: "甲級", minRealm: 1, minRank: 2, category: "魔域鎮壓", onlySects: [20],
       desc: "魔宮密報外圍黑市混入數名窺伺血海靈脈的正道細作，魔將下令精銳速速揪出立威。",
       safeChoice: { label: "設下迷霧魔陣圍捕並押交城主發落", desc: "穩妥 · 貢獻 +38 · 靈石 · 魔威 +8", risk: 0.12 },
       boldChoice: { label: "孤身殺入據點強奪細作隨身仙寶", desc: "貢獻 +64 · 器魂石 +3 · 陽氣 +1（36% 激戰暗傷！）", risk: 0.36 },
       baseMoney: 280, baseContrib: 38, boldContrib: 64, rewardKind: "dust_yang", repType: "demonic"
     },
     {
-      id: "st_traitor_bounty", name: "九州追緝叛門盜寶賊", tier: "甲級", minRealm: 2, category: "高階追緝",
+      id: "st_traitor_bounty", name: "九州追緝叛門盜寶賊", tier: "甲級", minRealm: 2, minRank: 2, category: "高階追緝",
       desc: "一名叛逃散修竊走宗門秘庫法寶逃竄至九州邊陲，宗主懸下甲級重賞令精銳跨州追回。",
       safeChoice: { label: "聯合沿途友宗設網攔截追回秘寶", desc: "穩妥 · 貢獻 +46 · 靈石大獎 · 清譽 +10", risk: 0.14 },
       boldChoice: { label: "千里奔襲獨戰叛徒並反抄其儲物戒", desc: "貢獻 +76 · 高階法寶 ×1 · 豐厚靈石（38% 激戰重創！）", risk: 0.38 },
@@ -3084,6 +3112,30 @@ window.XianApp = window.XianApp || {};
     8:  { 5: "世家少主", 7: "族堂管事主", 10: "世家家主", 11: "鎮族太上老祖" },
     20: { 5: "魔域聖子", 7: "血煞殿主", 10: "魔域教主", 11: "幽冥魔道老祖" },
     100:{ 5: "本宗少宗主", 7: "分殿堂主", 10: "開山宗主", 11: "開山太上老祖" }
+  };
+
+  // v74: Selectable Hall / Peak Leadership Specialties (rank 7+: 堂主／殿主／峰主自選執掌山頭與專業堂殿)
+  app.SECT_HALL_PEAKS = {
+    law_peak:       { id: "law_peak",       name: "執法堂主",   color: "#FC8181", atkPct: 4, expPct: 0, lvupAdd: 0, alcDouble: 0,    raidDef: 5,  siegeAdd: 4,  desc: "執掌刑律戒律：主角武力 +4%、護陣防禦 +5%、山門攻防 +4%，升堂審判額外降通緝。" },
+    dan_peak:       { id: "dan_peak",       name: "丹藥殿主",   color: "#68D391", atkPct: 0, expPct: 4, lvupAdd: 0, alcDouble: 0.06, raidDef: 0,  siegeAdd: 0,  desc: "掌管地火丹殿：煉丹雙倍產出率 +6%、修煉靈氣 +4%，每季丹堂後勤額外減丹毒。" },
+    sword_peak:     { id: "sword_peak",     name: "劍峰峰主",   color: "#F6DF87", atkPct: 8, expPct: 0, lvupAdd: 0, alcDouble: 0,    raidDef: 0,  siegeAdd: 5,  desc: "獨領萬丈劍峰：主角武力 +8%、山門攻防勝率 +5%，實戰鬥法威勢大增。" },
+    array_peak:     { id: "array_peak",     name: "陣峰峰主",   color: "#90CDF4", atkPct: 0, expPct: 2, lvupAdd: 0, alcDouble: 0,    raidDef: 12, siegeAdd: 8,  desc: "鎮守護山陣峰：洞府護陣防禦 +12%、宗門大陣攻防 +8%、修煉 +2%。" },
+    scripture_peak: { id: "scripture_peak", name: "藏經閣首座", color: "#D6BCFA", atkPct: 0, expPct: 8, lvupAdd: 3, alcDouble: 0,    raidDef: 0,  siegeAdd: 0,  desc: "統轄傳功典籍：修煉速率 +8%、破境突破率 +3%，悟道效率冠絕同儕。" }
+  };
+
+  // v74: Ten Major Sects & Custom Sect Signature Treasures (only held & usable by incumbent Sect Leader / Grand Ancestor rank >= 10)
+  app.SECT_TREASURES = {
+    0:   { id: "tr_hehuan",  name: "《紅塵天香寶鏡》", atkPct: 6,  expPct: 6, lvupAdd: 2, dualPct: 12, alcDouble: 0,    stipendPct: 0,  activeDesc: "全宗在世同門好感 +6、凝鍊純粹陽氣 +1、紅塵艷名 +12" },
+    1:   { id: "tr_lingxiao",name: "《太虛鎮岳璽》",   atkPct: 8,  expPct: 6, lvupAdd: 3, dualPct: 0,  alcDouble: 0,    stipendPct: 0,  activeDesc: "正道清譽 +12、九州通緝 -18、靈氣精進 +12%" },
+    2:   { id: "tr_yaowang", name: "《神農九龍鼎》",   atkPct: 4,  expPct: 6, lvupAdd: 2, dualPct: 0,  alcDouble: 0.08, stipendPct: 0,  activeDesc: "體內丹毒歸零、賜本階靈草 ×4、延年益壽 +20 年" },
+    3:   { id: "tr_miaoyin", name: "《九霄霓裳琴》",   atkPct: 6,  expPct: 7, lvupAdd: 2, dualPct: 6,  alcDouble: 0,    stipendPct: 0,  activeDesc: "心魔 -20、道心 +8、靈氣精進 +12%" },
+    4:   { id: "tr_wanjian", name: "《太阿斬天劍》",   atkPct: 12, expPct: 4, lvupAdd: 2, dualPct: 0,  alcDouble: 0,    stipendPct: 0,  activeDesc: "下次突破率 +6%、器魂石 +4、劍意震懾降通緝 -10" },
+    5:   { id: "tr_xingji",  name: "《周天混元星盤》", atkPct: 5,  expPct: 7, lvupAdd: 5, dualPct: 0,  alcDouble: 0,    stipendPct: 0,  activeDesc: "開啟 60 日天機預警、上古殘圖碎片 +1、靈石 +800" },
+    6:   { id: "tr_buddha",  name: "《大日金蓮印》",   atkPct: 7,  expPct: 6, lvupAdd: 4, dualPct: 0,  alcDouble: 0,    stipendPct: 0,  activeDesc: "心魔清零、道心 +10、賜本境破境丹 ×1" },
+    7:   { id: "tr_yao",     name: "《萬妖皇幡》",     atkPct: 11, expPct: 5, lvupAdd: 2, dualPct: 0,  alcDouble: 0,    stipendPct: 0,  activeDesc: "靈石 +900、器魂石 +3、魔威 +10、全妖脈士氣大振" },
+    8:   { id: "tr_noble",   name: "《玄黃族印》",     atkPct: 6,  expPct: 6, lvupAdd: 2, dualPct: 0,  alcDouble: 0,    stipendPct: 15, activeDesc: "世家商路紅利 +1200 靈石、突破率 +5%、清譽 +8" },
+    20:  { id: "tr_demon",   name: "《幽冥鎮獄塔》",   atkPct: 12, expPct: 5, lvupAdd: 2, dualPct: 0,  alcDouble: 0,    stipendPct: 0,  activeDesc: "魔威 +14、純粹陽氣 +1、靈氣精進 +14%" },
+    100: { id: "tr_custom",  name: "《開山鎮宗印》",   atkPct: 8,  expPct: 8, lvupAdd: 3, dualPct: 6,  alcDouble: 0.04, stipendPct: 10, activeDesc: "全宗同門好感 +6 與修為精進、靈石 +900、貢獻 +120" }
   };
 
   // v63: Five Core Functional Sect Departments (宗門五大功能堂殿閣)
