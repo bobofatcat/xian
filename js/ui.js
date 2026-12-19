@@ -2929,9 +2929,10 @@ window.XianApp = window.XianApp || {};
       var venueHtml = '<div class="form-group">' +
         '<label class="field-label">雙修場地景致</label>' +
         '<div class="group-invite-list" id="intimate-venue-list">' +
-          '<button type="button" class="group-invite-chip' + (selectedIntimateVenue === "random" ? " active" : "") + '" data-ivenue="random" title="每回從七大絕美秘閣中隨機抽選場地">隨機秘境</button>' +
+          '<button type="button" class="group-invite-chip' + (selectedIntimateVenue === "random" ? " active" : "") + '" data-ivenue="random" title="每回從已解鎖之絕美秘閣中隨機抽選場地">隨機秘境</button>' +
           (app.INTIMATE_VENUES || []).map(function (v) {
-            return '<button type="button" class="group-invite-chip' + (selectedIntimateVenue === v.id ? " active" : "") + '" data-ivenue="' + v.id + '" title="' + escHtml(v.desc) + '">' + escHtml(v.name) + "</button>";
+            var unlockedV = !E.isIntimateVenueUnlocked || E.isIntimateVenueUnlocked(v.id, w);
+            return '<button type="button" class="group-invite-chip' + (selectedIntimateVenue === v.id ? " active" : "") + '" data-ivenue="' + v.id + '"' + (!unlockedV ? " disabled" : "") + ' title="' + escHtml(unlockedV ? v.desc : (v.unlockHint || v.desc)) + '">' + escHtml(v.name) + (!unlockedV ? " (未解鎖)" : "") + "</button>";
           }).join("") +
         "</div>" +
       "</div>";
@@ -5160,7 +5161,32 @@ window.XianApp = window.XianApp || {};
               '<div class="item-card-actions">' +
                 '<button type="button" id="btn-joint-hunt" class="btn btn-gold btn-sm"' + (w.lastJointHuntQuarter === curSeasonH ? " disabled" : "") + '>' + (w.lastJointHuntQuarter === curSeasonH ? "本季已出征伏妖" : "應召聯手下山伏妖") + "</button>" +
               "</div>" +
-            "</div>";
+            "</div>" +
+
+            (function () {
+              var canImpH = ((protagH.job || 0) >= 1 || protagH.fami === 100) && (w.year - (w.lastImpeachmentYear || -99)) >= 2;
+              var hasArtLv2 = !!(w.customArt && (w.customArt.tier || 0) >= 2);
+              var canPreachH = hasArtLv2 && w.lastCustomPreachYear !== w.year;
+              return '<div class="abode-card">' +
+                '<div>' +
+                  '<div class="stat-row"><strong class="accent-red">長老堂彈劾整肅 · 派系博弈</strong><span class="abode-lv-badge">執事以上 · 每2年一次</span></div>' +
+                  '<div class="item-card-desc" style="margin-top:6px;">應對門內保守派長老彈劾暗潮：憑人脈恩師舌戰壓服、亮劍鐵腕集權抄庫，或重金拉攏執法長老平息風波！</div>' +
+                "</div>" +
+                '<div class="item-card-actions">' +
+                  '<button type="button" id="btn-elder-impeach" class="btn btn-danger btn-sm"' + (!canImpH ? " disabled" : "") + '>' + (((protagH.job || 0) < 1 && protagH.fami !== 100) ? "需內門執事以上" : (canImpH ? "赴長老堂整肅派系" : "近兩年風波已息")) + "</button>" +
+                "</div>" +
+              "</div>" +
+
+              '<div class="abode-card">' +
+                '<div>' +
+                  '<div class="stat-row"><strong class="accent-pink">自創絕學 · 開宗傳功大典</strong><span class="abode-lv-badge">絕學玄階Lv.2 · 每年一次</span></div>' +
+                  '<div class="item-card-desc" style="margin-top:6px;">向全體在世門徒、親生愛子與道侶親傳自創絕學' + (w.customArt ? ("《" + escHtml(w.customArt.name) + "》Lv." + w.customArt.tier) : "（尚未開創）") + '，受傳者永久得五成神韻且反哺主角靈氣 +12%、突破 +4%！</div>' +
+                "</div>" +
+                '<div class="item-card-actions">' +
+                  '<button type="button" id="btn-preach-custom-art" class="btn btn-pink btn-sm"' + (!canPreachH ? " disabled" : "") + '>' + (!hasArtLv2 ? "需自創絕學 Lv.2+" : (w.lastCustomPreachYear === w.year ? "本年已開壇傳功" : "舉辦開宗傳功大典")) + "</button>" +
+                "</div>" +
+              "</div>";
+            })();
           })() +
         "</div>")) +
         festSectionHtml +
@@ -5480,7 +5506,30 @@ window.XianApp = window.XianApp || {};
         }).join("") + "</div>";
     } else if (memoryTab === "chronicle") {
       var tlGroups = E.getChronicleTimeline ? E.getChronicleTimeline(w) : [];
-      body = '<div class="bulk-qol-bar" style="margin-bottom:12px;">' +
+      var stele = E.getLifeChronicleSummary ? E.getLifeChronicleSummary(w) : null;
+      var steleHtml = stele ? (
+        '<div class="stat-card" id="life-stele-card" style="margin-bottom:12px;border-left:4px solid ' + stele.rankColor + ';">' +
+          '<div class="stat-row" style="flex-wrap:wrap;gap:8px;">' +
+            '<div><strong style="font-size:16px;color:' + stele.rankColor + ';">此生仙途碑記 · 道果總評【' + escHtml(stele.rankTitle) + '】</strong>' +
+              ' <span class="abode-lv-badge">綜合道果 ' + stele.score + ' 分</span></div>' +
+            '<span class="muted">第 ' + stele.generation + ' 代 · ' + escHtml(stele.realmText) + ' · ' + escHtml(stele.ageText) + '</span>' +
+          '</div>' +
+          '<div class="item-card-desc" style="margin-top:6px;font-style:italic;">「' + escHtml(stele.epitaph) + '」</div>' +
+          '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;font-size:12.5px;">' +
+            '<span class="mini-pill">仙途成就 ' + stele.achUnlocked + '/' + stele.achTotal + '</span>' +
+            '<span class="mini-pill">紅塵道果 ' + stele.mortalDaoFruits + '/5 層</span>' +
+            '<span class="mini-pill">太古殘識 ' + stele.ancientSoulSeals + '/3 層</span>' +
+            '<span class="mini-pill">天地異火 ' + stele.flamesCnt + ' 朵</span>' +
+            '<span class="mini-pill">道侶側君 ' + stele.spousesCnt + ' 位</span>' +
+            '<span class="mini-pill">親生子嗣 ' + stele.childrenCnt + ' 位</span>' +
+            '<span class="mini-pill">論道摘魁 ' + stele.debateWins + ' 次</span>' +
+            '<span class="mini-pill">家訓：' + escHtml(stele.doctrineName) + '</span>' +
+            '<span class="mini-pill">自創絕學：' + escHtml(stele.customArtName) + '</span>' +
+          '</div>' +
+        '</div>'
+      ) : "";
+      body = steleHtml +
+        '<div class="bulk-qol-bar" style="margin-bottom:12px;">' +
           '<span class="muted">按修煉年份編排主角重要人生里程碑，支援一鍵匯出為章回體離線《浮生仙途傳記》TXT。</span>' +
           '<button type="button" id="btn-export-bio" class="btn btn-gold btn-sm">匯出《浮生仙途傳記》(.txt)</button>' +
         "</div>" +
@@ -8271,6 +8320,15 @@ window.XianApp = window.XianApp || {};
       var spAscBtn = ev.target.closest("[data-summon-spirit-imm]");
       if (spAscBtn) {
         if (E.summonSpiritToImmortal && E.summonSpiritToImmortal(parseInt(spAscBtn.getAttribute("data-summon-spirit-imm"), 10)) && currentSheetMode === "immortal") openImmortalModal();
+        return;
+      }
+      // v58 Delegated Controls: Elder Impeachment & Custom Art Preaching
+      if (ev.target.id === "btn-elder-impeach") {
+        if (E.triggerElderImpeachment && E.triggerElderImpeachment(false)) closeSheet();
+        return;
+      }
+      if (ev.target.id === "btn-preach-custom-art") {
+        if (E.preachCustomArtToLineage && E.preachCustomArtToLineage() && currentSheetMode === "abode") openAbodeModal();
         return;
       }
       if (ev.target.id === "btn-attend-fest") {

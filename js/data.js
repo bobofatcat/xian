@@ -370,7 +370,10 @@ window.XianApp = window.XianApp || {};
     { id: "sword_hall", name: "月下劍閣",     desc: "霜輝滿室、清冽劍氣收斂成溫柔月色的玉床" },
     { id: "temple",     name: "古剎白蓮禪室", desc: "檀香未散、玉珠滑落蒲團畔的破戒禁忌之夜" },
     { id: "star_room",  name: "星台靜室",     desc: "穹頂星盤微光流轉、四下萬籟俱寂的觀星高閣" },
-    { id: "dungeon",    name: "禁室秘窟",     desc: "長明緋燈搖曳、鎖靈陣紋映照偏執執念的深室" }
+    { id: "dungeon",    name: "禁室秘窟",     desc: "長明緋燈搖曳、鎖靈陣紋映照偏執執念的深室" },
+    { id: "ice_lotus",     name: "萬年冰蓮泉",   desc: "【元嬰期解鎖】寒玉冰蓮綻放、冰火肌膚交融（雙修效率 +10% · 順勢清丹毒 -8）", dualBonusPct: 10, detoxAmt: 8, minRealm: 3, unlockHint: "需修至元嬰期以上解鎖" },
+    { id: "bamboo_sword",  name: "古劍閣竹林",   desc: "【金丹期或鑄劍解鎖】月夜翠竹沙沙作響、清冽露水與劍意相纏（好感額外 +2 · 道心 +1）", loveAdd: 2, daoWillAdd: 1, minRealm: 2, needSwordOrRealm: true, unlockHint: "需金丹期或已鑄成本命神劍" },
+    { id: "jade_star_sea", name: "九天瑤池星海", desc: "【飛升仙域或紅塵道果≥2層解鎖】無垠星海雲霧為榻、仙霞漫天（雙修效率 +18% · 默契大增）", dualBonusPct: 18, sdayBonus: 6, needImmortalOrFruits: true, unlockHint: "需飛升太虛仙域或凝聚紅塵道果 ≥ 2 層" }
   ];
 
   // Preset affectionate titles NPCs can call the protagonist (all-male phrasing)

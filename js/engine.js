@@ -1228,7 +1228,13 @@ window.XianApp = window.XianApp || {};
 
       var venue = opts.venue || "auto";
       if (venue === "random") {
-        venue = pick(["boudoir", "spring", "boat", "sword_hall", "temple", "star_room", "dungeon"]);
+        var vPool = ["boudoir", "spring", "boat", "sword_hall", "temple", "star_room", "dungeon"];
+        if (this.isIntimateVenueUnlocked("ice_lotus", w)) vPool.push("ice_lotus");
+        if (this.isIntimateVenueUnlocked("bamboo_sword", w)) vPool.push("bamboo_sword");
+        if (this.isIntimateVenueUnlocked("jade_star_sea", w)) vPool.push("jade_star_sea");
+        venue = pick(vPool);
+      } else if (venue !== "auto" && !this.isIntimateVenueUnlocked(venue, w)) {
+        venue = "auto";
       }
 
       return {
@@ -1240,6 +1246,26 @@ window.XianApp = window.XianApp || {};
         effectiveArtifactId: artObj ? artObj.id : (flavorArtObj ? flavorArtObj.id : ""),
         venue: venue
       };
+    },
+
+    // v58 System 2: Check unlock condition for mythic intimate venues
+    isIntimateVenueUnlocked: function (venueId, world) {
+      var w = world || this.world;
+      var protag = w && w.protagonist;
+      if (!venueId || venueId === "auto" || venueId === "random") return true;
+      var vObj = (app.INTIMATE_VENUES || []).find(function (v) { return v.id === venueId; });
+      if (!vObj) return true;
+      if (!w || !protag) return !vObj.minRealm && !vObj.needImmortalOrFruits;
+      if (vObj.needImmortalOrFruits) {
+        return !!(w.inImmortalRealm || protag.fly || (w.mortalDaoFruits || 0) >= 2);
+      }
+      if (vObj.needSwordOrRealm) {
+        return !!(protag.levelL >= (vObj.minRealm || 2) || (w.sword && w.sword.forged));
+      }
+      if (vObj.minRealm) {
+        return protag.levelL >= vObj.minRealm;
+      }
+      return true;
     },
 
     areRolesNaturalPair: function (roleA, roleB) {
@@ -2201,6 +2227,8 @@ window.XianApp = window.XianApp || {};
         lastAncestralTombYear: -99,
         lastDaoDebateYear: -99,
         daoDebateChampionUntilDay: 0,
+        lastImpeachmentYear: -99,
+        lastCustomPreachYear: -99,
         legacyLineageIds: [],
         sectTasks: [],
         sectTaskRefreshMonth: -99,
@@ -3284,6 +3312,8 @@ window.XianApp = window.XianApp || {};
       w.lastAncestralTombYear = -99;
       w.lastDaoDebateYear = -99;
       w.daoDebateChampionUntilDay = 0;
+      w.lastImpeachmentYear = -99;
+      w.lastCustomPreachYear = -99;
       // Preserve half of prior generation's devoured soul foundation & mortal dao enlightenment as ancestral heritage
       w.soulDevourCount = Math.floor((w.soulDevourCount || 0) / 2);
       w.mortalDaoFruits = Math.floor((w.mortalDaoFruits || 0) / 2);
@@ -4187,6 +4217,12 @@ window.XianApp = window.XianApp || {};
       else if (w.destinyMode === "shura") eff *= (dCfg.dualMult || 1.15);
       if (artObj && artObj.dualExpPct) eff *= (1 + artObj.dualExpPct / 100);
       if (elixirObj && elixirObj.dualPct) eff *= (1 + elixirObj.dualPct / 100);
+      var venueCfg = (app.INTIMATE_VENUES || []).find(function (v) { return v.id === resolvedOpt.venue; });
+      if (venueCfg && venueCfg.dualBonusPct) eff *= (1 + venueCfg.dualBonusPct / 100);
+      if (venueCfg && venueCfg.detoxAmt && (w.pillToxicity || 0) > 0) {
+        w.pillToxicity = Math.max(0, Math.round((w.pillToxicity - venueCfg.detoxAmt) * 10) / 10);
+      }
+      if (venueCfg && venueCfg.daoWillAdd) this.adjustDaoWill(venueCfg.daoWillAdd);
 
       var drainMult = (elixirObj ? (elixirObj.drainMult || 1.0) : 1.0) * (1 - Math.min(0.35, ((pZoneB.drainReduce || 0) + (nZoneB.drainReduce || 0) * 0.5)));
       var drain = Math.min(npc.exp1, Math.max(20, Math.round(this.getMaxExp1(npc) * 0.16 * drainMult)));
@@ -4206,9 +4242,9 @@ window.XianApp = window.XianApp || {};
 
       var jadeSday = (w.abode && app.ABODE_UPGRADES && app.ABODE_UPGRADES.jadeBed)
         ? (app.ABODE_UPGRADES.jadeBed.sdayBonus[clamp((w.abode.jadeBedLv || 1) - 1, 0, 4)] || 0) : 0;
-      var sdayAdd = 8 + jadeSday + (style === "prop_incense" ? 5 : 0) + (artObj ? (artObj.sdayBonus || 0) : 0) + (elixirObj ? (elixirObj.sdayAdd || 0) : 0) + (pMarkB.sdayAdd || 0) + (pZoneB.sdayAdd || 0);
+      var sdayAdd = 8 + jadeSday + (style === "prop_incense" ? 5 : 0) + (artObj ? (artObj.sdayBonus || 0) : 0) + (elixirObj ? (elixirObj.sdayAdd || 0) : 0) + (pMarkB.sdayAdd || 0) + (pZoneB.sdayAdd || 0) + ((venueCfg && venueCfg.sdayBonus) || 0);
       if (w.worldEra === "blood_moon") sdayAdd = Math.round(sdayAdd * 1.4);
-      var loveAddRaw = 4 + (style === "tender" ? 3 : (style === "prop_rope" ? 2 : 0)) + (w.worldEra === "flower_banquet" ? 2 : 0) + (artObj ? (artObj.loveBonus || 0) : 0) + (elixirObj ? (elixirObj.loveAdd || 0) : 0) + (pZoneB.loveAdd || 0);
+      var loveAddRaw = 4 + (style === "tender" ? 3 : (style === "prop_rope" ? 2 : 0)) + (w.worldEra === "flower_banquet" ? 2 : 0) + (artObj ? (artObj.loveBonus || 0) : 0) + (elixirObj ? (elixirObj.loveAdd || 0) : 0) + (pZoneB.loveAdd || 0) + ((venueCfg && venueCfg.loveAdd) || 0);
       if (w.destinyMode === "harem_bloom") loveAddRaw = Math.round(loveAddRaw * 1.15);
       var lustAddRaw = 5 + (style === "dominant" ? 5 : (style === "prop_rope" ? 3 : (style === "prop_incense" ? 2 : 0))) + (artObj && artObj.id === "crimson_rope" ? 6 : 0) + (elixirObj ? (elixirObj.lustAdd || 0) : 0) + (pZoneB.lustAdd || 0);
       npc.sday = (npc.sday || 0) + sdayAdd;
@@ -4284,7 +4320,7 @@ window.XianApp = window.XianApp || {};
       );
 
       // Save memorable intimate encounter into the Romance Memory Album
-      var bObj2P = app.pickSceneBanner ? app.pickSceneBanner(opts.venue || "auto", { fami: npc.fami, contextTag: resolvedCtx, isImprisoned: w.imprisonedBy === npc.id, inImmortalRealm: w.inImmortalRealm }) : null;
+      var bObj2P = app.pickSceneBanner ? app.pickSceneBanner(resolvedOpt.venue || "auto", { fami: npc.fami, contextTag: resolvedCtx, isImprisoned: w.imprisonedBy === npc.id, inImmortalRealm: w.inImmortalRealm }) : null;
       if (bObj2P) scene.bannerKey = bObj2P.id;
       this.addMemory({
         type: brokeRearVirgin ? "firstRear" : (becamePregnant ? "pregnant" : "intimate"),
@@ -6346,7 +6382,7 @@ window.XianApp = window.XianApp || {};
               run.lines.push("與" + comp.name + "於隱藏層寒玉靈泉靈肉共修（靈氣 +" + app.formatNum(spExp) + " · 好感 +15）");
               Engine.appendLifeEpisode(protag, "秘境靈泉", "與" + comp.name + "在「" + realm.name + "」隱藏寒玉靈泉相擁雙修，道心契合倍增。");
               finalizeRun(false, "秘境隱藏靈泉共修圓滿", true);
-              Engine.performImmediateIntimacy(comp.id, undefined, true, { venue: "hotspring" });
+              Engine.performImmediateIntimacy(comp.id, undefined, true, { venue: "spring" });
             }
           });
         }
@@ -18930,6 +18966,10 @@ window.XianApp = window.XianApp || {};
         var rig = (w.reputation && w.reputation.righteous) || 0;
         if (dem < 90 || rig > 10 || this.getCauldrons().length === 0 || Math.random() >= 0.22) return false;
       }
+      // v58 fix: Core Elders & Sect Leaders (job >= 2) face an Elder Hall Impeachment Crisis rather than low-rank disciple expulsion
+      if ((protag.job || 0) >= 2 && this.triggerElderImpeachment) {
+        return this.triggerElderImpeachment(true);
+      }
       var oldFamiEx = protag.fami;
       var oldJobEx = protag.job || 0;
       var curSectName = app.SECTS[oldFamiEx] ? app.SECTS[oldFamiEx].name : "宗門";
@@ -18941,6 +18981,7 @@ window.XianApp = window.XianApp || {};
         w.expelledFromHehuan = true;
         w.sectTradeRoutes = [];
         w.sectContribution = 0;
+        w.curSectTasksDone = 0;
         if (oldJobEx >= 2) Engine.handleSectSuccession({ id: 0, name: protag.name, fami: oldFamiEx, job: oldJobEx });
         var myDiscsEx = Engine.getActiveDisciples(protag, w);
         for (var exi = 0; exi < myDiscsEx.length; exi++) {
@@ -31288,6 +31329,267 @@ window.XianApp = window.XianApp || {};
       return true;
     },
 
+    // =========================================================================
+    // v58 System 1: Lifetime Cultivation Stele & Dao Fruit Rating (此生仙途碑記)
+    // =========================================================================
+    getLifeChronicleSummary: function (world) {
+      var w = world || this.world;
+      if (!w || !w.protagonist) return null;
+      var p = w.protagonist;
+      var st = w.stats || {};
+      var achUnlocked = Object.keys(w.achievements || {}).length;
+      var achTotal = (app.ACHIEVEMENTS && app.ACHIEVEMENTS.length) || 100;
+      var flamesCnt = (w.heavenlyFlames && w.heavenlyFlames.owned) ? w.heavenlyFlames.owned.length : 0;
+      var childrenCnt = (p.childrenIds || []).length;
+      var spousesCnt = (p.partnerId !== null ? 1 : 0) + ((p.concubineIds || []).length);
+      var customArtTier = (w.customArt && w.customArt.tier) || 0;
+      var doctrineObj = (w.clanDoctrine && app.CLAN_DOCTRINES && app.CLAN_DOCTRINES[w.clanDoctrine]) || null;
+
+      var score = (p.levelL || 0) * 65 +
+        (w.inImmortalRealm ? 180 : 0) +
+        achUnlocked * 4 +
+        (w.mortalDaoFruits || 0) * 28 +
+        (w.ancientSoulSeals || 0) * 24 +
+        flamesCnt * 22 +
+        customArtTier * 20 +
+        ((w.sword && w.sword.thunderRank) || 0) * 25 +
+        childrenCnt * 12 +
+        spousesCnt * 15 +
+        (st.daoDebateWinCount || 0) * 35 +
+        ((w.generation || 1) - 1) * 40;
+
+      var rankTitle = "凡塵初探";
+      var rankColor = "#C8D6E5";
+      var epitaph = "初入仙門、道途方啟，尚待歷遍九州風雨以鑄無上金身。";
+      if (score >= 950) {
+        rankTitle = "萬古道祖"; rankColor = "#F6DF87";
+        epitaph = "橫推九天十地、開宗立脈澤被萬世，名號早已刻入三界長河永不磨滅！";
+      } else if (score >= 760) {
+        rankTitle = "太虛仙帝"; rankColor = "#F687B3";
+        epitaph = "已破仙凡之隔並震懾太虛諸庭，仙侶相隨、宗族昌盛，實乃當世絕顛。";
+      } else if (score >= 580) {
+        rankTitle = "紅塵仙尊"; rankColor = "#D6BCFA";
+        epitaph = "歷盡紅塵愛恨與宗門爭鋒，道心如磐、威名遠播十方仙域。";
+      } else if (score >= 420) {
+        rankTitle = "鎮世真君"; rankColor = "#90CDF4";
+        epitaph = "已成一方鎮宗大能，法寶丹道與血脈傳承皆見宏大氣象。";
+      } else if (score >= 280) {
+        rankTitle = "九州巨擘"; rankColor = "#68D391";
+        epitaph = "在資源稀缺的暗林仙界站穩腳跟，機緣與手段兼具，漸露雄主鋒芒。";
+      } else if (score >= 160) {
+        rankTitle = "一方豪傑"; rankColor = "#F6AD55";
+        epitaph = "破境有成、廣結仙緣，已從無名小修脫穎而出。";
+      } else if (score >= 80) {
+        rankTitle = "青雲新秀"; rankColor = "#90CDF4";
+        epitaph = "根基初固、嶄露頭角，前路漫漫大有可為。";
+      }
+
+      return {
+        score: score,
+        rankTitle: rankTitle,
+        rankColor: rankColor,
+        epitaph: epitaph,
+        generation: w.generation || 1,
+        realmText: app.getRealmText ? app.getRealmText(p.levelL, p.levelS) : "",
+        ageText: (p.age || 0) + " / " + this.getMaxAge(p) + " 歲",
+        achUnlocked: achUnlocked,
+        achTotal: achTotal,
+        flamesCnt: flamesCnt,
+        mortalDaoFruits: w.mortalDaoFruits || 0,
+        ancientSoulSeals: w.ancientSoulSeals || 0,
+        childrenCnt: childrenCnt,
+        spousesCnt: spousesCnt,
+        dualCount: st.dualCount || 0,
+        debateWins: st.daoDebateWinCount || 0,
+        doctrineName: doctrineObj ? doctrineObj.name : "尚未立訓",
+        customArtName: w.customArt ? ("《" + w.customArt.name + "》Lv." + w.customArt.tier) : "尚未開創"
+      };
+    },
+
+    // =========================================================================
+    // v58 System 3: Elder Hall Impeachment & Factional Coup (宗門長老堂彈劾危機)
+    // =========================================================================
+    triggerElderImpeachment: function (fromAuto) {
+      var w = this.world;
+      var protag = w && w.protagonist;
+      if (!w || !protag || !protag.live || protag.fly) return false;
+      if (this.isProtagRestricted(w)) {
+        if (!fromAuto) this.emit("toast", this.getProtagRestrictedMsg("赴長老堂平息派系彈劾", w));
+        return false;
+      }
+      if (protag.fami === 9) {
+        if (!fromAuto) this.emit("toast", "散修並無宗門長老堂掣肘！");
+        return false;
+      }
+      if ((protag.job || 0) < 1 && protag.fami !== 100) {
+        if (!fromAuto) this.emit("toast", "須晉升內門以上執事／長老或自創宗主後方涉足長老堂派系博弈！");
+        return false;
+      }
+      if (!fromAuto && (w.year - (w.lastImpeachmentYear || -99)) < 2) {
+        this.emit("toast", "近兩年內長老堂派系風波剛息，門內暫無異動！");
+        return false;
+      }
+      w.lastImpeachmentYear = w.year;
+      var sectName = this.getProtagSectName(w);
+      var affTier = this.getSectAffinity ? this.getSectAffinity(protag.fami, w).tier : 0;
+      var hasMasterBack = !!(protag.masterId !== null && protag.masterId !== undefined && this.getPerson(protag.masterId) && this.getPerson(protag.masterId).live && this.getPerson(protag.masterId).fami === protag.fami);
+      var debatePct = clamp(Math.round(48 + affTier * 10 + (hasMasterBack ? 18 : 0) + Math.round(((w.reputation && w.reputation.righteous) || 0) * 0.25)), 35, 94);
+      var ironPct = clamp(Math.round(44 + protag.levelL * 6 + Math.round(((w.reputation && w.reputation.demonic) || 0) * 0.22)), 32, 92);
+
+      this.queueModal({
+        type: "choices",
+        bypassCooldown: true,
+        bannerKey: "cg_ambush_scheme",
+        bannerTag: "宗門權謀 · 長老堂彈劾",
+        title: sectName + "長老堂彈劾風波 · 派系逼宮！",
+        body: sectName + "內保守派長老聯合執法堂發難，指責你行事專斷、私聚秘藏且聲勢過盛，企圖藉彈劾削去你的山門實權！請立即定策反制：",
+        choices: [
+          {
+            label: "人脈舌戰 · 藉門內清譽與" + (hasMasterBack ? "恩師力保" : "同門附議") + "壓服彈劾！（勝率 " + debatePct + "%）",
+            desc: "勝則壓倒反對派，獲宗門貢獻 +260、清譽 +12、道心 +5；敗則遭罰扣貢獻 -120 與靈石損失",
+            onPick: function () {
+              if (Math.random() * 100 < debatePct) {
+                w.sectContribution = (w.sectContribution || 0) + 260;
+                Engine.addReputation("righteous", 12);
+                Engine.adjustDaoWill(5);
+                Engine.addLog("【舌戰長老堂大勝】" + app.pLink(protag) + "引經據典並得門內親信附議，當庭駁倒彈劾派系，威望倍增（宗門貢獻 +260、清譽 +12、道心 +5）！", {
+                  aboutProtag: true, highlight: "gold", personIds: [0]
+                });
+                app.Audio.chime();
+                Engine.emit("toast", "舌戰群老完勝！貢獻 +260、清譽 +12、道心 +5！");
+              } else {
+                w.sectContribution = Math.max(0, (w.sectContribution || 0) - 120);
+                var fineI = Math.min(w.money, 320);
+                w.money -= fineI;
+                Engine.addLog("【彈劾受挫】保守派長老佔據上風，" + app.pLink(protag) + "被迫讓步繳納罰沒靈石 " + fineI + " 與貢獻 -120 以保全職位。", {
+                  aboutProtag: true, highlight: "danger", personIds: [0]
+                });
+                app.Audio.alert();
+                Engine.emit("toast", "彈劾暫處下風，讓步繳罰款 " + fineI + " 靈石與貢獻 -120！");
+              }
+              Engine.emit("tick", w);
+            }
+          },
+          {
+            label: "鐵腕集權 · 亮劍鎮壓反對派並抄沒私庫！（勝率 " + ironPct + "%）",
+            desc: "勝則震懾全堂並查抄靈石 +" + (800 * (protag.levelL + 1)) + "、器魂石 +3、魔威 +10；敗則遭眾長老聯手震傷（暗傷 8 日）",
+            onPick: function () {
+              if (Math.random() * 100 < ironPct) {
+                var seizeG = 800 * (protag.levelL + 1);
+                w.money += seizeG;
+                w.spiritDust = (w.spiritDust || 0) + 3;
+                Engine.addReputation("demonic", 10);
+                Engine.addLog("【鐵腕平叛 · 威壓山門】" + app.pLink(protag) + "當堂拔劍鎮壓發難長老並藉機清查私庫，收繳靈石 +" + seizeG + "、器魂石 +3，自此全宗莫敢不從！", {
+                  aboutProtag: true, highlight: "gold", personIds: [0]
+                });
+                app.Audio.chime();
+                Engine.emit("toast", "鐵腕集權大捷！查抄靈石 +" + seizeG + "、器魂石 +3！");
+              } else {
+                protag.atk = Math.max(1, Math.round(protag.atk * 0.80));
+                protag.meridianInjuryDays = Math.max(protag.meridianInjuryDays || 0, 8);
+                Engine.addLog("【長老堂交鋒受創】發難長老早有護陣埋伏，" + app.pLink(protag) + "強攻受阻負傷退回洞府（暗傷 8 日、武力暫損 20%）。", {
+                  aboutProtag: true, highlight: "danger", personIds: [0]
+                });
+                app.Audio.alert();
+                Engine.emit("toast", "硬闖長老堂受創（暗傷 8 日）！");
+              }
+              Engine.emit("tick", w);
+            }
+          },
+          {
+            label: "利益交換 · 私下密贈 500 靈石拉攏執法長老",
+            desc: "零風險平息彈劾 · 獲宗門貢獻 +80 並收買 1 位同宗修士好感 +10（心魔 +3）",
+            onPick: function () {
+              var bribeE = Math.min(w.money, 500);
+              w.money -= bribeE;
+              w.sectContribution = (w.sectContribution || 0) + 80;
+              Engine.adjustHeartDemon(3);
+              var elderC = Engine.getAllPersons().find(function (x) {
+                return !x.isProtagonist && x.live && !x.fly && x.fami === protag.fami && (!x.enemyIds || x.enemyIds.indexOf(0) === -1);
+              });
+              if (elderC) {
+                elderC.known = true;
+                Engine.adjustLove(elderC, 10);
+              }
+              Engine.addLog("【長老堂暗度陳倉】" + app.pLink(protag) + "私下以 " + bribeE + " 靈石打點執法派系平息彈劾，獲宗門貢獻 +80" + (elderC ? ("，並令" + app.pLink(elderC) + "暗生親近！") : "。"), {
+                aboutProtag: true, highlight: "pink", personIds: elderC ? [0, elderC.id] : [0]
+              });
+              app.Audio.chime();
+              Engine.emit("toast", "利益交換平息彈劾！宗門貢獻 +80！");
+              Engine.emit("tick", w);
+            }
+          }
+        ],
+        onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); }
+      });
+      this.emit("tick", w);
+      return true;
+    },
+
+    // =========================================================================
+    // v58 System 4: Preach Custom Ultimate Art to Lineage (自創絕學 · 開宗傳功大典)
+    // =========================================================================
+    preachCustomArtToLineage: function () {
+      var w = this.world;
+      var protag = w && w.protagonist;
+      if (!w || !protag || !protag.live) return false;
+      if (this.isProtagRestricted(w)) {
+        this.emit("toast", this.getProtagRestrictedMsg("主持自創絕學開宗傳功大典", w));
+        return false;
+      }
+      if (!w.customArt || (w.customArt.tier || 0) < 2) {
+        this.emit("toast", "須先開創並將本命自創絕學推演至玄階（Lv.2）以上方可開壇傳功！");
+        return false;
+      }
+      if (w.lastCustomPreachYear === w.year) {
+        this.emit("toast", "本年已舉辦過一次自創絕學傳功大典，請待來年再傳門人！");
+        return false;
+      }
+      var recipients = this.getAllPersons().filter(function (x) {
+        return !x.isProtagonist && x.live && !x.isCauldron && !this.isNpcAbducted(x) &&
+          (!x.enemyIds || x.enemyIds.indexOf(0) === -1) &&
+          (x.masterId === 0 || x.graduatedFromProtag || (x.parents && x.parents.indexOf(0) !== -1) || x.partnerId === 0 || x.isConsortOfProtag);
+      }.bind(this));
+      if (recipients.length === 0) {
+        this.emit("toast", "目前膝下尚無在世親傳弟子、親生愛子或道侶可接受自創絕學傳功！");
+        return false;
+      }
+      w.lastCustomPreachYear = w.year;
+
+      var taughtNames = [];
+      for (var ri = 0; ri < recipients.length; ri++) {
+        var r = recipients[ri];
+        var oldRMax = this.getMaxAtk(r, w);
+        r.learnedCustomArt = true;
+        this.syncAtkPreserveRatio(r, oldRMax, w);
+        r.exp = Math.min(this.getMaxExp(r), (r.exp || 0) + Math.round(this.getMaxExp(r) * 0.22));
+        this.adjustLove(r, 7);
+        taughtNames.push(r.name);
+      }
+      var feedbackExp = Math.round(this.getMaxExp(protag) * 0.12);
+      protag.exp = Math.min(this.getMaxExp(protag), (protag.exp || 0) + feedbackExp);
+      protag.lvupBonus = (protag.lvupBonus || 0) + 4;
+      this.adjustDaoWill(4);
+      this.addReputation("righteous", 10);
+
+      this.addLog("【開宗傳功大典 · 《" + w.customArt.name + "》】" + app.pLink(protag) + "登壇向 " + taughtNames.slice(0, 6).join("、") + (taughtNames.length > 6 ? (" 等 " + taughtNames.length + " 人") : "") + "親傳本命自創絕學！受傳眾人永久習得五成絕學神韻、修為 +22%，教學相長亦反哺你靈氣 +" + app.formatNum(feedbackExp) + "、突破 +4%、道心 +4！", {
+        aboutProtag: true, highlight: "gold", personIds: [0].concat(recipients.slice(0, 5).map(function (x) { return x.id; }))
+      });
+      this.addMemory({
+        type: "milestone",
+        title: "開宗立脈 · 傳授《" + w.customArt.name + "》",
+        subtitle: "薪火相承 · " + taughtNames.length + " 位摯愛門徒共修本命絕學",
+        paragraphs: ["靈峰演武台霞光萬道，你將畢生心血推演而成的《" + w.customArt.name + "》（Lv." + w.customArt.tier + "）毫無保留地傳予" + taughtNames.slice(0, 6).join("、") + "等親近之人。道法真意在演武切磋間反哺識海，令你自身境界亦豁然開朗。"],
+        results: [taughtNames.length + " 位門徒／愛子／道侶永久習得《" + w.customArt.name + "》五成增益與修為 +22%", "反哺主角靈氣 +" + app.formatNum(feedbackExp) + " · 突破 +4% · 道心 +4"],
+        personIds: [0]
+      });
+      app.Audio.chime();
+      this.checkAchievements();
+      this.emit("toast", "開宗傳功圓滿！" + taughtNames.length + " 人習得《" + w.customArt.name + "》，反哺突破 +4%！");
+      this.emit("tick", w);
+      return true;
+    },
+
     // v36: Self-Created Signature Ultimate Art Deduction (本命道統 · 自創絕學推演 Lv.1 -> Lv.5)
     createOrUpgradeCustomArt: function (rawName, pathId) {
       var w = this.world;
@@ -34453,6 +34755,8 @@ window.XianApp = window.XianApp || {};
       if (parsed.lastAncestralTombYear === undefined) parsed.lastAncestralTombYear = -99;
       if (parsed.lastDaoDebateYear === undefined) parsed.lastDaoDebateYear = -99;
       if (parsed.daoDebateChampionUntilDay === undefined) parsed.daoDebateChampionUntilDay = 0;
+      if (parsed.lastImpeachmentYear === undefined) parsed.lastImpeachmentYear = -99;
+      if (parsed.lastCustomPreachYear === undefined) parsed.lastCustomPreachYear = -99;
       if (parsed.sword && parsed.sword.thunderRank === undefined) parsed.sword.thunderRank = 0;
       if (parsed.stats) {
         if (parsed.stats.eraCalamityCount === undefined) parsed.stats.eraCalamityCount = 0;
