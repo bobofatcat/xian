@@ -3134,7 +3134,7 @@ window.XianApp = window.XianApp || {};
       if (w.bloodPact && totalDays >= w.bloodPact.dueDay) {
         this.enforceBloodPactDefault();
       }
-      if (protag.levelL < 9 && !this.modalPaused && !this.isProtagRestricted(w)) {
+      if (protag.levelL < 9 && !protag.fly && !w.inImmortalRealm && !this.modalPaused && !this.isProtagRestricted(w)) {
         this.checkProtagLifespanCrisis();
       }
 
@@ -3213,25 +3213,28 @@ window.XianApp = window.XianApp || {};
       if (Math.random() < 0.45 && !this.modalPaused) {
         this.runAutonomousWorldEvent();
       }
+      var isMortalProtag = !protag.fly && !w.inImmortalRealm;
       // Monthly NPC-NPC intimacy & marriage & birth dynamics + monthly bounty board refresh
       if (newMonth) {
         this.runMonthlyWorldDynamics();
         this.refreshMonthlyBounties();
         this.refreshMonthlySectTasks(false);
         this.tickNpcCauldronEcosystem(false);
-        this.checkSectExpulsion(false);
-        if (!w.originFateDone && (w.year >= 2 || protag.levelL >= 1) && w.cauldronMasterId === null && w.imprisonedBy === null && !this.modalPaused && Math.random() < 0.25) {
-          this.triggerOriginFateEvent(false);
-        }
-        // Yaowang Valley quarterly sect-affinity herb gift (Months 3, 6, 9, 12)
-        if (w.month % 3 === 0) {
-          var ywAff = this.getSectAffinity(2, w);
-          if (ywAff.tier >= 1) {
-            var qh = clamp(protag.levelL, 0, 7);
-            w.herbs[qh] = (w.herbs[qh] || 0) + ywAff.tier;
-            this.addLog("【藥王谷交好回饋】藥王谷同道感念交情，按季遣靈鶴致贈「" + app.HERBS[qh].name + "」×" + ywAff.tier + "！", {
-              aboutProtag: true, highlight: "gold", personIds: [0]
-            });
+        if (isMortalProtag) {
+          this.checkSectExpulsion(false);
+          if (!w.originFateDone && (w.year >= 2 || protag.levelL >= 1) && w.cauldronMasterId === null && w.imprisonedBy === null && !this.modalPaused && Math.random() < 0.25) {
+            this.triggerOriginFateEvent(false);
+          }
+          // Yaowang Valley quarterly sect-affinity herb gift (Months 3, 6, 9, 12)
+          if (w.month % 3 === 0) {
+            var ywAff = this.getSectAffinity(2, w);
+            if (ywAff.tier >= 1) {
+              var qh = clamp(protag.levelL, 0, 7);
+              w.herbs[qh] = (w.herbs[qh] || 0) + ywAff.tier;
+              this.addLog("【藥王谷交好回饋】藥王谷同道感念交情，按季遣靈鶴致贈「" + app.HERBS[qh].name + "」×" + ywAff.tier + "！", {
+                aboutProtag: true, highlight: "gold", personIds: [0]
+              });
+            }
           }
         }
       }
@@ -3243,7 +3246,6 @@ window.XianApp = window.XianApp || {};
       }
 
       // Scheduled World Events: only auto-trigger mortal realm events when protagonist has NOT ascended to Taixu Immortal Domain
-      var isMortalProtag = !protag.fly && !w.inImmortalRealm;
       if (isMortalProtag && (w.month === 4 || w.month === 10) && w.day === 15 && !this.isProtagRestricted(w) && !this.isPostpartum(protag)) {
         this.triggerSectFestival();
       }
@@ -3778,6 +3780,9 @@ window.XianApp = window.XianApp || {};
       w.ghostMarketBought = {};
       w.pendingVisitor = null;
       w.pendingModals = [];
+      w.recentModalCooldowns = {};
+      w.claimedRealmQuests = {};
+      w.lastCompanionTravelMonth = -99;
       this.activeSecretRealm = null;
       this.activeDuel = null;
       this.modalPaused = false;
@@ -3913,6 +3918,7 @@ window.XianApp = window.XianApp || {};
         : "";
       this.queueModal({
         type: "choices",
+        bypassCooldown: true,
         title: "薪火相傳 · " + heirTitleTag + "「" + heir.name + "」登基開篇",
         body: "你以「" + heirTitleTag + "」身分正式接掌洞府靈脈，踏上第 " + w.generation + " 代修仙征途。" + legacyFoeHint + "\n請抉擇你接掌基業後的首要開局方針：",
         choices: [
@@ -4004,6 +4010,7 @@ window.XianApp = window.XianApp || {};
         if (w.dans[13] > 0) {
           this.queueModal({
             type: "confirm",
+            bypassCooldown: true,
             bannerKey: "cg_lifespan_candle",
             bannerTag: "大限孤燈 · 壽元將盡",
             title: "壽元已盡 · 燃燈續命",
@@ -4037,6 +4044,7 @@ window.XianApp = window.XianApp || {};
           var heirsEnd = this.getEligibleHeirs();
           this.queueModal({
             type: heirsEnd.length > 0 ? "confirm" : "alert",
+            bypassCooldown: true,
             bannerKey: "cg_lifespan_candle",
             bannerTag: "大限已至 · 塵緣暫歇",
             title: "壽元已盡 · 輪迴終點",
@@ -6006,6 +6014,7 @@ window.XianApp = window.XianApp || {};
       var guestNames = attending.map(function (g) { return g.name; }).join("、");
       this.queueModal({
         type: "choices",
+        bypassCooldown: true,
         title: "洞府四季雅集 · " + sCfg.name,
         body: sCfg.scene + "。\n你廣發靈帖邀請了" + guestNames + "齊聚靈峰共度佳節。席間賓主盡歡，你打算如何引領今次雅集高潮？",
         choices: [
@@ -6126,6 +6135,7 @@ window.XianApp = window.XianApp || {};
 
       this.queueModal({
         type: "choices",
+        bypassCooldown: true,
         title: "雙人仙途同遊 · 攜" + npc.name + "共赴" + sectObj.name,
         body: "你與" + npc.name + "並肩御劍飛抵「" + mapInfo.region + "」。" + mapInfo.landmark + "街市繁華熱鬧，沿途不少修士頻頻回首驚嘆你們二人璧人般的出塵氣度，引得" + npc.name + "眼中微生醋意卻又嘴角含笑。這趟雙人同遊，你想帶他去哪裡？",
         choices: [
@@ -7743,6 +7753,7 @@ window.XianApp = window.XianApp || {};
 
       this.queueModal({
         type: "choices",
+        bypassCooldown: true,
         title: sectName + (protag.fami === 9 ? "委託 · 【" : "任務 · 【") + task.tier + "】" + task.name,
         body: "【" + task.category + "】" + task.desc + "\n穩妥報酬：靈石 +" + task.moneySafe + " · 宗門貢獻 +" + task.contribSafe +
           "\n冒險報酬：靈石 +" + task.moneyBold + " · 宗門貢獻 +" + task.contribBold + "（當前戰力估算成功率約 " + boldSuccPct + "%）",
@@ -11568,7 +11579,8 @@ window.XianApp = window.XianApp || {};
         }
       ];
 
-      if (npc.age >= 16 && !this.isBloodKin(protag, npc)) {
+      var pureLoveVerdict = this.getDestinyConfig(w).pureLoveOnly;
+      if (!pureLoveVerdict && npc.age >= 16 && !this.isBloodKin(protag, npc)) {
         if (!this.isPostpartum(npc)) {
           verdictChoices.push({
             label: "合歡秘術 · 封禁靈力強採元陽",
@@ -11590,7 +11602,7 @@ window.XianApp = window.XianApp || {};
             }
           });
         }
-        if (!npc.isCauldron && npc.partnerId !== 0 && !npc.specialType && this.getCauldrons().length < this.getMaxCauldrons()) {
+        if (!npc.isCauldron && npc.partnerId !== 0 && !npc.specialType && this.getSectRank(npc) !== 11 && this.getCauldrons().length < this.getMaxCauldrons()) {
           verdictChoices.push({
             label: "種下禁紋 · 強擄為洞府爐鼎",
             desc: "將敗敵鎖入靜室爐鼎閣供日後汲取（魔威 +18、清譽 -12 · 初期順從度低，須防叛逃與原宗劫獄！）",
@@ -11603,6 +11615,7 @@ window.XianApp = window.XianApp || {};
 
       this.queueModal({
         type: "choices",
+        bypassCooldown: true,
         title: "激戰告捷 · 勝者裁決",
         body: "你以凌厲劍勢將「" + npc.name + "」（" + this.getSectJobText(npc) + " · " + app.getRealmText(npc.levelL, npc.levelS) + "）壓制在地、令其再無反手之力！" +
           (preNotes.length ? "\n【戰果附加】" + preNotes.join(" · ") : "") + "\n請裁決如何處置手下敗將：",
@@ -11618,6 +11631,15 @@ window.XianApp = window.XianApp || {};
     triggerImprisonment: function (captor) {
       var w = this.world;
       var protag = w.protagonist;
+      if (this.getDestinyConfig(w).pureLoveOnly) {
+        captor.lust = Math.max(40, (captor.lust || 0) - 20);
+        this.addLog(
+          "【紅眼挽留】" + app.pLink(captor) + "見" + app.pLink(protag) + "欲離去時一度目色發暗、緊握你手腕不放，終究不忍相逼，鬆開指尖只低聲懇求你早日歸來（純愛模式已免疫強行囚禁）。",
+          { aboutProtag: true, highlight: "pink", personIds: [0, captor.id] }
+        );
+        this.emit("tick", w);
+        return false;
+      }
       w.imprisonedBy = captor.id;
       w.action = { type: "act4", targetId: captor.id, progress: 0, maxProgress: 20, topId: captor.id, creampie: true };
       this.addLog(
@@ -11639,6 +11661,7 @@ window.XianApp = window.XianApp || {};
       var rescuers = this.getStarredPersons().filter(function (x) {
         return x.id !== captor.id && x.live && !x.fly && x.love >= 75 &&
           !this.isNpcAbducted(x) && !x.isCauldron && !this.isPostpartum(x) &&
+          this.getSectRank(x) !== 11 && !(x.enemyIds && x.enemyIds.indexOf(0) !== -1) &&
           !(x.spiritRestDays && x.spiritRestDays > 0);
       }.bind(this)).sort(function (a, b) { return b.atk - a.atk; });
       if (rescuers.length > 0 && Math.random() < 0.42) {
@@ -12336,6 +12359,7 @@ window.XianApp = window.XianApp || {};
             ascChoices.push({ act: "stay", label: "暫停時光 · 靜覽此世手札與族譜", desc: "自由翻閱記憶冊、成就與歷代履歷，隨時可重啟輪迴" });
             this.queueModal({
               type: "choices",
+              bypassCooldown: true,
               title: "證道飛升 · 仙門大開",
               body: "恭喜 " + p.name + " 歷經紅塵萬千情緣與九重劫難，終於得證無上大道、引動九天仙光白日飛升！\n此刻上界「太虛仙域」已為你敞開仙門，請抉擇你的終盤仙途去向：",
               choices: ascChoices,
@@ -12420,6 +12444,7 @@ window.XianApp = window.XianApp || {};
             var lovers = this.getStarredPersons().filter(function (x) {
               return x.live && !x.fly && x.love >= 95 && x.levelL >= p.levelL - 1 &&
                 !this.isNpcAbducted(x) && !x.isCauldron && !this.isPostpartum(x) &&
+                this.getSectRank(x) !== 11 &&
                 !(x.enemyIds && x.enemyIds.indexOf(0) !== -1);
             }.bind(this));
             if (lovers.length > 0 && Math.random() < 0.5) savior = pick(lovers);
@@ -12443,6 +12468,7 @@ window.XianApp = window.XianApp || {};
             if (w.dans[12] > 0) {
               this.queueModal({
                 type: "confirm",
+                bypassCooldown: true,
                 bannerKey: "cg_tribulation",
                 bannerTag: "天劫垂危 · 劫灰重生",
                 title: "渡劫隕落",
@@ -15878,6 +15904,7 @@ window.XianApp = window.XianApp || {};
               nextRival.known = true;
               this.queueModal({
                 type: "choices",
+                bypassCooldown: true,
                 title: "宗門大比 · 晉級" + nextLabel + "！",
                 body: "恭喜你力克「" + enemy.name + "」通過" + stageLabel + "（已得賞金 " + tr.totalPrize + " 靈石）！\n" + nextLabel + "對手已登台：「" + nextRival.name + "」（" + this.getSectJobText(nextRival) + " · 武力 " + app.formatNum(nextRival.atk) + "）。\n你當前已回氣至武力 " + app.formatNum(protag.atk) + "，是否繼續迎戰？",
                 choices: [
@@ -16123,9 +16150,21 @@ window.XianApp = window.XianApp || {};
         } else if (d.context === "realm_boss" || d.context === "vein_contest" || d.context === "partner_tribulation" || d.context === "ancient_crisis") {
           protag.atk = Math.max(1, Math.round(protag.atk * 0.65));
           protag.meridianInjuryDays = Math.max(protag.meridianInjuryDays || 0, 10);
-          var failTag = d.context === "realm_boss" ? "秘境鎮殿強者交鋒惜敗" : (d.context === "vein_contest" ? "靈脈爭奪戰攻山失利" : "共渡情劫鬥法受挫");
+          var failTag = d.context === "realm_boss"
+            ? "秘境鎮殿強者交鋒惜敗"
+            : (d.context === "vein_contest"
+              ? "靈脈爭奪戰攻山失利"
+              : (d.context === "ancient_crisis" ? "九州上古禁地奪寶失利" : "共渡情劫鬥法受挫"));
           this.addLog("【" + failTag + "】" + app.pLink(protag) + "不敵" + app.pLink(enemy) + "負傷退走，經脈暗傷 10 日（待養精蓄銳後可再行一戰）。", {
             aboutProtag: true, highlight: "danger", personIds: [0, enemy.id]
+          });
+        } else if (d.context === "prodigy_duel") {
+          protag.atk = Math.max(1, Math.round(protag.atk * 0.72));
+          var pLoseExp = Math.round(this.getMaxExp(protag) * 0.05);
+          protag.exp = Math.min(this.getMaxExp(protag), protag.exp + pLoseExp);
+          this.adjustLove(enemy, 4);
+          this.addLog("【問劍氣運之子惜敗】" + app.pLink(protag) + "與氣運之子" + app.pLink(enemy) + "問劍三合略遜半招負輕傷，卻自對方劍意中悟得一縷妙理（靈氣 +" + app.formatNum(pLoseExp) + " · 雙方惺惺相惜不結仇怨）。", {
+            aboutProtag: true, highlight: "gold", personIds: [0, enemy.id]
           });
         } else if (d.context === "rogue_contract") {
           protag.atk = Math.max(1, Math.round(protag.atk * 0.65));
@@ -16190,7 +16229,7 @@ window.XianApp = window.XianApp || {};
                   this.addLog("【靈伴重創護主】" + app.pLink(aFail) + "為掩護你撤離遭" + app.pLink(enemy) + "重創，被迫退回本源休養 35 日！", {
                     aboutProtag: true, highlight: "danger", personIds: [0, aFail.id, enemy.id]
                   });
-                } else if ((enemy.fami === 20 || enemy.lust >= 55) && Math.random() < 0.35) {
+                } else if (!this.getDestinyConfig(w).pureLoveOnly && (enemy.fami === 20 || enemy.lust >= 55) && Math.random() < 0.35) {
                   this.createRescueMission(aFail, enemy, "助戰落敗為掩護主角反遭強敵擄走");
                 } else {
                   this.addLog("【伴侶同受重創】助戰的" + app.pLink(aFail) + "在敗退中替你硬受餘波，身負經脈暗傷 15 日！", {
@@ -19057,10 +19096,11 @@ window.XianApp = window.XianApp || {};
       if (w.cauldronMasterId !== null) return false;
       if (this.isPostpartum(protag) || this.isLatePregnant(protag)) return false;
       if (masterNpc.age < 16 || masterNpc.specialType || this.isBloodKin(protag, masterNpc)) return false;
-      if (w.worldRules && w.worldRules.allowProtagCauldron === false) {
+      if ((w.worldRules && w.worldRules.allowProtagCauldron === false) || this.getDestinyConfig(w).pureLoveOnly) {
         protag.atk = Math.max(1, Math.round(protag.atk * 0.55));
         protag.meridianInjuryDays = Math.max(protag.meridianInjuryDays || 0, 12);
-        this.addLog("【險象逃生】" + app.pLink(masterNpc) + "原本意圖將你生擒收作爐鼎（" + (reason || "激戰失利") + "），幸得護身保命玉佩觸發傳送遁走，僅受重傷暗傷 12 日（已於世界規則關閉主角淪為爐鼎）。", {
+        var shieldReason = this.getDestinyConfig(w).pureLoveOnly ? "純愛模式免疫主角淪為爐鼎" : "已於世界規則關閉主角淪為爐鼎";
+        this.addLog("【險象逃生】" + app.pLink(masterNpc) + "原本意圖將你生擒收作爐鼎（" + (reason || "激戰失利") + "），幸得護身保命玉佩觸發傳送遁走，僅受重傷暗傷 12 日（" + shieldReason + "）。", {
           aboutProtag: true, highlight: "danger", personIds: [0, masterNpc.id]
         });
         return false;
@@ -19601,19 +19641,22 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var protag = w && w.protagonist;
       if (!w || !protag || !protag.live || protag.fly || this.isProtagRestricted(w) || this.isPostpartum(protag)) return false;
+      if (this.getDestinyConfig(w).pureLoveOnly) return false;
       var scens = app.FORCED_RESCUE_SCENARIOS || [];
       if (!scens.length) return false;
       var scen = forceScenarioId ? (scens.find(function (s) { return s.id === forceScenarioId; }) || scens[0]) : pick(scens);
 
-      // Pick a formidable coercer NPC (prefers higher or comparable realm, hostile/demon/prideful; exclude abducted, postpartum, consorts & blood kin!)
+      // Pick a formidable coercer NPC (prefers higher or comparable realm, hostile/demon/prideful; exclude abducted, postpartum, consorts, rank-11 ancestors & blood kin!)
       var foePool = this.getAllPersons().filter(function (x) {
         return !x.isProtagonist && x.live && !x.fly && x.age >= 18 && !x.specialType && !x.isCauldron &&
           !this.isNpcAbducted(x) && !this.isPostpartum(x) && !this.isBloodKin(protag, x) &&
+          this.getSectRank(x) !== 11 &&
           x.partnerId !== 0 && !x.isConsortOfProtag && x.levelL >= protag.levelL;
       }.bind(this));
       var foe = foePool.length ? pick(foePool) : this.getAllPersons().find(function (x) {
         return !x.isProtagonist && x.live && !x.fly && x.age >= 18 && !x.isCauldron && !this.isNpcAbducted(x) &&
-          !this.isPostpartum(x) && !this.isBloodKin(protag, x) && x.partnerId !== 0 && !x.isConsortOfProtag;
+          !this.isPostpartum(x) && !this.isBloodKin(protag, x) && this.getSectRank(x) !== 11 &&
+          x.partnerId !== 0 && !x.isConsortOfProtag;
       }.bind(this));
       if (!foe) return false;
       foe.known = true;
@@ -19622,7 +19665,7 @@ window.XianApp = window.XianApp || {};
       if (scen.id === "hostage_ransom") {
         var kin = this.getAllPersons().filter(function (x) {
           return !x.isProtagonist && x.id !== foe.id && x.live && !x.fly && x.known && x.love >= 15 &&
-            !x.isCauldron && !this.isNpcAbducted(x);
+            !x.isCauldron && !this.isNpcAbducted(x) && this.getSectRank(x) !== 11;
         }.bind(this));
         hostage = kin.length ? pick(kin) : null;
         if (!hostage) scen = scens[1] || scens[0]; // Fallback to sealed_array if no hostage target
@@ -22550,6 +22593,7 @@ window.XianApp = window.XianApp || {};
       } else if (scen === "rival_spar") {
         this.queueModal({
           type: "choices",
+          bypassCooldown: true,
           title: "同門較勁 · 師兄「" + fel.name + "」的切磋戰帖",
           body: "同拜於恩師「" + mst.name + "」座下的師兄「" + fel.name + "」（" + app.getRealmText(fel.levelL, fel.levelS) + " · 好感 " + Math.floor(fel.love) + "）見你近來頗得師尊賞識，按劍攔在竹林道上邀你切磋較勁，眼底藏著幾分不甘與好勝。",
           choices: [
@@ -22607,6 +22651,7 @@ window.XianApp = window.XianApp || {};
       } else if (scen === "secret_outing") {
         this.queueModal({
           type: "choices",
+          bypassCooldown: true,
           title: "同門結伴 · 與「" + fel.name + "」共探古洞",
           body: "同門師兄「" + fel.name + "」尋得一處藏於幽谷的古修殘洞，特邀你一同下山探險。行至石室深處，守陣傀儡驟然甦醒封鎖退路！",
           choices: [
@@ -25687,6 +25732,19 @@ window.XianApp = window.XianApp || {};
           !(x.enemyIds && x.enemyIds.indexOf(0) !== -1) && !(protag.enemyIds && protag.enemyIds.indexOf(x.id) !== -1);
       }.bind(this)).slice(0, 5);
       if (!validP.length) return null;
+      // v78: Enforce pureLoveOnly rule — never run group NP intimacy in pure-love mode; downgrade gracefully to 2P
+      if (this.getDestinyConfig(w).pureLoveOnly) {
+        var soloPure = (protag.partnerId !== null)
+          ? (validP.find(function (x) { return x.id === protag.partnerId; }) || null)
+          : (validP.find(function (x) { return this.evaluatePairRoles(protag, x, false).allowed; }.bind(this)) || null);
+        if (!soloPure) {
+          this.emit("toast", "純愛模式下僅可與唯一摯愛單人雙修，不可展開多人共歡！");
+          return null;
+        }
+        return this.performImmediateIntimacy(soloPure.id, undefined, true, {
+          style: cfg.style || "tender", lengthMode: "long", venue: cfg.venue || "boudoir", artifactId: "random", contextTag: cfg.contextTag || ""
+        });
+      }
 
       var allM = [protag].concat(validP);
       var tops = [];
@@ -35818,6 +35876,7 @@ window.XianApp = window.XianApp || {};
       if (st.stage === 1) {
         this.queueModal({
           type: "choices",
+          bypassCooldown: true,
           title: meta.title + " · 第二幕",
           body: "重塑太古真仙之軀最關鍵的奇藥「九轉生骨蓮」現身於陰陽靈谷！谷中既有暴躁妖王守護，藥王谷執事亦願以靈石交易，古尊殘魂則悄聲提醒也可用你的純粹陽氣溫養玉魂替代藥引。",
           choices: [
@@ -35872,6 +35931,7 @@ window.XianApp = window.XianApp || {};
       // Stage 2: Ancient Sovereign Resurrected as a Brand-New High-Realm Living NPC from NAME_POOL!
       this.queueModal({
         type: "choices",
+        bypassCooldown: true,
         title: meta.title + " · 第三幕終章",
         body: "九轉生骨蓮於洞府靈台徐徐綻放，九色雷光散盡後，一襲銀白仙袍、眉眼如畫的萬年古修強者自蓮瓣中睜眸踏出！他望著親手助自己重臨人間的你，長揖及地，願由你定下兩人今後的歸屬名分：",
         choices: [
@@ -35990,6 +36050,7 @@ window.XianApp = window.XianApp || {};
           }
           this.queueModal({
             type: "choices",
+            bypassCooldown: true,
             title: meta.title + " · 第一幕",
             body: "北荒魔霧散處，一座斷裂的太古魔碑滲出血色契紋，引得正魔各方暗探蠢動。你走近古碑，竟察覺血契深處封存著魔尊秘藏的玄奧脈絡" + (hasDarkOrigin ? "——你特殊的早年經歷竟與這道古老魔紋產生奇妙共鳴！" : "。"),
             choices: chD1,
@@ -36000,6 +36061,7 @@ window.XianApp = window.XianApp || {};
         if (st.stage === 1) {
           this.queueModal({
             type: "choices",
+            bypassCooldown: true,
             title: meta.title + " · 第二幕",
             body: "循血契潛入魔淵雙生祭壇，只見魔域左右護法正為爭奪祭壇中央的太古魔心火拼得血雨腥風。雙方皆未察覺你已抵達陣眼，該如何落子？",
             choices: [
@@ -36033,6 +36095,7 @@ window.XianApp = window.XianApp || {};
         // Stage 2: Demon Pact Finale
         this.queueModal({
           type: "choices",
+          bypassCooldown: true,
           title: meta.title + " · 第三幕終章",
           body: "血色星光貫通祭壇，沉睡千年的太古魔心劇烈搏動！一縷俊美邪魅的魔君真影在血霧中凝聚，你掌握著此心最終歸屬——",
           choices: [
@@ -36152,6 +36215,7 @@ window.XianApp = window.XianApp || {};
           }
           this.queueModal({
             type: "choices",
+            bypassCooldown: true,
             title: meta.title + " · 第一幕",
             body: "午夜鬼市燈火幽綠，暗拍台上竟呈出一枚刻有奇特古老徽記的幽冥玉符，傳言乃通往九州隱秘秘庫的信物" + (hasInsightOrigin ? "——你細看那道密紋，竟與你過往出身所知的秘記如出一轍！" : "。"),
             choices: chG1,
@@ -36162,6 +36226,7 @@ window.XianApp = window.XianApp || {};
         if (st.stage === 1) {
           this.queueModal({
             type: "choices",
+            bypassCooldown: true,
             title: meta.title + " · 第二幕",
             body: "你持信物登上迷霧江面的幽冥畫舫，戴著白玉面具的鬼市少主隔著珠簾邀你連賭三局——文辨古寶真偽、武破畫舫禁陣，或以紅塵風度試探其真實身分。",
             choices: [
@@ -36192,6 +36257,7 @@ window.XianApp = window.XianApp || {};
         // Stage 2: Ghost Market Finale
         this.queueModal({
           type: "choices",
+          bypassCooldown: true,
           title: meta.title + " · 第三幕終章",
           body: "九幽秘庫銅門徐徐開啟，滿室靈光映照著堆成山岳的仙晶與古寶。摘下面具、容顏俊雅絕塵的鬼市少主負手立於玉案前，含笑向你遞出代表鬼市半壁江山的商會主令：",
           choices: [

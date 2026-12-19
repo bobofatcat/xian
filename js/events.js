@@ -3492,7 +3492,12 @@ window.XianApp = window.XianApp || {};
             addExpPct(protag, 0.16);
             var stList = Engine.getStarredPersons ? Engine.getStarredPersons() : [];
             for (var si = 0; si < stList.length; si++) {
-              if (stList[si].live) stList[si].love = clampN(stList[si].love + 6, 0, 100);
+              var stP = stList[si];
+              var isFoeSt = !!(stP && ((stP.enemyIds && stP.enemyIds.indexOf(0) !== -1) || (protag.enemyIds && protag.enemyIds.indexOf(stP.id) !== -1)));
+              if (stP && stP.live && Boolean(stP.fly) === Boolean(w.inImmortalRealm) && !stP.isCauldron &&
+                  !(Engine.isNpcAbducted && Engine.isNpcAbducted(stP)) && !isFoeSt) {
+                stP.love = clampN(stP.love + 6, 0, 100);
+              }
             }
             Engine.addLog("【紅塵證道】" + pn + "不棄凡心、不畏天威，於問心石階凝出情道共鳴（道心 +12、心魔 -14、修為 +16%、摯愛好感 +6）！", {
               aboutProtag: true, highlight: "pink", personIds: [0]
