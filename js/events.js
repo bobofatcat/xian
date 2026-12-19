@@ -1032,7 +1032,9 @@ window.XianApp = window.XianApp || {};
       if (becamePregnant) {
         aftermath.push("【有孕喜訊】滾燙精元與靈脈深度契合，一縷溫熱新生氣息悄然在" + botName + "小腹丹田生根發芽——" + botName + "已身懷有孕（雙親：" + topName + "、" + botName + "，十月後誕子）！");
       } else if (alreadyPregnant) {
-        aftermath.push(botName + "本已有孕在身，此番溫柔雙修呵護備至，腹中胎氣愈發安穩。");
+        aftermath.push(isForcedCaptive
+          ? (botName + "本已有孕在身，此番密室強行採補雖令腹中胎息劇烈震盪，幸未釀成滑胎大禍。")
+          : (botName + "本已有孕在身，此番溫柔雙修呵護備至，腹中胎氣愈發安穩。"));
       } else if (blockedByTea) {
         aftermath.push("因受方飲用了「避子靈茶」，今夜雖行內射，但並未受孕。");
       } else {
@@ -1238,7 +1240,10 @@ window.XianApp = window.XianApp || {};
       if (becamePregnant) {
         aftermath.push("【有孕喜訊】滾燙精元與靈脈深度契合，一縷溫熱新生氣息悄然在" + botName + "小腹丹田生根發芽——" + botName + "已身懷有孕（雙親：" + topName + "、" + botName + "，十月後誕子）！");
       } else if (alreadyPregnant) {
-        aftermath.push(botName + "本已有孕在身，此番溫柔雙修呵護備至，腹中胎氣愈發安穩。");
+        var stdForced = isImprisoned || opts.contextTag === "cauldron_captive" || opts.contextTag === "cauldron_extract" || opts.contextTag === "forced_sacrifice";
+        aftermath.push(stdForced
+          ? (botName + "本已有孕在身，此番強行採補令腹中胎氣起伏不定，幸未動搖根本。")
+          : (botName + "本已有孕在身，此番溫柔雙修呵護備至，腹中胎氣愈發安穩。"));
       } else if (blockedByTea) {
         aftermath.push("因受方飲用了「避子靈茶」，今夜雖行內射，但並未受孕。");
       } else {
@@ -1302,6 +1307,11 @@ window.XianApp = window.XianApp || {};
       : (modeKind === "oneTopManyBots"
         ? ["gf_sidebyside", "gf_emperor", "gf_stack"]
         : ["gf_mirror", "gf_sidebyside", "gf_stack", "gf_relay", "gf_circle"]);
+    var newlyPregEarlyIds = (pregnantResults || []).map(function (pr) { return pr && pr.bottom ? pr.bottom.id : -1; });
+    var anyBotPrePregnant = bottoms.some(function (b) { return b && b.pregnant && newlyPregEarlyIds.indexOf(b.id) === -1; });
+    if (anyBotPrePregnant) {
+      allowedFormationIds = allowedFormationIds.filter(function (fid) { return fid !== "gf_stack"; });
+    }
     var drawnFormation = null;
     if (opts.forceFormationId && app.INTIMATE_POOLS && app.INTIMATE_POOLS.groupFormations) {
       drawnFormation = app.INTIMATE_POOLS.groupFormations.find(function (it) { return it.id === opts.forceFormationId; }) || null;
@@ -1532,7 +1542,9 @@ window.XianApp = window.XianApp || {};
     // Movement 7: Chaotic Tender or Captive Afterglow (~420 chars, pregnancy-aware!)
     var gp7 = (isCauldronNpCaptive
       ? ("狂風驟雨般的" + totalCount + "人密室輪番採補終於在濃稠藥香與喘息聲中暫告一段落。幽暗石室內唯餘猩紅鎖靈陣紋微弱明滅，與玄玉榻上急促斷續的泣喘。經歷了" + topNames + "數人接連不斷的深頂與灌注，" + botNames + "早已四肢徹底脫力、如破敗瓊花般癱軟在浸滿乳白水漬的玄錦之上，雪白胸膛與小腹佈滿紅紫交錯的吻痕與逐漸冷卻的濃白精液，紅腫微張的後穴仍在無意識地微微抽搐，一縷縷白濁順著泛粉大腿內側緩緩滑落滴答。" + leadTop.name + "意猶未盡地用指腹抹過他臉頰上的淚水與汗珠，確認其體內純厚元陽已被汲取大半、鎖靈玉鍊依然牢牢鎖緊雙腕，方才與身旁幾位同夥心滿意足地披上外袍，留下一句意味深長的冷笑後緩步退出密室，只留" + leadBot.name + "在滿室狼藉與滾燙餘韻中咬牙積蓄著他日破陣脫逃的執念。")
-      : ("狂風驟雨般的" + totalCount + "人合歡終於在滿室氤氳靈光中漸漸歸於平靜，秘閣內唯餘琉璃燈芯輕微的劈啪聲與寬大錦榻上此起彼伏的綿長喘息。攻方們誰也沒急著離榻，反而默契地一同扯過寬大軟被覆住眾人汗濕的肩背，又以靈氣烘熱數張細軟錦帕，輪流細心替癱軟得連手指都抬不起來的受方擦去額際汗珠、泛紅胸口與大腿內側仍在緩緩滴落的黏膩水漬。每當暖帕輕輕擦過尚且發燙敏感的腰腿處，受方都會低哼著輕顫一下，順勢把滾燙的臉頰埋進身旁寬厚胸膛裡，聽著四面八方沉穩有力的心跳與低聲呢喃。雖四肢酸軟無力，眾人丹田內的靈氣卻因這場周天大交融變得前所未有地圓潤澎湃，窗外月華柔和傾瀉，將這張十指交扣、滿室春色與溫情交織的大榻映照得如夢似幻。")) +
+      : (isCauldronNpExtract
+        ? ("靜室爐鼎閣內這場" + totalCount + "人深度共採終於在濃烈合歡迷香與交錯粗喘間緩緩歇止。緋紅琉璃宮燈的光影落在寬闊雲錦大榻上，承受了連番貫穿與內射的" + botNames + "早已被榨得渾身癱軟無力，雪白鎖骨、腰腹與微顫腿根間盡是縱橫吻痕與尚未乾涸的乳白精液，紅腫穴口仍不斷緩緩溢出一縷縷溫熱濁液浸濕錦被，小腹上的鎖靈禁紋隨劇烈呼吸忽明忽滅。" + topNames + "一邊從容運功煉化剛自爐鼎身上汲得的精純靈元，一邊以溫熱靈氣封住靜室門戶並隨手替癱倒榻上的爐鼎攏上一角錦被，既防其元氣過損折壽，亦令其徹底記住這副身軀與神智皆已深陷合歡閣掌控之中，待他日精氣復原再行下一次深度採補。")
+        : ("狂風驟雨般的" + totalCount + "人合歡終於在滿室氤氳靈光中漸漸歸於平靜，秘閣內唯餘琉璃燈芯輕微的劈啪聲與寬大錦榻上此起彼伏的綿長喘息。攻方們誰也沒急著離榻，反而默契地一同扯過寬大軟被覆住眾人汗濕的肩背，又以靈氣烘熱數張細軟錦帕，輪流細心替癱軟得連手指都抬不起來的受方擦去額際汗珠、泛紅胸口與大腿內側仍在緩緩滴落的黏膩水漬。每當暖帕輕輕擦過尚且發燙敏感的腰腿處，受方都會低哼著輕顫一下，順勢把滾燙的臉頰埋進身旁寬厚胸膛裡，聽著四面八方沉穩有力的心跳與低聲呢喃。雖四肢酸軟無力，眾人丹田內的靈氣卻因這場周天大交融變得前所未有地圓潤澎湃，窗外月華柔和傾瀉，將這張十指交扣、滿室春色與溫情交織的大榻映照得如夢似幻。"))) +
       (pregProfNp.hasAny && pregProfNp.afterglowBit ? pregProfNp.afterglowBit : "");
 
     var gTags = [];

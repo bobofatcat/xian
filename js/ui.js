@@ -809,11 +809,19 @@ window.XianApp = window.XianApp || {};
           if ($("hud-rq-list")) {
             $("hud-rq-list").innerHTML = rqSt.tasks.map(function (t) {
               var progTxt = t.target > 1 ? (" (" + t.cur + "/" + t.target + ")") : (t.done ? " (已達成)" : " (進行中)");
+              var jumpHtml = "";
+              if (!t.done) {
+                if (/_exp$/.test(t.id)) {
+                  jumpHtml = '<button type="button" class="btn-xs" data-rq-jump="expedition" style="border-color:rgba(104,211,145,0.6);color:#68d391;white-space:nowrap;">前往歷練</button>';
+                } else if (/_stask$/.test(t.id)) {
+                  jumpHtml = '<button type="button" class="btn-xs" data-rq-jump="sectTasks" style="border-color:rgba(246,223,135,0.6);color:var(--gold-bright);white-space:nowrap;">宗門任務</button>';
+                }
+              }
               var actHtml = t.claimed
                 ? '<span class="accent-jade" style="font-size:12px;white-space:nowrap;">已領賞</span>'
                 : (t.done
                   ? '<button type="button" class="btn-xs" data-claim-rq="' + escHtml(t.id) + '" style="border-color:var(--gold-bright);color:var(--gold-bright);">領賞</button>'
-                  : '<span class="muted" style="font-size:11.5px;white-space:nowrap;">' + escHtml(t.rewardText.split("·")[0].trim()) + "</span>");
+                  : (jumpHtml || '<span class="muted" style="font-size:11.5px;white-space:nowrap;">' + escHtml(t.rewardText.split("·")[0].trim()) + "</span>"));
               return '<div class="realm-quest-row' + (t.done ? " is-done" : "") + '" title="獎勵：' + escHtml(t.rewardText) + '">' +
                 '<div style="min-width:0;flex:1;"><div>' + escHtml(t.title) + ' <span class="realm-quest-meta">' + progTxt + "</span></div></div>" +
                 actHtml +
@@ -2903,15 +2911,17 @@ window.XianApp = window.XianApp || {};
         }).join("") + "</div>";
     } else if (sectTaskTab === "rank") {
       var curJob = protag.job || 0;
+      var isRogue = protag.fami === 9;
       var promos = app.SECT_RANK_PROMOTIONS || [];
       body = headCard +
+        (isRogue ? '<div class="stat-card" style="margin-bottom:12px;border-color:rgba(246,223,135,0.45);"><strong class="accent-gold">散修身分說明</strong><div class="muted" style="margin-top:4px;">你目前為自由散修，無所屬宗門職位可晉升；仍可照常承接懸賞委託累積貢獻點與於藏寶閣兌換仙丹靈寶，待於「洞府 · 宗門堂」拜入正統宗門或開山立派後即可晉升長老與宗主！</div></div>' : "") +
         '<div class="abode-grid">' + promos.map(function (pr) {
-          var reached = curJob >= pr.targetJob;
-          var isNext = curJob + 1 === pr.targetJob;
+          var reached = !isRogue && curJob >= pr.targetJob;
+          var isNext = !isRogue && curJob + 1 === pr.targetJob;
           var canDo = isNext && protag.levelL >= pr.minRealm && totalDone >= pr.minTasks && contrib >= pr.costContrib;
           return '<div class="abode-card">' +
             '<div>' +
-              '<div class="stat-row"><strong class="accent-gold">' + escHtml(pr.title) + '</strong><span class="abode-lv-badge">' + (reached ? "已晉升" : (isNext ? "可晉升階段" : "需先升前階")) + "</span></div>" +
+              '<div class="stat-row"><strong class="accent-gold">' + escHtml(pr.title) + '</strong><span class="abode-lv-badge">' + (isRogue ? "需先入宗" : (reached ? "已晉升" : (isNext ? "可晉升階段" : "需先升前階"))) + "</span></div>" +
               '<div class="item-card-desc" style="margin-top:6px;">' + escHtml(pr.stipendNote) + "</div>" +
               '<div style="margin-top:8px;font-size:12.5px;line-height:1.7;">' +
                 '境界門檻：<strong style="color:' + (protag.levelL >= pr.minRealm ? "#68d391" : "#fc8181") + '">' + app.REALMS[pr.minRealm].name + '期以上</strong><br/>' +
@@ -2922,7 +2932,7 @@ window.XianApp = window.XianApp || {};
             '<div class="item-card-actions">' +
               (reached
                 ? '<span class="accent-jade" style="font-size:12.5px;">已榮登此階</span>'
-                : '<button type="button" class="btn ' + (canDo ? "btn-gold" : "btn-ghost") + ' btn-sm"' + (isNext ? ' id="btn-promote-sect-rank"' : "") + (!canDo ? " disabled" : "") + '>' + (isNext ? "立即晉升職位" : "未解鎖") + "</button>") +
+                : '<button type="button" class="btn ' + (canDo ? "btn-gold" : "btn-ghost") + ' btn-sm"' + (isNext ? ' id="btn-promote-sect-rank"' : "") + (!canDo ? " disabled" : "") + '>' + (isRogue ? "散修不可晉升" : (isNext ? "立即晉升職位" : "未解鎖")) + "</button>") +
             "</div>" +
           "</div>";
         }).join("") + "</div>";
@@ -2951,6 +2961,7 @@ window.XianApp = window.XianApp || {};
     var allCands = E.getAllPersons().filter(function (x) {
       return !x.isProtagonist && x.id !== child.id && x.known && x.live && !x.fly &&
         x.age >= 16 && x.partnerId === null && !x.isConsortOfProtag &&
+        !x.isCauldron && !E.isNpcAbducted(x) &&
         (!x.parents || x.parents.indexOf(0) === -1) &&
         E.areRolesNaturalPair(child.role, x.role);
     }).sort(function (a, b) { return (b.levelL * 10 + b.levelS) - (a.levelL * 10 + a.levelS); });
@@ -4725,7 +4736,6 @@ window.XianApp = window.XianApp || {};
 
     // Captive Cauldron Alert Banner actions
     if ($("btn-cauld-escape")) $("btn-cauld-escape").addEventListener("click", function () { E.actAsCauldron("escape"); });
-    if ($("btn-cauld-seduce")) $("btn-cauld-seduce").addEventListener("click", function () { E.actAsCauldron("seduce"); });
     if ($("btn-cauld-endure")) $("btn-cauld-endure").addEventListener("click", function () { E.actAsCauldron("endure"); });
     if ($("btn-cauld-ransom")) $("btn-cauld-ransom").addEventListener("click", function () { E.actAsCauldron("ransom"); });
     if ($("btn-cauld-rescue")) $("btn-cauld-rescue").addEventListener("click", function () { E.actAsCauldron("call_rescue"); });
@@ -4805,6 +4815,14 @@ window.XianApp = window.XianApp || {};
       if (claimRqBtn) {
         lastRealmQuestSig = "";
         E.claimRealmQuestReward(claimRqBtn.getAttribute("data-claim-rq"));
+        return;
+      }
+      var rqJumpBtn = ev.target.closest("[data-rq-jump]");
+      if (rqJumpBtn) {
+        var jDest = rqJumpBtn.getAttribute("data-rq-jump");
+        app.Audio.click();
+        if (jDest === "expedition") openExpeditionModal();
+        else if (jDest === "sectTasks") { sectTaskTab = "tasks"; openSectTasksModal(); }
         return;
       }
 
