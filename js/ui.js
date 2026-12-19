@@ -42,6 +42,7 @@ window.XianApp = window.XianApp || {};
   var memoryTab = "all";
   var memorySearchQ = "";
   var memoryPersonId = 0;
+  var memoryBookmarkFilter = "";
   var matchmakeSectFilter = "all";
   var pendingCustomPortraitPid = null;
   var galleryCat = "all";
@@ -1833,7 +1834,20 @@ window.XianApp = window.XianApp || {};
         "</div>" +
       "</div>" +
       '<details class="profile-section profile-collapsible" open><summary>命格特質</summary><div class="tag-list" style="margin-top:8px;">' + tagsHtml + "</div></details>" +
-      '<details class="profile-section profile-collapsible" open><summary>隨身法寶裝備</summary><div class="equip-grid" style="margin-top:8px;">' + equipHtml + "</div></details>";
+      '<details class="profile-section profile-collapsible" open><summary>隨身法寶裝備</summary>' +
+        (function () {
+          var resP = E.getEquipResonance ? E.getEquipResonance(p) : null;
+          if (!resP) return "";
+          var bonusText = resP.tier > 0
+            ? ("武力 +" + resP.atkPct + "% · 修煉 +" + resP.expPct + "% · 突破 +" + resP.lvupAdd + "%" + (resP.dualPct ? (" · 雙修 +" + resP.dualPct + "%") : ""))
+            : resP.nextHint;
+          return '<div class="stat-card" style="margin-top:8px;padding:8px 10px;">' +
+            '<div class="stat-row"><strong class="' + (resP.tier > 0 ? "accent-gold" : "muted") + '">套裝品階共鳴 · ' + escHtml(resP.name) + '</strong>' +
+            '<span class="abode-lv-badge">Tier ' + resP.tier + ' / 4</span></div>' +
+            '<div class="muted" style="margin-top:3px;">' + escHtml(bonusText) + (resP.tier > 0 && resP.tier < 4 ? ("（下階：" + escHtml(resP.nextHint) + "）") : "") + "</div>" +
+          "</div>";
+        })() +
+        '<div class="equip-grid" style="margin-top:8px;">' + equipHtml + "</div></details>";
 
     openSheet("個人資訊 · " + p.name, html, "person", p.id);
   }
@@ -2040,6 +2054,7 @@ window.XianApp = window.XianApp || {};
         '<button type="button" class="tab-btn' + (rankingTab === "realm" ? " active" : "") + '" data-rtab="realm">各境第一人</button>' +
         '<button type="button" class="tab-btn' + (rankingTab === "atk" ? " active" : "") + '" data-rtab="atk">天下武力榜</button>' +
         '<button type="button" class="tab-btn' + (rankingTab === "rookie" ? " active" : "") + '" data-rtab="rookie">百年新秀榜</button>' +
+        '<button type="button" class="tab-btn' + (rankingTab === "kyushu" ? " active" : "") + '" data-rtab="kyushu">天機四榜</button>' +
         '<button type="button" class="tab-btn' + (rankingTab === "fly" ? " active" : "") + '" data-rtab="fly">上界飛升錄</button>' +
         '<button type="button" class="tab-btn' + (rankingTab === "harem" ? " active" : "") + '" data-rtab="harem">情緣與族譜樹</button>' +
         '<button type="button" class="tab-btn' + (rankingTab === "web" ? " active" : "") + '" data-rtab="web">紅塵星網圖</button>' +
@@ -2064,6 +2079,29 @@ window.XianApp = window.XianApp || {};
     } else if (rankingTab === "rookie") {
       var rookies = alive.filter(function (p) { return p.age <= 100; }).sort(function (a, b) { return b.atk - a.atk; }).slice(0, 20);
       rowsHtml = '<div class="people-grid">' + rookies.map(function (p, i) { return renderRankCard("新秀 #" + (i + 1), p); }).join("") + "</div>";
+    } else if (rankingTab === "kyushu") {
+      var kBoards = E.getKyushuLeaderboards ? E.getKyushuLeaderboards(E.world) : [];
+      var canHoldCeremony = E.world && (E.world.lastRankingCeremonyYear || 0) < E.world.year;
+      rowsHtml = '<div class="stat-card" style="margin-bottom:12px;">' +
+        '<div class="stat-row"><strong class="accent-gold">五年一度 · 九州天機揭榜大典（逢五年八月十五自動開榜）</strong>' +
+          '<button type="button" class="btn btn-gold btn-sm" id="btn-kyushu-ceremony"' + (!canHoldCeremony ? " disabled" : "") + '>' + (canHoldCeremony ? "立即觀禮本屆揭榜結算" : ("第 " + E.world.year + " 年大典已結算")) + "</button></div>" +
+        '<div class="muted" style="margin-top:4px;">任一金榜名列前三甲即可獲天機閣敕賞靈石、突破悟性、紅塵聲望，並吸引慕名修士特來結交！</div>' +
+      "</div>" +
+      '<div class="sect-perk-grid">' + kBoards.map(function (b) {
+        var topRows = b.list.slice(0, 5).map(function (row, idx) {
+          var isMe = row.person.isProtagonist;
+          return '<div class="stat-row" style="padding:4px 0;border-bottom:1px dashed rgba(255,255,255,0.06);">' +
+            '<span><strong class="' + (idx === 0 ? "accent-gold" : (idx < 3 ? "accent-pink" : "muted")) + '">#' + (idx + 1) + '</strong> ' +
+              '<span class="p-link" data-pid="' + row.person.id + '" style="' + (isMe ? "font-weight:700;" : "") + '">' + escHtml(row.person.name) + (isMe ? "（你）" : "") + "</span></span>" +
+            '<span class="muted" style="font-size:12px;">' + escHtml(row.detail) + "</span>" +
+          "</div>";
+        }).join("");
+        return '<div class="sect-perk-card' + (b.protagRank > 0 && b.protagRank <= 3 ? " unlocked" : "") + '">' +
+          '<div class="stat-row" style="margin-bottom:6px;"><strong class="accent-gold">' + escHtml(b.title) + '</strong>' +
+            '<span class="abode-lv-badge">' + (b.protagRank > 0 ? ("你名列第 " + b.protagRank + " 名") : "暫未上榜") + "</span></div>" +
+          topRows +
+        "</div>";
+      }).join("") + "</div>";
     } else if (rankingTab === "fly") {
       var flown = all.filter(function (p) { return p.fly; });
       rowsHtml = flown.length ? '<div class="people-grid">' + flown.map(function (p) { return renderRankCard("已飛升", p); }).join("") + "</div>"
@@ -3275,7 +3313,20 @@ window.XianApp = window.XianApp || {};
           '<div style="display:flex;flex-wrap:wrap;gap:8px;">' +
             '<button type="button" class="btn ' + (ab.autoHarvest ? "btn-gold" : "btn-outline") + ' btn-sm" data-toggle-steward="autoHarvest"' + (gLv < 2 ? " disabled" : "") + '>' + (ab.autoHarvest ? "已開啟：靈田靈童催熟收成 (+25%速 / +1株)" : "開啟靈田自動催熟收成 (需靈田Lv.2)") + "</button>" +
             '<button type="button" class="btn ' + (ab.autoStipend ? "btn-gold" : "btn-outline") + ' btn-sm" data-toggle-steward="autoStipend"' + (vLv < 2 ? " disabled" : "") + '>' + (ab.autoStipend ? "已開啟：每月自動領取宗門俸祿／歲貢" : "開啟每月自動領取俸祿歲貢 (需仙脈Lv.2)") + "</button>" +
+            '<button type="button" class="btn ' + (ab.autoHealDan ? "btn-gold" : "btn-outline") + ' btn-sm" data-toggle-steward="autoHealDan"' + (fLv < 2 ? " disabled" : "") + '>' + (ab.autoHealDan ? "已開啟：低血／暗傷自動奉服還春丹 (持" + (w.dans[0] || 0) + ")" : "開啟危急暗傷自動奉還春丹 (需丹爐Lv.2)") + "</button>" +
           "</div>" +
+          (function () {
+            var maxHIdx = gCfg.herbMaxIdx[gLv - 1];
+            var prefH = ab.preferredHerbIdx !== undefined ? ab.preferredHerbIdx : -1;
+            var optsH = '<option value="-1"' + (prefH < 0 ? " selected" : "") + ">自動高階輪種（依靈田品階）</option>";
+            for (var hi = 0; hi <= maxHIdx; hi++) {
+              optsH += '<option value="' + hi + '"' + (prefH === hi ? " selected" : "") + '>專種「' + escHtml(app.HERBS[hi].name) + "」</option>";
+            }
+            return '<div style="margin-top:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+              '<span class="muted">靈田指定輪種目標（需開啟自動催熟）：</span>' +
+              '<select id="sel-abode-herb" style="width:auto;min-width:190px;"' + (gLv < 2 || !ab.autoHarvest ? " disabled" : "") + ">" + optsH + "</select>" +
+            "</div>";
+          })() +
         "</div>";
     } else if (abodeTab === "alchemy") {
       var fLv2 = ab.furnaceLv || 1;
@@ -3350,9 +3401,41 @@ window.XianApp = window.XianApp || {};
             }).join("") + "</div>"
           : '<div class="muted">儲物戒中暫無閒置法寶可供熔煉。</div>');
 
+      var resF = E.getEquipResonance ? E.getEquipResonance(protagF) : null;
+      var resCardHtml = resF
+        ? ('<div class="stat-card" style="margin-bottom:10px;">' +
+            '<div class="stat-row"><strong class="' + (resF.tier > 0 ? "accent-gold" : "") + '">裝備品階套裝共鳴 · ' + escHtml(resF.name) + '</strong>' +
+              '<span class="abode-lv-badge">Tier ' + resF.tier + ' / 4</span></div>' +
+            '<div class="muted" style="margin-top:4px;">' +
+              (resF.tier > 0
+                ? ("當前加成：武力 +" + resF.atkPct + "% · 修煉 +" + resF.expPct + "% · 突破 +" + resF.lvupAdd + "%" + (resF.dualPct ? (" · 雙修 +" + resF.dualPct + "%") : "") + " ｜ " + escHtml(resF.nextHint))
+                : escHtml(resF.nextHint)) +
+            "</div></div>")
+        : "";
+
+      var swTemperLv = (w.sword && w.sword.temperLv) || 0;
+      var swordFeedable = [];
+      for (var sfi = 0; sfi < w.equips.length; sfi++) {
+        if (w.equips[sfi] && w.equips[sfi].grade >= 2) swordFeedable.push({ eq: w.equips[sfi], idx: sfi });
+      }
+      var swordTemperHtml = '<div class="profile-section"><h4>本命神劍吞寶溫養（淬鋒 Lv.' + swTemperLv + ' / 5 · 神劍武力倍率額外 +' + (swTemperLv * 5) + '%）</h4>' +
+        (!w.sword || !w.sword.forged
+          ? '<div class="muted">尚未鑄成本命神劍。集齊八大靈材煉劍後，即可吞噬宙階以上閒置法寶永久提升神劍淬鋒與劍靈修為！</div>'
+          : (swTemperLv >= 5
+              ? '<div class="accent-jade">本命神劍淬鋒已達極境 Lv.5（神劍武力倍率永久 +25%）！</div>'
+              : (swordFeedable.length
+                  ? '<div class="muted" style="margin-bottom:6px;">點選一件宙階以上閒置法寶投入劍爐，永久強化本命神劍倍率 +5% 並大增劍靈修為／好感：</div>' +
+                    '<div class="group-invite-list">' + swordFeedable.slice(0, 10).map(function (it) {
+                      return '<button type="button" class="group-invite-chip" data-feed-sword="' + it.idx + '">吞噬「' + escHtml(it.eq.name) + '」（' + app.EQUIP_GRADES[it.eq.grade].name + '）溫劍</button>';
+                    }).join("") + "</div>"
+                  : '<div class="muted">儲物戒中暫無「宙階」以上閒置法寶可供吞噬溫養本命神劍。</div>'))) +
+        "</div>";
+
       body = '<div style="margin-bottom:10px;">持有靈石 <strong class="accent-gold">' + app.formatNum(w.money) + '</strong> · 器魂石 <strong class="accent-pink">' + dustHave + ' 顆</strong> · 儲物戒現存法寶 ' + w.equips.length + " 件</div>" +
+        resCardHtml +
         '<div class="profile-section" style="margin-top:0;border-top:none;padding-top:0;"><h4>隨身穿戴法寶精煉（+1 至 +5）</h4><div class="item-grid">' + equippedRefHtml + "</div></div>" +
         '<div class="profile-section"><h4>熔煉閒置法寶提煉器魂石</h4>' + salvageHtml + "</div>" +
+        swordTemperHtml +
         '<div class="profile-section"><h4>消耗靈材鍛造全新法寶</h4><div class="item-grid">' + app.FORGE_RECIPES.map(function (rec) {
           var canForge = w.money >= rec.money;
           var oreHtml = rec.ores.map(function (req) {
@@ -3918,34 +4001,47 @@ window.XianApp = window.XianApp || {};
         var cnt = mems.filter(function (m) { return (m.personIds || []).indexOf(mp.id) !== -1; }).length;
         return '<option value="' + mp.id + '"' + (memoryPersonId === mp.id ? " selected" : "") + ">" + escHtml(mp.name) + " (" + cnt + "篇)</option>";
       }).join("");
+      var bmCounts = {};
+      mems.forEach(function (m) {
+        if (m.bookmarkTag) bmCounts[m.bookmarkTag] = (bmCounts[m.bookmarkTag] || 0) + 1;
+      });
+      var bmKeys = Object.keys(bmCounts);
       var filtered = mems.filter(function (m) {
         if (memoryTab === "starred" && !m.starred) return false;
         if (memoryTab !== "all" && memoryTab !== "starred" && m.type !== memoryTab) return false;
         if (memoryPersonId > 0 && (m.personIds || []).indexOf(memoryPersonId) === -1) return false;
+        if (memoryBookmarkFilter && (m.bookmarkTag || "") !== memoryBookmarkFilter) return false;
         if (qMem) {
-          var hay = ((m.title || "") + " " + (m.subtitle || "") + " " + ((m.tags || []).join(" ")) + " " + ((m.paragraphs || [])[0] || "")).toLowerCase();
+          var hay = ((m.title || "") + " " + (m.subtitle || "") + " " + (m.bookmarkTag || "") + " " + ((m.tags || []).join(" ")) + " " + ((m.paragraphs || [])[0] || "")).toLowerCase();
           if (hay.indexOf(qMem) === -1) return false;
         }
         return true;
       });
+      var bmFilterBar = '<div class="filter-chips-row" style="margin-bottom:8px;">' +
+        '<button type="button" class="filter-chip' + (!memoryBookmarkFilter ? " active" : "") + '" data-bm-filter="">全部書籤</button>' +
+        bmKeys.map(function (bk) {
+          return '<button type="button" class="filter-chip' + (memoryBookmarkFilter === bk ? " active" : "") + '" data-bm-filter="' + escHtml(bk) + '">書籤 · ' + escHtml(bk) + " (" + bmCounts[bk] + ")</button>";
+        }).join("") +
+      "</div>";
       var expBar = '<div class="mem-search-bar">' +
-        '<input type="text" id="mem-search-inp" placeholder="搜尋記憶標題、人物姓名或體位玩法標籤……" value="' + escHtml(memorySearchQ) + '" />' +
+        '<input type="text" id="mem-search-inp" placeholder="搜尋記憶標題、人物姓名、書籤或體位玩法標籤……" value="' + escHtml(memorySearchQ) + '" />' +
         '<select id="mem-person-sel" style="width:auto;max-width:200px;">' + memPersonOpts + "</select>" +
         '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
           '<button type="button" class="btn btn-gold btn-sm" id="btn-export-novel-html">匯出整世離線小說電子書 (.html)</button>' +
           '<button type="button" class="btn btn-outline btn-sm" id="btn-export-novel-txt">匯出整世章回小說 (.txt)</button>' +
           (mems.length > 0 ? '<button type="button" class="btn btn-ghost btn-sm" id="btn-export-all-mem">僅匯出記憶冊 (.txt)</button>' : "") +
         "</div>" +
-      "</div>";
+      "</div>" + (bmKeys.length ? bmFilterBar : "");
       body = expBar + (filtered.length === 0
         ? '<div class="empty-state">尚無符合條件的情緣記憶。經歷親密雙修、初破處子之身、道侶大典或誕子後將自動珍藏於此。</div>'
         : '<div class="memory-list">' + filtered.map(function (m) {
             var mTagsHtml = (m.tags && m.tags.length)
               ? '<div class="mem-tags-row">' + m.tags.slice(0, 6).map(function (tg) { return '<span class="mem-tag-pill">' + escHtml(tg) + "</span>"; }).join("") + "</div>"
               : "";
+            var bmBadge = m.bookmarkTag ? (' <span class="rel-pill rel-pill-const">書籤 · ' + escHtml(m.bookmarkTag) + "</span>") : "";
             return '<div class="memory-card" data-open-memory="' + m.id + '">' +
               '<div class="stat-row">' +
-                '<strong class="accent-gold">' + escHtml(m.title) + '</strong>' +
+                '<div><strong class="accent-gold">' + escHtml(m.title) + '</strong>' + bmBadge + "</div>" +
                 '<div style="display:flex;align-items:center;gap:8px;">' +
                   '<button type="button" class="mem-star-btn' + (m.starred ? " starred" : "") + '" data-star-mem="' + m.id + '">' + (m.starred ? "已星標珍藏" : "加入星標") + "</button>" +
                   '<span class="muted">' + escHtml(m.date) + "</span>" +
@@ -4003,6 +4099,20 @@ window.XianApp = window.XianApp || {};
     var memBannerObj = (mem.bannerKey && app.SCENE_BANNERS && app.SCENE_BANNERS[mem.bannerKey])
       ? app.SCENE_BANNERS[mem.bannerKey]
       : (app.SCENE_BANNERS ? app.SCENE_BANNERS.boudoir : null);
+    var bmPresets = (E.MEMORY_BOOKMARK_PRESETS || ["初夜名場面", "摯愛獨寵", "多人盛宴", "師門高甜", "修羅張力"]);
+    var bmBarHtml = '<div class="stat-card" style="margin-bottom:8px;padding:8px 10px;">' +
+      '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
+        '<span class="muted">自訂書籤分類' + (mem.bookmarkTag ? ('（當前：<strong class="accent-gold">' + escHtml(mem.bookmarkTag) + "</strong>）") : "（未分類）") + '：</span>' +
+        bmPresets.map(function (pr) {
+          return '<button type="button" class="filter-chip' + (mem.bookmarkTag === pr ? " active" : "") + '" data-bm-set="' + mem.id + ":" + escHtml(pr) + '">' + escHtml(pr) + "</button>";
+        }).join("") +
+        (mem.bookmarkTag ? ('<button type="button" class="filter-chip" data-bm-set="' + mem.id + ':">清除書籤</button>') : "") +
+      "</div>" +
+      '<div style="display:flex;gap:6px;margin-top:6px;align-items:center;flex-wrap:wrap;">' +
+        '<input type="text" id="inp-mem-bm" maxlength="12" placeholder="輸入自訂書籤名稱（最多 12 字）……" value="' + escHtml(mem.bookmarkTag || "") + '" style="flex:1;min-width:160px;max-width:260px;" />' +
+        '<button type="button" class="btn btn-outline btn-sm" id="btn-mem-bm-save">套用自訂書籤</button>' +
+      "</div>" +
+    "</div>";
     var html =
       renderSceneBannerHtml(memBannerObj, mem.date) +
       '<div style="margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
@@ -4013,6 +4123,7 @@ window.XianApp = window.XianApp || {};
           '<button type="button" class="btn btn-outline btn-sm" id="btn-back-memories">返回記憶冊</button>' +
         "</div>" +
       "</div>" +
+      bmBarHtml +
       memTagsDet +
       renderStoryFontBarHtml(totalChars) +
       '<div class="story-scroll story-font-' + sz + (rthM === "parchment" ? " theme-parchment" : "") + '">' +
@@ -4565,6 +4676,18 @@ window.XianApp = window.XianApp || {};
       '<div class="config-row"><div><strong>雙修劇情預設篇幅</strong></div>' +
         '<button type="button" class="btn btn-sm ' + (cfg.intimateLength === "long" ? "btn-pink" : "btn-outline") + '" id="cfg-intimate-len">' + (cfg.intimateLength === "long" ? "深度長篇 (2P 1500-2000 / NP 3000+)" : "精簡速覽") + "</button></div>" +
 
+      '<div class="config-row"><div><strong>長篇親密敘事氛圍偏好</strong></div>' +
+        '<select id="cfg-narrative-pref" style="width:175px;">' +
+          [
+            { id: "balanced", label: "均衡多變（預設隨機）" },
+            { id: "romantic", label: "溫情浪漫（偏好綿長溫存）" },
+            { id: "intense", label: "修羅張力（偏好強勢掌控）" },
+            { id: "prop_play", label: "秘器助興（偏好靈繩玉勢香）" }
+          ].map(function (o) {
+            return '<option value="' + o.id + '"' + ((cfg.narrativePref || "balanced") === o.id ? " selected" : "") + ">" + o.label + "</option>";
+          }).join("") +
+        "</select></div>" +
+
       '<div class="config-row"><div><strong>網頁介面整體字體大小</strong></div>' +
         '<select id="cfg-ui-font" style="width:160px;">' +
           [
@@ -4707,6 +4830,13 @@ window.XianApp = window.XianApp || {};
       E.saveGame(true);
       openConfigModal();
     });
+    if ($("cfg-narrative-pref")) {
+      $("cfg-narrative-pref").addEventListener("change", function (ev) {
+        cfg.narrativePref = ev.target.value || "balanced";
+        E.saveGame(true);
+        showToast("已調整長篇親密敘事氛圍偏好！");
+      });
+    }
     if ($("cfg-ui-font")) {
       $("cfg-ui-font").addEventListener("change", function (ev) {
         cfg.uiFontSize = ev.target.value || "lg";
@@ -5236,6 +5366,33 @@ window.XianApp = window.XianApp || {};
       var openMem = ev.target.closest("[data-open-memory]");
       if (openMem) { openMemoryDetail(parseInt(openMem.getAttribute("data-open-memory"), 10)); return; }
 
+      var bmFilterBtn = ev.target.closest("[data-bm-filter]");
+      if (bmFilterBtn) {
+        memoryBookmarkFilter = bmFilterBtn.getAttribute("data-bm-filter") || "";
+        openMemoriesModal();
+        return;
+      }
+
+      var bmSetBtn = ev.target.closest("[data-bm-set]");
+      if (bmSetBtn) {
+        var bmRaw = bmSetBtn.getAttribute("data-bm-set") || "";
+        var colonIdx = bmRaw.indexOf(":");
+        if (colonIdx !== -1) {
+          var bmMid = parseInt(bmRaw.slice(0, colonIdx), 10);
+          var bmTag = bmRaw.slice(colonIdx + 1);
+          E.setMemoryBookmark(bmMid, bmTag);
+          openMemoryDetail(bmMid);
+        }
+        return;
+      }
+
+      if (ev.target.id === "btn-mem-bm-save" && currentSheetMode === "memoryDetail") {
+        var bmInp = $("inp-mem-bm");
+        E.setMemoryBookmark(currentSheetArg, bmInp ? bmInp.value : "");
+        openMemoryDetail(currentSheetArg);
+        return;
+      }
+
       if (ev.target.id === "btn-quick-save-empty") {
         var emptySl = E.listSaveSlots().find(function (s) { return !s.meta; });
         var targetSlot = emptySl ? emptySl.slot : (E.world ? (E.world.activeSlot || 1) : 1);
@@ -5719,6 +5876,19 @@ window.XianApp = window.XianApp || {};
       var salvEq = ev.target.closest("[data-salvage-eq]");
       if (salvEq) {
         if (E.salvageEquip(parseInt(salvEq.getAttribute("data-salvage-eq"), 10))) openAbodeModal();
+        return;
+      }
+
+      var feedSw = ev.target.closest("[data-feed-sword]");
+      if (feedSw) {
+        if (E.feedEquipToNatalSword(parseInt(feedSw.getAttribute("data-feed-sword"), 10))) openAbodeModal();
+        return;
+      }
+
+      if (ev.target.id === "btn-kyushu-ceremony") {
+        if (E.triggerKyushuRankingCeremony && E.triggerKyushuRankingCeremony(true)) {
+          closeSheet();
+        }
         return;
       }
 
@@ -6218,6 +6388,7 @@ window.XianApp = window.XianApp || {};
       else if (ev.target.id === "sel-duel-ally") { E.setDuelAlly(parseInt(ev.target.value, 10) || null); openDuelModal(); }
       else if (ev.target.id === "sel-gazette-issue") { openGazetteModal(parseInt(ev.target.value, 10) || 0); }
       else if (ev.target.id === "mem-person-sel") { memoryPersonId = parseInt(ev.target.value, 10) || 0; openMemoriesModal(); }
+      else if (ev.target.id === "sel-abode-herb") { if (E.setPreferredHerb) E.setPreferredHerb(ev.target.value); openAbodeModal(); }
       else if (ev.target.id === "sel-mm-sect") { matchmakeSectFilter = ev.target.value; openMatchmakeModal(currentSheetArg); }
     });
     $("modal-sheet-body").addEventListener("input", function (ev) {
