@@ -801,7 +801,7 @@ window.XianApp = window.XianApp || {};
       var rqSt = E.getRealmQuestStatus(p.levelL);
       if (rqSt.totalCount > 0 && !p.fly) {
         rqCard.classList.remove("hidden");
-        var rqSig = p.levelL + ":" + rqSt.tasks.map(function (t) { return t.id + ":" + t.cur + ":" + (t.done ? 1 : 0) + ":" + (t.claimed ? 1 : 0); }).join("|");
+        var rqSig = p.fami + ":" + p.levelL + ":" + rqSt.tasks.map(function (t) { return t.id + ":" + t.cur + ":" + (t.done ? 1 : 0) + ":" + (t.claimed ? 1 : 0); }).join("|");
         if (rqSig !== lastRealmQuestSig) {
           lastRealmQuestSig = rqSig;
           if ($("hud-rq-title")) $("hud-rq-title").textContent = rqSt.realmName + (rqSt.allDone ? "（已圓滿）" : "（大境必做）");
@@ -814,7 +814,9 @@ window.XianApp = window.XianApp || {};
                 if (/_exp$/.test(t.id)) {
                   jumpHtml = '<button type="button" class="btn-xs" data-rq-jump="expedition" style="border-color:rgba(104,211,145,0.6);color:#68d391;white-space:nowrap;">前往歷練</button>';
                 } else if (/_stask$/.test(t.id)) {
-                  jumpHtml = '<button type="button" class="btn-xs" data-rq-jump="sectTasks" style="border-color:rgba(246,223,135,0.6);color:var(--gold-bright);white-space:nowrap;">宗門任務</button>';
+                  jumpHtml = p.fami === 9
+                    ? '<button type="button" class="btn-xs" data-rq-jump="bounties" style="border-color:rgba(246,223,135,0.6);color:var(--gold-bright);white-space:nowrap;">九州懸賞</button>'
+                    : '<button type="button" class="btn-xs" data-rq-jump="sectTasks" style="border-color:rgba(246,223,135,0.6);color:var(--gold-bright);white-space:nowrap;">宗門任務</button>';
                 }
               }
               var actHtml = t.claimed
@@ -4857,6 +4859,7 @@ window.XianApp = window.XianApp || {};
         var jDest = rqJumpBtn.getAttribute("data-rq-jump");
         app.Audio.click();
         if (jDest === "expedition") openExpeditionModal();
+        else if (jDest === "bounties") { expeditionTab = "bounties"; openExpeditionModal(); }
         else if (jDest === "sectTasks") { sectTaskTab = "tasks"; openSectTasksModal(); }
         return;
       }
