@@ -1,5 +1,5 @@
-/* Offline PWA Service Worker for Xianxia Cultivation Sim (v63) */
-var CACHE_NAME = "xian-sim-v63-cache";
+/* Offline PWA Service Worker for Xianxia Cultivation Sim (v64) */
+var CACHE_NAME = "xian-sim-v64-cache";
 var CORE_ASSETS = [
   "./",
   "./index.html",
@@ -17,7 +17,18 @@ var CORE_ASSETS = [
   "./assets/scenes/cg_ambush_scheme.jpg",
   "./assets/scenes/cg_dao_heart_stairs.jpg",
   "./assets/scenes/cg_ancient_skeleton.jpg",
-  "./assets/scenes/cg_blood_contract.jpg"
+  "./assets/scenes/cg_blood_contract.jpg",
+  "./assets/scenes/cg_sect_law_hall.jpg",
+  "./assets/scenes/cg_scripture_sweeper.jpg",
+  "./assets/scenes/cg_craft_alchemy_hall.jpg",
+  "./assets/scenes/cg_grand_ancestor_peak.jpg",
+  "./assets/scenes/cg_demonic_array.jpg",
+  "./assets/scenes/cg_alliance_realm.jpg",
+  "./assets/scenes/scene_gazette_pavilion.jpg",
+  "./assets/scenes/scene_spirit_bank.jpg",
+  "./assets/bg/bg_xianxia_clouds.jpg",
+  "./assets/bg/bg_hehuan_blossom.jpg",
+  "./assets/bg/bg_taixu_starfield.jpg"
 ];
 
 self.addEventListener("install", function (ev) {

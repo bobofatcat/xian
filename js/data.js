@@ -506,7 +506,7 @@ window.XianApp = window.XianApp || {};
     { id: "dao_heart_free",      name: "斬枷自在",   desc: "道心境階踏入最高境界「逆天自在」，初窺絕對自由",    reward: { yang: 3, money: 1800, ageBonus: 25 }, rewardText: "陽氣 +3、1800 靈石、壽元 +25 年" },
     { id: "dark_forest_master",  name: "暗林老狐",   desc: "在資源稀缺的修仙世界成功施展「仙途算計」達 3 次",   reward: { money: 1500, realmKeys: 2, dust: 4 }, rewardText: "1500 靈石、上古秘鑰 ×2、器魂石 +4" },
     { id: "cheat_death_once",    name: "向天奪壽",   desc: "完成燃燒壽元衝關、古窟奪壽或如期償清天道血契",      reward: { money: 1200, danId: 13, danQty: 1 }, rewardText: "1200 靈石、仙靈延壽丹 ×1" },
-    { id: "story_cg_collector",  name: "浮世仙途卷", desc: "收錄或鑑賞全部 6 張原創修仙劇情 CG 畫卷",          reward: { yang: 2, money: 1000 }, rewardText: "陽氣 +2、1000 靈石" },
+    { id: "story_cg_collector",  name: "浮世仙途卷", desc: "收錄或鑑賞全部 12 張原創修仙劇情 CG 畫卷",         reward: { yang: 3, money: 1600 }, rewardText: "陽氣 +3、1600 靈石" },
     { id: "sect_sovereign",      name: "登臨宗首",   desc: "憑宗門晉升大典、問劍奪權或開山立派榮登一宗之主大位", reward: { yang: 3, money: 2200 }, rewardText: "陽氣 +3、2200 靈石" },
     { id: "grand_lineage",       name: "薪火相傳",   desc: "完成一次「青出於藍」出師大典，且親手將座下弟子培養出師", reward: { money: 1800, dust: 5 }, rewardText: "1800 靈石、器魂石 +5" },
     { id: "tribunal_arbiter",    name: "執法鐵面",   desc: "身居核心長老或宗主高位，於執法堂親自主持審判達 3 次", reward: { money: 1600, dust: 4 }, rewardText: "1600 靈石、器魂石 +4" },
@@ -3093,7 +3093,8 @@ window.XianApp = window.XianApp || {};
       subtitle: "宗門刑律 · 抓捕叛徒與審判違規",
       color: "#FC8181",
       minRank: 0,
-      desc: "宗門內部執法與裁判重地，執掌戒律刑罰。低階弟子常須應對反派執事栽贓或巡山立功；晉升堂主（第 7 階）以上可直接升堂主審違紀大案！"
+      cgKey: "cg_sect_law_hall",
+      desc: "宗門內部執法與裁判重地，執掌戒律刑罰。低階弟子常須應對反派執事栽贓或巡山立功；晉升堂主（第 8 階）以上可直接升堂主審違紀大案！"
     },
     {
       id: "scripture_pavilion",
@@ -3101,6 +3102,7 @@ window.XianApp = window.XianApp || {};
       subtitle: "功法玉簡 · 秘術參悟與掃地老祖奇遇",
       color: "#90CDF4",
       minRank: 0,
+      cgKey: "cg_scripture_sweeper",
       desc: "收藏宗門無數功法玉簡與失傳秘術，常有深藏不露的「掃地老者（鎮宗太上長老）」隱身其中，每季入閣研讀皆有機會獲高人一句點破瓶頸！"
     },
     {
@@ -3109,6 +3111,7 @@ window.XianApp = window.XianApp || {};
       subtitle: "月俸發放 · 庶務委託與貢獻兌換",
       color: "#F6DF87",
       minRank: 0,
+      cgKey: "spirit_bank",
       desc: "統籌全宗日常運轉，雜役至太上老祖皆於此依職階領取每月靈石丹藥俸祿，並接取各階宗門任務、以貢獻點兌換藏寶閣珍稀靈物。"
     },
     {
@@ -3117,6 +3120,7 @@ window.XianApp = window.XianApp || {};
       subtitle: "後勤命脈 · 地火丹爐、鑄材與靈獸洗靈",
       color: "#68D391",
       minRank: 1,
+      cgKey: "cg_craft_alchemy_hall",
       desc: "宗門經濟與後勤命脈所在（外門弟子以上開放）。每季可擇一借用地火丹爐滌清丹毒、低價申領煉器戰符靈材，或赴靈獸園觀摩洗靈精進修為！"
     },
     {
@@ -3125,6 +3129,7 @@ window.XianApp = window.XianApp || {};
       subtitle: "九州貿易 · 情報蒐集、外事交涉與暗查",
       color: "#D6BCFA",
       minRank: 2,
+      cgKey: "gazette_pavilion",
       desc: "掌管對外靈商貿易、十宗外交交涉與暗網情報蒐集（內門弟子以上開放）。每季可派辦商路分紅、買通暗堂情報預警，或跨宗斡旋增進友宗親善！"
     }
   ];

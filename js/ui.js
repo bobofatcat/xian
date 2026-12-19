@@ -119,6 +119,18 @@ window.XianApp = window.XianApp || {};
     document.documentElement.setAttribute("data-ui-font", mode);
   }
 
+  // v64: Dynamic Painted Xianxia Full-Screen Ambient Background (auto-follows realm/sect or manual theme)
+  var lastAppliedBgTheme = "";
+  function applyAmbientBg(overrideId) {
+    var resolved = (app.resolveAmbientBg)
+      ? app.resolveAmbientBg(E.world, overrideId)
+      : { id: "clouds", src: "assets/bg/bg_xianxia_clouds.jpg" };
+    var nextId = resolved ? resolved.id : "clouds";
+    if (nextId === lastAppliedBgTheme) return;
+    lastAppliedBgTheme = nextId;
+    document.documentElement.setAttribute("data-bg-theme", nextId);
+  }
+
   // v20: Dynamic Floating Jade Slip Incoming Notification Card (clickable to reply immediately!)
   var slipBannerTimer = null;
   function showSlipNotifyBanner(slip) {
@@ -496,6 +508,7 @@ window.XianApp = window.XianApp || {};
 
   function renderAll() {
     if (!E.world) return;
+    applyAmbientBg();
     renderTopbar();
     renderLeftPanel();
     renderCenterPanel();
@@ -3509,7 +3522,10 @@ window.XianApp = window.XianApp || {};
       var canUseDem = E.canUseDemonicArts ? E.canUseDemonicArts(w) : false;
       var banLvUi = Math.max(0, Math.min(3, w.demonicBannerLv || 0));
       var demReadyHY = w.lastDemonicArtHalfYear !== curHalfS;
+      var demBanner = (app.SCENE_BANNERS && app.SCENE_BANNERS.cg_demonic_array)
+        ? renderSceneBannerHtml(app.SCENE_BANNERS.cg_demonic_array, "魔道禁陣 · 萬魂陰兵與血祭法寶") : "";
       var demonicCard = '<div id="demonic-arts-card" class="profile-section" style="border-top-color:rgba(252,129,129,0.4);">' +
+        demBanner +
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">' +
           '<h4 style="margin:0;color:#FC8181;">魔道禁術 · 血祭萬魂陰兵與圍剿反殺（魔域或魔威 ≥ 35 · 築基期 · 每半年一次）</h4>' +
           '<span class="abode-lv-badge">萬魂陰兵陣 Lv.' + banLvUi + ' / 3 · 當前魔威 ' + Math.round((w.reputation && w.reputation.demonic) || 0) + '</span>' +
@@ -3712,7 +3728,10 @@ window.XianApp = window.XianApp || {};
       var bankRatePct = Math.round((E.getSpiritBankInterestRate ? E.getSpiritBankInterestRate(w) : 0.03) * 1000) / 10;
       var curFut = w.spiritBankFutures || null;
       var curFutMeta = curFut && app.SPIRIT_BANK_FUTURES ? app.SPIRIT_BANK_FUTURES.find(function (f) { return f.id === curFut.id; }) : null;
+      var bankBannerHtml = (app.SCENE_BANNERS && app.SCENE_BANNERS.spirit_bank)
+        ? renderSceneBannerHtml(app.SCENE_BANNERS.spirit_bank, "九州天寶靈莊 · 金闕寶庫與紀元期貨") : "";
       var spiritBankCard = '<div id="spirit-bank-card" class="stat-card" style="margin-bottom:12px;border-left:3px solid #F6DF87;">' +
+        bankBannerHtml +
         '<div class="stat-row"><strong class="accent-gold">天寶靈莊 · 存靈生息與紀元商行期貨（每月初滾息交割）</strong>' +
           '<span class="abode-lv-badge">存銀 ' + app.formatNum(bankDep) + ' 石 · 月息 ' + bankRatePct + '%</span></div>' +
         '<div class="muted" style="margin-top:4px;">將閒置靈石存入九州天寶靈莊按月複利滾存（聚寶靈商家訓或商道認證月息升至 4.5%），亦可順應當下天地大勢「' + escHtml(eraCurObj.name) + '」押注跨宗商行期貨！</div>' +
@@ -3824,7 +3843,10 @@ window.XianApp = window.XianApp || {};
           return !x.isProtagonist && x.live && !x.fly && x.fami === protag.fami && E.getSectRank && E.getSectRank(x) === 11;
         });
         var canAncAid = (!!ancNpc || curRank >= 11) && (w.year - (w.lastAncestorAidYear || -99)) >= 3;
+        var ancBanner = (app.SCENE_BANNERS && app.SCENE_BANNERS.cg_grand_ancestor_peak)
+          ? renderSceneBannerHtml(app.SCENE_BANNERS.cg_grand_ancestor_peak, "鎮宗太上老祖 · 死關聖地") : "";
         var ancCard = '<div id="sect-ancestor-card" class="stat-card" style="margin-top:12px;border-left:3px solid #F6DF87;">' +
+          ancBanner +
           '<div class="stat-row" style="flex-wrap:wrap;gap:8px;">' +
             '<strong class="accent-gold">鎮宗底蘊 · 太上長老／老祖死關聖地（每 3 年可恭請一次）</strong>' +
             '<span class="abode-lv-badge">' + (ancNpc ? ('坐鎮老祖：' + escHtml(ancNpc.name) + ' · ' + app.getRealmText(ancNpc.levelL, ancNpc.levelS)) : (curRank >= 11 ? '你本人即為鎮宗太上老祖' : '暫無在世太上老祖')) + '</span>' +
@@ -3846,6 +3868,7 @@ window.XianApp = window.XianApp || {};
             var stipendReady = isAffairs && w.lastStipendMonth !== curM;
             var doneQ = deptQ[dp.id] === curQ;
             var canGo = unlocked && (stipendReady || !doneQ);
+            var dpImg = (dp.cgKey && app.SCENE_BANNERS && app.SCENE_BANNERS[dp.cgKey]) ? app.SCENE_BANNERS[dp.cgKey] : null;
             var btnLabel = !unlocked
               ? ("需先晉升「" + reqName + "」以上")
               : (stipendReady
@@ -3853,6 +3876,7 @@ window.XianApp = window.XianApp || {};
                 : (doneQ ? "本季已走訪（下季再來）" : (dp.id === "law_hall" && curRank >= 7 ? "升堂主審執法大案" : "本季入殿走訪互動")));
             return '<div class="abode-card" style="border-left:3px solid ' + (dp.color || "#F6DF87") + ';">' +
               '<div>' +
+                (dpImg ? ('<img src="' + dpImg.src + '" loading="lazy" alt="' + escHtml(dp.name) + '" style="width:100%;height:112px;object-fit:cover;border-radius:6px;margin-bottom:8px;cursor:pointer;" data-gal-zoom="' + escHtml(dpImg.src) + '" data-gal-name="' + escHtml(dp.name) + '"' + (dpImg.isStoryCg ? (' data-cg-key="' + escHtml(dpImg.id) + '"') : "") + ' />') : "") +
                 '<div class="stat-row"><strong style="color:' + (dp.color || "#F6DF87") + ';">' + escHtml(dp.name) + '</strong>' +
                   '<span class="abode-lv-badge">' + (reqR > 0 ? (escHtml(reqName) + "以上") : "全宗開放") + '</span></div>' +
                 '<div class="muted" style="margin-top:3px;font-size:12px;">' + escHtml(dp.subtitle) + '</div>' +
@@ -3954,7 +3978,9 @@ window.XianApp = window.XianApp || {};
         '<div class="abode-grid">' + elderPromos.map(renderPromoCard).join("") + '</div></div>';
     } else {
       var shop = app.SECT_CONTRIBUTION_SHOP || [];
-      body = headCard +
+      var treasBanner = (app.SCENE_BANNERS && app.SCENE_BANNERS.spirit_bank)
+        ? renderSceneBannerHtml(app.SCENE_BANNERS.spirit_bank, sectName + " · 貢獻藏寶閣") : "";
+      body = treasBanner + headCard +
         '<div class="item-grid">' + shop.map(function (it) {
           var effShopCost = E.getSectShopCost ? E.getSectShopCost(it.cost, w) : it.cost;
           var hasShopDisc = effShopCost < it.cost;
@@ -5413,8 +5439,10 @@ window.XianApp = window.XianApp || {};
                 var allyOptsH = allyListH.map(function (al) {
                   return '<option value="' + al.sectId + '">' + escHtml(al.name) + "（" + escHtml(al.relationLabel) + "）</option>";
                 }).join("");
+                var allyCg = (app.SCENE_BANNERS && app.SCENE_BANNERS.cg_alliance_realm) ? app.SCENE_BANNERS.cg_alliance_realm : null;
                 return '<div class="abode-card">' +
                   '<div>' +
+                    (allyCg ? ('<img src="' + allyCg.src + '" loading="lazy" alt="十宗仙盟聯探太古" style="width:100%;height:100px;object-fit:cover;border-radius:6px;margin-bottom:8px;cursor:pointer;" data-gal-zoom="' + escHtml(allyCg.src) + '" data-gal-name="' + escHtml(allyCg.name) + '" data-cg-key="cg_alliance_realm" />') : "") +
                     '<div class="stat-row"><strong class="accent-gold">跨宗聯盟 · 聯手共探太古界</strong><span class="abode-lv-badge">築基期 · 每年一次</span></div>' +
                     '<div class="item-card-desc" style="margin-top:6px;">號召正式盟宗或親善達 Lv.2 以上之友宗精銳共探太古仙墟、九淵古礦或星河傳承殿，奪取高階靈紋法寶、殘圖與巨額靈石！</div>' +
                     (allyListH.length > 0
@@ -5667,7 +5695,7 @@ window.XianApp = window.XianApp || {};
       var gridHtml = "";
       if (galleryCat === "story_cg") {
         gridHtml = '<div class="stat-card" style="margin-bottom:10px;"><div class="stat-row"><strong class="accent-gold">修仙大道原創劇情 CG 畫卷（點擊全螢幕高清鑑賞並點亮成就）</strong><span>已閱 ' + seenCgCnt + ' / ' + storyCgs.length + '</span></div>' +
-          '<div class="muted" style="margin-top:4px;">記錄凡軀有限之修士在資源稀缺的殘酷仙途中，歷經九霄渡劫、大限孤燈、暗林算計、黑市血契、坐化古窟與問心斬枷六大命運瞬間。</div></div>' +
+          '<div class="muted" style="margin-top:4px;">收錄全部 ' + storyCgs.length + ' 張原創修仙水墨劇情 CG——從九霄渡劫、大限孤燈、暗林算計，到執法堂問審、藏經閣掃地老祖、地火開爐、太上老祖破關、萬魂魔陣與十宗仙盟共探太古！</div></div>' +
           '<div class="abode-grid">' + storyCgs.map(function (cg) {
             var seen = !!seenCgMap[cg.id];
             return '<div class="abode-card" style="padding:10px;cursor:pointer;border-color:' + (seen ? "var(--border-gold-strong)" : "var(--border-subtle)") + ';" data-gal-zoom="' + escHtml(cg.src) + '" data-gal-name="' + escHtml(cg.name) + '" data-gal-meta="' + escHtml(cg.caption || "") + '" data-cg-key="' + escHtml(cg.id) + '">' +
@@ -5687,7 +5715,17 @@ window.XianApp = window.XianApp || {};
           "</div>";
         }).join("") + "</div>";
       } else if (galleryCat === "scenes") {
-        gridHtml = '<div class="abode-grid">' + Object.keys(app.SCENE_BANNERS || {}).map(function (sk) {
+        var bgWallList = (app.AMBIENT_BACKGROUNDS || []).filter(function (b) { return !!b.src && b.id !== "demon"; });
+        var bgWallHtml = bgWallList.length > 0
+          ? '<div class="stat-card" style="margin-bottom:10px;"><strong class="accent-gold">全螢幕水墨情境背景（可於「設定」切換或隨境自動變換）</strong>' +
+              '<div class="abode-grid" style="margin-top:8px;">' + bgWallList.map(function (bw) {
+                return '<div class="abode-card" style="padding:8px;cursor:pointer;" data-gal-zoom="' + escHtml(bw.src) + '" data-gal-name="情境背景 · ' + escHtml(bw.name) + '">' +
+                  '<img src="' + bw.src + '" loading="lazy" alt="' + escHtml(bw.name) + '" style="width:100%;height:110px;object-fit:cover;border-radius:6px;" />' +
+                  '<div style="margin-top:6px;text-align:center;"><strong class="accent-gold" style="font-size:13px;">' + escHtml(bw.name) + '</strong></div>' +
+                '</div>';
+              }).join("") + '</div></div>'
+          : "";
+        gridHtml = bgWallHtml + '<div class="abode-grid">' + Object.keys(app.SCENE_BANNERS || {}).map(function (sk) {
           var sb = app.SCENE_BANNERS[sk];
           var sbName = sb.name || sk;
           return '<div class="abode-card" style="padding:8px;cursor:pointer;" data-gal-zoom="' + escHtml(sb.src) + '" data-gal-name="' + escHtml(sbName) + '">' +
@@ -6487,7 +6525,10 @@ window.XianApp = window.XianApp || {};
             }).join("") + '</div>' +
           '</div>'
         : "";
+      var gzBannerHtml = (app.SCENE_BANNERS && app.SCENE_BANNERS.gazette_pavilion)
+        ? renderSceneBannerHtml(app.SCENE_BANNERS.gazette_pavilion, "百曉生天機報閣 · 九州仙途月報") : "";
       html +=
+        gzBannerHtml +
         '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap;">' +
           '<span class="muted">每月自動彙整修仙界情報內參、行情動向、秘境座標、名士與十宗外交</span>' +
           '<select id="sel-gazette-issue" style="width:auto;">' + opts + "</select>" +
@@ -6758,6 +6799,13 @@ window.XianApp = window.XianApp || {};
           }).join("") +
         "</select></div>" +
 
+      '<div class="config-row"><div><strong>全螢幕仙俠水墨情境背景</strong></div>' +
+        '<select id="cfg-bg-theme" style="width:205px;">' +
+          (app.AMBIENT_BACKGROUNDS || []).map(function (bg) {
+            return '<option value="' + bg.id + '"' + ((cfg.bgTheme || "auto") === bg.id ? " selected" : "") + ">" + escHtml(bg.name) + "</option>";
+          }).join("") +
+        "</select></div>" +
+
       '<div class="config-row"><div><strong>四季飄景（春櫻／夏螢／秋楓／冬雪／仙域星塵）</strong></div>' +
         '<button type="button" class="btn btn-sm ' + (cfg.petals !== false ? "btn-gold" : "btn-ghost") + '" id="cfg-petals">' + (cfg.petals !== false ? "開" : "關") + "</button></div>" +
       '<div class="config-row"><div><strong>一般隨機小事件彈窗自動暫停掛機</strong></div>' +
@@ -6902,6 +6950,14 @@ window.XianApp = window.XianApp || {};
         applyUiFontSize(cfg.uiFontSize);
         E.saveGame(true);
         showToast("已切換網頁介面字體大小！");
+      });
+    }
+    if ($("cfg-bg-theme")) {
+      $("cfg-bg-theme").addEventListener("change", function (ev) {
+        cfg.bgTheme = ev.target.value || "auto";
+        applyAmbientBg(cfg.bgTheme);
+        E.saveGame(true);
+        showToast("已切換全螢幕仙俠水墨情境背景！");
       });
     }
     $("cfg-petals").addEventListener("click", function () {
@@ -9265,6 +9321,7 @@ window.XianApp = window.XianApp || {};
         lastSkillsSig = "";
         lastRealmQuestSig = "";
         applyUiFontSize();
+        applyAmbientBg();
         renderAll();
       } else if (type === "tick" || type === "actionChanged" || type === "configChanged" || type === "pauseChanged") {
         renderAll();
@@ -9391,6 +9448,7 @@ window.XianApp = window.XianApp || {};
 
   document.addEventListener("DOMContentLoaded", function () {
     applyUiFontSize("lg");
+    applyAmbientBg("clouds");
     initStartScreen();
     bindEvents();
     initPetalCanvas();

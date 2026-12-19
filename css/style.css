@@ -1,9 +1,10 @@
 /* Gufeng Xianxia Ink-Gold-Blossom Offline Theme */
 :root {
   --bg-deep: #0c0f16;
-  --bg-panel: rgba(20, 24, 34, 0.92);
-  --bg-card: rgba(28, 33, 47, 0.88);
-  --bg-card-hover: rgba(36, 42, 60, 0.95);
+  --bg-panel: rgba(18, 22, 32, 0.85);
+  --bg-card: rgba(25, 30, 44, 0.84);
+  --bg-card-hover: rgba(34, 40, 58, 0.93);
+  --ambient-bg-img: url("../assets/bg/bg_xianxia_clouds.jpg");
   --border-gold: rgba(216, 179, 114, 0.32);
   --border-gold-strong: rgba(233, 201, 138, 0.65);
   --border-subtle: rgba(255, 255, 255, 0.08);
@@ -52,17 +53,38 @@ button, .btn, .btn-act, .btn-nav, .mob-tab {
   touch-action: manipulation;
 }
 
-/* Ambient ink-blossom xianxia atmosphere */
+/* Ambient painted ink-blossom xianxia atmosphere (v64 dynamic wallpaper layer) */
 .ambient-bg {
   position: fixed;
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  background:
+  background-color: #0b0e15;
+  background-image:
+    radial-gradient(circle at 14% 18%, rgba(224, 122, 154, 0.14), transparent 45%),
+    radial-gradient(circle at 86% 14%, rgba(99, 179, 237, 0.12), transparent 44%),
+    linear-gradient(180deg, rgba(9, 12, 20, 0.56) 0%, rgba(12, 16, 26, 0.68) 55%, rgba(9, 12, 20, 0.78) 100%),
+    var(--ambient-bg-img);
+  background-size: cover, cover, cover, cover;
+  background-position: center, center, center, center;
+  background-repeat: no-repeat;
+  transition: background-image 0.6s ease, opacity 0.5s ease;
+}
+html[data-bg-theme="clouds"] { --ambient-bg-img: url("../assets/bg/bg_xianxia_clouds.jpg"); }
+html[data-bg-theme="hehuan"] { --ambient-bg-img: url("../assets/bg/bg_hehuan_blossom.jpg"); }
+html[data-bg-theme="taixu"]  { --ambient-bg-img: url("../assets/bg/bg_taixu_starfield.jpg"); }
+html[data-bg-theme="demon"]  { --ambient-bg-img: url("../assets/scenes/scene_demon.jpg"); }
+.ambient-bg.bg-minimal,
+html[data-bg-theme="minimal"] .ambient-bg {
+  background-image:
     radial-gradient(circle at 14% 18%, rgba(224, 122, 154, 0.14), transparent 42%),
     radial-gradient(circle at 86% 14%, rgba(99, 179, 237, 0.12), transparent 40%),
     radial-gradient(circle at 50% 92%, rgba(216, 179, 114, 0.10), transparent 50%),
     linear-gradient(160deg, #0b0e15 0%, #121725 52%, #0e111a 100%);
+}
+.panel, .start-shell, .topbar {
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
 }
 
 .hidden { display: none !important; }

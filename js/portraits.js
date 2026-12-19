@@ -48,7 +48,7 @@ window.XianApp = window.XianApp || {};
     });
   }
 
-  // 14 Atmospheric Scene Banners + 6 Original Xianxia Story CGs (20 total)
+  // 16 Atmospheric Scene Banners + 12 Original Xianxia Story CGs (28 total)
   app.SCENE_BANNERS = {
     boudoir:            { id: "boudoir",            name: "紅紗洞房", src: "assets/scenes/scene_boudoir.jpg" },
     hotspring:          { id: "hotspring",          name: "半山靈泉", src: "assets/scenes/scene_hotspring.jpg" },
@@ -64,12 +64,20 @@ window.XianApp = window.XianApp || {};
     sword_ruins:        { id: "sword_ruins",        name: "古劍鑄墟", src: "assets/scenes/scene_sword_ruins.jpg" },
     astral_sea:         { id: "astral_sea",         name: "太虛星海", src: "assets/scenes/scene_astral_sea.jpg" },
     chaos_void:         { id: "chaos_void",         name: "太初鴻蒙", src: "assets/scenes/scene_chaos_void.jpg" },
-    cg_tribulation:     { id: "cg_tribulation",     name: "劇情CG · 九霄雷劫逆天",   src: "assets/scenes/cg_tribulation.jpg",     isStoryCg: true, caption: "凡軀有限，大道無情；舉劍指天斬斷宿命枷鎖，以一己孤勇硬扛九霄紫雷。" },
-    cg_lifespan_candle: { id: "cg_lifespan_candle", name: "劇情CG · 大限孤燈問壽",   src: "assets/scenes/cg_lifespan_candle.jpg", isStoryCg: true, caption: "長生燭火漸殘、青絲悄染霜雪；在壽元將盡的靜室裡，每一滴延壽靈露皆是用命搏來的生機。" },
-    cg_ambush_scheme:   { id: "cg_ambush_scheme",   name: "劇情CG · 暗林佈陣算計",   src: "assets/scenes/cg_ambush_scheme.jpg",   isStoryCg: true, caption: "資源稀缺的修真暗林，弱肉強食；藏於月下古松暗佈殺陣，坐看強敵火併而漁翁得利。" },
-    cg_dao_heart_stairs:{ id: "cg_dao_heart_stairs",name: "劇情CG · 問心古階求自由", src: "assets/scenes/cg_dao_heart_stairs.jpg",isStoryCg: true, caption: "千重石階直指九霄仙門，步步震碎天道與紅塵鎖鏈，只為換取真正的永生與絕對自由。" },
-    cg_ancient_skeleton:{ id: "cg_ancient_skeleton",name: "劇情CG · 坐化古修遺窟",   src: "assets/scenes/cg_ancient_skeleton.jpg",isStoryCg: true, caption: "千年枯骨猶握半瓶長生靈露，萬千求道者中能登仙門者寥寥無幾，前人遺澤正是後人登天之梯。" },
-    cg_blood_contract:  { id: "cg_blood_contract",  name: "劇情CG · 黑市天道血契",   src: "assets/scenes/cg_blood_contract.jpg",  isStoryCg: true, caption: "囊中羞澀而大限逼近，唯有於幽暗黑市按血立誓，以未來因果作抵換取當下破境一線生機。" }
+    gazette_pavilion:   { id: "gazette_pavilion",   name: "百曉生天機報閣", src: "assets/scenes/scene_gazette_pavilion.jpg" },
+    spirit_bank:        { id: "spirit_bank",        name: "天寶靈莊金闕",   src: "assets/scenes/scene_spirit_bank.jpg" },
+    cg_tribulation:        { id: "cg_tribulation",        name: "劇情CG · 九霄雷劫逆天",     src: "assets/scenes/cg_tribulation.jpg",        isStoryCg: true, caption: "凡軀有限，大道無情；舉劍指天斬斷宿命枷鎖，以一己孤勇硬扛九霄紫雷。" },
+    cg_lifespan_candle:    { id: "cg_lifespan_candle",    name: "劇情CG · 大限孤燈問壽",     src: "assets/scenes/cg_lifespan_candle.jpg",    isStoryCg: true, caption: "長生燭火漸殘、青絲悄染霜雪；在壽元將盡的靜室裡，每一滴延壽靈露皆是用命搏來的生機。" },
+    cg_ambush_scheme:      { id: "cg_ambush_scheme",      name: "劇情CG · 暗林佈陣算計",     src: "assets/scenes/cg_ambush_scheme.jpg",      isStoryCg: true, caption: "資源稀缺的修真暗林，弱肉強食；藏於月下古松暗佈殺陣，坐看強敵火併而漁翁得利。" },
+    cg_dao_heart_stairs:   { id: "cg_dao_heart_stairs",   name: "劇情CG · 問心古階求自由",   src: "assets/scenes/cg_dao_heart_stairs.jpg",   isStoryCg: true, caption: "千重石階直指九霄仙門，步步震碎天道與紅塵鎖鏈，只為換取真正的永生與絕對自由。" },
+    cg_ancient_skeleton:   { id: "cg_ancient_skeleton",   name: "劇情CG · 坐化古修遺窟",     src: "assets/scenes/cg_ancient_skeleton.jpg",   isStoryCg: true, caption: "千年枯骨猶握半瓶長生靈露，萬千求道者中能登仙門者寥寥無幾，前人遺澤正是後人登天之梯。" },
+    cg_blood_contract:     { id: "cg_blood_contract",     name: "劇情CG · 黑市天道血契",     src: "assets/scenes/cg_blood_contract.jpg",     isStoryCg: true, caption: "囊中羞澀而大限逼近，唯有於幽暗黑市按血立誓，以未來因果作抵換取當下破境一線生機。" },
+    cg_sect_law_hall:      { id: "cg_sect_law_hall",      name: "劇情CG · 執法堂問審雪冤",   src: "assets/scenes/cg_sect_law_hall.jpg",      isStoryCg: true, caption: "朱柱玄殿高懸戒律金碑，手持留影玉簡當堂揭破栽贓，於宗門刑律交鋒中立威掌權。" },
+    cg_scripture_sweeper:  { id: "cg_scripture_sweeper",  name: "劇情CG · 藏經閣掃地老祖",   src: "assets/scenes/cg_scripture_sweeper.jpg",  isStoryCg: true, caption: "萬卷玉簡浮光掠影間，灰袍持帚老者隨口一言竟道破大道玄機，乃深藏不露的鎮宗底蘊。" },
+    cg_craft_alchemy_hall: { id: "cg_craft_alchemy_hall", name: "劇情CG · 地火開爐煉丹鑄器", src: "assets/scenes/cg_craft_alchemy_hall.jpg", isStoryCg: true, caption: "引山腹赤金地火入龍紋青銅古鼎，靈草符篆與靈禽虛影交融翻騰，乃一宗後勤命脈所繫。" },
+    cg_grand_ancestor_peak:{ id: "cg_grand_ancestor_peak",name: "劇情CG · 鎮宗太上老祖破關", src: "assets/scenes/cg_grand_ancestor_peak.jpg",isStoryCg: true, caption: "萬載封石炸裂、紫金雷霆貫穿雲海，退居幕後閉死關的鎮宗太上老祖現身震懾八荒宵小。" },
+    cg_demonic_array:      { id: "cg_demonic_array",      name: "劇情CG · 萬魂陰兵魔道禁陣", src: "assets/scenes/cg_demonic_array.jpg",      isStoryCg: true, caption: "血月當空、黑袍獵獵，高舉九幽萬魂幡催動血紋煞陣，召萬千陰兵鬼影橫掃圍山聯軍。" },
+    cg_alliance_realm:     { id: "cg_alliance_realm",     name: "劇情CG · 十宗仙盟聯探太古", src: "assets/scenes/cg_alliance_realm.jpg",     isStoryCg: true, caption: "雲舟列陣、萬道劍虹衝破雲海，十宗仙盟精銳齊赴九天之上的太古星裂爭奪上古傳承。" }
   };
 
   app.STORY_CG_CATALOG = [
@@ -78,8 +86,38 @@ window.XianApp = window.XianApp || {};
     app.SCENE_BANNERS.cg_ambush_scheme,
     app.SCENE_BANNERS.cg_dao_heart_stairs,
     app.SCENE_BANNERS.cg_ancient_skeleton,
-    app.SCENE_BANNERS.cg_blood_contract
+    app.SCENE_BANNERS.cg_blood_contract,
+    app.SCENE_BANNERS.cg_sect_law_hall,
+    app.SCENE_BANNERS.cg_scripture_sweeper,
+    app.SCENE_BANNERS.cg_craft_alchemy_hall,
+    app.SCENE_BANNERS.cg_grand_ancestor_peak,
+    app.SCENE_BANNERS.cg_demonic_array,
+    app.SCENE_BANNERS.cg_alliance_realm
   ];
+
+  // v64: Full-screen painted Xianxia ambient wallpapers (auto-follows realm/sect or manually selectable in Config)
+  app.AMBIENT_BACKGROUNDS = [
+    { id: "auto",    name: "隨境化景（自動依勢力／飛升切換）", src: "" },
+    { id: "clouds",  name: "雲海仙山 · 水墨青金",             src: "assets/bg/bg_xianxia_clouds.jpg" },
+    { id: "hehuan",  name: "合歡月夜 · 緋紅花宮",             src: "assets/bg/bg_hehuan_blossom.jpg" },
+    { id: "taixu",   name: "太虛星海 · 九霄紫闕",             src: "assets/bg/bg_taixu_starfield.jpg" },
+    { id: "demon",   name: "血淵魔殿 · 緋月煞氣",             src: "assets/scenes/scene_demon.jpg" },
+    { id: "minimal", name: "素墨極簡（純暗漸層）",             src: "" }
+  ];
+
+  app.resolveAmbientBg = function (world, overrideId) {
+    var mode = overrideId || (world && world.config && world.config.bgTheme) || "auto";
+    if (mode === "minimal") return { id: "minimal", src: "" };
+    var byId = function (k) {
+      return app.AMBIENT_BACKGROUNDS.find(function (b) { return b.id === k; }) || app.AMBIENT_BACKGROUNDS[1];
+    };
+    if (mode !== "auto") return byId(mode);
+    if (!world || !world.protagonist) return byId("clouds");
+    if (world.inImmortalRealm || world.protagonist.fly) return byId("taixu");
+    if (world.protagonist.fami === 20) return byId("demon");
+    if (world.protagonist.fami === 0 || world.protagonist.fami === 3) return byId("hehuan");
+    return byId("clouds");
+  };
 
   app.getSecretRealmBannerKey = function (realmId) {
     var map = {
