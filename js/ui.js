@@ -2775,8 +2775,10 @@ window.XianApp = window.XianApp || {};
 
     var body = "";
     if (expeditionTab === "realms") {
-      var companions = E.getAllPersons().filter(function (x) { return !x.isProtagonist && x.known && x.live && !x.fly && x.age >= 16; })
-        .sort(function (a, b) { return b.love - a.love; });
+      var companions = E.getAllPersons().filter(function (x) {
+        return !x.isProtagonist && x.known && x.live && !x.fly && x.age >= 16 &&
+          !x.isCauldron && !E.isNpcAbducted(x) && !E.isPostpartum(x);
+      }).sort(function (a, b) { return b.love - a.love; });
       var compOpts = '<option value="0">獨自輕裝前往</option>' + companions.slice(0, 25).map(function (c) {
         return '<option value="' + c.id + '"' + (expeditionCompanionId === c.id ? " selected" : "") + ">" +
           escHtml(c.name) + "（" + E.getSectJobText(c) + " · 武力 " + app.formatNum(c.atk) + "）</option>";
