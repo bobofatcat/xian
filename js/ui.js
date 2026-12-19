@@ -1967,6 +1967,7 @@ window.XianApp = window.XianApp || {};
         '<button type="button" class="tab-btn' + (itemsTab === "ore" ? " active" : "") + '" data-itab="ore">鑄劍靈材</button>' +
         '<button type="button" class="tab-btn' + (itemsTab === "equip" ? " active" : "") + '" data-itab="equip">儲物戒法寶 (' + w.equips.length + ')</button>' +
         '<button type="button" class="tab-btn' + (itemsTab === "artifacts" ? " active" : "") + '" data-itab="artifacts">紅塵秘閣 · 靈器 (' + ownedArtCount + '/' + (app.INTIMATE_ARTIFACTS || []).length + ')</button>' +
+        '<button type="button" class="tab-btn' + (itemsTab === "market" ? " active" : "") + '" data-itab="market">九州商會行市</button>' +
         '<button type="button" class="tab-btn' + (itemsTab === "shop" ? " active" : "") + '" data-itab="shop">離線坊市商店</button>' +
       "</div>";
 
@@ -2057,6 +2058,47 @@ window.XianApp = window.XianApp || {};
             '<div class="item-card-actions"><button type="button" class="btn btn-outline btn-sm" data-buy="ore:' + i + ':0">' + op + ' 靈石</button></div></div>';
         }).join("") +
         "</div>";
+    } else if (itemsTab === "market") {
+      var ms = w.marketState || { trendId: "steady", herbMult: 1.0, oreMult: 1.0, hotHerbIdx: 0, hotOreIdx: 0 };
+      var tObj = (E.MARKET_TRENDS && E.MARKET_TRENDS[ms.trendId]) || { name: "十宗商路平穩", desc: "九州商會貨源充裕。" };
+      var hPctM = Math.round((ms.herbMult || 1) * 100);
+      var oPctM = Math.round((ms.oreMult || 1) * 100);
+      body = '<div class="stat-card" style="margin-bottom:12px;">' +
+          '<div class="stat-row"><strong class="accent-gold">本月九州行市 · ' + escHtml(tObj.name) + '</strong>' +
+            '<span>持有靈石 <strong class="accent-gold">' + app.formatNum(w.money) + "</strong></span></div>" +
+          '<div class="muted" style="margin-top:4px;">' + escHtml(tObj.desc) + '（靈草指數 ' + hPctM + '% · 靈材指數 ' + oPctM + '% ｜ 熱銷溢價 +25%：' +
+            escHtml(app.HERBS[ms.hotHerbIdx || 0].name) + "、" + escHtml(app.ORES[ms.hotOreIdx || 0].name) + "）</div>" +
+        "</div>" +
+        '<div class="profile-section" style="margin-top:0;border-top:none;padding-top:0;"><h4>靈草行市（低買高賣囤貨套利）</h4><div class="item-grid">' +
+        app.HERBS.map(function (h, i) {
+          var buyP = E.getMarketPrice ? E.getMarketPrice("herb", i, "buy", w) : h.price;
+          var sellP = E.getMarketPrice ? E.getMarketPrice("herb", i, "sell", w) : Math.round(h.price * 0.78);
+          var isHotH = ms.hotHerbIdx === i;
+          return '<div class="item-card">' +
+            '<div class="item-card-top"><strong>' + escHtml(h.name) + (isHotH ? ' <span class="rel-pill rel-pill-const">熱銷+25%</span>' : "") + '</strong><span class="muted">持 ' + (w.herbs[i] || 0) + "</span></div>" +
+            '<div class="item-card-desc">買入 ' + buyP + ' 靈石 ｜ 收購 <strong class="accent-gold">' + sellP + " 靈石</strong></div>" +
+            '<div class="item-card-actions">' +
+              '<button type="button" class="btn btn-outline btn-xs" data-mkt-trade="herb:' + i + ':buy:1">買1</button>' +
+              '<button type="button" class="btn btn-outline btn-xs" data-mkt-trade="herb:' + i + ':buy:5">買5</button>' +
+              '<button type="button" class="btn btn-gold btn-xs" data-mkt-trade="herb:' + i + ':sell:1"' + ((w.herbs[i] || 0) <= 0 ? " disabled" : "") + '>賣1</button>' +
+              '<button type="button" class="btn btn-gold btn-xs" data-mkt-trade="herb:' + i + ':sell:5"' + ((w.herbs[i] || 0) <= 0 ? " disabled" : "") + '>賣5</button>' +
+            "</div></div>";
+        }).join("") + '</div></div>' +
+        '<div class="profile-section"><h4>鑄劍靈材行市</h4><div class="item-grid">' +
+        app.ORES.map(function (o, i) {
+          var buyO = E.getMarketPrice ? E.getMarketPrice("ore", i, "buy", w) : o.price;
+          var sellO = E.getMarketPrice ? E.getMarketPrice("ore", i, "sell", w) : Math.round(o.price * 0.78);
+          var isHotO = ms.hotOreIdx === i;
+          return '<div class="item-card">' +
+            '<div class="item-card-top"><strong>' + escHtml(o.name) + (isHotO ? ' <span class="rel-pill rel-pill-const">熱銷+25%</span>' : "") + '</strong><span class="muted">持 ' + (w.ores[i] || 0) + "</span></div>" +
+            '<div class="item-card-desc">買入 ' + buyO + ' 靈石 ｜ 收購 <strong class="accent-gold">' + sellO + " 靈石</strong></div>" +
+            '<div class="item-card-actions">' +
+              '<button type="button" class="btn btn-outline btn-xs" data-mkt-trade="ore:' + i + ':buy:1">買1</button>' +
+              '<button type="button" class="btn btn-outline btn-xs" data-mkt-trade="ore:' + i + ':buy:5">買5</button>' +
+              '<button type="button" class="btn btn-gold btn-xs" data-mkt-trade="ore:' + i + ':sell:1"' + ((w.ores[i] || 0) <= 0 ? " disabled" : "") + '>賣1</button>' +
+              '<button type="button" class="btn btn-gold btn-xs" data-mkt-trade="ore:' + i + ':sell:5"' + ((w.ores[i] || 0) <= 0 ? " disabled" : "") + '>賣5</button>' +
+            "</div></div>";
+        }).join("") + "</div></div>";
     }
 
     openSheet("儲物戒與離線坊市", tabs + body, "items");
@@ -3440,6 +3482,7 @@ window.XianApp = window.XianApp || {};
             (curR < 5
               ? '<button type="button" class="btn btn-gold btn-sm" data-refine-slot="' + sl.id + '"' + (!canRef ? " disabled" : "") + '>精煉 +' + (curR + 1) + "（" + dCost + "器魂石+" + gCost + "靈石）</button>"
               : '<span class="accent-jade" style="font-size:12px;">已精煉至極境 +5</span>') +
+            '<button type="button" class="btn btn-outline btn-sm" data-reroll-slot="' + sl.id + '"' + (dustHave < 3 || w.money < 320 ? " disabled" : "") + '>重洗詞條 (3石+320靈石)</button>' +
           "</div></div>";
       }).join("");
 
@@ -3486,11 +3529,36 @@ window.XianApp = window.XianApp || {};
                   : '<div class="muted">儲物戒中暫無「宙階」以上閒置法寶可供吞噬溫養本命神劍。</div>'))) +
         "</div>";
 
+      var markSrcList = [];
+      for (var msi = 0; msi < w.equips.length; msi++) {
+        if (w.equips[msi] && w.equips[msi].spiritMark) markSrcList.push({ eq: w.equips[msi], idx: msi });
+      }
+      var markDstList = [];
+      for (var mdi = 0; mdi < app.EQUIP_SLOTS.length; mdi++) {
+        var dEq = protagF.equipped[app.EQUIP_SLOTS[mdi].id];
+        if (dEq && !dEq.spiritMark) markDstList.push({ eq: dEq, slotId: app.EQUIP_SLOTS[mdi].id, slotName: app.EQUIP_SLOTS[mdi].name });
+      }
+      var markTransferHtml = '<div class="profile-section"><h4>通靈靈紋移星轉移（4 器魂石 + 500 靈石 · 移印 +25% 靈紋至隨身神兵）</h4>' +
+        (markSrcList.length && markDstList.length
+          ? '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' +
+              '<select id="sel-mark-src" style="flex:1;min-width:170px;">' + markSrcList.map(function (it) {
+                return '<option value="' + it.idx + '">' + escHtml(it.eq.name) + "（" + escHtml(it.eq.spiritMarkName || "靈紋") + "）</option>";
+              }).join("") + "</select>" +
+              '<span class="muted">移印至</span>' +
+              '<select id="sel-mark-dst" style="flex:1;min-width:170px;">' + markDstList.map(function (it) {
+                return '<option value="' + it.slotId + '">' + escHtml(it.slotName) + " · " + escHtml(it.eq.name) + "</option>";
+              }).join("") + "</select>" +
+              '<button type="button" id="btn-transfer-mark" class="btn btn-gold btn-sm"' + (dustHave < 4 || w.money < 500 ? " disabled" : "") + '>啟動移星轉紋</button>' +
+            "</div>"
+          : '<div class="muted">須於儲物戒持有「通靈生紋」閒置法寶，且隨身裝備尚有未生紋之法寶方可進行移星轉紋。</div>') +
+        "</div>";
+
       body = '<div style="margin-bottom:10px;">持有靈石 <strong class="accent-gold">' + app.formatNum(w.money) + '</strong> · 器魂石 <strong class="accent-pink">' + dustHave + ' 顆</strong> · 儲物戒現存法寶 ' + w.equips.length + " 件</div>" +
         resCardHtml +
-        '<div class="profile-section" style="margin-top:0;border-top:none;padding-top:0;"><h4>隨身穿戴法寶精煉（+1 至 +5）</h4><div class="item-grid">' + equippedRefHtml + "</div></div>" +
+        '<div class="profile-section" style="margin-top:0;border-top:none;padding-top:0;"><h4>隨身穿戴法寶精煉（+1 至 +5）與詞條重洗</h4><div class="item-grid">' + equippedRefHtml + "</div></div>" +
         '<div class="profile-section"><h4>熔煉閒置法寶提煉器魂石</h4>' + salvageHtml + "</div>" +
         swordTemperHtml +
+        markTransferHtml +
         '<div class="profile-section"><h4>消耗靈材鍛造全新法寶</h4><div class="item-grid">' + app.FORGE_RECIPES.map(function (rec) {
           var canForge = w.money >= rec.money;
           var oreHtml = rec.ores.map(function (req) {
@@ -5995,6 +6063,30 @@ window.XianApp = window.XianApp || {};
       var refSlot = ev.target.closest("[data-refine-slot]");
       if (refSlot) {
         if (E.refineEquipped(parseInt(refSlot.getAttribute("data-refine-slot"), 10))) openAbodeModal();
+        return;
+      }
+
+      var rerollSlot = ev.target.closest("[data-reroll-slot]");
+      if (rerollSlot) {
+        if (E.rerollEquipEffect && E.rerollEquipEffect(parseInt(rerollSlot.getAttribute("data-reroll-slot"), 10))) openAbodeModal();
+        return;
+      }
+
+      if (ev.target.id === "btn-transfer-mark") {
+        var mSrc = $("sel-mark-src");
+        var mDst = $("sel-mark-dst");
+        if (mSrc && mDst && E.transferSpiritMark && E.transferSpiritMark(parseInt(mSrc.value, 10), parseInt(mDst.value, 10))) {
+          openAbodeModal();
+        }
+        return;
+      }
+
+      var mktBtn = ev.target.closest("[data-mkt-trade]");
+      if (mktBtn) {
+        var mp = mktBtn.getAttribute("data-mkt-trade").split(":");
+        if (E.tradeMarketGoods && E.tradeMarketGoods(mp[0], parseInt(mp[1], 10), mp[2], parseInt(mp[3], 10))) {
+          openItemsModal();
+        }
         return;
       }
 

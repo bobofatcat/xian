@@ -234,6 +234,24 @@ window.XianApp = window.XianApp || {};
 
     // --- Derived Stat Formulas ---
 
+    // v35: Dynamically append a lived milestone chapter to any character's lifeEpisodes biography
+    appendLifeEpisode: function (person, tag, text) {
+      if (!person || !text) return;
+      var w = this.world;
+      if (!person.lifeEpisodes || !person.lifeEpisodes.length) {
+        var og = person.originId && app.getOriginById ? app.getOriginById(person.originId) : null;
+        person.lifeEpisodes = app.generateCharacterBackstory ? app.generateCharacterBackstory(person, og) : [];
+      }
+      var yrStr = (w && w.year) ? ("第" + w.year + "年") : "修真歲月";
+      var entry = "【" + tag + " · " + yrStr + "】" + text;
+      if (person.lifeEpisodes[person.lifeEpisodes.length - 1] === entry) return;
+      person.lifeEpisodes.push(entry);
+      // Keep original 3 backstory chapters + 9 latest lived milestones (max 12)
+      if (person.lifeEpisodes.length > 12) {
+        person.lifeEpisodes.splice(3, person.lifeEpisodes.length - 12);
+      }
+    },
+
     getLinggenText: function (p) {
       var info = app.LINGGEN_TYPES[p.linggen] || app.LINGGEN_TYPES[7];
       return (p.lgElements ? p.lgElements.join("") : "") + info.name;
@@ -1396,9 +1414,12 @@ window.XianApp = window.XianApp || {};
         lastCompanionTravelMonth: -99,
         storyArcs: {
           immortalPalace: { stage: 0, done: false, allyId: null },
-          remnantSoul: { stage: 0, done: false, spiritNpcId: null }
+          remnantSoul: { stage: 0, done: false, spiritNpcId: null },
+          demonPact: { stage: 0, done: false, demonNpcId: null },
+          ghostMarket: { stage: 0, done: false, lordNpcId: null }
         },
         lastWorldGrandEventMonth: -99,
+        marketState: { monthKey: "1_1", trendId: "steady", herbMult: 1.0, oreMult: 1.0, danMult: 1.0, hotHerbIdx: 1, hotOreIdx: 0 },
         haremHarmony: 50,
         lastHaremDramaMonth: -99,
         lastBirthdayYear: 0,
@@ -9019,6 +9040,7 @@ window.XianApp = window.XianApp || {};
         if (isMajor) {
           p.levelL++;
           p.levelS = 0;
+          this.appendLifeEpisode(p, "破境飛躍", "成功突破大境界桎梏，修為正式踏入「" + app.getRealmText(p.levelL, p.levelS) + "」！");
         } else {
           p.levelS++;
         }
@@ -10505,6 +10527,105 @@ window.XianApp = window.XianApp || {};
       return true;
     },
 
+    // v35: Reroll primary stat effect of a worn artifact (preserves refineLv & spiritMark & injured HP ratio)
+    rerollEquipEffect: function (slotId) {
+      var w = this.world;
+      var protag = w && w.protagonist;
+      if (!w || !protag) return false;
+      if (this.isProtagRestricted(w)) {
+        this.emit("toast", this.getProtagRestrictedMsg("於洞府重洗法寶詞條", w));
+        return false;
+      }
+      var eq = protag.equipped && protag.equipped[slotId];
+      if (!eq) {
+        this.emit("toast", "該部位尚未穿戴法寶！");
+        return false;
+      }
+      var dustNeed = 3;
+      var goldNeed = 320;
+      if ((w.spiritDust || 0) < dustNeed) {
+        this.emit("toast", "器魂石不足（重洗主詞條需 3 顆）！");
+        return false;
+      }
+      if (w.money < goldNeed) {
+        this.emit("toast", "靈石不足（重洗主詞條需 320 靈石）！");
+        return false;
+      }
+      var oldMaxRe = Math.max(1, this.getMaxAtk(protag, w));
+      var ratioRe = clamp((protag.atk || oldMaxRe) / oldMaxRe, 0, 1);
+      w.spiritDust -= dustNeed;
+      w.money -= goldNeed;
+      var effPool = ["expPct", "atkPct", "lvupAdd", "deathSub", "journeyPct"].filter(function (e) { return e !== eq.effectType; });
+      var newEff = pick(effPool);
+      var newVal = (newEff === "lvupAdd" || newEff === "deathSub")
+        ? Math.max(1, Math.round(1 + (eq.grade || 0) * 1.4))
+        : Math.max(3, Math.round(4 + (eq.grade || 0) * 4.6 + Math.random() * 3));
+      eq.effectType = newEff;
+      eq.value = newVal;
+      var newMaxRe = this.getMaxAtk(protag, w);
+      protag.atk = ratioRe >= 0.999 ? newMaxRe : clamp(Math.round(newMaxRe * ratioRe), 1, newMaxRe);
+      var efLbl = app.EFFECT_LABELS && app.EFFECT_LABELS[newEff] ? app.EFFECT_LABELS[newEff] : { name: newEff, suffix: "" };
+      var effShow = this.getEquipEffectiveVal(eq);
+      this.addLog("【詞條重洗】" + app.pLink(protag) + "耗 3 器魂石重塑「" + eq.name + "」靈紋，主詞條蛻變為「" + efLbl.name + " +" + effShow + efLbl.suffix + "」！", {
+        aboutProtag: true, highlight: "gold", personIds: [0]
+      });
+      app.Audio.chime();
+      this.emit("toast", "「" + eq.name + "」重洗成功：" + efLbl.name + " +" + effShow + efLbl.suffix + "！");
+      this.emit("tick", w);
+      return true;
+    },
+
+    // v35: Transfer Spirit Mark (+25% multiplier) from a spare bag artifact onto a worn unmarked artifact
+    transferSpiritMark: function (fromBagIdx, toSlotId) {
+      var w = this.world;
+      var protag = w && w.protagonist;
+      if (!w || !protag) return false;
+      if (this.isProtagRestricted(w)) {
+        this.emit("toast", this.getProtagRestrictedMsg("移星轉移法寶通靈靈紋", w));
+        return false;
+      }
+      var src = w.equips && w.equips[fromBagIdx];
+      var dst = protag.equipped && protag.equipped[toSlotId];
+      if (!src || !src.spiritMark) {
+        this.emit("toast", "來源閒置法寶未帶有通靈靈紋！");
+        return false;
+      }
+      if (!dst) {
+        this.emit("toast", "目標穿戴部位尚未裝備法寶！");
+        return false;
+      }
+      if (dst.spiritMark) {
+        this.emit("toast", "「" + dst.name + "」已擁有通靈靈紋，無需重複轉移！");
+        return false;
+      }
+      if ((w.spiritDust || 0) < 4) {
+        this.emit("toast", "器魂石不足（移星轉紋需 4 顆）！");
+        return false;
+      }
+      if (w.money < 500) {
+        this.emit("toast", "靈石不足（移星轉紋需 500 靈石）！");
+        return false;
+      }
+      var oldMaxTr = Math.max(1, this.getMaxAtk(protag, w));
+      var ratioTr = clamp((protag.atk || oldMaxTr) / oldMaxTr, 0, 1);
+      w.spiritDust -= 4;
+      w.money -= 500;
+      var markName = src.spiritMarkName || "太虛靈紋";
+      dst.spiritMark = true;
+      dst.spiritMarkName = markName;
+      src.spiritMark = false;
+      src.spiritMarkName = "";
+      var newMaxTr = this.getMaxAtk(protag, w);
+      protag.atk = ratioTr >= 0.999 ? newMaxTr : clamp(Math.round(newMaxTr * ratioTr), 1, newMaxTr);
+      this.addLog("【移星轉紋】" + app.pLink(protag) + "將「" + src.name + "」上的通靈「" + markName + "」完整移印至隨身神兵「" + dst.name + "」，詞條威力永久再 +25%！", {
+        aboutProtag: true, highlight: "gold", personIds: [0]
+      });
+      app.Audio.chime();
+      this.emit("toast", "移星轉紋成功！「" + dst.name + "」獲得「" + markName + "」（+25%）！");
+      this.emit("tick", w);
+      return true;
+    },
+
     compileMonthlyGazette: function (isOpening) {
       var w = this.world;
       if (!w) return null;
@@ -11980,10 +12101,13 @@ window.XianApp = window.XianApp || {};
           if (c.costMoney) w.money = Math.max(0, w.money - c.costMoney);
           if (c.heartDemon && Engine.adjustHeartDemon) Engine.adjustHeartDemon(c.heartDemon);
           if (c.loveA) a.love = clamp(a.love + c.loveA, 0, 100);
-          if (c.lustA) a.lust = clamp((a.lust || 0) + c.lustA, 0, 100);
+          if (c.lustA && !Engine.isPostpartum(a) && !Engine.isPostpartum(w.protagonist)) a.lust = clamp((a.lust || 0) + c.lustA, 0, 100);
           if (c.loveB) b.love = clamp(b.love + c.loveB, 0, 100);
-          if (c.lustB) b.lust = clamp((b.lust || 0) + c.lustB, 0, 100);
-          if (c.sday) { a.sday = (a.sday || 0) + c.sday; b.sday = (b.sday || 0) + c.sday; }
+          if (c.lustB && !Engine.isPostpartum(b) && !Engine.isPostpartum(w.protagonist)) b.lust = clamp((b.lust || 0) + c.lustB, 0, 100);
+          if (c.sday && !Engine.isPostpartum(w.protagonist)) {
+            if (!Engine.isPostpartum(a)) a.sday = (a.sday || 0) + c.sday;
+            if (!Engine.isPostpartum(b)) b.sday = (b.sday || 0) + c.sday;
+          }
           if (c.exp) w.protagonist.exp = Math.min(Engine.getMaxExp(w.protagonist), w.protagonist.exp + c.exp);
           if (c.allure) Engine.addReputation("allure", c.allure);
           if (c.righteous) Engine.addReputation("righteous", c.righteous);
@@ -14278,7 +14402,12 @@ window.XianApp = window.XianApp || {};
         var quitter = pick(consorts);
         protag.concubineIds = protag.concubineIds.filter(function (id) { return id !== quitter.id; });
         quitter.isConsortOfProtag = false;
-        quitter.locFami = quitter.fami;
+        if (!w.exLoverIds) w.exLoverIds = [];
+        if (w.exLoverIds.indexOf(quitter.id) === -1) w.exLoverIds.push(quitter.id);
+        if (!this.isAbodePermanentResident(quitter, w)) {
+          quitter.locFami = quitter.fami;
+          quitter.visitUntilDay = 0;
+        }
         quitter.love = Math.max(0, quitter.love - 35);
         w.haremHarmony = clamp((w.haremHarmony || 20) + 18, 0, 100);
         this.addLog("【後宮決裂】因洞府長期失和醋海翻騰（和睦度過低），側君" + app.pLink(quitter) + "心灰意冷留下絕別信自行卸去側君名分拂袖離府（好感 -35）！", {
@@ -14290,8 +14419,7 @@ window.XianApp = window.XianApp || {};
       if (protag.partnerId !== null && !this.isPostpartum(protag)) {
         var dp = this.getPerson(protag.partnerId);
         if (dp && dp.live && !dp.fly && !this.isNpcAbducted(dp) && !dp.isCauldron && dp.lust >= 75) {
-          this.captureProtagAsCauldron(dp, "後宮失和引爆偏執道侶心魔反噬");
-          return true;
+          return this.captureProtagAsCauldron(dp, "後宮失和引爆偏執道侶心魔反噬");
         }
       }
       return false;
@@ -14325,9 +14453,11 @@ window.XianApp = window.XianApp || {};
       }
       var fl = (app.TRIAL_TOWER_FLOORS || []).find(function (f) { return f.floor === floorNum; });
       if (!fl) return null;
-      // Pick or create a free adult guardian matching the tower floor realm (never abducted/cauldron/child!)
+      // Pick or create a free adult non-kin/non-lover/non-spirit/non-disciple guardian matching the tower floor realm
       var guard = this.getAllPersons().find(function (x) {
-        return !x.isProtagonist && x.live && !x.fly && x.age >= 16 && !x.isCauldron && !this.isNpcAbducted(x) && x.levelL === fl.realmL;
+        return !x.isProtagonist && x.live && !x.fly && x.age >= 16 && !x.isCauldron && !this.isNpcAbducted(x) &&
+          !x.specialType && x.partnerId !== 0 && !x.isConsortOfProtag && x.masterId !== 0 &&
+          !this.isBloodKin(protag, x) && x.levelL === fl.realmL;
       }.bind(this));
       if (!guard) {
         guard = createPerson(w, { fami: pick([1, 4, 5, 6]), job: 1, levelL: fl.realmL, levelS: 2, age: 40 + fl.realmL * 50, known: true });
@@ -14526,25 +14656,31 @@ window.XianApp = window.XianApp || {};
       }
       var kept = [];
       var count = 0;
+      var protectedMarks = 0;
       var dustGain = 0;
       for (var i = 0; i < w.equips.length; i++) {
         var eq = w.equips[i];
         if ((eq.grade || 0) <= maxGrade) {
-          count++;
-          dustGain += Math.max(1, (eq.grade || 0) + 1);
+          if (eq.spiritMark) {
+            kept.push(eq);
+            protectedMarks++;
+          } else {
+            count++;
+            dustGain += Math.max(2, ((eq.grade || 0) + 1) * 2);
+          }
         } else {
           kept.push(eq);
         }
       }
       if (count === 0) {
-        this.emit("toast", "行囊中沒有低於指定品階的法寶！");
+        this.emit("toast", protectedMarks > 0 ? ("行囊中低階法寶皆具通靈靈紋（已自動保護 " + protectedMarks + " 件），無一般法寶可分解！") : "行囊中沒有低於指定品階的法寶！");
         return 0;
       }
       w.equips = kept;
       w.spiritDust = (w.spiritDust || 0) + dustGain;
-      this.addLog("【批量分解法寶】一鍵熔解 " + count + " 件低階法寶，共獲器魂石 +" + dustGain + "！", { aboutProtag: true, personIds: [0] });
+      this.addLog("【批量分解法寶】一鍵熔解 " + count + " 件低階法寶，共獲器魂石 +" + dustGain + (protectedMarks > 0 ? ("（自動保護 " + protectedMarks + " 件通靈法寶）") : "") + "！", { aboutProtag: true, personIds: [0] });
       app.Audio.chime();
-      this.emit("toast", "已批量分解 " + count + " 件法寶，獲得器魂石 +" + dustGain + "！");
+      this.emit("toast", "已批量分解 " + count + " 件法寶，獲得器魂石 +" + dustGain + (protectedMarks > 0 ? ("（已護住 " + protectedMarks + " 件通靈法寶）") : "！"));
       this.emit("tick", w);
       return count;
     },
@@ -14556,7 +14692,8 @@ window.XianApp = window.XianApp || {};
       var used = 0;
       for (var i = 1; i <= 9; i++) {
         var dan = app.DANS[i];
-        if (!dan || dan.type !== "lvup" || protag.levelL > dan.targetLv) continue;
+        // Strictly consume only pills targeting the protagonist's CURRENT major realm so precious late-game pills are never wasted!
+        if (!dan || dan.type !== "lvup" || dan.targetLv !== protag.levelL) continue;
         while ((w.dans[i] || 0) > 0 && this.getBreakthroughRate(protag) < 100) {
           w.dans[i]--;
           protag.lvupBonus += dan.bonus;
@@ -14564,7 +14701,7 @@ window.XianApp = window.XianApp || {};
         }
       }
       if (used === 0) {
-        this.emit("toast", "沒有可服用的適用破境丹（或突破機率已達 100%）！");
+        this.emit("toast", "沒有可服用的本境專屬破境丹（已自動保留更高境界仙丹以免浪費，或突破率已達 100%）！");
         return 0;
       }
       app.Audio.chime();
@@ -15031,6 +15168,7 @@ window.XianApp = window.XianApp || {};
       this.refreshMonthlySectTasks(false);
       this.addReputation("righteous", 25);
       this.addReputation("allure", 20);
+      this.appendLifeEpisode(protag, "開山立派", "聚山河龍脈自立「" + sName + "」，登臨開山宗主之位名動九州。");
       this.addLog("【開山立派 · " + sName + "】" + app.pLink(protag) + "耗資 5000 靈石聚山河龍脈開山建宗，自立「" + sName + "」並登臨開山宗主之位，九州諸宗紛紛遣使賀喜！", {
         aboutProtag: true, highlight: "gold", personIds: [0]
       });
@@ -15932,6 +16070,8 @@ window.XianApp = window.XianApp || {};
       this.addLog("【桃李滿門 · 弟子出師大典】" + app.pLink(protag) + "設壇主持出師大典，欣慰准許高徒" + app.pLink(disc) + "（" + app.getRealmText(disc.levelL, disc.levelS) + "）學成出師自立門戶！座下名額空出，主角突破率 +4%、正道清譽 +18！", {
         aboutProtag: true, highlight: "gold", personIds: [0, disc.id]
       });
+      this.appendLifeEpisode(disc, "學成出師", "自恩師" + protag.name + "座下風光出師，修為獨當一面、揚名九州。");
+      this.appendLifeEpisode(protag, "桃李成材", "親自主持座下愛徒" + disc.name + "的出師大典，師門薪火相傳。");
       this.addMemory({
         type: "milestone",
         title: "桃李滿門 · " + disc.name + "學成出師",
@@ -19246,13 +19386,99 @@ window.XianApp = window.XianApp || {};
       }
       this.syncSeenPortraits(w);
 
-      // Monthly sect-wide relationship pulse & v34 Big-World Grand Events so the world visibly evolves every month even if idle
+      // Monthly sect-wide relationship pulse, Kyushu Market refresh & v34 Big-World Grand Events
+      this.refreshMarketPrices();
       this.runAutonomousWorldEvent();
       if (Math.random() < 0.50) {
         this.triggerWorldGrandEvent(false);
       }
       this.compileMonthlyGazette(false);
       this.evaluateAndUnlockEndings();
+    },
+
+    // v35: Kyushu Merchant Guild Dynamic Floating Commodity Market (跨宗門跑商行市波動)
+    MARKET_TRENDS: {
+      alchemy_boom:   { id: "alchemy_boom",   name: "丹會盛行 · 靈草緊俏", herbMult: 1.45, oreMult: 0.95, danMult: 1.25, desc: "藥王谷丹會引發九州靈草搶購，靈草收購暴漲 +45%，趁高拋售最賺！" },
+      sword_craze:    { id: "sword_craze",    name: "劍塚異象 · 靈材飆升", herbMult: 0.92, oreMult: 1.50, danMult: 1.00, desc: "萬劍山古劍齊鳴掀起鑄劍熱潮，鑄劍靈材飆漲 +50%！" },
+      war_panic:      { id: "war_panic",      name: "魔潮暗湧 · 軍資溢價", herbMult: 1.25, oreMult: 1.30, danMult: 1.40, desc: "正魔邊境風聲鶴唳，各方大量囤積物資，靈草靈材全線溢價！" },
+      spirit_harvest: { id: "spirit_harvest", name: "靈田大豐 · 靈草低價", herbMult: 0.68, oreMult: 1.05, danMult: 0.95, desc: "九州靈雨連降百草豐茂，正是七折低價大舉囤積靈草良機！" },
+      mine_glut:      { id: "mine_glut",      name: "新脈開採 · 靈礦傾銷", herbMult: 1.05, oreMult: 0.70, danMult: 1.00, desc: "南荒新靈礦湧入坊市，鑄劍靈材低價拋售（七折屯貨良機）！" },
+      steady:         { id: "steady",         name: "十宗商路平穩",       herbMult: 1.00, oreMult: 1.00, danMult: 1.00, desc: "九州商會貨源充裕，各項靈草靈材行市平穩流轉。" }
+    },
+
+    refreshMarketPrices: function (forcedTrendId) {
+      var w = this.world;
+      if (!w) return null;
+      var keys = Object.keys(this.MARKET_TRENDS);
+      var tid = (forcedTrendId && this.MARKET_TRENDS[forcedTrendId]) ? forcedTrendId : pick(keys);
+      var tCfg = this.MARKET_TRENDS[tid];
+      w.marketState = {
+        monthKey: w.year + "_" + w.month,
+        trendId: tid,
+        herbMult: tCfg.herbMult,
+        oreMult: tCfg.oreMult,
+        danMult: tCfg.danMult,
+        hotHerbIdx: randInt(0, 7),
+        hotOreIdx: randInt(0, 7)
+      };
+      return w.marketState;
+    },
+
+    getMarketPrice: function (cat, idx, side, world) {
+      var w = world || this.world;
+      var protag = w && w.protagonist;
+      var ms = (w && w.marketState) || { trendId: "steady", herbMult: 1.0, oreMult: 1.0, hotHerbIdx: -1, hotOreIdx: -1 };
+      var item = cat === "herb" ? (app.HERBS && app.HERBS[idx]) : (app.ORES && app.ORES[idx]);
+      if (!item) return 100;
+      var mult = cat === "herb" ? (ms.herbMult || 1) : (ms.oreMult || 1);
+      var isHot = (cat === "herb" ? ms.hotHerbIdx : ms.hotOreIdx) === idx;
+      if (isHot) mult *= 1.25;
+      if (side === "sell") {
+        var isMerchant = protag && (protag.originId === "merchant_child" || protag.originId === "noble_scion" || protag.originId === "rogue_lucky");
+        var sellRatio = 0.78 + (isMerchant ? 0.08 : 0) + (this.getSectPerkVal(8, w) / 400);
+        return Math.max(10, Math.round(item.price * mult * sellRatio));
+      }
+      return Math.max(10, this.getShopPrice(Math.round(item.price * mult)));
+    },
+
+    tradeMarketGoods: function (cat, idx, side, qty) {
+      var w = this.world;
+      if (!w || !w.protagonist) return false;
+      if (this.isProtagRestricted(w)) {
+        this.emit("toast", this.getProtagRestrictedMsg("進出九州商會交易物資", w));
+        return false;
+      }
+      var item = cat === "herb" ? (app.HERBS && app.HERBS[idx]) : (app.ORES && app.ORES[idx]);
+      var inv = cat === "herb" ? w.herbs : w.ores;
+      if (!item || !inv) return false;
+      var n = Math.max(1, parseInt(qty, 10) || 1);
+      var unitP = this.getMarketPrice(cat, idx, side, w);
+      if (side === "buy") {
+        var cost = unitP * n;
+        if (w.money < cost) {
+          this.emit("toast", "靈石不足（買入 " + n + " 份「" + item.name + "」需 " + cost + " 靈石）！");
+          return false;
+        }
+        w.money -= cost;
+        inv[idx] = (inv[idx] || 0) + n;
+        if (cat === "ore") this.checkForgeNatalSword();
+        app.Audio.click();
+        this.emit("toast", "於九州商會以 " + cost + " 靈石購入「" + item.name + "」×" + n + "！");
+      } else {
+        var have = inv[idx] || 0;
+        if (have <= 0) {
+          this.emit("toast", "庫存中並無「" + item.name + "」可供拋售！");
+          return false;
+        }
+        var sellN = Math.min(n, have);
+        var gain = unitP * sellN;
+        inv[idx] -= sellN;
+        w.money += gain;
+        app.Audio.chime();
+        this.emit("toast", "於九州商會拋售「" + item.name + "」×" + sellN + "，入賬靈石 +" + gain + "！");
+      }
+      this.emit("tick", w);
+      return true;
     },
 
     // v34: 8 Living-World Grand Xianxia Events (featured in Gazette & directly shifting sects/NPCs)
@@ -19281,16 +19507,19 @@ window.XianApp = window.XianApp || {};
       } else if (kind === 1) {
         var swordM = alive.filter(function (x) { return x.fami === 4; });
         for (var si = 0; si < swordM.length; si++) swordM[si].exp = Math.min(this.getMaxExp(swordM[si]), swordM[si].exp + Math.round(this.getMaxExp(swordM[si]) * 0.18));
-        msg = "【九州大世風雲 · 上古劍塚劍鳴】萬劍山深處萬載古劍齊鳴三日不絕，引動九霄劍雲，萬劍山門下諸修皆獲劍意頓悟！";
+        this.refreshMarketPrices("sword_craze");
+        msg = "【九州大世風雲 · 上古劍塚劍鳴】萬劍山深處萬載古劍齊鳴三日不絕，引動九霄劍雲，萬劍山門下諸修皆獲劍意頓悟（九州商會鑄劍靈材飆漲 +50%）！";
       } else if (kind === 2) {
         var ywM = alive.filter(function (x) { return x.fami === 2; });
         for (var yi = 0; yi < ywM.length; yi++) ywM[yi].exp = Math.min(this.getMaxExp(ywM[yi]), ywM[yi].exp + Math.round(this.getMaxExp(ywM[yi]) * 0.18));
-        msg = "【九州大世風雲 · 丹盟百草品鑑】藥王谷開爐煉出九紋長生聖丹，丹香飄徹百里，四方醫修雲集品鑑並修為大進！";
+        this.refreshMarketPrices("alchemy_boom");
+        msg = "【九州大世風雲 · 丹盟百草品鑑】藥王谷開爐煉出九紋長生聖丹，丹香飄徹百里，四方醫修雲集品鑑並修為大進（九州商會靈草暴漲 +45%）！";
       } else if (kind === 3) {
         var demM = alive.filter(function (x) { return x.fami === 20; });
         var demBoss = demM.length ? pick(demM) : null;
         if (demBoss) demBoss.lvupBonus = (demBoss.lvupBonus || 0) + 6;
-        msg = "【九州大世風雲 · 魔域血祭異象】血海魔域上空浮現遠古魔神虛影，" + (demBoss ? app.pLink(demBoss) : "魔道巨擘") + "趁機汲取煞潮，正道三宗已緊急點亮護山大陣！";
+        this.refreshMarketPrices("war_panic");
+        msg = "【九州大世風雲 · 魔域血祭異象】血海魔域上空浮現遠古魔神虛影，" + (demBoss ? app.pLink(demBoss) : "魔道巨擘") + "趁機汲取煞潮，正道三宗已緊急點亮護山大陣（軍資行市全線溢價）！";
         if (demBoss) pids = [demBoss.id];
       } else if (kind === 4) {
         var luckyNpcs = alive.slice(0, 4);
@@ -19339,6 +19568,24 @@ window.XianApp = window.XianApp || {};
           { stage: 1, name: "第二幕 · 陰陽靈谷智奪九轉生骨蓮", minL: 1, desc: "重塑肉身須得「九轉生骨蓮」作引，可斬守蓮妖王、向藥王谷秘換，或以純陽真元溫養玉魂。" },
           { stage: 2, name: "第三幕終章 · 九色雷散古尊化形歸來", minL: 2, desc: "重塑蓮台大成！昔年絕世美男古尊踏出雷雲重臨人間（新增專屬高階絕世角色，可結知己或道侶）！" }
         ]
+      },
+      demonPact: {
+        id: "demonPact",
+        title: "宿命連環卷 · 魔尊血契秘藏卷",
+        acts: [
+          { stage: 0, name: "第一幕 · 荒原古碑現太古魔尊血契", minL: 1, desc: "荒原斷碑滲出太古魔血契紋，魔域／棄徒／藥人／前鼎出身可觸發專屬隱藏破局彩蛋！" },
+          { stage: 1, name: "第二幕 · 魔淵雙生祭壇權謀博弈", minL: 2, desc: "兩派魔將為爭太古魔心在血淵大打出手，可離間坐收漁利、假意合作或直奪祭壇陣眼。" },
+          { stage: 2, name: "第三幕終章 · 太古魔心抉擇與魔君歸心", minL: 3, desc: "抉擇煉化魔心奪天階通靈重寶、感召孤傲魔君現身歸心加入仙途，或封魔立正道威名！" }
+        ]
+      },
+      ghostMarket: {
+        id: "ghostMarket",
+        title: "宿命連環卷 · 九幽鬼市尋蹤卷",
+        acts: [
+          { stage: 0, name: "第一幕 · 午夜鬼市暗拍驚現故家信物", minL: 0, desc: "九幽鬼市流出刻有隱秘暗紋的古玉符，皇子／世家／商賈／盲眼／守陵／穿書出身可觸發隱藏彩蛋！" },
+          { stage: 1, name: "第二幕 · 幽冥畫舫智鬥面具大掌櫃", minL: 1, desc: "登上迷霧幽冥畫舫與鬼市執掌者展開三選一智鬥對賭，揭開塵封多年的滅門劫寶秘案。" },
+          { stage: 2, name: "第三幕終章 · 九幽秘庫與鬼市少主歸附", minL: 2, desc: "查明真相接管九幽秘庫巨財，或攜手神秘俊雅的九幽鬼市少主共掌九州商道！" }
+        ]
       }
     },
 
@@ -19353,9 +19600,13 @@ window.XianApp = window.XianApp || {};
       if (!w.storyArcs) {
         w.storyArcs = {
           immortalPalace: { stage: 0, done: false, allyId: null },
-          remnantSoul: { stage: 0, done: false, spiritNpcId: null }
+          remnantSoul: { stage: 0, done: false, spiritNpcId: null },
+          demonPact: { stage: 0, done: false, demonNpcId: null },
+          ghostMarket: { stage: 0, done: false, lordNpcId: null }
         };
       }
+      if (!w.storyArcs.demonPact) w.storyArcs.demonPact = { stage: 0, done: false, demonNpcId: null };
+      if (!w.storyArcs.ghostMarket) w.storyArcs.ghostMarket = { stage: 0, done: false, lordNpcId: null };
       var st = w.storyArcs[arcId];
       var meta = this.STORY_ARC_META[arcId];
       if (!st || !meta) return false;
@@ -19573,6 +19824,7 @@ window.XianApp = window.XianApp || {};
       }
 
       // Arc 2: Remnant Soul Body Reconstruction (古玉殘魂重塑道身卷)
+      if (arcId === "remnantSoul") {
       if (st.stage === 0) {
         this.queueModal({
           type: "choices",
@@ -19727,11 +19979,312 @@ window.XianApp = window.XianApp || {};
             results: ["《古玉殘魂重塑道身卷》圓滿完結", "全新絕世高階角色 " + reborn.name + " 加入仙途並移居洞府近側（好感 " + reborn.love + "）"],
             personIds: [0, reborn.id]
           });
+          Engine.appendLifeEpisode(protag, "宿命連環", "圓滿完結《古玉殘魂重塑道身卷》，親手助萬年古尊" + reborn.name + "重塑仙軀歸來。");
           app.Audio.heart();
           Engine.emit("tick", w);
         }
       });
       return true;
+      }
+
+      // Arc 3: Demon Sovereign Blood Pact Secret Vault (魔尊血契秘藏卷 — with dark-origin hidden Easter Egg!)
+      if (arcId === "demonPact") {
+        var hasDarkOrigin = ["demon_hostage", "cursed_blood", "cauldron_escapee", "expelled_disciple", "poison_tester"].indexOf(protag.originId) !== -1;
+        if (st.stage === 0) {
+          var chD1 = [
+            {
+              label: "以凜然正道劍意硬劈魔碑，強行剝離太古血契殘紋",
+              desc: "清譽 +12 · 修為 +12% · 器魂石 +4 · 解鎖第二幕",
+              onPick: function () {
+                st.stage = 1;
+                Engine.addReputation("righteous", 12);
+                protag.exp = Math.min(Engine.getMaxExp(protag), protag.exp + Math.round(Engine.getMaxExp(protag) * 0.12));
+                w.spiritDust = (w.spiritDust || 0) + 4;
+                Engine.addLog("【魔尊血契卷 · 第一幕】" + pn + "一劍破開荒原魔碑取得血契殘紋（清譽 +12、修為 +12%）！", { aboutProtag: true, highlight: "gold", personIds: [0] });
+              }
+            },
+            {
+              label: "滴血認契暫借魔尊印記，查探魔淵秘藏真址",
+              desc: "魔威 +14 · 陽氣 +2 · 靈石 +600 · 心魔 +8 · 解鎖第二幕",
+              onPick: function () {
+                st.stage = 1;
+                Engine.addReputation("demonic", 14);
+                w.yang += 2; w.money += 600;
+                w.heartDemon = clamp((w.heartDemon || 0) + 8, 0, 100);
+                Engine.addLog("【魔尊血契卷 · 第一幕】" + pn + "以鮮血引動魔契印記鎖定魔淵座標（魔威 +14、陽氣 +2、靈石 +600）！", { aboutProtag: true, highlight: "danger", personIds: [0] });
+              }
+            }
+          ];
+          if (hasDarkOrigin) {
+            chD1.unshift({
+              label: "【出身隱藏彩蛋】以自身魔淵／厄運經歷反制血契，零代價吞噬太古魔紋！",
+              desc: "專屬隱藏破局：修為 +18% · 陽氣 +2 · 突破率 +6% · 零心魔代價 · 解鎖第二幕",
+              onPick: function () {
+                st.stage = 1;
+                st.originBonus = true;
+                protag.exp = Math.min(Engine.getMaxExp(protag), protag.exp + Math.round(Engine.getMaxExp(protag) * 0.18));
+                w.yang += 2;
+                protag.lvupBonus = (protag.lvupBonus || 0) + 6;
+                Engine.addLog("【魔尊血契卷 · 出身彩蛋】憑藉過往身世洞悉魔契破綻，" + pn + "不費吹灰之力反噬太古魔紋（修為 +18%、陽氣 +2、突破率 +6%）！", { aboutProtag: true, highlight: "gold", personIds: [0] });
+              }
+            });
+          }
+          this.queueModal({
+            type: "choices",
+            title: meta.title + " · 第一幕",
+            body: "北荒魔霧散處，一座斷裂的太古魔碑滲出血色契紋，引得正魔各方暗探蠢動。你走近古碑，竟察覺血契深處封存著魔尊秘藏的玄奧脈絡" + (hasDarkOrigin ? "——你特殊的早年經歷竟與這道古老魔紋產生奇妙共鳴！" : "。"),
+            choices: chD1,
+            onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); app.Audio.chime(); Engine.emit("tick", w); }
+          });
+          return true;
+        }
+        if (st.stage === 1) {
+          this.queueModal({
+            type: "choices",
+            title: meta.title + " · 第二幕",
+            body: "循血契潛入魔淵雙生祭壇，只見魔域左右護法正為爭奪祭壇中央的太古魔心火拼得血雨腥風。雙方皆未察覺你已抵達陣眼，該如何落子？",
+            choices: [
+              {
+                label: "施計挑撥兩派魔將火拼至兩敗俱傷，從容坐收漁利",
+                desc: "靈石 +1100 · 器魂石 +5 · 艷名 +8 · 解鎖終章",
+                onPick: function () {
+                  st.stage = 2;
+                  w.money += 1100; w.spiritDust = (w.spiritDust || 0) + 5;
+                  Engine.addReputation("allure", 8);
+                  Engine.addLog("【魔尊血契卷 · 第二幕】" + pn + "巧施離間令兩派魔將兩敗俱傷，輕鬆席捲祭壇靈石 +1100 與器魂石 ×5！", { aboutProtag: true, highlight: "gold", personIds: [0] });
+                }
+              },
+              {
+                label: "強勢出手鎮壓全場，獨掌魔淵雙生祭壇核心",
+                desc: "修為 +16% · 魔威 +14 · 高階法寶 ×1（微損氣血）· 解鎖終章",
+                onPick: function () {
+                  st.stage = 2;
+                  protag.exp = Math.min(Engine.getMaxExp(protag), protag.exp + Math.round(Engine.getMaxExp(protag) * 0.16));
+                  w.equips.push(app.createRandomEquipment(clamp(protag.levelL + 1, 3, 7)));
+                  protag.atk = Math.max(1, Math.round(protag.atk * 0.85));
+                  Engine.addReputation("demonic", 14);
+                  Engine.addLog("【魔尊血契卷 · 第二幕】" + pn + "以雷霆手段獨奪魔淵祭壇核心，威懾群魔！", { aboutProtag: true, highlight: "gold", personIds: [0] });
+                }
+              }
+            ],
+            onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); app.Audio.chime(); Engine.emit("tick", w); }
+          });
+          return true;
+        }
+        // Stage 2: Demon Pact Finale
+        this.queueModal({
+          type: "choices",
+          title: meta.title + " · 第三幕終章",
+          body: "血色星光貫通祭壇，沉睡千年的太古魔心劇烈搏動！一縷俊美邪魅的魔君真影在血霧中凝聚，你掌握著此心最終歸屬——",
+          choices: [
+            {
+              label: "以血契感召魔君真身歸附，收服一位孤傲絕世魔君常伴身側！",
+              desc: "誕生高階魔域美男（名錄取自角色名單 · 好感 86~94 · 攜通靈魔寶 · 移居洞府近側）",
+              act: "summon"
+            },
+            {
+              label: "強行煉化太古魔心鑄就通靈神兵與萬年魔庫！",
+              desc: "獲天階通靈法寶（紫電龍紋）×1 · 靈石 +2200 · 突破率 +12% · 魔威 +18",
+              act: "absorb"
+            },
+            {
+              label: "布下九霄正氣封陣鎮壓魔心，換取正道最高功勳與渡劫保命",
+              desc: "渡劫保命 +10% · 清譽 +30 · 靈石 +1500 · 心魔歸零",
+              act: "seal"
+            }
+          ],
+          onChoice: function (ch) {
+            st.stage = 3; st.done = true;
+            var act = ch && ch.act;
+            if (act === "summon") {
+              var dRole = protag.role === "gong" ? "shou" : (protag.role === "shou" ? "gong" : "hu");
+              var dLord = createPerson(w, {
+                fami: 20, job: 2, role: dRole, age: randInt(26, 36),
+                levelL: clamp(protag.levelL + 2, 4, 8), levelS: 2, biasGood: true, known: true, starred: true,
+                love: st.originBonus ? 94 : 86, lust: 68, originId: "demon_hostage", constitution: "yaoti", tags: [3, 6, 15, 28],
+                lifeEpisodes: [
+                  "【太古魔君】曾統領血海十萬魔眾的一代梟雄，因爭奪仙魔遺藏遭暗算封入血契。",
+                  "【血契歸心】在魔淵雙生祭壇為" + protag.name + "之膽識與風姿折服，甘願以血契相隨。",
+                  "【今世執念】揚言正道誰敢輕犯" + protag.name + "分毫，必先問過他手中魔刃。"
+                ]
+              });
+              var dEq = app.createRandomEquipment(clamp(protag.levelL + 2, 5, 7));
+              dEq.spiritMark = true; dEq.spiritMarkName = "鳳炎古紋";
+              dLord.equipped[dEq.slot] = dEq;
+              dLord.atk = Engine.getMaxAtk(dLord, w);
+              dLord.locFami = Engine.getHomeLocFami(w);
+              dLord.visitUntilDay = curDay + 90;
+              w.persons[dLord.id] = dLord;
+              st.demonNpcId = dLord.id;
+              Engine.appendLifeEpisode(protag, "宿命連環", "完結《魔尊血契秘藏卷》，以血契收服絕世魔君" + dLord.name + "伴隨左右。");
+              Engine.addLog("【魔尊血契卷 · 終章】血霧散盡，絕世魔君" + app.pLink(dLord) + "單膝叩首歸心，移居洞府近側長護" + pn + "（好感 " + dLord.love + "）！", { aboutProtag: true, highlight: "pink", personIds: [0, dLord.id] });
+              Engine.addMemory({
+                type: "milestone", title: "魔尊血契終章 · 魔君" + dLord.name + "歸心", subtitle: "血契訂立 · 霸道護道",
+                paragraphs: ["雙生祭壇魔焰沖霄，絕世邪魅的" + dLord.name + "自血光中步出，執起你的手落下一記滾燙契吻，從此願為你披荊斬棘、獨守長夜。"],
+                results: ["《魔尊血契秘藏卷》圓滿完結", "全新絕世魔君 " + dLord.name + " 加入仙途（好感 " + dLord.love + "）"],
+                personIds: [0, dLord.id]
+              });
+            } else if (act === "absorb") {
+              var mEq = app.createRandomEquipment(7);
+              mEq.spiritMark = true; mEq.spiritMarkName = "紫電龍紋";
+              w.equips.push(mEq);
+              w.money += 2200; protag.lvupBonus = (protag.lvupBonus || 0) + 12;
+              Engine.addReputation("demonic", 18);
+              Engine.appendLifeEpisode(protag, "宿命連環", "於魔淵祭壇強煉太古魔心，鑄就天階通靈重寶「" + mEq.name + "」。");
+              Engine.addLog("【魔尊血契卷 · 終章】" + pn + "煉化太古魔心，獲天階通靈法寶「" + mEq.name + "（紫電龍紋）」、靈石 +2200、突破率 +12%！", { aboutProtag: true, highlight: "gold", personIds: [0] });
+            } else {
+              protag.fuBonus = (protag.fuBonus || 0) + 10;
+              Engine.addReputation("righteous", 30);
+              w.money += 1500; w.heartDemon = 0;
+              Engine.appendLifeEpisode(protag, "宿命連環", "以浩然正氣永鎮太古魔心，獲正道尊崇且渡劫保命大增。");
+              Engine.addLog("【魔尊血契卷 · 終章】" + pn + "永鎮魔心洗盡心魔，獲渡劫保命 +10%、清譽 +30、靈石 +1500！", { aboutProtag: true, highlight: "gold", personIds: [0] });
+            }
+            app.Audio.chime();
+            Engine.emit("tick", w);
+          }
+        });
+        return true;
+      }
+
+      // Arc 4: Nine-Nether Ghost Market Investigation (九幽鬼市尋蹤卷 — with noble/merchant/seer hidden Easter Egg!)
+      if (arcId === "ghostMarket") {
+        var hasInsightOrigin = ["fallen_prince", "noble_scion", "merchant_child", "blind_seer", "tomb_keeper", "transmigrated_master"].indexOf(protag.originId) !== -1;
+        if (st.stage === 0) {
+          var chG1 = [
+            {
+              label: "出資 350 靈石暗中拍下幽冥古玉符，順藤摸瓜查清賣主",
+              desc: "耗 350 靈石 · 獲器魂石 +5 · 突破率 +5% · 解鎖第二幕",
+              onPick: function () {
+                st.stage = 1;
+                w.money = Math.max(0, w.money - 350);
+                w.spiritDust = (w.spiritDust || 0) + 5;
+                protag.lvupBonus = (protag.lvupBonus || 0) + 5;
+                Engine.addLog("【九幽鬼市卷 · 第一幕】" + pn + "拍下幽冥古玉符並鎖定幕後畫舫線索（器魂石 +5、突破率 +5%）！", { aboutProtag: true, highlight: "gold", personIds: [0] });
+              }
+            },
+            {
+              label: "暗運神識追蹤賣主黑影，半路攔截逼問玉符來歷",
+              desc: "靈石 +450 · 修為 +10% · 解鎖第二幕",
+              onPick: function () {
+                st.stage = 1;
+                w.money += 450;
+                protag.exp = Math.min(Engine.getMaxExp(protag), protag.exp + Math.round(Engine.getMaxExp(protag) * 0.10));
+                Engine.addLog("【九幽鬼市卷 · 第一幕】" + pn + "於鬼巷截獲賣主黑影套出幽冥畫舫秘鑰並奪靈石 +450！", { aboutProtag: true, highlight: "gold", personIds: [0] });
+              }
+            }
+          ];
+          if (hasInsightOrigin) {
+            chG1.unshift({
+              label: "【出身隱藏彩蛋】一眼識破玉符前朝／商會密紋，反將幕後掮客一軍！",
+              desc: "專屬隱藏破局：零成本獲靈石 +550 · 器魂石 +4 · 突破率 +5% · 解鎖第二幕",
+              onPick: function () {
+                st.stage = 1;
+                st.originBonus = true;
+                w.money += 550; w.spiritDust = (w.spiritDust || 0) + 4;
+                protag.lvupBonus = (protag.lvupBonus || 0) + 5;
+                Engine.addLog("【九幽鬼市卷 · 出身彩蛋】" + pn + "憑過人眼界識破古玉符密紋，反令鬼市掮客拱手奉上 550 靈石與畫舫請帖！", { aboutProtag: true, highlight: "gold", personIds: [0] });
+              }
+            });
+          }
+          this.queueModal({
+            type: "choices",
+            title: meta.title + " · 第一幕",
+            body: "午夜鬼市燈火幽綠，暗拍台上竟呈出一枚刻有奇特古老徽記的幽冥玉符，傳言乃通往九州隱秘秘庫的信物" + (hasInsightOrigin ? "——你細看那道密紋，竟與你過往出身所知的秘記如出一轍！" : "。"),
+            choices: chG1,
+            onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); app.Audio.chime(); Engine.emit("tick", w); }
+          });
+          return true;
+        }
+        if (st.stage === 1) {
+          this.queueModal({
+            type: "choices",
+            title: meta.title + " · 第二幕",
+            body: "你持信物登上迷霧江面的幽冥畫舫，戴著白玉面具的鬼市少主隔著珠簾邀你連賭三局——文辨古寶真偽、武破畫舫禁陣，或以紅塵風度試探其真實身分。",
+            choices: [
+              {
+                label: "憑精準眼力連辨三件上古奇珍，折服白玉面具少主",
+                desc: "靈石 +950 · 艷名 +12 · 終章好感大增 · 解鎖終章",
+                onPick: function () {
+                  st.stage = 2; st.charmedLord = true;
+                  w.money += 950; Engine.addReputation("allure", 12);
+                  Engine.addLog("【九幽鬼市卷 · 第二幕】" + pn + "在幽冥畫舫三戰三捷，珠簾後的鬼市少主輕笑摘下面具一角，邀你共啟秘庫（靈石 +950、艷名 +12）！", { aboutProtag: true, highlight: "pink", personIds: [0] });
+                }
+              },
+              {
+                label: "以凌厲靈壓強破畫舫暗陣，逼出陳年劫寶真兇名單",
+                desc: "修為 +14% · 清譽 +14 · 器魂石 +5 · 解鎖終章",
+                onPick: function () {
+                  st.stage = 2;
+                  protag.exp = Math.min(Engine.getMaxExp(protag), protag.exp + Math.round(Engine.getMaxExp(protag) * 0.14));
+                  Engine.addReputation("righteous", 14); w.spiritDust = (w.spiritDust || 0) + 5;
+                  Engine.addLog("【九幽鬼市卷 · 第二幕】" + pn + "震裂幽冥暗陣揪出真兇密冊，距九幽寶庫僅一步之遙！", { aboutProtag: true, highlight: "gold", personIds: [0] });
+                }
+              }
+            ],
+            onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); app.Audio.chime(); Engine.emit("tick", w); }
+          });
+          return true;
+        }
+        // Stage 2: Ghost Market Finale
+        this.queueModal({
+          type: "choices",
+          title: meta.title + " · 第三幕終章",
+          body: "九幽秘庫銅門徐徐開啟，滿室靈光映照著堆成山岳的仙晶與古寶。摘下面具、容顏俊雅絕塵的鬼市少主負手立於玉案前，含笑向你遞出代表鬼市半壁江山的商會主令：",
+          choices: [
+            {
+              label: "接過主令與這位俊雅絕塵的鬼市少主攜手共掌九州商道！",
+              desc: "誕生高階世家商賈美男（名錄取自角色名單 · 好感 88~95 · 移居洞府近側）＋ 靈石 +1800",
+              act: "ally"
+            },
+            {
+              label: "清點並獨攬九幽秘庫全部重寶與通靈奇器！",
+              desc: "靈石 +2800 · 地階通靈法寶（青蓮道紋）×1 · 器魂石 +8",
+              act: "vault"
+            }
+          ],
+          onChoice: function (ch) {
+            st.stage = 3; st.done = true;
+            if (ch && ch.act === "ally") {
+              var gRole = protag.role === "gong" ? "shou" : (protag.role === "shou" ? "gong" : "hu");
+              var gLord = createPerson(w, {
+                fami: 8, job: 2, role: gRole, age: randInt(22, 30),
+                levelL: clamp(protag.levelL + 1, 3, 7), levelS: 2, biasGood: true, known: true, starred: true,
+                love: (st.originBonus || st.charmedLord) ? 94 : 88, lust: 55, originId: "noble_scion", constitution: "meigu", tags: [4, 19, 9],
+                lifeEpisodes: [
+                  "【九幽少主】暗掌九州地下鬼市與幽冥畫舫的神秘俊美執掌者，世人唯見其白玉面具。",
+                  "【畫舫傾心】於迷霧江面被" + protag.name + "之慧眼與風華折服，甘願揭面交付秘庫主令。",
+                  "【商道同舟】願傾九州商路財脈為" + protag.name + "籌措無盡仙資，共寫紅塵佳話。"
+                ]
+              });
+              gLord.locFami = Engine.getHomeLocFami(w);
+              gLord.visitUntilDay = curDay + 90;
+              w.persons[gLord.id] = gLord;
+              st.lordNpcId = gLord.id;
+              w.money += 1800;
+              Engine.addReputation("allure", 14);
+              Engine.appendLifeEpisode(protag, "宿命連環", "完結《九幽鬼市尋蹤卷》，與鬼市少主" + gLord.name + "共掌九州秘庫商道。");
+              Engine.addLog("【九幽鬼市卷 · 終章】鬼市少主" + app.pLink(gLord) + "摘下面具傾心歸附，奉上商會紅利靈石 +1800 並常駐洞府近側（好感 " + gLord.love + "）！", { aboutProtag: true, highlight: "pink", personIds: [0, gLord.id] });
+              Engine.addMemory({
+                type: "milestone", title: "九幽鬼市終章 · 與鬼市少主" + gLord.name + "攜手", subtitle: "玉面初揭 · 共掌九州商路",
+                paragraphs: ["九幽秘庫金光璀璨，摘下面具的" + gLord.name + "眉眼含笑地將商會主令置於你掌心，輕聲道從今往後九州萬貫靈財皆唯君所用。"],
+                results: ["《九幽鬼市尋蹤卷》圓滿完結", "全新絕世角色 " + gLord.name + " 加入仙途（好感 " + gLord.love + "）· 靈石 +1800"],
+                personIds: [0, gLord.id]
+              });
+            } else {
+              var gEq = app.createRandomEquipment(6);
+              gEq.spiritMark = true; gEq.spiritMarkName = "青蓮道紋";
+              w.equips.push(gEq);
+              w.money += 2800; w.spiritDust = (w.spiritDust || 0) + 8;
+              Engine.appendLifeEpisode(protag, "宿命連環", "獨啟九幽秘庫斬獲巨財與通靈寶物「" + gEq.name + "」。");
+              Engine.addLog("【九幽鬼市卷 · 終章】" + pn + "獨攬九幽秘庫重寶：靈石 +2800、器魂石 +8、通靈法寶「" + gEq.name + "（青蓮道紋）」！", { aboutProtag: true, highlight: "gold", personIds: [0] });
+            }
+            app.Audio.chime();
+            Engine.emit("tick", w);
+          }
+        });
+        return true;
+      }
+      return false;
     },
 
     // --- Modal Queue System (with deduplication & post-reject/escape cooldown guard) ---
@@ -20162,10 +20715,17 @@ window.XianApp = window.XianApp || {};
       if (!parsed.storyArcs) {
         parsed.storyArcs = {
           immortalPalace: { stage: 0, done: false, allyId: null },
-          remnantSoul: { stage: 0, done: false, spiritNpcId: null }
+          remnantSoul: { stage: 0, done: false, spiritNpcId: null },
+          demonPact: { stage: 0, done: false, demonNpcId: null },
+          ghostMarket: { stage: 0, done: false, lordNpcId: null }
         };
       }
+      if (!parsed.storyArcs.demonPact) parsed.storyArcs.demonPact = { stage: 0, done: false, demonNpcId: null };
+      if (!parsed.storyArcs.ghostMarket) parsed.storyArcs.ghostMarket = { stage: 0, done: false, lordNpcId: null };
       if (parsed.lastWorldGrandEventMonth === undefined) parsed.lastWorldGrandEventMonth = -99;
+      if (!parsed.marketState) {
+        parsed.marketState = { monthKey: (parsed.year || 1) + "_" + (parsed.month || 1), trendId: "steady", herbMult: 1.0, oreMult: 1.0, danMult: 1.0, hotHerbIdx: 1, hotOreIdx: 0 };
+      }
       if (parsed.haremHarmony === undefined) parsed.haremHarmony = 50;
       if (parsed.lastHaremDramaMonth === undefined) parsed.lastHaremDramaMonth = -99;
       if (parsed.lastBirthdayYear === undefined) parsed.lastBirthdayYear = 0;
