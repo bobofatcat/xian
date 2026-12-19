@@ -517,7 +517,11 @@ window.XianApp = window.XianApp || {};
     { id: "thunder_forged_body", name: "雷劫淬體",   desc: "於大境界渡劫中引九霄神雷入體淬煉並成功破境，鑄就雷體", reward: { yang: 2, money: 1800 }, rewardText: "陽氣 +2、1800 靈石" },
     { id: "kyushu_tycoon",       name: "九州靈商",   desc: "透過九州商會拋售或仙坊奇珍寄賣累計商道進帳達 8,000 靈石", reward: { money: 2200, dust: 4 }, rewardText: "2200 靈石、器魂石 +4" },
     { id: "patriarch_scripture", name: "開宗道統",   desc: "將自創本命絕學融合宗門絕學或推演至地階以上並刻玉傳授門人", reward: { yang: 2, dust: 5 }, rewardText: "陽氣 +2、器魂石 +5" },
-    { id: "immortal_reunion",    name: "仙凡重圓",   desc: "飛升太虛仙域後降下萬丈仙橋接引凡間摯愛或血脈親眷上界團圓", reward: { yang: 3, money: 2500 }, rewardText: "陽氣 +3、2500 靈石" }
+    { id: "immortal_reunion",    name: "仙凡重圓",   desc: "飛升太虛仙域後降下萬丈仙橋接引凡間摯愛或血脈親眷上界團圓", reward: { yang: 3, money: 2500 }, rewardText: "陽氣 +3、2500 靈石" },
+    { id: "trust_or_betray",     name: "人心莫測",   desc: "於秘境臨時同盟共斬妖王後，在分寶問心之局親手做出抉擇",     reward: { money: 1500, dust: 3 }, rewardText: "1500 靈石、器魂石 +3" },
+    { id: "beast_atavism",       name: "太古返祖",   desc: "為任一契約靈獸淬煉太古返祖血脈並於策略鬥法中喚其施放神通", reward: { yang: 2, dust: 4, money: 1600 }, rewardText: "陽氣 +2、器魂石 +4、1600 靈石" },
+    { id: "pill_lightning",      name: "五色丹雷",   desc: "於洞府九轉丹爐引動五色丹雷凝煉極品丹紋累計達 3 次",         reward: { money: 1800, danId: 10, danQty: 2 }, rewardText: "1800 靈石、洗髓丹 ×2" },
+    { id: "epistle_network",     name: "飛鴻傳情",   desc: "透過紅塵私信箱親筆回覆各方傳訊玉簡累計達 5 封",             reward: { money: 1200, yang: 2 }, rewardText: "1200 靈石、陽氣 +2" }
   ];
 
   // 10-Sect Affinity Perks (3 tiers based on total love sum across living known members of each sect)
@@ -1630,7 +1634,8 @@ window.XianApp = window.XianApp || {};
     { id: "charm_disrupt",   name: "合歡擾心",     beats: "spirit_guard",  desc: "以合歡秘音破除龜縮靈陣，擾亂敵人心神大幅降防。", once: false },
     { id: "artifact_burst",  name: "催動本命法寶", beats: null,            desc: "祭出隨身最強法寶爆發高額真實傷害（每戰限用 1 次）。", once: true },
     { id: "ally_combo",      name: "道侶靈伴合擊", beats: null,            desc: "與同行助戰之摯愛或靈伴發動雙人絕殺合擊並大幅減傷（每戰限用 1 次）。", once: true },
-    { id: "secret_ultimate", name: "秘技體質絕招", beats: null,            desc: "引動本命劍意、先天體質或高階秘技爆發破陣絕殺（每戰限用 1 次）。", once: true }
+    { id: "secret_ultimate", name: "秘技體質絕招", beats: null,            desc: "引動本命劍意、先天體質或高階秘技爆發破陣絕殺（每戰限用 1 次）。", once: true },
+    { id: "beast_art",       name: "喚御靈神獸神通", beats: null,          desc: "召喚出陣護法之御靈園神獸釋放專屬太古本命神通（需有出陣靈獸 · 每戰限用 1 次）。", once: true }
   ];
 
   // Interactive Jade Slip private correspondence templates (6 categories)
@@ -1691,8 +1696,48 @@ window.XianApp = window.XianApp || {};
       body: "{PROTAG}：聽聞你近來在九州風頭頗盛，倒叫我有些刮目相看。昔日恩怨我並未忘卻，他日狹路相逢，且看是你合歡秘術更勝一籌，還是我手中鋒芒更利！",
       choices: [
         { label: "毫不示弱霸氣回嗆，震懾對方氣焰", desc: "魔道威名 +4 · 戰意靈氣 +320 · 好感 -4", love: -4, lust: 4, demonic: 4, exp: 320, reply: "你字句凌厲鋒芒畢露，氣得{NPC}暗暗咬牙，卻也對你的膽魄生出幾分忌憚與奇異執念！" },
-        { label: "以柔克剛妙語調侃，試探化解前嫌", desc: "好感大幅回暖 +12 · 艷名 +3", love: 12, lust: 3, allure: 3, reply: "見你笑語晏晏竟全無怒意，{NPC}原本滿腔戾氣倒被噎得散去大半，敵意明顯鬆動！" },
+        { label: "以柔克剛妙語調侃，試探化解前嫌", desc: "好感大幅回暖 +10 · 艷名 +3", love: 10, lust: 3, allure: 3, reply: "見你笑語晏晏竟全無怒意，{NPC}原本滿腔戾氣倒被噎得散去大半，敵意明顯鬆動！" },
         { label: "淡然置之，轉而靜心穩固自身道心", desc: "突破機率 +3% · 清譽 +3", love: 0, lust: 0, lvup: 3, righteous: 3, reply: "你不受半點激將干擾，反借這股外部壓力淬鍊出更澄明堅定的道心。" }
+      ]
+    },
+    secret_confession: {
+      tag: "暗戀試探",
+      title: "錦書難託 · 含蓄表白",
+      body: "{CALL}展信安好：這封玉簡我反覆錄了三次又抹去兩次，生怕唐突失禮。自那日相識以來，每逢夜靜打坐，腦海裡總會浮現你眉眼間的模樣。世間仙途漫長冷寂，不知{CALL}心底……可曾為我留過半寸位置？",
+      choices: [
+        { label: "回信溫言應允心意，邀他來洞府小住相伴", desc: "對方動身小住 14 日 · 好感 +9 · 獨佔欲 +5", love: 9, lust: 5, guestArrive: true, reply: "{NPC}讀完回簡指尖微顫，滿心雀躍藏也藏不住，當即御劍趕往你的洞府相見！" },
+        { label: "含笑回以雙關雅句，留幾分紅塵懸念", desc: "好感 +6 · 獨佔欲 +6 · 艷名 +4", love: 6, lust: 6, allure: 4, reply: "{NPC}捧著你似拒還迎的回訊耳根通紅，心神反被你勾得更緊了。" },
+        { label: "誠懇點明此刻一心問道，溫言婉拒情絲", desc: "道心 +4 · 清譽 +4 · 對方好感微降 -4", love: -4, lust: -3, daoWill: 4, righteous: 4, reply: "{NPC}沉默良久，雖難掩悵然，仍回簡讚你道心澄澈，願退守知交之位。" }
+      ]
+    },
+    urgent_loan: {
+      tag: "急難借石",
+      title: "囊中窘迫 · 傳書救急",
+      body: "{CALL}見字萬急：我在外坊市偶遇一件破境急需的靈材，偏巧手頭靈石短缺，一時籌措不及，思來想去也唯有向{CALL}開口週轉 {LOAN_AMT} 靈石。待他日秘境收成必連本帶利奉還，絕不相負！",
+      choices: [
+        { label: "慷慨解囊，全數借出急用靈石", desc: "借出全額靈石（數月後高機率連本帶利歸還 1.4 倍與奇珍，少數情況恐遇賴帳）· 好感 +10 · 清譽 +4", actionType: "lendFull", love: 10, righteous: 4, reply: "{NPC}收到足額靈石感激涕零，立誓數月內必攜厚禮連本帶利登門奉還！" },
+        { label: "酌情相助一半靈石並附修行心得", desc: "借出半額靈石（風險減半）· 好感 +6 · 清譽 +2", actionType: "lendHalf", love: 6, righteous: 2, reply: "{NPC}誠摯致謝，言明雪中送炭之情銘記於心，日後必當回報。" },
+        { label: "回簡婉稱近來開銷吃緊，不便外借", desc: "保全靈石 · 對方好感 -5", love: -5, lust: 0, reply: "{NPC}見你婉拒雖略顯尷尬，仍勉強回訊稱明白各有難處，未再相煩。" }
+      ]
+    },
+    faction_poach: {
+      tag: "暗信招攬",
+      title: "密簡密約 · 重金招攬",
+      body: "{PROTAG}道友台鑒：聽聞閣下才情驚艷卻屈居原宗未得盡展長才。敝方願奉上重禮靈石與秘藏線索，只望閣下暗通些許宗門靈脈與巡防動向——良禽擇木而棲，閣下何必為死板規矩白白耗盡壽元？",
+      choices: [
+        { label: "【暗林反算】假意應承套走前金後反手上報本宗！", desc: "獲利靈石 +380 · 宗門貢獻 +30 · 清譽 +6 · 算計計次（寄信人立結血仇！）", actionType: "poachExpose", love: -35, righteous: 6, reply: "你不動聲色先吞下對方探路前金，隨即連人帶簡上呈執法堂，既賺靈石又立大功，氣得{NPC}咬牙切齒！" },
+        { label: "暗中收下重金香火禮，與對方結個私下人情", desc: "靈石 +560 · 對方好感 +8 · 魔威 +6 · 心魔 +4（暗藏風險）", actionType: "poachAccept", love: 8, demonic: 6, heartDemon: 4, reply: "你不動聲色將厚禮收入儲物戒並回贈幾條無關痛癢的舊聞，暗中多了一條見不得光的勢力人脈。" },
+        { label: "當場捏碎密簡，嚴詞斥退離間之計", desc: "道心 +5 · 清譽 +6 · 心魔 -4", actionType: "poachReject", love: -8, daoWill: 5, righteous: 6, heartDemon: -4, reply: "你冷笑捏碎玉簡並飛訊斥責對方卑劣行徑，本心愈發澄明無垢。" }
+      ]
+    },
+    midnight_tryst: {
+      tag: "月下密約",
+      title: "私密傳音 · 邀君夜會",
+      body: "{CALL}，今夜山霧正好，後山靈泉畔的雲舫靜僻無人。我溫好了一壺百花靈釀，衣帶早已微鬆，只盼{CALL}拋下白日諸般煩務，今夜單獨來與我抵死纏綿一番……你可敢赴約？",
+      choices: [
+        { label: "即刻乘風赴約 · 月下靈泉長篇雙修纏綿！", desc: "立即前往赴約並開啟完整雙人香艷長篇親密描寫（不耗日常行動）", actionType: "midnightTryst", love: 4, lust: 4, reply: "你勾唇一笑收起玉簡，乘著月色遁光徑赴雲舫靈泉與{NPC}共度銷魂良宵！" },
+        { label: "只約對月品茗清談，點到為止留幾分克制", desc: "好感 +6 · 靈氣 +240 · 道心 +2", love: 6, lust: 2, exp: 240, daoWill: 2, reply: "你赴約只與{NPC}臨水對酌話平生，雖未越雷池，眼波流轉間卻更添幾分動人心弦的餘韻。" },
+        { label: "回簡致歉正值閉關關鍵，改夜再敘", desc: "突破機率 +2% · 對方略感失落", love: -2, lust: 1, lvup: 2, reply: "{NPC}捧著溫涼的花釀輕嘆一聲，只得悻悻收起羅帳，愈發盼著下次見面。" }
       ]
     }
   };
@@ -3421,69 +3466,80 @@ window.XianApp = window.XianApp || {};
     }
   ];
 
-  // v38: Cave Abode Spirit Beast Taming Park (洞府靈獸馴養園 · 6 大修仙瑞獸搭配專屬手繪立繪)
+  // v38/v47: Cave Abode Spirit Beast Taming Park (6 Spirit Beasts with Bloodline Atavism & Tactical Duel Combat Skills)
   app.SPIRIT_BEASTS = [
     {
       id: "fox",
       name: "九尾靈狐",
+      atavismTitle: "九尾天狐真血",
       portraitKey: "beast_fox",
       color: "#F687B3",
       costMoney: 680,
       minRealm: 0,
       baseDualPct: 14, perLvDualPct: 6,
+      combatSkill: { kind: "fox_charm", name: "九尾惑心幻陣", desc: "幻霧攝魂重擊敵方並令敵本回合攻勢驟減 65%" },
       monthlyLoot: "每月初出巡採集紅塵奇珍，有機率帶回送子靈香或靈石 +240",
       desc: "通靈雪狐擅魅惑紅塵：雙修效率 +14%（每階 +6%），常伴洞府提升後宮和睦與艷名。"
     },
     {
       id: "turtle",
       name: "玄武鎮海龜",
+      atavismTitle: "太古玄武神甲",
       portraitKey: "beast_turtle",
       color: "#68D391",
       costMoney: 720,
       minRealm: 0,
       baseAtkPct: 6, perLvAtkPct: 4,
       baseDeathSub: 6, perLvDeathSub: 3,
+      combatSkill: { kind: "turtle_aegis", name: "玄武玄甲鎮世", desc: "玄甲護體減免 80% 敵襲、反震六成真傷並回復 12% 氣血" },
       monthlyLoot: "每月初凝結玄武甘露，自動產出還春丹 ×1 與器魂石 ×1",
       desc: "上古護山玄龜：主角總武力 +6%（每階 +4%）、渡劫致死率 -6%（每階 -3%），穩固山門。"
     },
     {
       id: "crow",
       name: "三足太陽金烏",
+      atavismTitle: "扶桑十日金烏",
       portraitKey: "beast_crow",
       color: "#F6AD55",
       costMoney: 880,
       minRealm: 1,
       baseAtkPct: 8, perLvAtkPct: 4,
       baseAlcDouble: 10, perLvAlcDouble: 4,
+      combatSkill: { kind: "crow_inferno", name: "太陽真火焚天", desc: "降下焚天金焰貫穿敵防造成高額爆發真傷並削弱反擊" },
       monthlyLoot: "每月初引太陽真火淬丹，產出當階靈草 ×2 與純粹陽氣 +1",
       desc: "焚天金烏真火助煉丹：煉丹雙丹暴擊 +10%（每階 +4%）、總武力 +8%（每階 +4%）。"
     },
     {
       id: "marten",
       name: "尋寶紫金貂",
+      atavismTitle: "吞寶紫金天貂",
       portraitKey: "beast_marten",
       color: "#D6BCFA",
       costMoney: 620,
       minRealm: 0,
       baseSellPct: 6, perLvSellPct: 3,
+      combatSkill: { kind: "marten_plunder", name: "紫金破空掠寶", desc: "迅影暴擊對手同時當場自其儲物戒奪走一筆靈石" },
       monthlyLoot: "每月初鑽穴尋寶，必帶回靈石 +320×階位 與 器魂石 +2×階位",
       desc: "天生嗅財奇獸：九州商會售出溢價 +6%（每階 +3%），每月穩定尋回海量靈石與器魂石。"
     },
     {
       id: "crane",
       name: "霜翼仙鶴",
+      atavismTitle: "九霄太清仙鶴",
       portraitKey: "beast_crane",
       color: "#90CDF4",
       costMoney: 700,
       minRealm: 0,
       baseExpPct: 10, perLvExpPct: 5,
       baseLvupAdd: 3, perLvLvupAdd: 2,
+      combatSkill: { kind: "crane_grace", name: "霜翼仙露淨世", desc: "凌霄灑落仙露回復 28% 氣血、滌除經脈暗傷並寒羽破敵" },
       monthlyLoot: "每月初凌霄採露，贈主角突破感悟 +1% 與當階靈草 ×2",
       desc: "仙山靈鶴導引清氣：每日修煉靈氣 +10%（每階 +5%）、突破機率 +3%（每階 +2%）。"
     },
     {
       id: "qilin",
       name: "赤炎祥瑞麒麟",
+      atavismTitle: "鴻蒙焚天瑞麟",
       portraitKey: "beast_qilin",
       color: "#FC8181",
       costMoney: 1100,
@@ -3492,6 +3548,7 @@ window.XianApp = window.XianApp || {};
       baseExpPct: 6, perLvExpPct: 3,
       baseRealmCore: 0.06, perLvRealmCore: 0.03,
       monthlyHdSub: 3,
+      combatSkill: { kind: "qilin_wrath", name: "赤炎麒麟踏虛", desc: "瑞獸焚天踏碎虛空造成極致爆發、護體減傷並回血 14%" },
       monthlyLoot: "每月初踏雲尋瑞，有機率帶回「上古秘鑰」×1 或高階鑄劍靈材，並滌除心魔 -3",
       desc: "萬獸瑞主（金丹期解鎖）：秘境核心成功率 +6%（每階 +3%）、武力與修煉雙升並鎮壓心魔。"
     }

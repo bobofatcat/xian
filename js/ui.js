@@ -3204,7 +3204,15 @@ window.XianApp = window.XianApp || {};
         "</div>" +
         '<div class="muted" style="margin-top:4px;">三層連環奇遇（外圍迷陣 → 荒廢古藥圃 → 坐化大能密室）：煉器／丹道資格可享無傷破陣與古藥滿載，然心魔過重恐遭太古殘魂暴起奪舍，需靠道心或本命劍靈反噬斬魂！</div>' +
       "</div>";
-      body = realmBannerHtml + phenBannerHtml + tombBannerHtml + '<div style="margin-bottom:12px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;">' +
+      var canAllianceR = w.lastAllianceHalfYear !== curHalfYT;
+      var allianceBannerHtml = '<div class="stat-card" style="margin-bottom:12px;border-left:3px solid #f687b3;">' +
+        '<div class="stat-row" style="flex-wrap:wrap;gap:8px;align-items:center;">' +
+          '<div><strong class="accent-pink">秘境臨時同盟 · 分寶問心奇遇</strong> <span class="abode-lv-badge">每半年一次</span></div>' +
+          '<button type="button" id="btn-realm-alliance" class="btn btn-pink btn-sm"' + (!canAllianceR ? " disabled" : "") + '>' + (canAllianceR ? "組隊共探險地 · 分寶問心" : "本半年已歷同盟奇遇") + "</button>" +
+        "</div>" +
+        '<div class="muted" style="margin-top:4px;">與陌生修仙同道臨時結盟合斬妖王，待古匣開啟瞬間直面人性考驗：信守約定五五平分結摯交、殺伐果斷強奪獨吞結血仇，或暗下散靈迷香連人帶寶反制！</div>' +
+      "</div>";
+      body = realmBannerHtml + phenBannerHtml + tombBannerHtml + allianceBannerHtml + '<div style="margin-bottom:12px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;">' +
           '<span>持有靈石：<strong class="accent-gold">' + app.formatNum(w.money) + '</strong> · 深入八大秘境結識十宗男修、奪取靈紋重寶與隱藏遺府</span>' +
           '<div style="display:flex;align-items:center;gap:6px;"><span class="muted">同行旅伴：</span><select id="sel-exp-comp" style="width:auto;">' + compOpts + "</select></div>" +
         "</div>" +
@@ -3800,17 +3808,26 @@ window.XianApp = window.XianApp || {};
           var bSrc = (app.BEAST_PORTRAITS && app.BEAST_PORTRAITS[b.portraitKey]) || "";
           var tameCost = Math.round(b.costMoney * (yaoAffB.tier >= 1 ? 0.75 : 1.0));
           var lvLabel = ownedObj ? (ownedObj.lv === 3 ? "三階 · 太古瑞獸" : (ownedObj.lv === 2 ? "二階 · 千年靈獸" : "一階 · 靈獸幼體")) : "待馴養收服";
+          var blLv = ownedObj ? (ownedObj.bloodlineLv || 0) : 0;
+          var nextBl = blLv + 1;
+          var blCostG = 500 * nextBl;
+          var blCostD = 2 * nextBl;
+          var blBadge = ownedObj && blLv > 0 ? (' <span class="rel-pill rel-pill-const">' + escHtml(b.atavismTitle || "太古返祖") + " Lv." + blLv + "</span>") : "";
+          var skHtml = b.combatSkill
+            ? '<div style="font-size:12px;margin-top:4px;color:#f6df87;">策略鬥法本命神通 · 【' + escHtml(b.combatSkill.name) + '】：<span class="muted">' + escHtml(b.combatSkill.desc) + "</span></div>"
+            : "";
           var lockedB = !ownedObj && w.protagonist.levelL < (b.minRealm || 0);
           return '<div class="abode-card" style="border-left:3px solid ' + b.color + ';' + (isActB ? "box-shadow:0 0 0 1px " + b.color + " inset;" : "") + '">' +
             '<div>' +
               '<div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;">' +
                 '<img src="' + bSrc + '" alt="' + escHtml(b.name) + '" style="width:76px;height:76px;border-radius:10px;object-fit:cover;border:2px solid ' + b.color + ';flex-shrink:0;" />' +
                 '<div style="flex:1;min-width:0;">' +
-                  '<div class="stat-row"><strong style="color:' + b.color + ';font-size:15px;">' + escHtml(b.name) + '</strong><span class="abode-lv-badge">' + (isActB ? "出陣護法中" : lvLabel) + "</span></div>" +
+                  '<div class="stat-row"><strong style="color:' + b.color + ';font-size:15px;">' + escHtml(b.name) + blBadge + '</strong><span class="abode-lv-badge">' + (isActB ? "出陣護法中" : lvLabel) + "</span></div>" +
                   '<div class="item-card-desc" style="margin-top:4px;">' + escHtml(b.desc) + "</div>" +
                 "</div>" +
               "</div>" +
               '<div class="muted" style="font-size:12px;">每月尋寶：' + escHtml(b.monthlyLoot) + "</div>" +
+              skHtml +
             "</div>" +
             '<div class="item-card-actions" style="display:flex;gap:6px;flex-wrap:wrap;">' +
               (!ownedObj
@@ -3818,7 +3835,10 @@ window.XianApp = window.XianApp || {};
                 : '<button type="button" class="btn ' + (isActB ? "btn-outline" : "btn-gold") + ' btn-sm" data-toggle-beast="' + b.id + '">' + (isActB ? "召回休憩" : "派遣出陣護法") + "</button>" +
                   (ownedObj.lv < 3
                     ? '<button type="button" class="btn btn-pink btn-sm" data-feed-beast="' + b.id + '">靈果進階 Lv.' + (ownedObj.lv + 1) + ' (' + (380 * (ownedObj.lv + 1)) + '靈石+2靈草)</button>'
-                    : '<span class="accent-jade" style="font-size:12px;">已達太古瑞獸極境</span>')) +
+                    : '<span class="accent-jade" style="font-size:12px;">已達太古瑞獸三階</span>') +
+                  (blLv < 3
+                    ? '<button type="button" class="btn btn-outline btn-sm" data-purify-beast="' + b.id + '"' + (ownedObj.lv < 2 ? " disabled" : "") + '>' + (ownedObj.lv < 2 ? "血脈返祖(需Lv.2)" : ("血脈返祖 Lv." + nextBl + " (" + blCostG + "石+" + blCostD + "魂石" + (nextBl === 3 ? "+1陽" : "") + ")")) + "</button>"
+                    : '<span class="accent-gold" style="font-size:12px;">返祖真血已圓滿 Lv.3</span>')) +
             "</div></div>";
         }).join("") + "</div>";
     } else if (abodeTab === "alchemy") {
@@ -3838,21 +3858,28 @@ window.XianApp = window.XianApp || {};
           var dan = app.DANS[rec.danId];
           var unlocked = fLv2 >= rec.minFurnace;
           var canCraft = unlocked && w.money >= rec.money;
-          var estSucc = Math.round(Math.max(0.58, Math.min(0.98, 0.84 + (fLv2 - rec.minFurnace) * 0.05 + alcSt.extraSucc - (rec.minFurnace - 1) * 0.05)) * 100);
+          var veinMoney = rec.money + Math.max(40, Math.round(rec.money * 0.35));
+          var canVeinCraft = unlocked && w.money >= veinMoney;
+          var baseSuccUi = 0.84 + (fLv2 - rec.minFurnace) * 0.05 + alcSt.extraSucc - (rec.minFurnace - 1) * 0.05;
+          var estSucc = Math.round(Math.max(0.58, Math.min(0.98, baseSuccUi)) * 100);
+          var veinSucc = Math.round(Math.max(0.44, Math.min(0.88, baseSuccUi - 0.12)) * 100);
+          var veinThunder = Math.round(Math.max(0.55, Math.min(0.88, 0.55 + fLv2 * 0.06 + (alcSt.profSucc || 0) * 0.008)) * 100);
           var ingHtml = rec.herbs.map(function (req) {
             var have = w.herbs[req.id] || 0;
-            if (have < req.qty) canCraft = false;
+            if (have < req.qty) { canCraft = false; canVeinCraft = false; }
             return '<span style="color:' + (have >= req.qty ? "#68d391" : "#fc8181") + '">' + app.HERBS[req.id].name + " " + have + "/" + req.qty + "</span>";
           }).join(" + ") + (rec.money > 0 ? ' + <span style="color:' + (w.money >= rec.money ? "#f6df87" : "#fc8181") + '">' + rec.money + "靈石</span>" : "");
           return '<div class="item-card">' +
-            '<div class="item-card-top"><strong>' + dan.name + '</strong><span class="muted">持 ' + (w.dans[rec.danId] || 0) + (unlocked ? (" · 成丹 " + estSucc + "%") : "") + "</span></div>" +
+            '<div class="item-card-top"><strong>' + dan.name + '</strong><span class="muted">持 ' + (w.dans[rec.danId] || 0) + (unlocked ? (" · 常規 " + estSucc + "%") : "") + "</span></div>" +
             '<div class="item-card-desc">' + dan.desc + "</div>" +
             '<div style="font-size:11.5px;">材料：' + ingHtml + "</div>" +
+            (unlocked ? ('<div class="muted" style="font-size:11px;margin-top:3px;">凝紋引雷：成丹 ' + veinSucc + '% · 引雷雙倍 ' + veinThunder + '%（需 ' + veinMoney + '靈石，失敗易炸爐留輕傷）</div>') : "") +
             '<div class="item-card-actions">' +
               (!unlocked
                 ? '<span class="muted">需丹爐 Lv.' + rec.minFurnace + "</span>"
                 : '<button type="button" class="btn btn-gold btn-sm" data-craft-pill="' + rec.id + ':1"' + (!canCraft ? " disabled" : "") + '>煉製 1 枚</button>' +
-                  '<button type="button" class="btn btn-outline btn-sm" data-craft-pill="' + rec.id + ':5"' + (!canCraft ? " disabled" : "") + '>連煉 5 枚</button>') +
+                  '<button type="button" class="btn btn-outline btn-sm" data-craft-pill="' + rec.id + ':5"' + (!canCraft ? " disabled" : "") + '>連煉 5 枚</button>' +
+                  '<button type="button" class="btn btn-pink btn-sm" data-craft-pill="' + rec.id + ':1:vein"' + (!canVeinCraft ? " disabled" : "") + '>凝紋引雷 (1枚)</button>') +
             "</div>" +
           "</div>";
         }).join("") + "</div>" +
@@ -5176,6 +5203,16 @@ window.XianApp = window.XianApp || {};
         "</div>" +
       "</div>";
 
+    var loansHtml = "";
+    if (w.activeLoans && w.activeLoans.length > 0) {
+      var curDLoan = E.getTotalDays(w);
+      loansHtml = '<div class="stat-card" style="margin-bottom:10px;border-left:3px solid #f6df87;">' +
+        '<strong class="accent-gold">進行中同道借貸（' + w.activeLoans.length + ' 筆）</strong>' +
+        '<div class="muted" style="margin-top:4px;font-size:12px;">' + w.activeLoans.map(function (ln) {
+          var leftD = Math.max(0, (ln.dueDay || curDLoan) - curDLoan);
+          return escHtml(ln.borrowerName) + " 借 " + ln.principal + " 靈石（約 " + leftD + " 日後結算）";
+        }).join(" ｜ ") + "</div></div>";
+    }
     var listHtml = "";
     if (slips.length === 0) {
       listHtml = '<div class="empty-state">暫無傳訊玉簡。<br/>隨著歲月流轉，結識的道侶、心上人、徒弟與宿敵每月皆會飛傳玉簡與你互通心意！</div>';
@@ -5187,10 +5224,15 @@ window.XianApp = window.XianApp || {};
         var choiceList = (slip.choices && slip.choices.length) ? slip.choices : (tpl && tpl.choices ? tpl.choices : null);
         var choicesHtml = "";
         if (!slip.replied && choiceList) {
+          var slipLoanAmt = slip.loanAmount || Math.round(260 * (w.protagonist.levelL + 1));
           choicesHtml = '<div class="choice-list" style="margin-top:6px;">' + choiceList.map(function (ch, idx) {
+            var chLabel = ch.label;
+            var chDesc = ch.desc;
+            if (ch.actionType === "lendFull") chLabel += "（" + slipLoanAmt + " 靈石）";
+            else if (ch.actionType === "lendHalf") chLabel += "（" + Math.round(slipLoanAmt * 0.5) + " 靈石）";
             return '<button type="button" class="choice-btn-card" data-reply-slip="' + slip.id + ":" + idx + '">' +
-              "<strong>" + escHtml(ch.label) + "</strong>" +
-              "<span>" + escHtml(ch.desc) + "</span>" +
+              "<strong>" + escHtml(chLabel) + "</strong>" +
+              "<span>" + escHtml(chDesc) + "</span>" +
             "</button>";
           }).join("") + "</div>";
         } else if (slip.replied) {
@@ -5216,7 +5258,7 @@ window.XianApp = window.XianApp || {};
         "</div>";
       }).join("");
     }
-    openSheet("傳訊玉簡 · 紅塵私信箱", headerBar + listHtml, "slips", null);
+    openSheet("傳訊玉簡 · 紅塵私信箱", headerBar + loansHtml + listHtml, "slips", null);
   }
 
   // --- v10 Post-Ascension Taixu Immortal Domain Modal (太虛仙域) ---
@@ -5474,18 +5516,33 @@ window.XianApp = window.XianApp || {};
           "</div></div>"
       : "";
 
+    var duelBeastId = d.activeBeastId || ((w.spiritBeasts && w.spiritBeasts.active && w.spiritBeasts.active[0]) || null);
+    var duelBeastMeta = duelBeastId && app.SPIRIT_BEASTS ? app.SPIRIT_BEASTS.find(function (b) { return b.id === duelBeastId; }) : null;
+    var duelBeastSt = (duelBeastId && w.spiritBeasts && w.spiritBeasts.owned) ? w.spiritBeasts.owned[duelBeastId] : null;
     var movesHtml = d.finished
       ? '<div style="display:flex;justify-content:flex-end;margin-bottom:10px;"><button type="button" class="btn btn-gold" id="btn-duel-finish">收劍退場</button></div>'
       : counterGuideHtml + allyBarHtml + '<div class="duel-moves-grid">' + (app.DUEL_MOVES || []).map(function (m) {
-          var disabled = (m.id === "artifact_burst" && d.usedArtifact) || (m.id === "ally_combo" && d.usedAlly) || (m.id === "secret_ultimate" && d.usedUltimate);
+          var noBeastAvail = (m.id === "beast_art") && !(duelBeastMeta && duelBeastSt);
+          var disabled = (m.id === "artifact_burst" && d.usedArtifact) || (m.id === "ally_combo" && d.usedAlly) || (m.id === "secret_ultimate" && d.usedUltimate) || (m.id === "beast_art" && (d.usedBeast || noBeastAvail));
           var isRecCounter = !disabled && m.id === bestCounterId;
           var isWeakMove = !disabled && intentObj.beats === m.id;
           var clsExtra = isRecCounter ? " duel-move-counter" : (isWeakMove ? " duel-move-weak" : "");
           var badgeTxt = isRecCounter ? ' <span class="rel-pill rel-pill-near">推薦剋制</span>' : (isWeakMove ? ' <span class="rel-pill rel-pill-hostile">遭敵剋制</span>' : "");
           var titleDisp = (m.id === "secret_ultimate" && topArtNameD) ? ((customArtD ? "自創絕學 · " : "絕學 · ") + topArtNameD) : m.name;
+          var descDisp = (m.id === "secret_ultimate" && topArtDescD) ? topArtDescD : m.desc;
+          if (m.id === "beast_art") {
+            if (duelBeastMeta && duelBeastSt && duelBeastMeta.combatSkill) {
+              var bBlUi = duelBeastSt.bloodlineLv || 0;
+              titleDisp = "喚神獸 · " + duelBeastMeta.combatSkill.name + (bBlUi > 0 ? (" (返祖Lv." + bBlUi + ")") : "");
+              descDisp = duelBeastMeta.name + "（Lv." + (duelBeastSt.lv || 1) + "）：" + duelBeastMeta.combatSkill.desc;
+            } else {
+              titleDisp = "喚御靈神獸神通（無出陣靈獸）";
+              descDisp = "請先至「洞府 → 靈獸馴養園」收服並派遣靈獸出陣護法。";
+            }
+          }
           return '<button type="button" class="choice-btn-card' + clsExtra + '" data-duel-move="' + m.id + '"' + (disabled ? " disabled" : "") + '>' +
-            "<strong>" + escHtml(titleDisp) + (disabled ? "（已用）" : "") + badgeTxt + "</strong>" +
-            "<span>" + escHtml(m.id === "secret_ultimate" && topArtDescD ? topArtDescD : m.desc) + "</span>" +
+            "<strong>" + escHtml(titleDisp) + ((disabled && !noBeastAvail) ? "（已用）" : "") + badgeTxt + "</strong>" +
+            "<span>" + escHtml(descDisp) + "</span>" +
           "</button>";
         }).join("") + "</div>" +
         '<div style="display:flex;justify-content:flex-end;margin-bottom:10px;"><button type="button" class="btn btn-outline btn-sm" id="btn-duel-auto">一鍵策略快算結算</button></div>';
@@ -6607,7 +6664,7 @@ window.XianApp = window.XianApp || {};
       var craftBtn = ev.target.closest("[data-craft-pill]");
       if (craftBtn) {
         var cp = craftBtn.getAttribute("data-craft-pill").split(":");
-        E.craftAlchemyPill(parseInt(cp[0], 10), parseInt(cp[1], 10));
+        E.craftAlchemyPill(parseInt(cp[0], 10), parseInt(cp[1], 10), { condenseVein: cp[2] === "vein" });
         openAbodeModal();
         return;
       }
@@ -6977,7 +7034,13 @@ window.XianApp = window.XianApp || {};
       if (slipReplyBtn) {
         var srParts = slipReplyBtn.getAttribute("data-reply-slip").split(":");
         var resSlip = E.replyJadeSlip(parseInt(srParts[0], 10), parseInt(srParts[1], 10));
-        if (resSlip && resSlip.ok) openJadeSlipsModal();
+        if (resSlip && resSlip.ok) {
+          if (resSlip.triggeredModal || (E.world && E.world.pendingModals && E.world.pendingModals.length > 0)) {
+            closeSheet();
+          } else {
+            openJadeSlipsModal();
+          }
+        }
         return;
       }
       var slipDismissBtn = ev.target.closest("[data-dismiss-slip]");
@@ -7293,6 +7356,10 @@ window.XianApp = window.XianApp || {};
         if (E.exploreAncientTomb && E.exploreAncientTomb(expeditionCompanionId)) closeSheet();
         return;
       }
+      if (ev.target.id === "btn-realm-alliance") {
+        if (E.triggerRealmAllianceBetrayal && E.triggerRealmAllianceBetrayal(true)) closeSheet();
+        return;
+      }
       if (ev.target.id === "btn-export-bio") {
         var bioTxt = E.buildBiographyText ? E.buildBiographyText(E.world) : "";
         if (bioTxt) {
@@ -7443,6 +7510,11 @@ window.XianApp = window.XianApp || {};
       var feedBtn = ev.target.closest("[data-feed-beast]");
       if (feedBtn) {
         if (E.feedSpiritBeast && E.feedSpiritBeast(feedBtn.getAttribute("data-feed-beast"))) openAbodeModal();
+        return;
+      }
+      var purifyBeastBtn = ev.target.closest("[data-purify-beast]");
+      if (purifyBeastBtn) {
+        if (E.purifySpiritBeastBloodline && E.purifySpiritBeastBloodline(purifyBeastBtn.getAttribute("data-purify-beast"))) openAbodeModal();
         return;
       }
       var togBeast = ev.target.closest("[data-toggle-beast]");
