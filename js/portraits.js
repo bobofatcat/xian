@@ -48,23 +48,38 @@ window.XianApp = window.XianApp || {};
     });
   }
 
-  // 14 Ancient Chinese Ink-Wash Atmospheric Scene Banners (all 8 Secret Realms + Abode + Market + Intimate + Immortal)
+  // 14 Atmospheric Scene Banners + 6 Original Xianxia Story CGs (20 total)
   app.SCENE_BANNERS = {
-    boudoir:      { id: "boudoir",      name: "紅紗洞房", src: "assets/scenes/scene_boudoir.jpg" },
-    hotspring:    { id: "hotspring",    name: "半山靈泉", src: "assets/scenes/scene_hotspring.jpg" },
-    bamboo:       { id: "bamboo",       name: "雪夜竹林", src: "assets/scenes/scene_bamboo.jpg" },
-    boat:         { id: "boat",         name: "雲江畫舫", src: "assets/scenes/scene_boat.jpg" },
-    demon:        { id: "demon",        name: "魔域血殿", src: "assets/scenes/scene_demon.jpg" },
-    immortal:     { id: "immortal",     name: "九霄仙宮", src: "assets/scenes/scene_immortal.jpg" },
-    frost_realm:  { id: "frost_realm",  name: "玄冰瑤池", src: "assets/scenes/scene_frost_realm.jpg" },
-    dragon_ruin:  { id: "dragon_ruin",  name: "龍鳳古墟", src: "assets/scenes/scene_dragon_ruin.jpg" },
-    abode_array:  { id: "abode_array",  name: "五行仙陣", src: "assets/scenes/scene_abode_array.jpg" },
-    spirit_market:{ id: "spirit_market",name: "九州仙市", src: "assets/scenes/scene_spirit_market.jpg" },
-    herb_valley:  { id: "herb_valley",  name: "萬藥靈谷", src: "assets/scenes/scene_herb_valley.jpg" },
-    sword_ruins:  { id: "sword_ruins",  name: "古劍鑄墟", src: "assets/scenes/scene_sword_ruins.jpg" },
-    astral_sea:   { id: "astral_sea",   name: "太虛星海", src: "assets/scenes/scene_astral_sea.jpg" },
-    chaos_void:   { id: "chaos_void",   name: "太初鴻蒙", src: "assets/scenes/scene_chaos_void.jpg" }
+    boudoir:            { id: "boudoir",            name: "紅紗洞房", src: "assets/scenes/scene_boudoir.jpg" },
+    hotspring:          { id: "hotspring",          name: "半山靈泉", src: "assets/scenes/scene_hotspring.jpg" },
+    bamboo:             { id: "bamboo",             name: "雪夜竹林", src: "assets/scenes/scene_bamboo.jpg" },
+    boat:               { id: "boat",               name: "雲江畫舫", src: "assets/scenes/scene_boat.jpg" },
+    demon:              { id: "demon",              name: "魔域血殿", src: "assets/scenes/scene_demon.jpg" },
+    immortal:           { id: "immortal",           name: "九霄仙宮", src: "assets/scenes/scene_immortal.jpg" },
+    frost_realm:        { id: "frost_realm",        name: "玄冰瑤池", src: "assets/scenes/scene_frost_realm.jpg" },
+    dragon_ruin:        { id: "dragon_ruin",        name: "龍鳳古墟", src: "assets/scenes/scene_dragon_ruin.jpg" },
+    abode_array:        { id: "abode_array",        name: "五行仙陣", src: "assets/scenes/scene_abode_array.jpg" },
+    spirit_market:      { id: "spirit_market",      name: "九州仙市", src: "assets/scenes/scene_spirit_market.jpg" },
+    herb_valley:        { id: "herb_valley",        name: "萬藥靈谷", src: "assets/scenes/scene_herb_valley.jpg" },
+    sword_ruins:        { id: "sword_ruins",        name: "古劍鑄墟", src: "assets/scenes/scene_sword_ruins.jpg" },
+    astral_sea:         { id: "astral_sea",         name: "太虛星海", src: "assets/scenes/scene_astral_sea.jpg" },
+    chaos_void:         { id: "chaos_void",         name: "太初鴻蒙", src: "assets/scenes/scene_chaos_void.jpg" },
+    cg_tribulation:     { id: "cg_tribulation",     name: "劇情CG · 九霄雷劫逆天",   src: "assets/scenes/cg_tribulation.jpg",     isStoryCg: true, caption: "凡軀有限，大道無情；舉劍指天斬斷宿命枷鎖，以一己孤勇硬扛九霄紫雷。" },
+    cg_lifespan_candle: { id: "cg_lifespan_candle", name: "劇情CG · 大限孤燈問壽",   src: "assets/scenes/cg_lifespan_candle.jpg", isStoryCg: true, caption: "長生燭火漸殘、青絲悄染霜雪；在壽元將盡的靜室裡，每一滴延壽靈露皆是用命搏來的生機。" },
+    cg_ambush_scheme:   { id: "cg_ambush_scheme",   name: "劇情CG · 暗林佈陣算計",   src: "assets/scenes/cg_ambush_scheme.jpg",   isStoryCg: true, caption: "資源稀缺的修真暗林，弱肉強食；藏於月下古松暗佈殺陣，坐看強敵火併而漁翁得利。" },
+    cg_dao_heart_stairs:{ id: "cg_dao_heart_stairs",name: "劇情CG · 問心古階求自由", src: "assets/scenes/cg_dao_heart_stairs.jpg",isStoryCg: true, caption: "千重石階直指九霄仙門，步步震碎天道與紅塵鎖鏈，只為換取真正的永生與絕對自由。" },
+    cg_ancient_skeleton:{ id: "cg_ancient_skeleton",name: "劇情CG · 坐化古修遺窟",   src: "assets/scenes/cg_ancient_skeleton.jpg",isStoryCg: true, caption: "千年枯骨猶握半瓶長生靈露，萬千求道者中能登仙門者寥寥無幾，前人遺澤正是後人登天之梯。" },
+    cg_blood_contract:  { id: "cg_blood_contract",  name: "劇情CG · 黑市天道血契",   src: "assets/scenes/cg_blood_contract.jpg",  isStoryCg: true, caption: "囊中羞澀而大限逼近，唯有於幽暗黑市按血立誓，以未來因果作抵換取當下破境一線生機。" }
   };
+
+  app.STORY_CG_CATALOG = [
+    app.SCENE_BANNERS.cg_tribulation,
+    app.SCENE_BANNERS.cg_lifespan_candle,
+    app.SCENE_BANNERS.cg_ambush_scheme,
+    app.SCENE_BANNERS.cg_dao_heart_stairs,
+    app.SCENE_BANNERS.cg_ancient_skeleton,
+    app.SCENE_BANNERS.cg_blood_contract
+  ];
 
   app.getSecretRealmBannerKey = function (realmId) {
     var map = {

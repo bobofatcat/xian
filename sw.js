@@ -1,5 +1,5 @@
-/* Offline PWA Service Worker for Xianxia Cultivation Sim (v41) */
-var CACHE_NAME = "xian-sim-v41-cache";
+/* Offline PWA Service Worker for Xianxia Cultivation Sim (v42) */
+var CACHE_NAME = "xian-sim-v42-cache";
 var CORE_ASSETS = [
   "./",
   "./index.html",
@@ -11,7 +11,13 @@ var CORE_ASSETS = [
   "./js/audio.js",
   "./js/events.js",
   "./js/engine.js",
-  "./js/ui.js"
+  "./js/ui.js",
+  "./assets/scenes/cg_tribulation.jpg",
+  "./assets/scenes/cg_lifespan_candle.jpg",
+  "./assets/scenes/cg_ambush_scheme.jpg",
+  "./assets/scenes/cg_dao_heart_stairs.jpg",
+  "./assets/scenes/cg_ancient_skeleton.jpg",
+  "./assets/scenes/cg_blood_contract.jpg"
 ];
 
 self.addEventListener("install", function (ev) {

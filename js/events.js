@@ -956,6 +956,10 @@ window.XianApp = window.XianApp || {};
       p1 = "上古合歡遺府秘殿四壁鑲滿八面玲瓏陰陽水銀銅鏡，萬年不滅的粉金長明燈將中央白玉圓榻映照得纖毫畢現！古陣緩緩運轉，兩人肌膚上每一寸潮紅、每一滴滑落汗珠與交合細節皆被鏡面四面八方清晰映出，令人羞恥得耳尖發燙卻又欲念沸騰。";
     } else if (contextTag === "spirit_vine_trap") {
       p1 = "秘境幽谷石窟內漫生數道泛著淡紫瑩光的柔韌鎖情妖藤，藤蔓上分泌的溫熱催情花蜜隨靈氣蒸騰成甜膩紫霧！微涼濕滑的靈藤纏繞著腕踝與腰身，滲入肌膚的奇異藥香瞬間引爆體內壓抑火氣，唯有於藤蔓叢中徹底交融洩火方能破除禁制。";
+    } else if (contextTag === "honey_trap_scheme") {
+      p1 = "幽暗黑市後院的紅紗暖閣燈火搖曳，香爐內暗藏的合歡沉香隨夜風化作無形迷霧。案頭尚放著交易未畢的靈石玉匣，兩人各懷算計卻在咫尺間的灼熱呼吸與衣襟滑落聲中徹底點燃野火，算計與原始情慾交織成一場步步驚心的香艷博弈！";
+    } else if (contextTag === "ambush_seduce") {
+      p1 = "月下迷霧山谷暗林深處，遠處殺陣火光未歇，僻靜石洞內卻已反客為主、暗流沸騰！方才尚劍拔弩張的冷峻截殺頭目已被合歡魅意徹底亂了心神，丟落佩劍在幽暗苔石鋪就的寬大外袍上步步逼近，險境反殺頃刻化作滾燙失控的荒林交歡。";
     } else if (contextTag === "cauldron_captive" && isCaptureMoment) {
       p1 = "戰敗倒地的剎那甚至未及調息，" + topName + "已悍然封死經脈將" + botName + "押入地底幽暗密室！四壁鎖靈血紋驟亮，冰冷玄鐵玉鍊當場扣緊雙腕高鎖於玄玉榻畔，一道妖冶滾燙的爐鼎禁紋隨即烙進小腹，毫不容情的初次強採即刻降臨。";
     } else if (contextTag === "cauldron_captive") {
@@ -1157,6 +1161,8 @@ window.XianApp = window.XianApp || {};
     else if (contextTag === "screen_stealth") sceneSubtitle = "屏風偷歡 · 隔帳驚魂" + rearTag;
     else if (contextTag === "hehuan_mirror_ruin") sceneSubtitle = "陰陽鏡試煉 · 上古合歡" + rearTag;
     else if (contextTag === "spirit_vine_trap") sceneSubtitle = "鎖情妖藤 · 秘境纏綿" + rearTag;
+    else if (contextTag === "honey_trap_scheme") sceneSubtitle = "紅塵媚局 · 帳中算計" + rearTag;
+    else if (contextTag === "ambush_seduce") sceneSubtitle = "荒林反制 · 險中銷魂" + rearTag;
     else if (contextTag === "spring_temptation") sceneSubtitle = "靈泉夜浴 · 濕衣纏綿" + rearTag;
     else if (contextTag === "aphrodisiac_mist" || contextTag === "aphrodisiac_valley") sceneSubtitle = "春霧迷情 · 花香合歡" + rearTag;
     else if (contextTag === "lactation_care_play") sceneSubtitle = "孕乳調教 · 暖帳溫存" + rearTag;
@@ -1709,8 +1715,8 @@ window.XianApp = window.XianApp || {};
     };
   };
 
-  // --- v33/v41: 18 Classic Xianxia Webnovel Trope Journey Events (Indices 44..61) ---
-  app.XIANXIA_NOVEL_EVENT_COUNT = 18;
+  // --- v33/v41/v42: 21 Classic Xianxia Webnovel Trope Journey Events (Indices 44..64) ---
+  app.XIANXIA_NOVEL_EVENT_COUNT = 21;
 
   app.runXianxiaNovelJourneyEvent = function (Engine, evIdx) {
     var w = Engine.world;
@@ -2964,118 +2970,388 @@ window.XianApp = window.XianApp || {};
     }
 
     // Event 61 (v41): Secret Realm Spirit-Vine Bondage Peril
-    var compat61Pool = Engine.getAllPersons().filter(function (x) {
-      return x && !x.isProtagonist && x.live && !x.fly && x.age >= 16 && !x.specialType &&
-        !Engine.isNpcAbducted(x) && !x.isCauldron && !Engine.isBloodKin(protag, x) &&
-        !Engine.isMarriedToOther(x) && !x.blessedMarriage && !Engine.isPostpartum(x) &&
-        !(x.enemyIds && x.enemyIds.indexOf(0) !== -1) && !(protag.enemyIds && protag.enemyIds.indexOf(x.id) !== -1) &&
-        Engine.evaluatePairRoles(protag, x, false).allowed;
-    });
-    var comp61 = compat61Pool.length ? pickN(compat61Pool) : pickLivingNpc(true, false);
-    var cName61 = comp61 ? comp61.name : "幽谷同行修士";
-    var canDual61 = !!(comp61 && !Engine.isPostpartum(protag) && !Engine.isPostpartum(comp61) && Engine.evaluatePairRoles(protag, comp61, false).allowed);
-    Engine.queueModal({
-      type: "choices",
-      bannerKey: (app.SCENE_BANNERS && app.SCENE_BANNERS.herb_valley) ? "herb_valley" : "hotspring",
-      title: "秘境危局 · 鎖情妖藤纏身催情陣",
-      body: "幽谷靈霧忽濃，數根柔韌光滑、泛著淡紫瑩光的千年「鎖情妖藤」猛然破土纏上腕踝與腰身！藤蔓滲出的溫熱花蜜令氣血瞬間燥熱失控，恰逢同樣誤入谷中的" + cName61 + "飛身趕至你身畔，兩人皆被紫霧燻得眸光迷離、呼吸灼燙！",
-      choices: [
-        {
-          label: canDual61
-            ? ("借鎖情妖藤束縛順勢與 " + cName61 + " 交融解毒，以合歡洩盡催情花毒（長篇香艷）")
-            : ("與 " + cName61 + " 背靠背運轉清靈真元逼退紫霧脫困"),
-          desc: canDual61
-            ? "觸發 1500-2000 字+ 靈藤束縛香艷長篇 · 修為 +18% · 「" + app.HERBS[5].name + "」×2 · 好感 +26 · 默契 +14"
-            : "產後靜養期清靈化毒 · 修為 +12% · 「" + app.HERBS[5].name + "」×2 · 好感 +16",
-          onPick: function () {
-            if (canDual61) {
-              var pEval61 = Engine.evaluatePairRoles(protag, comp61, false);
-              var pos61 = Engine.resolveTopBottom(protag, comp61, pEval61.forcedTopId);
-              var isFirst61 = !comp61.lostYang;
-              var hadY61 = !pos61.bottom.lostYang;
-              var lewdB61 = Math.floor(pos61.bottom.lewdness || 0);
-              var wasP61 = !!pos61.bottom.pregnant;
-              var bTea61 = !wasP61 && pos61.bottom.contraceptiveBuff > 0;
-              var baseR61 = (w.worldEra === "blood_moon") ? 0.22 : app.PREGNANCY_CHANCE;
-              var effR61 = (pos61.bottom.fertilityBuff > 0 || pos61.top.fertilityBuff > 0) ? app.FERTILITY_BOOST_CHANCE : baseR61;
-              var yG61 = isFirst61 ? Engine.extractYuanYang(protag, comp61) : 0;
-              protag.lostYang = true; comp61.lostYang = true;
-              var broke61 = Engine.breakRearVirginity(pos61.top, pos61.bottom, true);
-              if (broke61 && pos61.top.isProtagonist) yG61 += 2;
-              var preg61 = Engine.checkCreampiePregnancy(pos61.top, pos61.bottom, true, true);
-              var expG61 = addExpPct(protag, 0.18);
-              w.herbs[5] = (w.herbs[5] || 0) + 2;
-              comp61.known = true;
-              comp61.love = clampN(comp61.love + 26, 0, 100);
-              comp61.lust = clampN((comp61.lust || 0) + 18, 0, 100);
-              comp61.sday = (comp61.sday || 0) + 14;
-              comp61.lastContactDay = curDay;
-              var lP61 = Engine.gainLewdness(protag, 9);
-              var lN61 = Engine.gainLewdness(comp61, 9);
-              var rOpt61 = Engine.resolveIntimateOptions({ style: "prop_rope", artifactId: "random", venue: "spring" }, w);
-              var zUp61 = Engine.developErogenousZones(pos61.top, pos61.bottom, { style: "prop_rope", artifactObj: rOpt61.artObj, creampie: true, isGroup: false });
-              Engine.addReputation("allure", 12);
-              if (w.stats) { w.stats.dualCount = (w.stats.dualCount || 0) + 1; if (broke61) w.stats.brokeAnyRear = true; }
-              var scene61 = app.buildIntimateScene(w, pos61.top, pos61.bottom, true, preg61, yG61, expG61, isFirst61, {
-                brokeRearVirgin: broke61, hadUnbrokenYang: hadY61, lewdBefore: lewdB61,
-                wasAlreadyPregnant: wasP61, blockedByTea: bTea61, effectiveRate: effR61,
-                style: "prop_rope", styleWasRandom: false, lengthMode: "long", venue: "spring",
-                artifactId: rOpt61.effectiveArtifactId, artWasRandom: rOpt61.artWasRandom, zoneUpdates: zUp61,
-                lewdGainTop: pos61.top.isProtagonist ? lP61 : lN61, lewdGainBot: pos61.bottom.isProtagonist ? lP61 : lN61,
-                isLovePoisonRescue: true, contextTag: "spirit_vine_trap", poisonVictimId: protag.id,
-                rescueScenario: { causeTag: "鎖情妖藤催情花蜜", aftermathNote: "兩人在柔韌鎖情妖藤纏繞束縛中深度交融化盡花毒，並採得妖藤本源靈草" }
-              });
-              scene61.bannerKey = (app.SCENE_BANNERS && app.SCENE_BANNERS.herb_valley) ? "herb_valley" : "hotspring";
-              Engine.addLog("【鎖情妖藤纏綿】幽谷紫霧裡，" + pn + "與" + app.pLink(comp61) + "在鎖情妖藤纏繞束縛間深度合氣化毒，獲「" + app.HERBS[5].name + "」×2" + (preg61 ? "，且" + app.pLink(pos61.bottom) + "更於谷中意外受孕！" : "（修為 +18%、好感 +26）！"), {
-                aboutProtag: true, highlight: preg61 ? "pregnant" : "pink", personIds: [0, comp61.id]
-              });
-              Engine.addMemory({
-                type: broke61 ? "firstRear" : (preg61 ? "pregnant" : "intimate"),
-                title: scene61.title, subtitle: "鎖情妖藤束縛危局 · " + scene61.roleSummary,
-                paragraphs: scene61.paragraphs, results: scene61.results, tags: scene61.tags || [], bannerKey: scene61.bannerKey,
-                personIds: [0, comp61.id]
-              });
-              Engine.checkAchievements();
-              Engine.emit("openIntimateStory", { partnerId: comp61.id, scene: scene61 });
-            } else {
-              addExpPct(protag, 0.12);
-              w.herbs[5] = (w.herbs[5] || 0) + 2;
-              if (comp61) { comp61.known = true; comp61.love = clampN(comp61.love + 16, 0, 100); comp61.lastContactDay = curDay; }
-              Engine.addLog("【清氣破藤】" + pn + "與" + cName61 + "並肩運功逼退紫霧斬落妖藤，獲「" + app.HERBS[5].name + "」×2（修為 +12%）。", {
+    if (evIdx === 61) {
+      var compat61Pool = Engine.getAllPersons().filter(function (x) {
+        return x && !x.isProtagonist && x.live && !x.fly && x.age >= 16 && !x.specialType &&
+          !Engine.isNpcAbducted(x) && !x.isCauldron && !Engine.isBloodKin(protag, x) &&
+          !Engine.isMarriedToOther(x) && !x.blessedMarriage && !Engine.isPostpartum(x) &&
+          !(x.enemyIds && x.enemyIds.indexOf(0) !== -1) && !(protag.enemyIds && protag.enemyIds.indexOf(x.id) !== -1) &&
+          Engine.evaluatePairRoles(protag, x, false).allowed;
+      });
+      var comp61 = compat61Pool.length ? pickN(compat61Pool) : pickLivingNpc(true, false);
+      var cName61 = comp61 ? comp61.name : "幽谷同行修士";
+      var canDual61 = !!(comp61 && !Engine.isPostpartum(protag) && !Engine.isPostpartum(comp61) && Engine.evaluatePairRoles(protag, comp61, false).allowed);
+      Engine.queueModal({
+        type: "choices",
+        bannerKey: (app.SCENE_BANNERS && app.SCENE_BANNERS.herb_valley) ? "herb_valley" : "hotspring",
+        title: "秘境危局 · 鎖情妖藤纏身催情陣",
+        body: "幽谷靈霧忽濃，數根柔韌光滑、泛著淡紫瑩光的千年「鎖情妖藤」猛然破土纏上腕踝與腰身！藤蔓滲出的溫熱花蜜令氣血瞬間燥熱失控，恰逢同樣誤入谷中的" + cName61 + "飛身趕至你身畔，兩人皆被紫霧燻得眸光迷離、呼吸灼燙！",
+        choices: [
+          {
+            label: canDual61
+              ? ("借鎖情妖藤束縛順勢與 " + cName61 + " 交融解毒，以合歡洩盡催情花毒（長篇香艷）")
+              : ("與 " + cName61 + " 背靠背運轉清靈真元逼退紫霧脫困"),
+            desc: canDual61
+              ? "觸發 1500-2000 字+ 靈藤束縛香艷長篇 · 修為 +18% · 「" + app.HERBS[5].name + "」×2 · 好感 +26 · 默契 +14"
+              : "產後靜養期清靈化毒 · 修為 +12% · 「" + app.HERBS[5].name + "」×2 · 好感 +16",
+            onPick: function () {
+              if (canDual61) {
+                var pEval61 = Engine.evaluatePairRoles(protag, comp61, false);
+                var pos61 = Engine.resolveTopBottom(protag, comp61, pEval61.forcedTopId);
+                var isFirst61 = !comp61.lostYang;
+                var hadY61 = !pos61.bottom.lostYang;
+                var lewdB61 = Math.floor(pos61.bottom.lewdness || 0);
+                var wasP61 = !!pos61.bottom.pregnant;
+                var bTea61 = !wasP61 && pos61.bottom.contraceptiveBuff > 0;
+                var baseR61 = (w.worldEra === "blood_moon") ? 0.22 : app.PREGNANCY_CHANCE;
+                var effR61 = (pos61.bottom.fertilityBuff > 0 || pos61.top.fertilityBuff > 0) ? app.FERTILITY_BOOST_CHANCE : baseR61;
+                var yG61 = isFirst61 ? Engine.extractYuanYang(protag, comp61) : 0;
+                protag.lostYang = true; comp61.lostYang = true;
+                var broke61 = Engine.breakRearVirginity(pos61.top, pos61.bottom, true);
+                if (broke61 && pos61.top.isProtagonist) yG61 += 2;
+                var preg61 = Engine.checkCreampiePregnancy(pos61.top, pos61.bottom, true, true);
+                var expG61 = addExpPct(protag, 0.18);
+                w.herbs[5] = (w.herbs[5] || 0) + 2;
+                comp61.known = true;
+                comp61.love = clampN(comp61.love + 26, 0, 100);
+                comp61.lust = clampN((comp61.lust || 0) + 18, 0, 100);
+                comp61.sday = (comp61.sday || 0) + 14;
+                comp61.lastContactDay = curDay;
+                var lP61 = Engine.gainLewdness(protag, 9);
+                var lN61 = Engine.gainLewdness(comp61, 9);
+                var rOpt61 = Engine.resolveIntimateOptions({ style: "prop_rope", artifactId: "random", venue: "spring" }, w);
+                var zUp61 = Engine.developErogenousZones(pos61.top, pos61.bottom, { style: "prop_rope", artifactObj: rOpt61.artObj, creampie: true, isGroup: false });
+                Engine.addReputation("allure", 12);
+                if (w.stats) { w.stats.dualCount = (w.stats.dualCount || 0) + 1; if (broke61) w.stats.brokeAnyRear = true; }
+                var scene61 = app.buildIntimateScene(w, pos61.top, pos61.bottom, true, preg61, yG61, expG61, isFirst61, {
+                  brokeRearVirgin: broke61, hadUnbrokenYang: hadY61, lewdBefore: lewdB61,
+                  wasAlreadyPregnant: wasP61, blockedByTea: bTea61, effectiveRate: effR61,
+                  style: "prop_rope", styleWasRandom: false, lengthMode: "long", venue: "spring",
+                  artifactId: rOpt61.effectiveArtifactId, artWasRandom: rOpt61.artWasRandom, zoneUpdates: zUp61,
+                  lewdGainTop: pos61.top.isProtagonist ? lP61 : lN61, lewdGainBot: pos61.bottom.isProtagonist ? lP61 : lN61,
+                  isLovePoisonRescue: true, contextTag: "spirit_vine_trap", poisonVictimId: protag.id,
+                  rescueScenario: { causeTag: "鎖情妖藤催情花蜜", aftermathNote: "兩人在柔韌鎖情妖藤纏繞束縛中深度交融化盡花毒，並採得妖藤本源靈草" }
+                });
+                scene61.bannerKey = (app.SCENE_BANNERS && app.SCENE_BANNERS.herb_valley) ? "herb_valley" : "hotspring";
+                Engine.addLog("【鎖情妖藤纏綿】幽谷紫霧裡，" + pn + "與" + app.pLink(comp61) + "在鎖情妖藤纏繞束縛間深度合氣化毒，獲「" + app.HERBS[5].name + "」×2" + (preg61 ? "，且" + app.pLink(pos61.bottom) + "更於谷中意外受孕！" : "（修為 +18%、好感 +26）！"), {
+                  aboutProtag: true, highlight: preg61 ? "pregnant" : "pink", personIds: [0, comp61.id]
+                });
+                Engine.addMemory({
+                  type: broke61 ? "firstRear" : (preg61 ? "pregnant" : "intimate"),
+                  title: scene61.title, subtitle: "鎖情妖藤束縛危局 · " + scene61.roleSummary,
+                  paragraphs: scene61.paragraphs, results: scene61.results, tags: scene61.tags || [], bannerKey: scene61.bannerKey,
+                  personIds: [0, comp61.id]
+                });
+                Engine.checkAchievements();
+                Engine.emit("openIntimateStory", { partnerId: comp61.id, scene: scene61 });
+              } else {
+                addExpPct(protag, 0.12);
+                w.herbs[5] = (w.herbs[5] || 0) + 2;
+                if (comp61) { comp61.known = true; comp61.love = clampN(comp61.love + 16, 0, 100); comp61.lastContactDay = curDay; }
+                Engine.addLog("【清氣破藤】" + pn + "與" + cName61 + "並肩運功逼退紫霧斬落妖藤，獲「" + app.HERBS[5].name + "」×2（修為 +12%）。", {
+                  aboutProtag: true, highlight: "gold", personIds: comp61 ? [0, comp61.id] : [0]
+                });
+              }
+            }
+          },
+          {
+            label: "強咬舌尖催動真火劍芒，將整片鎖情妖藤連根焚毀！",
+            desc: "凌厲破局：正道清譽 +12 · 修為 +14% · 「" + app.HERBS[5].name + "」×1 · 好感 +18",
+            onPick: function () {
+              Engine.addReputation("righteous", 12);
+              addExpPct(protag, 0.14);
+              w.herbs[5] = (w.herbs[5] || 0) + 1;
+              if (comp61) { comp61.known = true; comp61.love = clampN(comp61.love + 18, 0, 100); }
+              Engine.addLog("【烈火焚藤】" + pn + "以真火劍氣一舉焚毀鎖情妖藤，攜" + cName61 + "脫離紫霧（修為 +14%、清譽 +12）！", {
                 aboutProtag: true, highlight: "gold", personIds: comp61 ? [0, comp61.id] : [0]
               });
             }
+          },
+          {
+            label: "取出避毒玉瓶反採妖藤溫熱花蜜，煉作合歡凝露帶走",
+            desc: "獲「凝露玉脂」×2 · 純粹陽氣 +2 · 艷名 +8",
+            onPick: function () {
+              if (!w.carnalElixirs) w.carnalElixirs = {};
+              w.carnalElixirs.jade_lube = (w.carnalElixirs.jade_lube || 0) + 2;
+              w.yang += 2;
+              Engine.addReputation("allure", 8);
+              Engine.addLog("【採蜜煉脂】" + pn + "收盡千年鎖情妖藤溫潤花蜜煉成「凝露玉脂」×2 與純粹陽氣 +2！", {
+                aboutProtag: true, highlight: "pink", personIds: [0]
+              });
+            }
           }
-        },
+        ],
+        onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); app.Audio.heart(); Engine.emit("tick", w); }
+      });
+      return 61;
+    }
+
+    // Event 62 (v42): Ancient Dead Cultivator's Ruined Cave & Longevity Dew (CG: cg_ancient_skeleton)
+    if (evIdx === 62) {
+      var rival62 = pickLivingNpc(false, false);
+      var rName62 = rival62 ? rival62.name : "眼紅散修";
+      Engine.queueModal({
+        type: "choices",
+        bannerKey: "cg_ancient_skeleton",
+        bannerTag: "劇情CG · 坐化古修遺窟",
+        title: "大限殘碑 · 坐化古修遺骸奪壽",
+        body: "你提燈踏入一處長滿青苔的地下靈晶古窟，映入眼簾的竟是一具盤膝坐化千年的古修枯骨，骨掌中死死攥著半瓶散發碧玉生機的「上古長生露」與一柄古劍！偏生身後傳來急促腳步聲——" + rName62 + "也循著靈氣追進洞窟，目光死死鎖住古修遺骸！",
+        choices: [
+          {
+            label: "先發制人暗襲擊退 " + rName62 + "，獨吞整瓶長生靈露與古劍！",
+            desc: "暗林獨狼：壽元 +18 年 · 高階古寶 · 道心 +6 · 魔威 +10（與對方結怨）",
+            onPick: function () {
+              protag.ageBonus = (protag.ageBonus || 0) + 18;
+              var eq62 = app.createRandomEquipment(clampN(protag.levelL + 2, 3, 7));
+              w.equips.push(eq62);
+              Engine.adjustDaoWill(6);
+              Engine.addReputation("demonic", 10);
+              if (w.stats) w.stats.cheatDeathCount = (w.stats.cheatDeathCount || 0) + 1;
+              if (rival62) {
+                rival62.known = true;
+                rival62.love = Math.max(0, rival62.love - 25);
+                if (!rival62.enemyIds) rival62.enemyIds = [];
+                if (rival62.enemyIds.indexOf(0) === -1) rival62.enemyIds.push(0);
+              }
+              Engine.addLog("【獨吞古修遺澤】" + pn + "先手震飛" + rName62 + "，獨得坐化枯骨所留半瓶長生露（壽元 +18 年）與" + app.EQUIP_GRADES[eq62.grade].name + "古寶「" + eq62.name + "」！", {
+                aboutProtag: true, highlight: "gold", personIds: rival62 ? [0, rival62.id] : [0]
+              });
+              Engine.checkAchievements();
+            }
+          },
+          {
+            label: "故意示弱退後半步，引 " + rName62 + " 先去觸碰枯骨暗藏的絕命禁制再漁翁得利！",
+            desc: "陰險算計：壽元 +15 年 · 靈石 +750 · 器魂石 +3 · 道心 +6",
+            onPick: function () {
+              protag.ageBonus = (protag.ageBonus || 0) + 15;
+              w.money += 750;
+              w.spiritDust = (w.spiritDust || 0) + 3;
+              Engine.adjustDaoWill(6);
+              if (w.stats) {
+                w.stats.schemeWinCount = (w.stats.schemeWinCount || 0) + 1;
+                w.stats.cheatDeathCount = (w.stats.cheatDeathCount || 0) + 1;
+              }
+              if (rival62) { rival62.known = true; rival62.atk = Math.max(1, Math.round(rival62.atk * 0.6)); }
+              Engine.addLog("【設局借陣】" + rName62 + "搶先伸手觸發古修殘陣遭震傷吐血，" + pn + "從容收走長生露與遺財（壽元 +15 年、靈石 +750、器魂石 +3）！", {
+                aboutProtag: true, highlight: "gold", personIds: rival62 ? [0, rival62.id] : [0]
+              });
+              Engine.checkAchievements();
+            }
+          },
+          {
+            label: "與 " + rName62 + " 平分長生露並共讀古修臨終絕筆，化干戈為同行之誼",
+            desc: "共參大道：壽元 +10 年 · 道心 +10 · 修為 +14% · 對方好感 +22",
+            onPick: function () {
+              protag.ageBonus = (protag.ageBonus || 0) + 10;
+              Engine.adjustDaoWill(10);
+              addExpPct(protag, 0.14);
+              Engine.addReputation("righteous", 8);
+              if (rival62) { rival62.known = true; rival62.love = clampN(rival62.love + 22, 0, 100); rival62.lastContactDay = curDay; }
+              Engine.addLog("【古窟論壽】" + pn + "與" + (rival62 ? app.pLink(rival62) : rName62) + "平分長生靈露並細讀古修坐化遺訓，感慨凡軀渺小而道心大進（壽元 +10 年、道心 +10、修為 +14%）！", {
+                aboutProtag: true, highlight: "gold", personIds: rival62 ? [0, rival62.id] : [0]
+              });
+              Engine.checkAchievements();
+            }
+          }
+        ],
+        onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); app.Audio.chime(); Engine.emit("tick", w); }
+      });
+      return 62;
+    }
+
+    // Event 63 (v42): Shadow Market Ambush & Counter-Scheme ("匹夫無罪，懷璧其罪", CG: cg_ambush_scheme)
+    if (evIdx === 63) {
+      var amb63Pool = Engine.getAllPersons().filter(function (x) {
+        return x && !x.isProtagonist && x.live && !x.fly && x.age >= 16 && !x.specialType &&
+          !Engine.isNpcAbducted(x) && !x.isCauldron && !Engine.isBloodKin(protag, x) &&
+          !Engine.isMarriedToOther(x) && !x.blessedMarriage && !Engine.isPostpartum(x) &&
+          Engine.evaluatePairRoles(protag, x, false).allowed;
+      });
+      var lead63 = amb63Pool.length ? pickN(amb63Pool) : pickLivingNpc(true, false);
+      var lName63 = lead63 ? lead63.name : "黑市截殺頭目";
+      var canSeduce63 = !!(lead63 && !Engine.isPostpartum(protag) && !Engine.isPostpartum(lead63) && Engine.evaluatePairRoles(protag, lead63, false).allowed);
+      Engine.queueModal({
+        type: "choices",
+        bannerKey: "cg_ambush_scheme",
+        bannerTag: "劇情CG · 暗林截殺反算計",
+        title: "匹夫懷璧 · 月夜峽谷黑吃黑反殺局",
+        body: "你剛在地下黑市以低價購得一塊罕見靈玉，出城不到十里便察覺身後三道殺氣尾隨——為首者正是眼神陰鷙而眉目俊美冷峻的「" + lName63 + "」！資源稀缺的修真界從不講道義，對方顯然打算殺人越貨。月色如霜，你早已看清前路地勢：",
+        choices: [
+          {
+            label: "故意放緩遁光將三人引入早先佈下的青銅困殺陣，反客為主黑吃黑！",
+            desc: "武力與算計檢定：勝則反奪靈石 +1100 · 高階法寶 · 道心 +8（敗則負傷失血 25%）",
+            onPick: function () {
+              var win63 = Math.random() < clampN(0.68 + ((w.daoWill || 35) - 35) * 0.004, 0.45, 0.92);
+              if (win63) {
+                var eq63 = app.createRandomEquipment(clampN(protag.levelL + 1, 2, 7));
+                w.money += 1100;
+                w.equips.push(eq63);
+                Engine.adjustDaoWill(8);
+                if (w.stats) w.stats.schemeWinCount = (w.stats.schemeWinCount || 0) + 1;
+                Engine.addLog("【暗林反殺奪財】" + pn + "將計就計引截殺隊踏入迷霧殺陣反殺得手，笑納靈石 +1100 與" + app.EQUIP_GRADES[eq63.grade].name + "法寶「" + eq63.name + "」（道心 +8）！", {
+                  aboutProtag: true, highlight: "gold", personIds: lead63 ? [0, lead63.id] : [0]
+                });
+              } else {
+                protag.atk = Math.max(1, Math.round(protag.atk * 0.75));
+                Engine.addLog("【突圍負傷】截殺散修人多勢眾硬生生劈開殺陣一角，" + pn + "憑遁術殺出重圍卻折損 25% 氣血。", {
+                  aboutProtag: true, highlight: "danger", personIds: [0]
+                });
+              }
+              Engine.checkAchievements();
+            }
+          },
+          {
+            label: canSeduce63
+              ? ("陣起霧湧之際單獨困住 " + lName63 + "，以合歡魅術令其倒戈沉淪（長篇香艷）")
+              : ("以迷煙惑敵令其內訌，順手抄走靈石脫身"),
+            desc: canSeduce63
+              ? "觸發 1500-2000 字+ 荒林反制香艷長篇 · 靈石 +650 · 艷名 +12 · 好感 +24 · 默契 +14"
+              : "產後靜養期免逾越 · 靈石 +520 · 道心 +6",
+            onPick: function () {
+              if (canSeduce63) {
+                var pEval63 = Engine.evaluatePairRoles(protag, lead63, false);
+                var pos63 = Engine.resolveTopBottom(protag, lead63, pEval63.forcedTopId);
+                var isFirst63 = !lead63.lostYang;
+                var hadY63 = !pos63.bottom.lostYang;
+                var lewdB63 = Math.floor(pos63.bottom.lewdness || 0);
+                var wasP63 = !!pos63.bottom.pregnant;
+                var bTea63 = !wasP63 && pos63.bottom.contraceptiveBuff > 0;
+                var baseR63 = (w.worldEra === "blood_moon") ? 0.22 : app.PREGNANCY_CHANCE;
+                var effR63 = (pos63.bottom.fertilityBuff > 0 || pos63.top.fertilityBuff > 0) ? app.FERTILITY_BOOST_CHANCE : baseR63;
+                var yG63 = isFirst63 ? Engine.extractYuanYang(protag, lead63) : 0;
+                protag.lostYang = true; lead63.lostYang = true;
+                var broke63 = Engine.breakRearVirginity(pos63.top, pos63.bottom, true);
+                if (broke63 && pos63.top.isProtagonist) yG63 += 2;
+                var preg63 = Engine.checkCreampiePregnancy(pos63.top, pos63.bottom, true, true);
+                var expG63 = addExpPct(protag, 0.16);
+                w.money += 650;
+                lead63.known = true;
+                lead63.love = clampN(lead63.love + 24, 0, 100);
+                lead63.lust = clampN((lead63.lust || 0) + 20, 0, 100);
+                lead63.sday = (lead63.sday || 0) + 14;
+                lead63.lastContactDay = curDay;
+                var lP63 = Engine.gainLewdness(protag, 9);
+                var lN63 = Engine.gainLewdness(lead63, 9);
+                var rOpt63 = Engine.resolveIntimateOptions({ style: "dominant", artifactId: "random", venue: "bamboo" }, w);
+                var zUp63 = Engine.developErogenousZones(pos63.top, pos63.bottom, { style: "dominant", artifactObj: rOpt63.artObj, creampie: true, isGroup: false });
+                Engine.addReputation("allure", 12);
+                Engine.adjustDaoWill(5);
+                if (w.stats) {
+                  w.stats.dualCount = (w.stats.dualCount || 0) + 1;
+                  w.stats.schemeWinCount = (w.stats.schemeWinCount || 0) + 1;
+                  if (broke63) w.stats.brokeAnyRear = true;
+                }
+                var scene63 = app.buildIntimateScene(w, pos63.top, pos63.bottom, true, preg63, yG63, expG63, isFirst63, {
+                  brokeRearVirgin: broke63, hadUnbrokenYang: hadY63, lewdBefore: lewdB63,
+                  wasAlreadyPregnant: wasP63, blockedByTea: bTea63, effectiveRate: effR63,
+                  style: "dominant", styleWasRandom: false, lengthMode: "long", venue: "bamboo",
+                  artifactId: rOpt63.effectiveArtifactId, artWasRandom: rOpt63.artWasRandom, zoneUpdates: zUp63,
+                  lewdGainTop: pos63.top.isProtagonist ? lP63 : lN63, lewdGainBot: pos63.bottom.isProtagonist ? lP63 : lN63,
+                  contextTag: "ambush_seduce"
+                });
+                scene63.bannerKey = "bamboo";
+                Engine.addLog("【荒林反制銷魂】" + pn + "藉迷霧殺陣孤立截殺頭目" + app.pLink(lead63) + "並以合歡魅術令其徹底反水倒戈，荒林纏綿後笑納靈石 +650" + (preg63 ? "，且竟意外受孕！" : "（好感 +24）！"), {
+                  aboutProtag: true, highlight: preg63 ? "pregnant" : "pink", personIds: [0, lead63.id]
+                });
+                Engine.addMemory({
+                  type: broke63 ? "firstRear" : (preg63 ? "pregnant" : "intimate"),
+                  title: scene63.title, subtitle: "暗林截殺反制 · " + scene63.roleSummary,
+                  paragraphs: scene63.paragraphs, results: scene63.results, tags: scene63.tags || [], bannerKey: "bamboo",
+                  personIds: [0, lead63.id]
+                });
+                Engine.checkAchievements();
+                Engine.emit("openIntimateStory", { partnerId: lead63.id, scene: scene63 });
+              } else {
+                w.money += 520;
+                Engine.adjustDaoWill(6);
+                Engine.addLog("【借霧脫險】" + pn + "以迷煙挑動三名散修內訌，順勢抄走 520 靈石全身而退。", {
+                  aboutProtag: true, highlight: "gold", personIds: [0]
+                });
+              }
+            }
+          },
+          {
+            label: "丟出假儲物袋聲東擊西，憑身法悄然遁走保存實力",
+            desc: "老練苟道：零風險 · 修為 +10% · 道心 +5",
+            onPick: function () {
+              addExpPct(protag, 0.10);
+              Engine.adjustDaoWill(5);
+              Engine.addLog("【明哲保身】深知孤身不宜戀戰，" + pn + "拋出假靈囊聲東擊西從容脫身，謹慎道心愈穩（修為 +10%、道心 +5）。", {
+                aboutProtag: true, highlight: "gold", personIds: [0]
+              });
+            }
+          }
+        ],
+        onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); app.Audio.heart(); Engine.emit("tick", w); }
+      });
+      return 63;
+    }
+
+    // Event 64 (v42): Primordial Dao-Heart Stairs — Mortal Life vs Absolute Freedom (CG: cg_dao_heart_stairs)
+    Engine.queueModal({
+      type: "choices",
+      bannerKey: "cg_dao_heart_stairs",
+      bannerTag: "劇情CG · 問心古階求自由",
+      title: "問心古道 · 長生久視與絕對自由之拷問",
+      body: "雲海豁然開裂，一座不知連向何處的太古問心石階憑空浮現於腳下！每踏上一級，周身皆有血色因果鎖鏈纏繞質問：你這具壽元有限的凡胎，於資源貧瘠的殘酷修真界裡步步算計、百折不回，究竟為的是什麼？",
+      choices: [
         {
-          label: "強咬舌尖催動真火劍芒，將整片鎖情妖藤連根焚毀！",
-          desc: "凌厲破局：正道清譽 +12 · 修為 +14% · 「" + app.HERBS[5].name + "」×1 · 好感 +18",
+          label: "拔劍斬碎身後漫天因果鎖鏈，誓以凡軀換取永生與絕對自由！",
+          desc: "逆天道心：道心 +18 · 心魔 -20 · 突破率 +8% · 壽元 +12 年（收錄 CG 記憶冊）",
           onPick: function () {
-            Engine.addReputation("righteous", 12);
-            addExpPct(protag, 0.14);
-            w.herbs[5] = (w.herbs[5] || 0) + 1;
-            if (comp61) { comp61.known = true; comp61.love = clampN(comp61.love + 18, 0, 100); }
-            Engine.addLog("【烈火焚藤】" + pn + "以真火劍氣一舉焚毀鎖情妖藤，攜" + cName61 + "脫離紫霧（修為 +14%、清譽 +12）！", {
-              aboutProtag: true, highlight: "gold", personIds: comp61 ? [0, comp61.id] : [0]
+            Engine.adjustDaoWill(18);
+            Engine.adjustHeartDemon(-20);
+            protag.lvupBonus = (protag.lvupBonus || 0) + 8;
+            protag.ageBonus = (protag.ageBonus || 0) + 12;
+            Engine.addLog("【問心斬枷】" + pn + "登臨雲海石階斬碎紅塵與天道枷鎖，心志堅如磐石（道心 +18、心魔 -20、突破率 +8%、壽元 +12 年）！", {
+              aboutProtag: true, highlight: "gold", personIds: [0]
             });
+            Engine.addMemory({
+              type: "milestone",
+              bannerKey: "cg_dao_heart_stairs",
+              title: "問心古階 · 斬枷求長生",
+              subtitle: "雲海仙門在前，因果鎖鏈盡斷",
+              paragraphs: ["你孤身拾級而上，耳畔無數凡塵誘惑與歲月恐懼化作猩紅鎖鏈死死拖拽衣擺。你回首一笑，青鋒過處鎖鏈寸寸化作漫天飛花星塵——生老病死皆由己定，此生所求唯永生與絕對自由！"],
+              results: ["道心 +18 · 心魔 -20", "突破機率 +8% · 壽元 +12 年"],
+              personIds: [0]
+            });
+            Engine.checkAchievements();
           }
         },
         {
-          label: "取出避毒玉瓶反採妖藤溫熱花蜜，煉作合歡凝露帶走",
-          desc: "獲「凝露玉脂」×2 · 純粹陽氣 +2 · 艷名 +8",
+          label: "既求長生亦不負身畔紅塵摯愛，攜萬丈情念一同逆天破枷！",
+          desc: "有情證道：道心 +12 · 心魔 -14 · 艷名 +10 · 修為 +16% · 已關注摯愛全員好感 +6",
           onPick: function () {
-            if (!w.carnalElixirs) w.carnalElixirs = {};
-            w.carnalElixirs.jade_lube = (w.carnalElixirs.jade_lube || 0) + 2;
-            w.yang += 2;
-            Engine.addReputation("allure", 8);
-            Engine.addLog("【採蜜煉脂】" + pn + "收盡千年鎖情妖藤溫潤花蜜煉成「凝露玉脂」×2 與純粹陽氣 +2！", {
+            Engine.adjustDaoWill(12);
+            Engine.adjustHeartDemon(-14);
+            Engine.addReputation("allure", 10);
+            addExpPct(protag, 0.16);
+            var stList = Engine.getStarredPersons ? Engine.getStarredPersons() : [];
+            for (var si = 0; si < stList.length; si++) {
+              if (stList[si].live) stList[si].love = clampN(stList[si].love + 6, 0, 100);
+            }
+            Engine.addLog("【紅塵證道】" + pn + "不棄凡心、不畏天威，於問心石階凝出情道共鳴（道心 +12、心魔 -14、修為 +16%、摯愛好感 +6）！", {
               aboutProtag: true, highlight: "pink", personIds: [0]
             });
+            Engine.checkAchievements();
+          }
+        },
+        {
+          label: "務實煉化石階湧出的太古本源靈氣，先將眼前實力推上巔峰！",
+          desc: "務實進階：修為 +24% · 器魂石 +5 · 道心 +8",
+          onPick: function () {
+            addExpPct(protag, 0.24);
+            w.spiritDust = (w.spiritDust || 0) + 5;
+            Engine.adjustDaoWill(8);
+            Engine.addLog("【石階採氣】" + pn + "趁太古問心道尚未消散全力吐納本源靈氣，實力暴進（修為 +24%、器魂石 +5、道心 +8）！", {
+              aboutProtag: true, highlight: "gold", personIds: [0]
+            });
+            Engine.checkAchievements();
           }
         }
       ],
-      onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); app.Audio.heart(); Engine.emit("tick", w); }
+      onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); app.Audio.chime(); Engine.emit("tick", w); }
     });
-    return 61;
+    return 64;
   };
 })(window.XianApp);

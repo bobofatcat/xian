@@ -499,7 +499,11 @@ window.XianApp = window.XianApp || {};
     { id: "secret_cabinet_full", name: "秘閣大藏家", desc: "集齊全部 12 款紅塵秘閣仙家情趣靈器",              reward: { yang: 6, money: 4000 }, rewardText: "陽氣 +6、4000 靈石" },
     { id: "cauldron_tamer",      name: "馴鼎宗師",   desc: "完成至少 3 次靜室爐鼎深度調教課程",               reward: { money: 1800, elixirId: "lactation_dew", elixirQty: 2 }, rewardText: "1800 靈石、靈泉催乳玉露 ×2" },
     { id: "sensual_legend",      name: "紅塵風月客", desc: "累計歷經 3 次紅塵秘閣風月奇遇或後宮偷歡夜事",      reward: { yang: 3, elixirId: "drunk_flower_wine", elixirQty: 2 }, rewardText: "陽氣 +3、百媚醉仙春釀 ×2" },
-    { id: "dual_30",             name: "百花叢中過", desc: "累計完成 30 次以上親密雙修或多人合歡共修",         reward: { yang: 5, money: 3000 }, rewardText: "陽氣 +5、3000 靈石" }
+    { id: "dual_30",             name: "百花叢中過", desc: "累計完成 30 次以上親密雙修或多人合歡共修",         reward: { yang: 5, money: 3000 }, rewardText: "陽氣 +5、3000 靈石" },
+    { id: "dao_heart_free",      name: "斬枷自在",   desc: "道心境階踏入最高境界「逆天自在」，初窺絕對自由",    reward: { yang: 3, money: 1800, ageBonus: 25 }, rewardText: "陽氣 +3、1800 靈石、壽元 +25 年" },
+    { id: "dark_forest_master",  name: "暗林老狐",   desc: "在資源稀缺的修仙世界成功施展「仙途算計」達 3 次",   reward: { money: 1500, realmKeys: 2, dust: 4 }, rewardText: "1500 靈石、上古秘鑰 ×2、器魂石 +4" },
+    { id: "cheat_death_once",    name: "向天奪壽",   desc: "完成燃燒壽元衝關、古窟奪壽或如期償清天道血契",      reward: { money: 1200, danId: 13, danQty: 1 }, rewardText: "1200 靈石、仙靈延壽丹 ×1" },
+    { id: "story_cg_collector",  name: "浮世仙途卷", desc: "收錄或鑑賞全部 6 張原創修仙劇情 CG 畫卷",          reward: { yang: 2, money: 1000 }, rewardText: "陽氣 +2、1000 靈石" }
   ];
 
   // 10-Sect Affinity Perks (3 tiers based on total love sum across living known members of each sect)
@@ -2676,6 +2680,98 @@ window.XianApp = window.XianApp || {};
     { id: "ct_2", name: "合歡秘閣主", minScore: 55,  color: "#F687B3", dualPct: 8,  allurePct: 14, feelReduce: 2, desc: "深諳房中秘術與靈器之妙：雙修效率 +8%、艷名收穫 +14%、雙修門檻 -2。" },
     { id: "ct_3", name: "極樂仙紋尊", minScore: 95,  color: "#ED64A6", dualPct: 12, allurePct: 20, feelReduce: 3, desc: "靈軀開發近乎圓滿、仙紋耀世：雙修效率 +12%、艷名收穫 +20%、雙修門檻 -3。" },
     { id: "ct_4", name: "萬界魅骨情帝", minScore: 145, color: "#FC8181", dualPct: 18, allurePct: 30, feelReduce: 5, desc: "紅塵大道登峰造極，一顰一笑皆教仙魔俯首：雙修效率 +18%、艷名收穫 +30%、雙修門檻 -5！" }
+  ];
+
+  // v42: Dao Heart States (道心境階 — core mortality & spiritual will vs heart demon balance!)
+  app.DAO_HEART_STATES = [
+    { id: "dh_shattered", name: "道心蒙塵", minNet: -999, color: "#FC8181", expPct: -10, lvupAdd: -8,  deathAdd: 8,  desc: "心魔蝕骨、念頭雜亂：修煉速率 -10%、突破率 -8%、渡劫致死率 +8%（須速淨化心魔或閉關淬煉道心）。" },
+    { id: "dh_mortal",    name: "凡心未定", minNet: -15,  color: "#A8A095", expPct: 0,   lvupAdd: 0,   deathAdd: 0,  desc: "猶存凡塵惶惑，於壽元與資源夾縫中掙扎前行（各項無加減成）。" },
+    { id: "dh_steady",    name: "守拙求生", minNet: 20,   color: "#90CDF4", expPct: 6,   lvupAdd: 4,   deathAdd: -3, desc: "深諳修真殘酷而穩守本心：修煉速率 +6%、突破率 +4%、渡劫致死率 -3%。" },
+    { id: "dh_clear",     name: "明鏡無垢", minNet: 50,   color: "#68D391", expPct: 12,  lvupAdd: 8,   deathAdd: -6, desc: "歷經生死算計而澄澈通明：修煉速率 +12%、突破率 +8%、渡劫致死率 -6%。" },
+    { id: "dh_free",      name: "逆天自在", minNet: 80,   color: "#F6DF87", expPct: 20,  lvupAdd: 14,  deathAdd: -12,desc: "斬斷天道鎖鏈、心志如鋼：修煉速率 +20%、突破率 +14%、渡劫致死率 -12%！" }
+  ];
+
+  app.getDaoHeartState = function (daoWill, heartDemon) {
+    var net = Math.round((daoWill === undefined ? 35 : daoWill) - (heartDemon || 0));
+    var list = app.DAO_HEART_STATES || [];
+    var picked = list[0];
+    for (var i = 0; i < list.length; i++) {
+      if (net >= list[i].minNet) picked = list[i];
+    }
+    return {
+      id: picked.id,
+      name: picked.name,
+      color: picked.color,
+      expPct: picked.expPct,
+      lvupAdd: picked.lvupAdd,
+      deathAdd: picked.deathAdd,
+      desc: picked.desc,
+      net: net
+    };
+  };
+
+  // v42: Lifespan Mortality Gambits & Resource Scarcity Survival Actions
+  app.LIFESPAN_GAMBITS = [
+    {
+      id: "burn_origin_break",
+      name: "燃燒壽元 · 孤注衝關",
+      cgKey: "cg_lifespan_candle",
+      costMoney: 0,
+      desc: "修為達 80%（或大限剩餘 ≤ 25 年）即可動用！直接燃燒 5 年壽元強行補足靈氣、賦予本次突破率 +20% 孤注衝關（破境即續壽新生，敗則暗傷 20 日再折 8 年壽元）。"
+    },
+    {
+      id: "blood_pact_loan",
+      name: "黑市血契 · 天道借貸",
+      cgKey: "cg_blood_contract",
+      costMoney: 0,
+      desc: "資源捉襟見肘時於地下黑市按血立誓，立即借出大量靈石與破境丹藥！須於 2 年（720 日）內償還 1.5 倍本息，違約將遭天道血誓雷劫反噬與黑市追殺！"
+    },
+    {
+      id: "harvest_longevity",
+      name: "孤闖坐化窟 · 搏命奪壽",
+      cgKey: "cg_ancient_skeleton",
+      costMoney: 180,
+      desc: "每半年一次（耗 180 靈石）：孤身探入古修坐化秘窟爭奪殘留延壽靈露。70% 奪得壽元 +18～35 年與古寶道心；30% 撞上殘陣或黑吃黑散修受創負傷！"
+    },
+    {
+      id: "meditate_dao_will",
+      name: "問心石階 · 斬念煉道心",
+      cgKey: "cg_dao_heart_stairs",
+      costMoney: 150,
+      desc: "每季一次（耗 150 靈石）：直面有限生命與長生孤獨，閉關砥礪道心（道心 +12、心魔 -15、靈氣頓悟 +8%）。"
+    }
+  ];
+
+  // v42: Cruel Dark-Forest Cultivation Schemes (仙途算計 · 資源稀缺下的智謀博弈，每季一次)
+  app.XIANXIA_SCHEMES = [
+    {
+      id: "borrow_knife",
+      name: "借刀殺人 · 禍水東引",
+      cgKey: "cg_ambush_scheme",
+      costMoney: 160,
+      desc: "耗 160 靈石：散播目標懷有重寶的假線報，挑動魔道與他宗強者暗中火併！得手則目標重傷掉半血，你坐收漁利奪取靈石、高階法寶與器魂石（清譽 -8、魔威 +10）；敗露則與目標結血仇！"
+    },
+    {
+      id: "bait_ambush",
+      name: "扮豬吃虎 · 暗林殺陣黑吃黑",
+      cgKey: "cg_ambush_scheme",
+      costMoney: 250,
+      desc: "耗 250 靈石：假扮肥羊拋出珍寶誘餌，引貪婪強敵踏入月下殺陣！算計成功可奪取 2.5 倍靈石、法寶，甚至可將戰敗貪徒強押回府為爐鼎；失手則遭老狐狸反噬重傷破財！"
+    },
+    {
+      id: "honey_trap_scheme",
+      name: "以身作餌 · 紅塵媚局套秘",
+      cgKey: "cg_blood_contract",
+      costMoney: 120,
+      desc: "耗 120 靈石：鎖定成年未婚修士孤身示弱，以絕色與合歡心法誘其落入暖帳圈套——可於 1500–2000 字香艷長篇間趁機套取上古秘鑰與靈石（若目標修為遠高於己，亦有反遭強壓採補之險！）。"
+    },
+    {
+      id: "hoard_scarcity",
+      name: "囤積居奇 · 操控九州商市",
+      cgKey: "cg_blood_contract",
+      costMoney: 400,
+      desc: "耗 400 靈石：聯手黑市行商刻意收緊靈材貨源，強行引爆本月九州商會暴漲牛市（靈草與靈礦賣價飆升 1.45 倍！）並淨收分紅回扣與道心閱歷。"
+    }
   ];
 
   // v16: Starting Destiny Difficulty & Playstyle Challenge Modes (開局天命模式)

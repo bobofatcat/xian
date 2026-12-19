@@ -811,7 +811,8 @@ window.XianApp = window.XianApp || {};
       var origExpPct = (origE && origE.expRatePct) ? origE.expRatePct : 0;
       if (p.originDebuffCured && origExpPct < 0) origExpPct = 0;
       var origExpMult = origExpPct ? Math.max(0.5, 1 + origExpPct / 100) : 1;
-      return Math.max(2, base * lg.expMult * tagMult * equipMult * sectMult * manualMult * eraMult * studyMult * rogueVeinMult * artExpMult * injuryMult * origExpMult);
+      var dhExpMult = (p.isProtagonist && this.getDaoHeartState) ? Math.max(0.7, 1 + ((this.getDaoHeartState(this.world).expPct || 0) / 100)) : 1;
+      return Math.max(2, base * lg.expMult * tagMult * equipMult * sectMult * manualMult * eraMult * studyMult * rogueVeinMult * artExpMult * injuryMult * origExpMult * dhExpMult);
     },
 
     getYangLvupCost: function (p) {
@@ -886,7 +887,8 @@ window.XianApp = window.XianApp || {};
       var resLvAdd = this.getEquipResonance(p).lvupAdd || 0;
       var setLvAdd = this.getEquipSetBonuses(p).lvupAdd || 0;
       var arrLvAdd = p.isProtagonist ? ((this.getAbodeArrayBonuses(this.world).lvupAdd || 0) + (this.getSpiritBeastBonuses(this.world).lvupAdd || 0) + (this.getReincarnationBonuses().lvupAdd || 0)) : 0;
-      var total = base + (p.lvupBonus || 0) + sectLvAdd + manualLvAdd + constLvAdd + origLvAdd + artLvAdd + resLvAdd + setLvAdd + arrLvAdd + this.getTagStat(p, "lvupAdd") + this.getEquipBonus(p, "lvupAdd");
+      var dhLvAdd = (p.isProtagonist && this.getDaoHeartState) ? (this.getDaoHeartState(this.world).lvupAdd || 0) : 0;
+      var total = base + (p.lvupBonus || 0) + sectLvAdd + manualLvAdd + constLvAdd + origLvAdd + artLvAdd + resLvAdd + setLvAdd + arrLvAdd + dhLvAdd + this.getTagStat(p, "lvupAdd") + this.getEquipBonus(p, "lvupAdd");
       return clamp(Math.round(total * 10) / 10, 1, 100);
     },
 
@@ -912,7 +914,8 @@ window.XianApp = window.XianApp || {};
       var artDeathSub = this.getSectArtsBonus(p, this.world).deathSub || 0;
       var setDeathSub = this.getEquipSetBonuses(p).deathSub || 0;
       var arrDeathSub = p.isProtagonist ? ((this.getAbodeArrayBonuses(this.world).deathSub || 0) + (this.getSpiritBeastBonuses(this.world).deathSub || 0) + (this.getReincarnationBonuses().deathSub || 0)) : 0;
-      var rate = realm.deathRate + origDeathDelta + destinyDelta - (p.fuBonus || 0) - buddhistSub - artDeathSub - setDeathSub - arrDeathSub - this.getTagStat(p, "deathReduce") - this.getEquipBonus(p, "deathSub");
+      var dhDeathAdd = (p.isProtagonist && this.getDaoHeartState) ? (this.getDaoHeartState(this.world).deathAdd || 0) : 0;
+      var rate = realm.deathRate + origDeathDelta + destinyDelta + dhDeathAdd - (p.fuBonus || 0) - buddhistSub - artDeathSub - setDeathSub - arrDeathSub - this.getTagStat(p, "deathReduce") - this.getEquipBonus(p, "deathSub");
       return clamp(Math.round(rate * 10) / 10, 0, 95);
     },
 
@@ -1733,6 +1736,13 @@ window.XianApp = window.XianApp || {};
         nextRescueId: 1,
         reputation: { righteous: 0, demonic: 0, allure: 0 },
         heartDemon: 0,
+        daoWill: 35,
+        bloodPact: null,
+        lastSchemeQuarter: -99,
+        lastLongevityDiveHalfYear: -99,
+        lastDaoMeditateQuarter: -99,
+        lastLifespanWarnAge: 0,
+        seenStoryCgs: {},
         protagWanted: 0,
         customSect: { arrayLv: 1, veinLv: 1, hallLv: 1, discipleIds: [], lastRecruitMonth: -99, lastTourneyYear: -99, lastRaidYear: -99, signatureArtId: "" },
         immortalFaction: "yuxiao",
@@ -1819,7 +1829,9 @@ window.XianApp = window.XianApp || {};
           heartDemonCleared: 0,
           realm3StageWin: 0,
           stealLoverCount: 0,
-          tourneyChampCount: 0
+          tourneyChampCount: 0,
+          schemeWinCount: 0,
+          cheatDeathCount: 0
         },
         achievements: {},
         sword: { forged: false, exp: 0, expMax: 18000, spiritId: null, temperLv: 0 },
@@ -2248,6 +2260,14 @@ window.XianApp = window.XianApp || {};
       // 1. Protagonist passive cultivation & birthday & lifespan
       this.tickPersonPassive(protag, totalDays, newYear);
       if (!protag.live) return;
+
+      // 1b. v42: Heavenly Blood-Pact overdue enforcement & mortal lifespan crisis warnings
+      if (w.bloodPact && totalDays >= w.bloodPact.dueDay) {
+        this.enforceBloodPactDefault();
+      }
+      if (protag.levelL < 9 && !this.modalPaused && !this.isProtagRestricted(w)) {
+        this.checkProtagLifespanCrisis();
+      }
 
       // Forced healing check (<30% maxAtk) & v32 Spirit-Child auto-heal with Rejuvenation Pill
       var protagMaxAtk = this.getMaxAtk(protag, w);
@@ -2731,6 +2751,12 @@ window.XianApp = window.XianApp || {};
       if (w.config) w.config.savedSquadIds = [];
       w.cauldronVigilance = 0;
       w.heartDemon = 0;
+      w.daoWill = Math.max(35, Math.round((w.daoWill || 35) * 0.6));
+      w.bloodPact = null;
+      w.lastSchemeQuarter = -99;
+      w.lastLongevityDiveHalfYear = -99;
+      w.lastDaoMeditateQuarter = -99;
+      w.lastLifespanWarnAge = 0;
       w.protagWanted = 0;
       w.originFateDone = true;
       w.lastLegacyFoeYear = w.year;
@@ -2860,15 +2886,22 @@ window.XianApp = window.XianApp || {};
         if (w.dans[13] > 0) {
           this.queueModal({
             type: "confirm",
-            title: "壽元已盡",
-            body: "主角" + p.name + "壽元將盡！是否消耗 1 枚「仙靈延壽丹」增添 100 年壽元？（持有：" + w.dans[13] + " 枚）\n選否則時間停滯，可前往設定重新開啟輪迴。",
-            yesText: "服用仙靈延壽丹",
+            bannerKey: "cg_lifespan_candle",
+            bannerTag: "大限孤燈 · 壽元將盡",
+            title: "壽元已盡 · 燃燈續命",
+            body: "長生燈火將熄，青絲染霜——主角" + p.name + "大限已至！是否立即消耗 1 枚「仙靈延壽丹」向天爭命、增添百年壽元？（持有：" + w.dans[13] + " 枚）\n選否則順應天命時間停滯，可前往設定開啟新輪迴。",
+            yesText: "服用仙靈延壽丹續命",
             noText: "順應天命",
             onYes: function () {
               w.dans[13]--;
               p.live = true;
-              p.ageBonus += 100;
-              Engine.addLog(app.pLink(p) + "服下仙靈延壽丹，生機重燃，壽元增添百年！", { aboutProtag: true, highlight: "gold", personIds: [0] });
+              w.gameEnded = false;
+              var defP = p.age - Engine.getMaxAge(p);
+              p.ageBonus += Math.max(100, defP + 100);
+              Engine.adjustDaoWill(6);
+              if (w.stats) w.stats.cheatDeathCount = (w.stats.cheatDeathCount || 0) + 1;
+              Engine.checkAchievements();
+              Engine.addLog(app.pLink(p) + "在大限將至之刻服下仙靈延壽丹，枯木逢春、生機重燃（壽元再添百年，道心 +6）！", { aboutProtag: true, highlight: "gold", personIds: [0] });
             },
             onNo: function () {
               w.gameEnded = true;
@@ -2879,10 +2912,12 @@ window.XianApp = window.XianApp || {};
           var heirsEnd = this.getEligibleHeirs();
           this.queueModal({
             type: heirsEnd.length > 0 ? "confirm" : "alert",
+            bannerKey: "cg_lifespan_candle",
+            bannerTag: "大限已至 · 塵緣暫歇",
             title: "壽元已盡 · 輪迴終點",
-            body: p.name + "大限已至，壽終正寢。" + (heirsEnd.length > 0
+            body: p.name + "大限已至，未能趕在燈枯油盡前破境飛升，終究壽終正寢。" + (heirsEnd.length > 0
               ? "\n膝下已有成年愛子「" + heirsEnd[0].name + "」（" + heirsEnd[0].age + "歲），是否立刻由愛子繼承衣缽、保留整個修仙世界續寫下一代傳奇？"
-              : "你可以在設定頁面重新開啟新的修仙輪迴，若有魂契之人，來世仍會尋你而來。"),
+              : "你可以在設定頁面重新開啟新的修仙輪迴，帶著跨世道果天賦捲土重來。"),
             yesText: "由 " + (heirsEnd[0] ? heirsEnd[0].name : "愛子") + " 繼承衣缽",
             noText: "暫停此世",
             onYes: function () {
@@ -2892,9 +2927,26 @@ window.XianApp = window.XianApp || {};
         }
       } else {
         p.live = false;
+        var wasAbductedDead = this.isNpcAbducted(p);
         p.abductedBy = null;
         p.longTermCaptive = false;
+        p.isCauldron = false;
+        p.guestUntilDay = 0;
+        p.isConsortOfProtag = false;
+        if (w.protagonist && Array.isArray(w.protagonist.concubineIds)) {
+          w.protagonist.concubineIds = w.protagonist.concubineIds.filter(function (cid) { return cid !== p.id; });
+        }
+        if (w.immortalEmpressId === p.id) w.immortalEmpressId = null;
+        if (Array.isArray(w.immortalConsortIds)) {
+          w.immortalConsortIds = w.immortalConsortIds.filter(function (cid) { return cid !== p.id; });
+        }
+        if (w.action && w.action.targetId === p.id) {
+          this.setAction("journey");
+        }
         if (w.activeRescues) w.activeRescues = w.activeRescues.filter(function (r) { return r.victimId !== p.id && r.captorId !== p.id; });
+        if (wasAbductedDead && this.resolveAbductionSlips) {
+          this.resolveAbductionSlips(p.id, "【壽盡坐化 · 已結案】" + p.name + "大限已至坐化於途，此封求救血書已自動結案。");
+        }
         if (w.imprisonedBy === p.id || w.cauldronMasterId === p.id) {
           w.imprisonedBy = null;
           w.cauldronMasterId = null;
@@ -2905,7 +2957,7 @@ window.XianApp = window.XianApp || {};
           });
         }
         if (p.known) {
-          this.addLog(app.pLink(p) + "壽元已盡，安然坐化。（可在個人資訊頁以仙靈延壽丹喚醒）", {
+          this.addLog(app.pLink(p) + "壽元已盡，安然坐化。（可在個人資訊頁以九轉還魂丹喚醒）", {
             aboutProtag: p.starred || p.partnerId === 0,
             highlight: p.starred ? "danger" : null,
             personIds: [p.id]
@@ -6298,7 +6350,11 @@ window.XianApp = window.XianApp || {};
         secret_cabinet_full: (w.intimateArtifacts || []).length >= (app.INTIMATE_ARTIFACTS ? app.INTIMATE_ARTIFACTS.length : 12),
         cauldron_tamer:      (st.cauldronTrainCount || 0) >= 3,
         sensual_legend:      (st.sensualEncCount || 0) >= 3,
-        dual_30:             (st.dualCount || 0) >= 30
+        dual_30:             (st.dualCount || 0) >= 30,
+        dao_heart_free:      this.getDaoHeartState(w).id === "dh_free",
+        dark_forest_master:  (st.schemeWinCount || 0) >= 3,
+        cheat_death_once:    (st.cheatDeathCount || 0) >= 1,
+        story_cg_collector:  (app.STORY_CG_CATALOG || []).length > 0 && Object.keys(w.seenStoryCgs || {}).length >= (app.STORY_CG_CATALOG || []).length
       };
 
       var newly = [];
@@ -6324,6 +6380,9 @@ window.XianApp = window.XianApp || {};
       var rw = ach.reward || {};
       if (rw.money) w.money += rw.money;
       if (rw.yang) w.yang += rw.yang;
+      if (rw.dust) w.spiritDust = (w.spiritDust || 0) + rw.dust;
+      if (rw.realmKeys) w.realmKeys = (w.realmKeys || 0) + rw.realmKeys;
+      if (rw.ageBonus && w.protagonist) w.protagonist.ageBonus = (w.protagonist.ageBonus || 0) + rw.ageBonus;
       if (rw.danId !== undefined) w.dans[rw.danId] = (w.dans[rw.danId] || 0) + (rw.danQty || 1);
       if (rw.elixirId) {
         if (!w.carnalElixirs) w.carnalElixirs = {};
@@ -6410,7 +6469,10 @@ window.XianApp = window.XianApp || {};
           5,  // 58: Aphrodisiac Spring-Mist Illusion Grotto (v33)
           5,  // 59: Primordial Heavenly Dao Scripture Fragment (v33)
           5,  // 60: Ancient Hehuan Mirror Trial Ruin (v41)
-          5   // 61: Spirit-Vine Sensual Entanglement Grotto (v41)
+          5,  // 61: Spirit-Vine Sensual Entanglement Grotto (v41)
+          6,  // 62: Ancient Dead Cultivator's Cave Remains & Longevity Dew (v42)
+          6,  // 63: Shadow Market Ambush & Counter-Scheme (v42)
+          6   // 64: Primordial Dao-Heart Stairs — Immortality vs Freedom Trial (v42)
         ];
         var totalW = 0;
         for (var wi = 0; wi < weights.length; wi++) totalW += weights[wi];
@@ -7893,8 +7955,8 @@ window.XianApp = window.XianApp || {};
         return 42;
       }
 
-      // Events 44..61: 18 Classic Xianxia Webnovel Trope Interactive Events (js/events.js)
-      if (evIdx >= 44 && evIdx <= 61 && app.runXianxiaNovelJourneyEvent) {
+      // Events 44..64: 21 Classic Xianxia Webnovel Trope Interactive Events (js/events.js)
+      if (evIdx >= 44 && evIdx <= 64 && app.runXianxiaNovelJourneyEvent) {
         return app.runXianxiaNovelJourneyEvent(this, evIdx);
       }
 
@@ -9473,6 +9535,8 @@ window.XianApp = window.XianApp || {};
       var s2List = app.TRIBULATION_STAGE2 || [];
       this.queueModal({
         type: "choices",
+        bannerKey: "cg_tribulation",
+        bannerTag: "劇情CG · 九霄雷劫逆天",
         title: "大境界渡劫 · 第一重：九霄天雷考驗",
         body: "蒼穹劫雲壓頂，紫電翻騰如龍！你正準備衝擊「" + targetRealmName + "」大境界（基礎成功率 " + this.getBreakthroughRate(p) + "%，致死風險 " + this.getDeathRate(p) + "%）。第一道九霄神雷轟然劈落，你決定如何應劫？",
         choices: s1List.map(function (c, i1) { return { label: c.label, desc: c.desc, idx: i1 }; }),
@@ -9481,6 +9545,8 @@ window.XianApp = window.XianApp || {};
           var c1 = s1List[idx1] || s1List[0];
           Engine.queueModal({
             type: "choices",
+            bannerKey: "cg_dao_heart_stairs",
+            bannerTag: "劇情CG · 問心古階斬念",
             title: "大境界渡劫 · 第二重：紅塵心魔幻象",
             body: c1.note + "\n\n天雷方歇，濃郁心魔黑霧悄然湧入識海——幻霧之中，「" + loverName + "」眼眶微紅地向你伸出手，柔聲央求你放棄這孤獨殘酷的長生大道，永遠留在幻境與他朝夕相守。面對這道直擊道心的紅塵心魔，你將如何破局？",
             choices: s2List.map(function (c, i2) { return { label: c.label, desc: c.desc, idx: i2 }; }),
@@ -9702,15 +9768,17 @@ window.XianApp = window.XianApp || {};
         }
 
         if (extraMods && extraMods.fromCeremony && p.isProtagonist) {
-          this.addLog("【九霄渡劫圓滿】" + extraMods.stage2Note + " " + app.pLink(p) + "在雷劫與心魔雙重考驗中破繭而出，踏入「" + app.getRealmText(p.levelL, p.levelS) + "」！", {
+          this.adjustDaoWill(8);
+          this.addLog("【九霄渡劫圓滿】" + extraMods.stage2Note + " " + app.pLink(p) + "在雷劫與心魔雙重考驗中破繭而出，踏入「" + app.getRealmText(p.levelL, p.levelS) + "」（道心 +8）！", {
             aboutProtag: true, highlight: "gold", personIds: extraMods.loverId ? [0, extraMods.loverId] : [0]
           });
           this.addMemory({
             type: "milestone",
+            bannerKey: "cg_tribulation",
             title: "九霄渡劫 · 破妄踏入" + app.getRealmText(p.levelL, p.levelS),
             subtitle: "歷經天雷淬鍊與紅塵心魔（" + extraMods.loverName + "幻影）雙重考驗",
-            paragraphs: [extraMods.stage1Note, extraMods.stage2Note, "劫雲盡散，萬丈祥雲自九天垂落！你穩住翻騰丹田，成功踏入「" + app.getRealmText(p.levelL, p.levelS) + "」，仙途再登新高。"],
-            results: ["渡劫成功率修正：" + (extraMods.rateAdd >= 0 ? "+" : "") + extraMods.rateAdd + "%", "成功踏入「" + app.getRealmText(p.levelL, p.levelS) + "」"],
+            paragraphs: [extraMods.stage1Note, extraMods.stage2Note, "劫雲盡散，萬丈祥雲自九天垂落！你穩住翻騰丹田，成功踏入「" + app.getRealmText(p.levelL, p.levelS) + "」，道心更堅（+8）、壽元亦隨之大漲。"],
+            results: ["渡劫成功率修正：" + (extraMods.rateAdd >= 0 ? "+" : "") + extraMods.rateAdd + "%", "成功踏入「" + app.getRealmText(p.levelL, p.levelS) + "」（道心 +8）"],
             personIds: extraMods.loverId ? [0, extraMods.loverId] : [0]
           });
         }
@@ -9855,6 +9923,8 @@ window.XianApp = window.XianApp || {};
             if (w.dans[12] > 0) {
               this.queueModal({
                 type: "confirm",
+                bannerKey: "cg_tribulation",
+                bannerTag: "天劫垂危 · 劫灰重生",
                 title: "渡劫隕落",
                 body: "你在天劫中不幸隕落！是否立即消耗 1 枚「九轉還魂丹」起死回生？（持有：" + w.dans[12] + " 枚）",
                 yesText: "服用九轉還魂丹復活",
@@ -9862,6 +9932,9 @@ window.XianApp = window.XianApp || {};
                 onYes: function () {
                   w.dans[12]--;
                   p.live = true;
+                  w.gameEnded = false;
+                  var defT = p.age - Engine.getMaxAge(p);
+                  if (defT >= 0) p.ageBonus += (defT + 50);
                   p.atk = Engine.getMaxAtk(p, w);
                   Engine.addLog(app.pLink(p) + "服下九轉還魂丹，於劫灰中重塑金身復活！", { aboutProtag: true, highlight: "gold", personIds: [0] });
                 },
@@ -10057,7 +10130,8 @@ window.XianApp = window.XianApp || {};
         npc.isCauldron = false;
         npc.cauldronOwnerId = null;
         if (!this.isAbodePermanentResident(npc, w)) npc.locFami = npc.fami;
-        if (npc.age >= this.getMaxAge(npc)) npc.ageBonus += 50;
+        var defRev = npc.age - this.getMaxAge(npc);
+        if (defRev >= 0) npc.ageBonus += (defRev + 50);
         npc.atk = this.getMaxAtk(npc, w);
         npc.love = clamp(npc.love + 35, 0, 100);
         this.addLog(app.pLink(w.protagonist) + "以九轉還魂丹將" + app.pLink(npc) + "自鬼門關喚回，" + app.pLink(npc) + "睜眼看見你的剎那淚濕眼眶，緊緊將你擁入懷中。", {
@@ -19872,6 +19946,706 @@ window.XianApp = window.XianApp || {};
       return true;
     },
 
+    // --- v42: Mortal Lifespan Crisis, Dao Heart Will, Heavenly Blood Pact & Dark-Forest Schemes ---
+
+    getDaoHeartState: function (world) {
+      var w = world || this.world;
+      if (!w || !app.getDaoHeartState) {
+        return { id: "dh_mortal", name: "凡心未定", color: "#A8A095", expPct: 0, lvupAdd: 0, deathAdd: 0, desc: "", net: 35 };
+      }
+      var dw = (w.daoWill === undefined || w.daoWill === null) ? 35 : w.daoWill;
+      var hd = w.heartDemon || 0;
+      return app.getDaoHeartState(dw, hd);
+    },
+
+    adjustDaoWill: function (delta) {
+      var w = this.world;
+      if (!w) return 35;
+      var cur = (w.daoWill === undefined || w.daoWill === null) ? 35 : w.daoWill;
+      w.daoWill = clamp(Math.round(cur + (delta || 0)), 0, 100);
+      this.checkAchievements();
+      return w.daoWill;
+    },
+
+    getRemainingLifespan: function (p) {
+      var target = p || (this.world && this.world.protagonist);
+      if (!target) return 0;
+      return Math.max(0, this.getMaxAge(target) - (target.age || 0));
+    },
+
+    markStoryCgSeen: function (cgKey) {
+      var w = this.world;
+      if (!w || !cgKey || !app.SCENE_BANNERS || !app.SCENE_BANNERS[cgKey] || !app.SCENE_BANNERS[cgKey].isStoryCg) return false;
+      if (!w.seenStoryCgs) w.seenStoryCgs = {};
+      if (!w.seenStoryCgs[cgKey]) {
+        w.seenStoryCgs[cgKey] = true;
+        this.checkAchievements();
+        return true;
+      }
+      return false;
+    },
+
+    checkProtagLifespanCrisis: function () {
+      var w = this.world;
+      var p = w && w.protagonist;
+      if (!w || !p || !p.live || p.fly || p.levelL >= 9) return false;
+      var rem = this.getRemainingLifespan(p);
+      if (rem > 20 || rem <= 0) return false;
+      var tier = rem <= 10 ? 2 : 1;
+      var prevWarn = w.lastLifespanWarnAge || 0;
+      if (tier === 1 && prevWarn > 0) return false;
+      if (tier === 2 && prevWarn >= p.age) return false;
+      w.lastLifespanWarnAge = p.age;
+      var choices = [];
+      if ((w.dans[13] || 0) > 0) {
+        choices.push({
+          label: "即刻服下「仙靈延壽丹」續命百年（持有 " + w.dans[13] + " 枚）",
+          desc: "壽元 +100 年 · 道心 +6 · 穩住大限危機",
+          onPick: function () {
+            w.dans[13]--;
+            p.ageBonus = (p.ageBonus || 0) + 100;
+            Engine.adjustDaoWill(6);
+            if (w.stats) w.stats.cheatDeathCount = (w.stats.cheatDeathCount || 0) + 1;
+            Engine.checkAchievements();
+            Engine.addLog("【延壽續燈】面對大限逼近，" + app.pLink(p) + "果斷吞服仙靈延壽丹，枯竭生機重燃（壽元 +100 年、道心 +6）！", {
+              aboutProtag: true, highlight: "gold", personIds: [0]
+            });
+          }
+        });
+      }
+      choices.push({
+        label: "枯坐孤燈直面大限，以生死危機砥礪無上道心！",
+        desc: "道心 +10 · 心魔 -10（可即刻前往「歷練 → 暗林算計」施展燃壽衝關或古窟奪壽）",
+        onPick: function () {
+          Engine.adjustDaoWill(10);
+          Engine.adjustHeartDemon(-10);
+          Engine.addLog("【向死而生】" + app.pLink(p) + "望著案頭明滅不定的長生燭火不退反進，在有限壽元的絕境壓迫下道心愈發如鋼（道心 +10、心魔 -10）！", {
+            aboutProtag: true, highlight: "gold", personIds: [0]
+          });
+        }
+      });
+      choices.push({
+        label: "不顧經脈損耗，強催氣血逼壓靈脈搶奪一線破境之機",
+        desc: "修為 +12% · 氣血 -20% · 道心 +4",
+        onPick: function () {
+          var mx = Engine.getMaxExp(p);
+          p.exp = Math.min(mx, (p.exp || 0) + Math.round(mx * 0.12));
+          p.atk = Math.max(1, Math.round(p.atk * 0.8));
+          Engine.adjustDaoWill(4);
+          Engine.addLog("【壓榨本源】" + app.pLink(p) + "強催氣血衝刷靈脈換取修為 +12%，拼死爭取大限前最後一次破境良機！", {
+            aboutProtag: true, highlight: "danger", personIds: [0]
+          });
+        }
+      });
+      this.queueModal({
+        type: "choices",
+        dedupKey: "lifespan_warn_" + tier + "_" + p.levelL,
+        bannerKey: "cg_lifespan_candle",
+        bannerTag: tier === 2 ? "大限將至 · 燈枯油盡" : "壽元告急 · 青絲染霜",
+        title: tier === 2 ? ("大限危局 · 壽元僅餘 " + rem + " 年！") : ("歲月催人 · 壽元餘 " + rem + " 年"),
+        body: "銅燈燈花爆響，你於鏡中瞥見鬢邊悄然泛起的一縷霜白。如今你已 " + p.age + " 歲，距離當前「" + app.getRealmText(p.levelL, p.levelS) + "」壽元大限僅剩 " + rem + " 年！\n在資源稀缺的殘酷修真界，凡軀不過百年匆匆——唯有破開大境界枷鎖、或借古窟奪壽與延壽奇丹方能續命求長生。你決定如何破局？",
+        choices: choices,
+        onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); Engine.emit("tick", w); }
+      });
+      return true;
+    },
+
+    enforceBloodPactDefault: function () {
+      var w = this.world;
+      var p = w && w.protagonist;
+      if (!w || !p || !w.bloodPact) return false;
+      var owe = w.bloodPact.owe || 1000;
+      var confiscate = Math.min(w.money, Math.round(owe * 0.6));
+      w.money -= confiscate;
+      p.atk = Math.max(1, Math.round(p.atk * 0.52));
+      p.meridianInjuryDays = Math.max(p.meridianInjuryDays || 0, 18);
+      this.adjustHeartDemon(20);
+      this.adjustProtagWanted(30);
+      w.bloodPact = null;
+      this.addLog("【天道血契違約反噬】兩年償債大限已過未清血債，黑市血誓雷紋猛然反噬！" + app.pLink(p) + "遭天誓重創（暗傷 18 日、心魔 +20、通緝 +30），黑市暗殺隊更強行抄沒 " + confiscate + " 靈石！", {
+        aboutProtag: true, highlight: "danger", personIds: [0]
+      });
+      this.queueModal({
+        type: "alert",
+        bypassCooldown: true,
+        bannerKey: "cg_blood_contract",
+        bannerTag: "血契反噬 · 天誓難違",
+        title: "天道血契逾期 · 血誓雷罰降臨！",
+        body: "你昔日在地下黑市按血立下的借貸血契（應還 " + owe + " 靈石）逾期未還！\n眉心血紋驟然灼燒炸裂，一道腥紅天道雷誓劈落洞府，黑市執法殺手亦趁虛而入：\n· 強行抄沒靈石 -" + confiscate + "\n· 氣血重創至 52% 且負經脈暗傷 18 日\n· 心魔暴漲 +20 · 九州黑市通緝 +30"
+      });
+      app.Audio.alert();
+      this.emit("tick", w);
+      return true;
+    },
+
+    repayBloodPact: function () {
+      var w = this.world;
+      var p = w && w.protagonist;
+      if (!w || !p || !w.bloodPact) return false;
+      if (this.isProtagRestricted(w)) {
+        this.emit("toast", this.getProtagRestrictedMsg("前往黑市清償天道血契", w));
+        return false;
+      }
+      var owe = w.bloodPact.owe || 0;
+      if (w.money < owe) {
+        this.emit("toast", "靈石不足！償清天道血契共需 " + owe + " 靈石（目前持有 " + w.money + " 靈石）。");
+        return false;
+      }
+      w.money -= owe;
+      w.bloodPact = null;
+      this.adjustDaoWill(8);
+      if (w.stats) w.stats.cheatDeathCount = (w.stats.cheatDeathCount || 0) + 1;
+      this.addLog("【清償血契】" + app.pLink(p) + "如期奉上 " + owe + " 靈石銷毀黑市天道血契，險中求富貴全身而退（道心 +8）！", {
+        aboutProtag: true, highlight: "gold", personIds: [0]
+      });
+      this.checkAchievements();
+      app.Audio.chime();
+      this.emit("toast", "天道血契已全數清償銷毀，道心 +8！");
+      this.emit("tick", w);
+      return true;
+    },
+
+    performLifespanGambit: function (gambitId) {
+      var w = this.world;
+      var p = w && w.protagonist;
+      if (!w || !p || !p.live) return false;
+      if (this.isProtagRestricted(w)) {
+        this.emit("toast", this.getProtagRestrictedMsg("施展壽元逆命之法", w));
+        return false;
+      }
+      var curDay = this.getTotalDays(w);
+      var rem = this.getRemainingLifespan(p);
+      var dh = this.getDaoHeartState(w);
+
+      if (gambitId === "burn_origin_break") {
+        if (p.levelL >= 9) {
+          this.emit("toast", "你已證道飛升，無須再燃燒凡軀壽元衝關！");
+          return false;
+        }
+        var maxExp = this.getMaxExp(p);
+        if (p.exp < maxExp * 0.8 && rem > 25) {
+          this.emit("toast", "「燃燒壽元孤注衝關」需修為達 80% 以上，或壽元剩餘 ≤ 25 年大限危局時方可發動！");
+          return false;
+        }
+        var isMajor = (p.levelL === 0 && p.levelS >= 9) || (p.levelL > 0 && p.levelS >= 3);
+        if (isMajor) {
+          var qSt = this.getRealmQuestStatus(p.levelL);
+          if (!qSt.allDone) {
+            var missQ = qSt.tasks.find(function (x) { return !x.done; });
+            this.emit("toast", "大境界孤注破關前仍須先完成「" + qSt.realmName + "」（尚缺：" + (missQ ? missQ.title : "必做試煉") + "）！");
+            return false;
+          }
+        }
+        if (rem <= 6) {
+          p.ageBonus = (p.ageBonus || 0) - Math.max(1, rem - 2);
+        } else {
+          p.ageBonus = (p.ageBonus || 0) - 5;
+        }
+        p.exp = maxExp;
+        p.lvupBonus = (p.lvupBonus || 0) + 20;
+        this.markStoryCgSeen("cg_lifespan_candle");
+        if (w.stats) w.stats.cheatDeathCount = (w.stats.cheatDeathCount || 0) + 1;
+        var oldLvL = p.levelL;
+        var oldLvS = p.levelS;
+        var okB = this.attemptBreakthrough(p, null, { rateAdd: 0, deathSub: 0 });
+        if (okB && (p.levelL > oldLvL || p.levelS > oldLvS)) {
+          this.adjustDaoWill(12);
+          this.addLog("【燃壽破境成功】" + app.pLink(p) + "以燃燒五年壽元為薪火孤注一擲，硬生生破開瓶頸踏入「" + app.getRealmText(p.levelL, p.levelS) + "」（道心 +12）！", {
+            aboutProtag: true, highlight: "gold", personIds: [0]
+          });
+          this.addMemory({
+            type: "milestone",
+            bannerKey: "cg_lifespan_candle",
+            title: "燃燒壽元 · 向天破境",
+            subtitle: "大限逼迫下以命搏道，成功踏入「" + app.getRealmText(p.levelL, p.levelS) + "」",
+            paragraphs: ["長生燭火劇烈搖曳，你將僅剩的本源壽元化作炙烈真火狠狠撞向境界壁壘！轟然一聲清響，瓶頸應聲碎裂，新生壽元與澎湃靈氣如決堤長河倒灌四肢百骸。"],
+            results: ["燃壽孤注衝關圓滿成功", "道心 +12 · 境界踏入「" + app.getRealmText(p.levelL, p.levelS) + "」"],
+            personIds: [0]
+          });
+        } else if (p.live) {
+          p.meridianInjuryDays = Math.max(p.meridianInjuryDays || 0, 20);
+          p.ageBonus = (p.ageBonus || 0) - 8;
+          this.addLog("【燃壽衝關反噬】孤注一擲未能破開瓶頸，" + app.pLink(p) + "反遭本源反噬（經脈暗傷 20 日、再折壽元 8 年）！", {
+            aboutProtag: true, highlight: "danger", personIds: [0]
+          });
+        }
+        this.checkAchievements();
+        this.emit("tick", w);
+        return true;
+      }
+
+      if (gambitId === "blood_pact_loan") {
+        if (w.bloodPact) {
+          this.emit("toast", "你身上尚有一紙未清償的天道血契（應還 " + w.bloodPact.owe + " 靈石），黑市拒絕疊加借貸！");
+          return false;
+        }
+        var principal = 900 * (p.levelL + 1);
+        var owe = Math.round(principal * 1.5);
+        var danIdx = clamp(p.levelL + 1, 1, 9);
+        w.money += principal;
+        w.dans[danIdx] = (w.dans[danIdx] || 0) + 1;
+        w.bloodPact = {
+          principal: principal,
+          owe: owe,
+          dueDay: curDay + 720,
+          signedYear: w.year
+        };
+        this.adjustHeartDemon(4);
+        this.addLog("【黑市天道血契】" + app.pLink(p) + "於地下黑市按指血立誓，借出 " + principal + " 靈石與「" + app.DANS[danIdx].name + "」×1（須於兩年內清償 " + owe + " 靈石，違約必遭血誓雷罰）！", {
+          aboutProtag: true, highlight: "danger", personIds: [0]
+        });
+        this.queueModal({
+          type: "alert",
+          bannerKey: "cg_blood_contract",
+          bannerTag: "劇情CG · 黑市天道血契",
+          title: "黑市血契已成 · 兩年為期",
+          body: "幽暗黑市面具管事冷笑著收起染血玉簡，將一隻沉甸甸的靈石木箱與丹瓶推至你面前：\n· 即刻入手靈石 +" + principal + "\n· 附贈當階破境丹藥「" + app.DANS[danIdx].name + "」×1\n\n【血誓條款】須於 2 年（720 日）內籌足 " + owe + " 靈石前來銷契！若屆期未能償還，天道血紋將降下雷罰並引來黑市殺手抄家追殺。"
+        });
+        app.Audio.click();
+        this.emit("tick", w);
+        return true;
+      }
+
+      if (gambitId === "harvest_longevity") {
+        var curHalf = w.year * 2 + (w.month > 6 ? 1 : 0);
+        if (w.lastLongevityDiveHalfYear === curHalf) {
+          this.emit("toast", "本半年已探過古修坐化秘窟，請待下半年靈霧再散！");
+          return false;
+        }
+        if (w.money < 180) {
+          this.emit("toast", "購置避瘴符與破陣盤探窟需 180 靈石！");
+          return false;
+        }
+        w.money -= 180;
+        w.lastLongevityDiveHalfYear = curHalf;
+        var sucRate = 0.70 + ((dh.id === "dh_clear" || dh.id === "dh_free") ? 0.10 : 0);
+        if (Math.random() < sucRate) {
+          var gainY = randInt(18, 35);
+          p.ageBonus = (p.ageBonus || 0) + gainY;
+          this.adjustDaoWill(6);
+          w.spiritDust = (w.spiritDust || 0) + 2;
+          if (w.stats) w.stats.cheatDeathCount = (w.stats.cheatDeathCount || 0) + 1;
+          var extraEq = Math.random() < 0.45 ? app.createRandomEquipment(clamp(p.levelL + 1, 2, 7)) : null;
+          if (extraEq) w.equips.push(extraEq);
+          this.addLog("【坐化古窟奪壽】" + app.pLink(p) + "自千年坐化古修枯骨掌中奪得殘留長生靈露，壽元暴漲 +" + gainY + " 年、道心 +6、器魂石 +2" + (extraEq ? ("，更拾遺寶「" + extraEq.name + "」") : "") + "！", {
+            aboutProtag: true, highlight: "gold", personIds: [0]
+          });
+          this.queueModal({
+            type: "alert",
+            bannerKey: "cg_ancient_skeleton",
+            bannerTag: "劇情CG · 坐化古修遺窟",
+            title: "古窟奪壽成功 · 向天再借數十載",
+            body: "陰冷幽暗的靈晶石窟深處，一具盤膝坐化的古修遺骨仍死死護著懷中玉瓶。你謹慎避開殘留禁制，將瓶內半滴尚存靈韻的「上古長生露」一飲而盡！\n· 壽元永久增加 +" + gainY + " 年\n· 道心 +6 · 器魂石 +2" + (extraEq ? ("\n· 順手收走枯骨膝上遺寶「" + extraEq.name + "」") : "")
+          });
+          app.Audio.chime();
+        } else {
+          p.atk = Math.max(1, Math.round(p.atk * 0.65));
+          p.meridianInjuryDays = Math.max(p.meridianInjuryDays || 0, 12);
+          this.addLog("【古窟中伏負傷】" + app.pLink(p) + "闖入坐化遺窟時驚動前人留下的絕命毒陣與截殺散修，雖拼死脫身仍受重創（氣血 -35%、暗傷 12 日）！", {
+            aboutProtag: true, highlight: "danger", personIds: [0]
+          });
+          this.queueModal({
+            type: "alert",
+            bannerKey: "cg_ancient_skeleton",
+            bannerTag: "劇情CG · 遺窟殺陣反噬",
+            title: "古窟奪壽失手 · 殘陣血戰脫險",
+            body: "指尖才觸及坐化枯骨手中的玉瓶，石碑後潛伏的兩名黑市散修與殘破毒陣同時暴起！你強忍劇毒劈開石壁殺出血路，未能奪得延壽靈露：\n· 氣血跌至 65% · 經脈暗傷 12 日"
+          });
+          app.Audio.alert();
+        }
+        this.checkAchievements();
+        this.emit("tick", w);
+        return true;
+      }
+
+      if (gambitId === "meditate_dao_will") {
+        var curQ = w.year * 4 + Math.floor((w.month - 1) / 3);
+        if (w.lastDaoMeditateQuarter === curQ) {
+          this.emit("toast", "本季已行過問心斬念閉關，請待下季再煉道心！");
+          return false;
+        }
+        if (w.money < 150) {
+          this.emit("toast", "籌備靜心靈香與聚靈陣閉關需 150 靈石！");
+          return false;
+        }
+        w.money -= 150;
+        w.lastDaoMeditateQuarter = curQ;
+        this.adjustDaoWill(12);
+        this.adjustHeartDemon(-15);
+        var expM = Math.round(this.getMaxExp(p) * 0.08);
+        p.exp = Math.min(this.getMaxExp(p), (p.exp || 0) + expM);
+        var dhNow = this.getDaoHeartState(w);
+        this.addLog("【問心斬念】" + app.pLink(p) + "於洞府靜室直面生死孤獨、淬煉道心（道心 +12、心魔 -15、靈氣 +" + app.formatNum(expM) + " · 當前境階「" + dhNow.name + "」）！", {
+          aboutProtag: true, highlight: "gold", personIds: [0]
+        });
+        this.queueModal({
+          type: "alert",
+          bannerKey: "cg_dao_heart_stairs",
+          bannerTag: "劇情CG · 問心古階求自由",
+          title: "斬念煉心 · 道心境階「" + dhNow.name + "」",
+          body: "你於識海重登萬丈問心古階，看著昔日種種恐懼、執念與天道鎖鏈在劍光下寸寸化作飛灰。凡軀有限又何妨？心若自在，終有一日能踏碎九霄仙門！\n· 道心 +12（現 " + w.daoWill + "/100） · 心魔 -15（現 " + w.heartDemon + "/100）\n· 頓悟靈氣 +" + app.formatNum(expM) + "\n· 當前道心境階：【" + dhNow.name + "】" + dhNow.desc
+        });
+        app.Audio.chime();
+        this.checkAchievements();
+        this.emit("tick", w);
+        return true;
+      }
+      return false;
+    },
+
+    executeXianxiaScheme: function (schemeId, targetId) {
+      var w = this.world;
+      var p = w && w.protagonist;
+      if (!w || !p || !p.live) return false;
+      if (this.isProtagRestricted(w)) {
+        this.emit("toast", this.getProtagRestrictedMsg("佈置暗林仙途算計", w));
+        return false;
+      }
+      var curQ = w.year * 4 + Math.floor((w.month - 1) / 3);
+      if (w.lastSchemeQuarter === curQ) {
+        this.emit("toast", "本季已施展過一次暗林仙途算計，過於頻繁易招各宗戒備，請待下季再行佈局！");
+        return false;
+      }
+      var cfg = (app.XIANXIA_SCHEMES || []).find(function (s) { return s.id === schemeId; });
+      if (!cfg) return false;
+      if (w.money < cfg.costMoney) {
+        this.emit("toast", "佈置「" + cfg.name + "」需籌備 " + cfg.costMoney + " 靈石！");
+        return false;
+      }
+
+      var dh = this.getDaoHeartState(w);
+      var dw = (w.daoWill === undefined) ? 35 : w.daoWill;
+      var curDay = this.getTotalDays(w);
+
+      // Pick valid target NPC (prefer explicit targetId if valid, else pick suitable living adult non-kin NPC)
+      var resolveTarget = function (needUnmarriedCompat) {
+        var explicit = targetId ? Engine.getPerson(targetId) : null;
+        var isValid = function (x) {
+          if (!x || x.isProtagonist || !x.live || x.fly || x.age < 16 || x.specialType) return false;
+          if (Engine.isNpcAbducted(x) || x.isCauldron || Engine.isBloodKin(p, x)) return false;
+          if (needUnmarriedCompat) {
+            if (Engine.isMarriedToOther(x) || x.blessedMarriage || Engine.isPostpartum(x)) return false;
+            if (!Engine.evaluatePairRoles(p, x, false).allowed) return false;
+          } else {
+            if (x.partnerId === 0 || x.isConsortOfProtag) return false;
+          }
+          return true;
+        };
+        if (isValid(explicit)) return explicit;
+        var list = Engine.getAllPersons().filter(isValid);
+        if (!list.length) return null;
+        list.sort(function (a, b) {
+          var foeA = (a.enemyIds && a.enemyIds.indexOf(0) !== -1) ? 100 : 0;
+          var foeB = (b.enemyIds && b.enemyIds.indexOf(0) !== -1) ? 100 : 0;
+          return (foeB + b.levelL * 5) - (foeA + a.levelL * 5);
+        });
+        return list[Math.floor(Math.random() * Math.min(8, list.length))];
+      };
+
+      if (schemeId === "hoard_scarcity") {
+        w.money -= cfg.costMoney;
+        w.lastSchemeQuarter = curQ;
+        var divGold = 520 + 180 * (p.levelL + 1);
+        w.money += divGold;
+        w.marketState = {
+          monthKey: w.year + "_" + w.month,
+          trendId: "scarcity_surge",
+          herbMult: 1.45,
+          oreMult: 1.45,
+          danMult: 1.35,
+          hotHerbIdx: clamp(p.levelL, 0, 7),
+          hotOreIdx: clamp(p.levelL, 0, 7)
+        };
+        this.adjustDaoWill(6);
+        if (w.stats) w.stats.schemeWinCount = (w.stats.schemeWinCount || 0) + 1;
+        var caughtMkt = Math.random() < 0.25;
+        if (caughtMkt) this.adjustProtagWanted(12);
+        this.addLog("【囤積居奇】" + app.pLink(p) + "暗聯黑市行商抽乾坊市貨源，強行拉抬本月九州商會全線靈草靈礦暴漲 1.45 倍並淨得分紅 " + divGold + " 靈石" + (caughtMkt ? "（引起商會巡察警覺，通緝 +12）" : "") + "！", {
+          aboutProtag: true, highlight: "gold", personIds: [0]
+        });
+        this.queueModal({
+          type: "alert",
+          bannerKey: "cg_blood_contract",
+          bannerTag: "劇情CG · 操控九州商市",
+          title: "奇貨可居 · 商市暴漲分紅入手",
+          body: "資源匱乏本就是修真界最鋒利的刀。你與黑市巨賈暗中收緊靈藥與礦石流通，短短數日便引爆九州搶購狂潮：\n· 本月「九州商會」靈草與靈礦行情全面暴漲至 1.45 倍（現可前往道具坊市高位拋售套利！）\n· 即時抽成淨賺靈石 +" + divGold + " · 道心 +6" + (caughtMkt ? "\n· 商會暗樁察覺異動：通緝值 +12" : "")
+        });
+        this.checkAchievements();
+        app.Audio.chime();
+        this.emit("tick", w);
+        return true;
+      }
+
+      if (schemeId === "borrow_knife") {
+        var tBk = resolveTarget(false);
+        if (!tBk) {
+          this.emit("toast", "目前九州暫無合適的外部修士可供施行借刀殺人之計！");
+          return false;
+        }
+        w.money -= cfg.costMoney;
+        w.lastSchemeQuarter = curQ;
+        var winRateBk = clamp(0.58 + (dw - 35) * 0.004 + (dh.id === "dh_free" ? 0.08 : 0), 0.35, 0.90);
+        if (Math.random() < winRateBk) {
+          tBk.known = true;
+          tBk.atk = Math.max(1, Math.round(tBk.atk * 0.45));
+          var lootBk = 650 * (p.levelL + 1);
+          var eqBk = app.createRandomEquipment(clamp(p.levelL + 1, 2, 7));
+          w.money += lootBk;
+          w.equips.push(eqBk);
+          w.spiritDust = (w.spiritDust || 0) + 3;
+          this.addReputation("demonic", 10);
+          this.addReputation("righteous", -8);
+          this.adjustDaoWill(5);
+          if (w.stats) w.stats.schemeWinCount = (w.stats.schemeWinCount || 0) + 1;
+          this.addLog("【借刀殺人得手】" + app.pLink(p) + "匿名放出" + app.pLink(tBk) + "身懷異寶的假線報，坐看兩方強敵在月下暗林血戰兩敗俱傷，漁翁得利奪走 " + lootBk + " 靈石、「" + eqBk.name + "」與器魂石 ×3！", {
+            aboutProtag: true, highlight: "gold", personIds: [0, tBk.id]
+          });
+          this.queueModal({
+            type: "alert",
+            bannerKey: "cg_ambush_scheme",
+            bannerTag: "劇情CG · 借刀殺人得手",
+            title: "禍水東引 · 漁翁得利",
+            body: "你隱於月下古松濃蔭中冷眼俯瞰——受假線報引來的魔道截殺隊與「" + tBk.name + "」在峽谷殺得兩敗俱傷！待雙方倉皇撤離，你信手啟動遺落陣旗掃清戰場：\n· 目標「" + tBk.name + "」重傷掉 55% 氣血（此刻正是趁虛而入良機）\n· 漁翁得利：靈石 +" + lootBk + " · " + app.EQUIP_GRADES[eqBk.grade].name + "法寶「" + eqBk.name + "」 · 器魂石 +3\n· 魔威 +10 · 清譽 -8 · 道心 +5"
+          });
+          app.Audio.chime();
+        } else {
+          tBk.known = true;
+          tBk.love = Math.max(0, tBk.love - 35);
+          if (!tBk.enemyIds) tBk.enemyIds = [];
+          if (tBk.enemyIds.indexOf(0) === -1) tBk.enemyIds.push(0);
+          if (p.enemyIds.indexOf(tBk.id) === -1) p.enemyIds.push(tBk.id);
+          p.atk = Math.max(1, Math.round(p.atk * 0.78));
+          this.adjustProtagWanted(12);
+          this.addLog("【算計敗露】" + app.pLink(p) + "散播假線報遭老辣的" + app.pLink(tBk) + "順藤摸瓜識破，反遭對方隔空劍氣重創並結下不死血仇！", {
+            aboutProtag: true, highlight: "danger", personIds: [0, tBk.id]
+          });
+          this.queueModal({
+            type: "alert",
+            bannerKey: "cg_ambush_scheme",
+            bannerTag: "劇情CG · 暗算敗露結仇",
+            title: "借刀失手 · 反招血仇",
+            body: "你低估了「" + tBk.name + "」在坊市的人脈——假線報才傳開半日便遭其識破！對方反手一記飛劍襲來震傷你的經脈：\n· 與「" + tBk.name + "」正式結下血仇（好感 -35）\n· 氣血跌至 78% · 通緝 +12"
+          });
+          app.Audio.alert();
+        }
+        this.checkAchievements();
+        this.emit("tick", w);
+        return true;
+      }
+
+      if (schemeId === "bait_ambush") {
+        var tBa = resolveTarget(false);
+        if (!tBa) {
+          this.emit("toast", "目前暫無合適目標可引入暗林殺陣！");
+          return false;
+        }
+        w.money -= cfg.costMoney;
+        w.lastSchemeQuarter = curQ;
+        var winRateBa = clamp(0.48 + ((p.atk / Math.max(1, tBa.atk)) - 0.8) * 0.35 + (dw - 35) * 0.003, 0.25, 0.88);
+        if (Math.random() < winRateBa) {
+          tBa.known = true;
+          tBa.atk = Math.max(1, Math.round(tBa.atk * 0.3));
+          if (w.stats) w.stats.schemeWinCount = (w.stats.schemeWinCount || 0) + 1;
+          var bigLoot = 850 * (p.levelL + 1);
+          var canCap = !this.getDestinyConfig(w).pureLoveOnly && !this.isPostpartum(tBa) &&
+            tBa.partnerId !== 0 && !tBa.specialType && this.getCauldrons().length < this.getMaxCauldrons();
+          var baChoices = [
+            {
+              label: "搜刮儲物袋並重創放逐（靈石 +" + bigLoot + " · 高階法寶 · 道心 +6）",
+              desc: "黑吃黑大豐收 · 魔威 +12 · 結血仇",
+              onPick: function () {
+                var eqBa = app.createRandomEquipment(clamp(p.levelL + 1, 2, 7));
+                w.money += bigLoot;
+                w.equips.push(eqBa);
+                Engine.addReputation("demonic", 12);
+                Engine.adjustDaoWill(6);
+                if (!tBa.enemyIds) tBa.enemyIds = [];
+                if (tBa.enemyIds.indexOf(0) === -1) tBa.enemyIds.push(0);
+                if (p.enemyIds.indexOf(tBa.id) === -1) p.enemyIds.push(tBa.id);
+                Engine.addLog("【黑吃黑大勝】" + app.pLink(p) + "以假寶誘使" + app.pLink(tBa) + "踏入月下殺陣，洗劫 " + bigLoot + " 靈石與「" + eqBa.name + "」後瀟灑退場！", {
+                  aboutProtag: true, highlight: "gold", personIds: [0, tBa.id]
+                });
+              }
+            }
+          ];
+          if (canCap) {
+            baChoices.push({
+              label: "封其靈脈，將這位貪婪敗修「" + tBa.name + "」強押回府收為爐鼎！",
+              desc: "立即收錄為洞府靜室爐鼎 ＋ 抄沒靈石 +" + Math.round(bigLoot * 0.6),
+              onPick: function () {
+                w.money += Math.round(bigLoot * 0.6);
+                Engine.adjustDaoWill(4);
+                Engine.captureAsCauldron(tBa.id, "raid");
+              }
+            });
+          }
+          baChoices.push({
+            label: "僅奪其半數靈石（+" + Math.round(bigLoot * 0.65) + "）令其立誓封口放行",
+            desc: "不結死仇 · 道心 +5 · 穩妥退場",
+            onPick: function () {
+              w.money += Math.round(bigLoot * 0.65);
+              Engine.adjustDaoWill(5);
+              Engine.addLog("【暗林立威】" + app.pLink(p) + "於陣中奪走" + app.pLink(tBa) + "半數靈石（+" + Math.round(bigLoot * 0.65) + "）後留其一命，對方懾於算計不敢聲張。", {
+                aboutProtag: true, highlight: "gold", personIds: [0, tBa.id]
+              });
+            }
+          });
+          this.queueModal({
+            type: "choices",
+            bannerKey: "cg_ambush_scheme",
+            bannerTag: "劇情CG · 暗林殺陣伏擊",
+            title: "扮豬吃虎大勝 · " + tBa.name + " 落入殺陣！",
+            body: "你佯裝修為低微在黑市露富，果然引來眼紅的「" + tBa.name + "」（" + app.getRealmText(tBa.levelL, tBa.levelS) + "）一路尾隨至荒林峽谷！隨著你彈指催動早先埋好的碧綠困殺陣紋，對方當場重傷吐血跪倒陣心。請裁決這位黑吃黑失敗者的下場：",
+            choices: baChoices,
+            onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); Engine.checkAchievements(); app.Audio.chime(); Engine.emit("tick", w); }
+          });
+        } else {
+          var lostG = Math.min(w.money, 420);
+          w.money -= lostG;
+          p.atk = Math.max(1, Math.round(p.atk * 0.68));
+          p.meridianInjuryDays = Math.max(p.meridianInjuryDays || 0, 10);
+          this.addLog("【反遭黑吃黑】你於暗林設局卻撞上早已識破陣法的" + app.pLink(tBa) + "，反被對方破陣搶走 " + lostG + " 靈石並打成暗傷！", {
+            aboutProtag: true, highlight: "danger", personIds: [0, tBa.id]
+          });
+          this.queueModal({
+            type: "alert",
+            bannerKey: "cg_ambush_scheme",
+            bannerTag: "劇情CG · 獵人反成獵物",
+            title: "暗林設局失手 · 反遭老狐狸暗算",
+            body: "螳螂捕蟬，黃雀在後！「" + tBa.name + "」早看穿你的誘餌陷阱，反手祭出破陣符震碎你的殺陣並趁亂捲走財物：\n· 損失靈石 -" + lostG + "\n· 氣血跌至 68% · 經脈暗傷 10 日"
+          });
+          app.Audio.alert();
+        }
+        this.emit("tick", w);
+        return true;
+      }
+
+      if (schemeId === "honey_trap_scheme") {
+        if (this.isPostpartum(p)) {
+          this.emit("toast", "你正處於產後靜養保護期，暫不可施展「以身作餌」媚局算計！");
+          return false;
+        }
+        var tHt = resolveTarget(true);
+        if (!tHt) {
+          this.emit("toast", "目前九州暫無成年、未婚且攻受契合之合適目標可供佈下紅塵媚局！");
+          return false;
+        }
+        w.money -= cfg.costMoney;
+        w.lastSchemeQuarter = curQ;
+        tHt.known = true;
+        var highDanger = tHt.levelL >= p.levelL + 2;
+        this.queueModal({
+          type: "choices",
+          bannerKey: "cg_blood_contract",
+          bannerTag: "劇情CG · 以身作餌紅塵局",
+          title: "紅塵媚局 · 誘「" + tHt.name + "」入帳套秘",
+          body: "你探知「" + tHt.name + "」（" + app.getRealmText(tHt.levelL, tHt.levelS) + " · " + app.ROLES[tHt.role].name + "）隨身攜帶上古秘鑰與巨額靈石，刻意於暗市酒肆微露破綻將其引至幽靜紅紗偏閣。對方望著你微紅眼尾與半敞領口呼吸漸重，此刻你決定如何收網？" +
+            (highDanger ? "\n（警示：對方境界遠高於你，親身入局有 35% 機率反遭其識破強壓採補！）" : ""),
+          choices: [
+            {
+              label: "徹底投入演戲，藉 1500–2000 字香艷雙修趁其失神摸走秘鑰與靈石！",
+              desc: "立即觸發完整香艷長篇 · 成功得「上古秘鑰」×1 ＋ 靈石 +" + (580 * (p.levelL + 1)) + " ＋ 艷名 +12 ＋ 道心 +5",
+              onPick: function () {
+                var counterDominated = highDanger && Math.random() < 0.35;
+                var pEval = Engine.evaluatePairRoles(p, tHt, false);
+                var forcedTop = counterDominated && tHt.role !== "shou" ? tHt.id : pEval.forcedTopId;
+                var pos = Engine.resolveTopBottom(p, tHt, forcedTop);
+                var isFirst = !tHt.lostYang;
+                var hadY = !pos.bottom.lostYang;
+                var lewdB = Math.floor(pos.bottom.lewdness || 0);
+                var wasP = !!pos.bottom.pregnant;
+                var bTea = !wasP && pos.bottom.contraceptiveBuff > 0;
+                var baseR = (w.worldEra === "blood_moon") ? 0.22 : app.PREGNANCY_CHANCE;
+                var effR = (pos.bottom.fertilityBuff > 0 || pos.top.fertilityBuff > 0) ? app.FERTILITY_BOOST_CHANCE : baseR;
+                var yG = isFirst ? Engine.extractYuanYang(p, tHt) : 0;
+                p.lostYang = true; tHt.lostYang = true;
+                var brokeV = Engine.breakRearVirginity(pos.top, pos.bottom, true);
+                if (brokeV && pos.top.isProtagonist) yG += 2;
+                var pregH = Engine.checkCreampiePregnancy(pos.top, pos.bottom, true, true);
+                var expG = Math.round(Engine.getMaxExp(p) * (counterDominated ? 0.18 : 0.14));
+                p.exp = Math.min(Engine.getMaxExp(p), (p.exp || 0) + expG);
+                var lP = Engine.gainLewdness(p, 9);
+                var lN = Engine.gainLewdness(tHt, 9);
+                var styleH = counterDominated ? "dominant" : "prop_incense";
+                var rOpt = Engine.resolveIntimateOptions({ style: styleH, artifactId: "random", venue: "boudoir" }, w);
+                var zUp = Engine.developErogenousZones(pos.top, pos.bottom, { style: styleH, artifactObj: rOpt.artObj, creampie: true, isGroup: false });
+                if (w.stats) {
+                  w.stats.dualCount = (w.stats.dualCount || 0) + 1;
+                  if (brokeV) w.stats.brokeAnyRear = true;
+                }
+                var sceneH = app.buildIntimateScene(w, pos.top, pos.bottom, true, pregH, yG, expG, isFirst, {
+                  brokeRearVirgin: brokeV, hadUnbrokenYang: hadY, lewdBefore: lewdB,
+                  wasAlreadyPregnant: wasP, blockedByTea: bTea, effectiveRate: effR,
+                  style: styleH, styleWasRandom: false, lengthMode: "long", venue: "boudoir",
+                  artifactId: rOpt.effectiveArtifactId, artWasRandom: rOpt.artWasRandom, zoneUpdates: zUp,
+                  lewdGainTop: pos.top.isProtagonist ? lP : lN, lewdGainBot: pos.bottom.isProtagonist ? lP : lN,
+                  contextTag: "honey_trap_scheme"
+                });
+                sceneH.bannerKey = "boudoir";
+                if (!counterDominated) {
+                  var lootH = 580 * (p.levelL + 1);
+                  w.realmKeys = (w.realmKeys || 0) + 1;
+                  w.money += lootH;
+                  tHt.love = clamp(tHt.love + 10, 0, 100);
+                  tHt.lust = clamp((tHt.lust || 0) + 16, 0, 100);
+                  tHt.sday = (tHt.sday || 0) + 14;
+                  tHt.lastContactDay = curDay;
+                  Engine.addReputation("allure", 12);
+                  Engine.adjustDaoWill(5);
+                  if (w.stats) w.stats.schemeWinCount = (w.stats.schemeWinCount || 0) + 1;
+                  sceneH.results.unshift("【媚局套秘成功】趁對方沉浸極樂餘韻順手摸走「上古秘鑰」×1 與 " + lootH + " 靈石，對方猶自念念不忘（道心 +5）！");
+                  Engine.addLog("【紅塵媚局得手】" + app.pLink(p) + "以絕色心法將" + app.pLink(tHt) + "迷得神魂顛倒，帳中纏綿後悄然捲走上古秘鑰 ×1 與 " + lootH + " 靈石" + (pregH ? "（且意外受孕！）" : "！"), {
+                    aboutProtag: true, highlight: pregH ? "pregnant" : "pink", personIds: [0, tHt.id]
+                  });
+                } else {
+                  var fineH = Math.min(w.money, 200);
+                  w.money -= fineH;
+                  tHt.love = clamp(tHt.love + 14, 0, 100);
+                  tHt.lust = clamp((tHt.lust || 0) + 22, 0, 100);
+                  tHt.sday = (tHt.sday || 0) + 16;
+                  tHt.lastContactDay = curDay;
+                  Engine.addReputation("allure", 10);
+                  sceneH.results.unshift("【高階識破反壓】" + tHt.name + "早看穿你的小算盤，非但未交出秘鑰，反而將計就計狠狠按壓索歡並扣下 " + fineH + " 靈石作賠禮，但你亦從其磅礴修為裡反哺了 +18% 靈氣！");
+                  Engine.addLog("【媚局反遭壓制】" + app.pLink(tHt) + "境界高深看穿你的合歡媚計，反客為主在暖帳將" + app.pLink(p) + "狠狠懲戒索歡一夜（反哺修為 +18%、扣靈石 " + fineH + "）！", {
+                    aboutProtag: true, highlight: pregH ? "pregnant" : "pink", personIds: [0, tHt.id]
+                  });
+                }
+                Engine.addMemory({
+                  type: brokeV ? "firstRear" : (pregH ? "pregnant" : "intimate"),
+                  title: sceneH.title, subtitle: "紅塵媚局算計 · " + sceneH.roleSummary,
+                  paragraphs: sceneH.paragraphs, results: sceneH.results, tags: sceneH.tags || [], bannerKey: "boudoir",
+                  personIds: [0, tHt.id]
+                });
+                Engine.checkAchievements();
+                app.Audio.heart();
+                Engine.emit("openIntimateStory", { partnerId: tHt.id, scene: sceneH });
+              }
+            },
+            {
+              label: "點燃無色迷魂香迷暈對方，單純摸走儲物袋脫身不近身",
+              desc: "穩妥算計：靈石 +" + (420 * (p.levelL + 1)) + " · 當階靈草 ×2 · 魔威 +6",
+              onPick: function () {
+                var lootS = 420 * (p.levelL + 1);
+                var hb = clamp(p.levelL, 0, 7);
+                w.money += lootS;
+                w.herbs[hb] = (w.herbs[hb] || 0) + 2;
+                Engine.addReputation("demonic", 6);
+                Engine.adjustDaoWill(4);
+                if (w.stats) w.stats.schemeWinCount = (w.stats.schemeWinCount || 0) + 1;
+                Engine.addLog("【迷香竊囊】" + app.pLink(p) + "以無色迷香放倒" + app.pLink(tHt) + "，抽走 " + lootS + " 靈石與「" + app.HERBS[hb].name + "」×2 後悄然抽身。", {
+                  aboutProtag: true, highlight: "gold", personIds: [0, tHt.id]
+                });
+                Engine.checkAchievements();
+              }
+            }
+          ],
+          onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); Engine.emit("tick", w); }
+        });
+        return true;
+      }
+      return false;
+    },
+
     craftCarnalElixir: function (elixirId, count) {
       var w = this.world;
       var qty = Math.max(1, Math.min(5, count || 1));
@@ -23784,6 +24558,9 @@ window.XianApp = window.XianApp || {};
           if (existingKey === key) return false;
         }
       }
+      if (modal.bannerKey && modal.bannerKey.indexOf("cg_") === 0) {
+        this.markStoryCgSeen(modal.bannerKey);
+      }
       w.pendingModals.push(modal);
       this.modalPaused = true;
       // Only emit when this modal is the newly active front modal (avoid re-rendering open modal mid-decision)
@@ -24258,6 +25035,13 @@ window.XianApp = window.XianApp || {};
         }
       }
       if (parsed.heartDemon === undefined) parsed.heartDemon = 0;
+      if (parsed.daoWill === undefined) parsed.daoWill = 35;
+      if (parsed.bloodPact === undefined) parsed.bloodPact = null;
+      if (parsed.lastSchemeQuarter === undefined) parsed.lastSchemeQuarter = -99;
+      if (parsed.lastLongevityDiveHalfYear === undefined) parsed.lastLongevityDiveHalfYear = -99;
+      if (parsed.lastDaoMeditateQuarter === undefined) parsed.lastDaoMeditateQuarter = -99;
+      if (parsed.lastLifespanWarnAge === undefined) parsed.lastLifespanWarnAge = 0;
+      if (!parsed.seenStoryCgs) parsed.seenStoryCgs = {};
       if (parsed.protagWanted === undefined) parsed.protagWanted = 0;
       if (!parsed.customSect) parsed.customSect = { arrayLv: 1, veinLv: 1, hallLv: 1, discipleIds: [], lastRecruitMonth: -99, lastTourneyYear: -99, lastRaidYear: -99, signatureArtId: "" };
       if (parsed.customSect.signatureArtId === undefined) parsed.customSect.signatureArtId = "";

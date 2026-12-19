@@ -85,11 +85,15 @@ window.XianApp = window.XianApp || {};
 
   function renderSceneBannerHtml(bannerObj, rightLabel) {
     if (!bannerObj || !bannerObj.src) return "";
-    return '<div class="scene-banner-box">' +
+    var titleTxt = bannerObj.isStoryCg ? escHtml(bannerObj.name) : ("景致 · " + escHtml(bannerObj.name || "修真畫境"));
+    var zoomAttr = bannerObj.isStoryCg
+      ? (' style="cursor:pointer;" title="點擊全螢幕鑑賞高清劇情CG" data-gal-zoom="' + escHtml(bannerObj.src) + '" data-gal-name="' + escHtml(bannerObj.name) + '" data-gal-meta="' + escHtml(bannerObj.caption || "") + '" data-cg-key="' + escHtml(bannerObj.id) + '"')
+      : "";
+    return '<div class="scene-banner-box"' + zoomAttr + '>' +
       '<img src="' + escHtml(bannerObj.src) + '" alt="' + escHtml(bannerObj.name || "古風場景") + '" />' +
       '<div class="scene-banner-caption">' +
-        '<strong>景致 · ' + escHtml(bannerObj.name || "修真畫境") + "</strong>" +
-        (rightLabel ? '<span>' + escHtml(rightLabel) + "</span>" : "") +
+        "<strong>" + titleTxt + "</strong>" +
+        (rightLabel ? "<span>" + escHtml(rightLabel) + "</span>" : "") +
       "</div>" +
     "</div>";
   }
@@ -743,6 +747,40 @@ window.XianApp = window.XianApp || {};
       var wtVal = Math.round(w.protagWanted || 0);
       $("hud-want-val").textContent = wtVal;
       $("hud-want-val").classList.toggle("warn-high", wtVal >= 40);
+    }
+    if ($("hud-dao-val") && E.getDaoHeartState) {
+      var dhHud = E.getDaoHeartState(w);
+      $("hud-dao-val").textContent = Math.round((w.daoWill === undefined) ? 35 : w.daoWill);
+      var dhTierEl = $("hud-dao-tier");
+      if (dhTierEl) {
+        dhTierEl.textContent = dhHud.name;
+        dhTierEl.style.color = dhHud.color;
+        dhTierEl.style.borderColor = dhHud.color;
+        dhTierEl.title = dhHud.desc;
+      }
+    }
+    var lwBox = $("protag-lifespan-warn");
+    if (lwBox && E.getRemainingLifespan) {
+      var remY = E.getRemainingLifespan(p);
+      var lowLife = !p.fly && p.levelL < 9 && remY <= 25;
+      var hasPact = !!w.bloodPact;
+      if (lowLife || hasPact) {
+        lwBox.classList.remove("hidden");
+        if (lowLife) {
+          $("protag-life-title").textContent = remY <= 10 ? "大限將至 · 燈枯油盡" : "壽元告急 · 青絲染霜";
+          $("protag-life-rem").textContent = "餘 " + remY + " 年";
+          $("protag-life-sub").textContent = hasPact
+            ? ("另背負天道血契 " + w.bloodPact.owe + " 靈石待還（餘 " + Math.max(0, w.bloodPact.dueDay - E.getTotalDays(w)) + " 日）")
+            : "凡軀有限，可燃燒壽元孤注衝關或孤闖古窟奪壽";
+        } else {
+          var pactLeft = Math.max(0, w.bloodPact.dueDay - E.getTotalDays(w));
+          $("protag-life-title").textContent = "黑市天道血契未銷";
+          $("protag-life-rem").textContent = "餘 " + pactLeft + " 日";
+          $("protag-life-sub").textContent = "應償還 " + app.formatNum(w.bloodPact.owe) + " 靈石，逾期必遭血誓雷罰！";
+        }
+      } else {
+        lwBox.classList.add("hidden");
+      }
     }
     var ppBox = $("protag-postpartum-box");
     if (ppBox) {
@@ -3101,6 +3139,7 @@ window.XianApp = window.XianApp || {};
         '<button type="button" class="tab-btn' + (expeditionTab === "storyArcs" ? " active" : "") + '" data-etab="storyArcs">宿命連環卷</button>' +
         '<button type="button" class="tab-btn' + (expeditionTab === "tower" ? " active" : "") + '" data-etab="tower">九霄試煉塔 (' + clearedFloors + '/9)</button>' +
         '<button type="button" class="tab-btn' + (expeditionTab === "bounties" ? " active" : "") + '" data-etab="bounties">宗門月度懸賞板</button>' +
+        '<button type="button" class="tab-btn' + (expeditionTab === "scheme" ? " active" : "") + '" data-etab="scheme">暗林算計 · 奪壽</button>' +
       "</div>";
 
     var body = "";
@@ -3243,9 +3282,91 @@ window.XianApp = window.XianApp || {};
             "</div>" +
           "</div>";
         }).join("") + "</div>";
+    } else if (expeditionTab === "scheme") {
+      var dhS = E.getDaoHeartState ? E.getDaoHeartState(w) : { name: "凡心未定", color: "#A8A095", desc: "", expPct: 0, lvupAdd: 0, deathAdd: 0, net: 35 };
+      var remLifeS = E.getRemainingLifespan ? E.getRemainingLifespan(protag) : 50;
+      var curDayS = E.getTotalDays(w);
+      var curQS = w.year * 4 + Math.floor((w.month - 1) / 3);
+      var curHalfS = w.year * 2 + (w.month > 6 ? 1 : 0);
+      var schemeReady = w.lastSchemeQuarter !== curQS;
+      var diveReady = w.lastLongevityDiveHalfYear !== curHalfS;
+      var medReady = w.lastDaoMeditateQuarter !== curQS;
+      var schemeBanner = (app.SCENE_BANNERS && app.SCENE_BANNERS.cg_ambush_scheme)
+        ? renderSceneBannerHtml(app.SCENE_BANNERS.cg_ambush_scheme, "殘酷修仙暗林 · 算計奪寶與向天爭壽") : "";
+      var pactCard = w.bloodPact
+        ? ('<div class="stat-card" style="margin-bottom:12px;border-color:rgba(252,129,129,0.65);background:rgba(229,62,62,0.12);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">' +
+            '<div><strong class="accent-red">【背負黑市天道血契 · 餘 ' + Math.max(0, w.bloodPact.dueDay - curDayS) + ' 日到期】</strong>' +
+            '<div class="muted" style="margin-top:3px;">須於期滿前籌足 <strong class="accent-gold">' + app.formatNum(w.bloodPact.owe) + ' 靈石</strong>銷毀血契（現持 ' + app.formatNum(w.money) + ' 靈石），違約將遭天道血雷反噬與黑市追殺！</div></div>' +
+            '<button type="button" id="btn-repay-blood-pact" class="btn btn-gold btn-sm"' + (w.money < w.bloodPact.owe ? " disabled" : "") + '>清償血契 (' + app.formatNum(w.bloodPact.owe) + '靈石)</button>' +
+          "</div>")
+        : "";
+      var statusCard = '<div class="stat-card" style="margin-bottom:12px;border-left:3px solid ' + dhS.color + ';">' +
+        '<div class="stat-row"><strong style="color:' + dhS.color + ';">道心境階 · ' + escHtml(dhS.name) + '（道心 ' + Math.round((w.daoWill === undefined) ? 35 : w.daoWill) + ' / 心魔 ' + Math.round(w.heartDemon || 0) + '）</strong>' +
+        '<span class="abode-lv-badge">剩餘壽元：' + (protag.levelL >= 9 ? "與天同壽" : (remLifeS + " 年")) + ' · 靈石 ' + app.formatNum(w.money) + '</span></div>' +
+        '<div class="muted" style="margin-top:4px;">' + escHtml(dhS.desc) + '（修煉 ' + (dhS.expPct >= 0 ? "+" : "") + dhS.expPct + '% · 突破 ' + (dhS.lvupAdd >= 0 ? "+" : "") + dhS.lvupAdd + '% · 渡劫致死 ' + (dhS.deathAdd >= 0 ? "+" : "") + dhS.deathAdd + '%）</div>' +
+      "</div>";
+      var gambitHtml = '<div class="profile-section" style="margin-top:0;border-top:none;padding-top:0;"><h4>壽元逆命與道心淬煉（有限生命向天爭壽之絕境手段）</h4>' +
+        '<div class="abode-grid">' + (app.LIFESPAN_GAMBITS || []).map(function (g) {
+          var cgB = app.SCENE_BANNERS && app.SCENE_BANNERS[g.cgKey];
+          var disabledG = false;
+          var btnLblG = "立即施行" + (g.costMoney ? (" (" + g.costMoney + "靈石)") : "");
+          if (g.id === "burn_origin_break") {
+            var okExpG = protag.exp >= E.getMaxExp(protag) * 0.8 || remLifeS <= 25;
+            disabledG = protag.levelL >= 9 || !okExpG;
+            btnLblG = protag.levelL >= 9 ? "已證道飛升" : (okExpG ? "燃燒 5 年壽元孤注衝關" : "需修為≥80%或餘壽≤25年");
+          } else if (g.id === "blood_pact_loan") {
+            disabledG = !!w.bloodPact;
+            btnLblG = w.bloodPact ? "已有未銷血契" : ("按血立誓借 " + (900 * (protag.levelL + 1)) + " 靈石＋破境丹");
+          } else if (g.id === "harvest_longevity") {
+            disabledG = !diveReady || w.money < g.costMoney;
+            btnLblG = !diveReady ? "本半年已探古窟" : "孤闖古窟搏命奪壽 (180靈石)";
+          } else if (g.id === "meditate_dao_will") {
+            disabledG = !medReady || w.money < g.costMoney;
+            btnLblG = !medReady ? "本季已斬念閉關" : "問心斬念煉道心 (150靈石)";
+          }
+          return '<div class="abode-card">' +
+            '<div>' +
+              (cgB ? ('<img src="' + cgB.src + '" alt="" style="width:100%;height:84px;object-fit:cover;border-radius:6px;margin-bottom:6px;cursor:pointer;" data-gal-zoom="' + escHtml(cgB.src) + '" data-gal-name="' + escHtml(cgB.name) + '" data-cg-key="' + escHtml(cgB.id) + '" />') : "") +
+              '<strong class="accent-gold">' + escHtml(g.name) + '</strong>' +
+              '<div class="item-card-desc" style="margin-top:5px;">' + escHtml(g.desc) + '</div>' +
+            '</div>' +
+            '<div class="item-card-actions"><button type="button" class="btn ' + (g.id === "burn_origin_break" || g.id === "blood_pact_loan" ? "btn-danger" : "btn-gold") + ' btn-sm" data-lifespan-gambit="' + g.id + '"' + (disabledG ? " disabled" : "") + '>' + escHtml(btnLblG) + "</button></div>" +
+          "</div>";
+        }).join("") + "</div></div>";
+
+      var schemeTargets = E.getAllPersons().filter(function (x) {
+        return !x.isProtagonist && x.live && !x.fly && x.age >= 16 && !x.specialType &&
+          !x.isCauldron && !E.isNpcAbducted(x) && !E.isBloodKin(protag, x);
+      }).sort(function (a, b) {
+        var fa = (a.enemyIds && a.enemyIds.indexOf(0) !== -1) ? 100 : 0;
+        var fb = (b.enemyIds && b.enemyIds.indexOf(0) !== -1) ? 100 : 0;
+        return (fb + b.levelL * 5) - (fa + a.levelL * 5);
+      });
+      var tgtOpts = '<option value="0">自動挑選最有利目標</option>' + schemeTargets.slice(0, 30).map(function (t) {
+        var foeTag = (t.enemyIds && t.enemyIds.indexOf(0) !== -1) ? " [宿敵]" : "";
+        return '<option value="' + t.id + '">' + escHtml(t.name) + foeTag + "（" + app.getRealmText(t.levelL, t.levelS) + " · " + app.ROLES[t.role].name + "）</option>";
+      }).join("");
+      var schemeHtml = '<div class="profile-section"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">' +
+        '<h4 style="margin:0;">修仙暗林 · 資源算計與黑吃黑謀略（每季一次 · ' + (schemeReady ? '<span class="accent-jade">本季可佈局</span>' : '<span class="muted">本季已佈局</span>') + '）</h4>' +
+        '<div style="display:flex;align-items:center;gap:6px;"><span class="muted">算計目標：</span><select id="sel-scheme-target" style="width:auto;max-width:240px;">' + tgtOpts + "</select></div>" +
+      "</div>" +
+      '<div class="abode-grid">' + (app.XIANXIA_SCHEMES || []).map(function (s) {
+        var cgS = app.SCENE_BANNERS && app.SCENE_BANNERS[s.cgKey];
+        var disS = !schemeReady || w.money < s.costMoney || (s.id === "honey_trap_scheme" && protag.postpartumDays > 0);
+        return '<div class="abode-card">' +
+          '<div>' +
+            (cgS ? ('<img src="' + cgS.src + '" alt="" style="width:100%;height:84px;object-fit:cover;border-radius:6px;margin-bottom:6px;cursor:pointer;" data-gal-zoom="' + escHtml(cgS.src) + '" data-gal-name="' + escHtml(cgS.name) + '" data-cg-key="' + escHtml(cgS.id) + '" />') : "") +
+            '<strong class="accent-pink">' + escHtml(s.name) + '</strong>' +
+            '<div class="item-card-desc" style="margin-top:5px;">' + escHtml(s.desc) + '</div>' +
+          '</div>' +
+          '<div class="item-card-actions"><button type="button" class="btn ' + (s.id === "honey_trap_scheme" ? "btn-pink" : "btn-outline") + ' btn-sm" data-exec-scheme="' + s.id + '"' + (disS ? " disabled" : "") + '>' + (!schemeReady ? "本季已佈局" : ("執行算計 (" + s.costMoney + "靈石)")) + "</button></div>" +
+        "</div>";
+      }).join("") + "</div></div>";
+
+      body = schemeBanner + pactCard + statusCard + gambitHtml + schemeHtml;
     }
 
-    openSheet("秘境歷練與宗門懸賞", tabs + body, "expedition");
+    openSheet("秘境歷練與暗林算計", tabs + body, "expedition");
   }
 
   // --- 6c2. v23 Sect Task Hall, Contribution Treasury & Rank Promotion Modal ---
@@ -4438,8 +4559,12 @@ window.XianApp = window.XianApp || {};
 
       var youngTotal = (app.TODDLER_COUNT || 8) + (app.KID_COUNT || 8) + (app.YOUTH_PORTRAIT_COUNT || 12);
       var immTotal = app.IMMORTAL_PORTRAIT_COUNT || 4;
+      var seenCgMap = w.seenStoryCgs || {};
+      var storyCgs = app.STORY_CG_CATALOG || [];
+      var seenCgCnt = storyCgs.filter(function (cg) { return !!seenCgMap[cg.id]; }).length;
       var catButtons = [
         { id: "all", label: "全部 (" + galStats.total + ")" },
+        { id: "story_cg", label: "劇情 CG (" + seenCgCnt + "/" + storyCgs.length + ")" },
         { id: "protag", label: "主角專屬 (5)" },
         { id: "pchild", label: "愛子專屬 (10)" },
         { id: "young", label: "幼童少年 (" + youngTotal + ")" },
@@ -4480,8 +4605,19 @@ window.XianApp = window.XianApp || {};
 
       var visEntries = allEntries.filter(function (e) { return galleryCat === "all" || e.cat === galleryCat; });
       var gridHtml = "";
-      if (galleryCat === "beasts") {
-        var ownedBMap = w.spiritBeasts || {};
+      if (galleryCat === "story_cg") {
+        gridHtml = '<div class="stat-card" style="margin-bottom:10px;"><div class="stat-row"><strong class="accent-gold">修仙大道原創劇情 CG 畫卷（點擊全螢幕高清鑑賞並點亮成就）</strong><span>已閱 ' + seenCgCnt + ' / ' + storyCgs.length + '</span></div>' +
+          '<div class="muted" style="margin-top:4px;">記錄凡軀有限之修士在資源稀缺的殘酷仙途中，歷經九霄渡劫、大限孤燈、暗林算計、黑市血契、坐化古窟與問心斬枷六大命運瞬間。</div></div>' +
+          '<div class="abode-grid">' + storyCgs.map(function (cg) {
+            var seen = !!seenCgMap[cg.id];
+            return '<div class="abode-card" style="padding:10px;cursor:pointer;border-color:' + (seen ? "var(--border-gold-strong)" : "var(--border-subtle)") + ';" data-gal-zoom="' + escHtml(cg.src) + '" data-gal-name="' + escHtml(cg.name) + '" data-gal-meta="' + escHtml(cg.caption || "") + '" data-cg-key="' + escHtml(cg.id) + '">' +
+              '<img src="' + cg.src + '" loading="lazy" alt="' + escHtml(cg.name) + '" style="width:100%;height:140px;object-fit:cover;border-radius:6px;" />' +
+              '<div class="stat-row" style="margin-top:8px;"><strong class="accent-gold" style="font-size:13.5px;">' + escHtml(cg.name) + '</strong><span class="abode-lv-badge">' + (seen ? "已點亮" : "點擊鑑賞") + '</span></div>' +
+              '<div class="muted" style="margin-top:4px;font-size:12px;line-height:1.5;">' + escHtml(cg.caption || "") + "</div>" +
+            "</div>";
+          }).join("") + "</div>";
+      } else if (galleryCat === "beasts") {
+        var ownedBMap = (w.spiritBeasts && w.spiritBeasts.owned) || {};
         gridHtml = '<div class="gallery-grid">' + (app.SPIRIT_BEASTS || []).map(function (b) {
           var bSrc = (app.BEAST_PORTRAITS && app.BEAST_PORTRAITS[b.portraitKey]) || "";
           var bOwn = !!ownedBMap[b.id];
@@ -5698,6 +5834,17 @@ window.XianApp = window.XianApp || {};
         showToast("已為愛子賜名「" + chosen + "」！");
       });
     }
+    var cgZoomBtns = $("modal-event-body").querySelectorAll("[data-gal-zoom]");
+    for (var cz = 0; cz < cgZoomBtns.length; cz++) {
+      cgZoomBtns[cz].addEventListener("click", function () {
+        var zSrc = this.getAttribute("data-gal-zoom");
+        var zName = this.getAttribute("data-gal-name") || "劇情CG";
+        var zMeta = this.getAttribute("data-gal-meta") || "原創修仙劇情CG高清鑑賞";
+        var zKey = this.getAttribute("data-cg-key");
+        if (zKey && E.markStoryCgSeen) E.markStoryCgSeen(zKey);
+        openLightbox(zSrc, zName, zMeta);
+      });
+    }
   }
 
   // ================= GLOBAL EVENT BINDINGS =================
@@ -5754,6 +5901,11 @@ window.XianApp = window.XianApp || {};
     if ($("nav-sect-tasks")) $("nav-sect-tasks").addEventListener("click", function () { app.Audio.click(); openSectTasksModal(); });
     if ($("btn-protag-prenatal")) $("btn-protag-prenatal").addEventListener("click", function () { E.carePregnant(0); });
     if ($("btn-protag-postpartum")) $("btn-protag-postpartum").addEventListener("click", function () { E.carePostpartum(0); });
+    if ($("btn-open-lifespan-panel")) $("btn-open-lifespan-panel").addEventListener("click", function () {
+      app.Audio.click();
+      expeditionTab = "scheme";
+      openExpeditionModal();
+    });
     $("nav-ranking").addEventListener("click", function () { app.Audio.click(); openRankingModal(); });
     $("nav-memories").addEventListener("click", function () { app.Audio.click(); openMemoriesModal(); });
     $("nav-config").addEventListener("click", function () { app.Audio.click(); openConfigModal(); });
@@ -6720,7 +6872,38 @@ window.XianApp = window.XianApp || {};
       if (galZoom) {
         var gSrc = galZoom.getAttribute("data-gal-zoom");
         var gName = galZoom.getAttribute("data-gal-name") || "紅塵畫卷";
-        openLightbox(gSrc, gName, "紅塵畫卷圖鑑高清鑑賞");
+        var gMeta = galZoom.getAttribute("data-gal-meta") || "紅塵畫卷圖鑑高清鑑賞";
+        var cgKeyZ = galZoom.getAttribute("data-cg-key");
+        if (cgKeyZ && E.markStoryCgSeen) {
+          if (E.markStoryCgSeen(cgKeyZ) && currentSheetMode === "memories" && memoryTab === "gallery") {
+            openMemoriesModal();
+          }
+        }
+        openLightbox(gSrc, gName, gMeta);
+        return;
+      }
+      var lgBtn = ev.target.closest("[data-lifespan-gambit]");
+      if (lgBtn) {
+        var lgId = lgBtn.getAttribute("data-lifespan-gambit");
+        if (E.performLifespanGambit && E.performLifespanGambit(lgId)) {
+          if (E.world && E.world.pendingModals && E.world.pendingModals.length > 0) closeSheet();
+          else openExpeditionModal();
+        }
+        return;
+      }
+      var scBtn = ev.target.closest("[data-exec-scheme]");
+      if (scBtn) {
+        var scId = scBtn.getAttribute("data-exec-scheme");
+        var scSel = $("sel-scheme-target");
+        var scTid = scSel ? parseInt(scSel.value, 10) : 0;
+        if (E.executeXianxiaScheme && E.executeXianxiaScheme(scId, scTid)) {
+          if (E.world && E.world.pendingModals && E.world.pendingModals.length > 0) closeSheet();
+          else openExpeditionModal();
+        }
+        return;
+      }
+      if (ev.target.id === "btn-repay-blood-pact") {
+        if (E.repayBloodPact && E.repayBloodPact()) openExpeditionModal();
         return;
       }
       if (ev.target.id === "btn-immortal-elder-duel") {
