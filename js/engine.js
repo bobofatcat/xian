@@ -1848,6 +1848,7 @@ window.XianApp = window.XianApp || {};
     getPersonLocation: function (p, world) {
       var w = world || this.world;
       if (!p || !w) return 0;
+      if (p.fly) return 999;
       if (p.isProtagonist) {
         if (w.cauldronMasterId !== null) {
           var cm = this.getPerson(w.cauldronMasterId);
@@ -1860,7 +1861,10 @@ window.XianApp = window.XianApp || {};
         return p.locFami !== undefined ? p.locFami : this.getHomeLocFami(w);
       }
       if (p.specialType) {
-        return this.getPersonLocation(w.protagonist, w);
+        if (w.protagonist && Boolean(p.fly) === Boolean(w.protagonist.fly)) {
+          return this.getPersonLocation(w.protagonist, w);
+        }
+        return this.getHomeLocFami(w);
       }
       if (this.isNpcAbducted(p)) {
         var capLoc = this.getPerson(p.abductedBy);
@@ -1871,6 +1875,7 @@ window.XianApp = window.XianApp || {};
     },
 
     getLocationName: function (locFami) {
+      if (locFami === 999) return "太虛仙域";
       if (locFami === 0) return "合歡宗境內";
       if (locFami === 100 && this.world && this.world.customSectName) return this.world.customSectName + "境內";
       if (locFami === 9) return "雲夢散修坊";
@@ -1889,7 +1894,7 @@ window.XianApp = window.XianApp || {};
       var all = this.getAllPersons();
       for (var i = 0; i < all.length; i++) {
         var x = all[i];
-        if (x.isProtagonist || x.id === primary.id || !x.live || (x.fly && !w.inImmortalRealm) || !x.known || x.age < 16) continue;
+        if (x.isProtagonist || x.id === primary.id || !x.live || (Boolean(x.fly) !== Boolean(w.inImmortalRealm)) || !x.known || x.age < 16) continue;
         if (this.isNpcAbducted(x) || this.isPostpartum(x) || x.isCauldron || this.isBloodKin(protag, x)) continue;
         if ((x.enemyIds && x.enemyIds.indexOf(0) !== -1) || (protag.enemyIds && protag.enemyIds.indexOf(x.id) !== -1)) continue;
         if (x.exp1 < 15) continue;
@@ -3742,7 +3747,7 @@ window.XianApp = window.XianApp || {};
         if (w.customSect.officers) {
           for (var osk in w.customSect.officers) {
             if (Object.prototype.hasOwnProperty.call(w.customSect.officers, osk) && w.customSect.officers[osk] === p.id) {
-              w.customSect.officers[osk] = 0;
+              w.customSect.officers[osk] = null;
             }
           }
         }
@@ -3758,6 +3763,15 @@ window.XianApp = window.XianApp || {};
             }
           }
         }
+      }
+      if (w.arenaMatchup && (w.arenaMatchup.idA === p.id || w.arenaMatchup.idB === p.id)) {
+        w.arenaMatchup = null;
+      }
+      if (Array.isArray(w.fatedProdigyIds)) {
+        w.fatedProdigyIds = w.fatedProdigyIds.filter(function (id) { return id !== p.id; });
+      }
+      if (w.config && Array.isArray(w.config.savedSquadIds)) {
+        w.config.savedSquadIds = w.config.savedSquadIds.filter(function (id) { return id !== p.id; });
       }
     },
 
@@ -3828,7 +3842,7 @@ window.XianApp = window.XianApp || {};
       // Leaving a high-lust (>95) stronger NPC may trigger imprisonment! (Exclude abducted, cauldrons, blood kin & postpartum protag)
       if (w.action.targetId && w.action.targetId !== targetId && !this.isProtagRestricted(w) && !this.isPostpartum(protag)) {
         var prevNpc = this.getPerson(w.action.targetId);
-        if (prevNpc && prevNpc.live && !prevNpc.fly && prevNpc.lust >= 100 && prevNpc.atk > protag.atk &&
+        if (prevNpc && prevNpc.live && (Boolean(prevNpc.fly) === Boolean(w.inImmortalRealm)) && prevNpc.lust >= 100 && prevNpc.atk > protag.atk &&
             !prevNpc.specialType && !prevNpc.isCauldron && !this.isNpcAbducted(prevNpc) && !this.isBloodKin(protag, prevNpc)) {
           if (Math.random() < 0.55) {
             this.triggerImprisonment(prevNpc);
@@ -3860,8 +3874,10 @@ window.XianApp = window.XianApp || {};
       }
 
       var target = targetId ? this.getPerson(targetId) : null;
-      if ((type === "act1" || type === "act2" || type === "act5") && (!target || !target.live || target.fly)) {
-        this.emit("toast", "此人目前無法進行互動。");
+      if ((type === "act1" || type === "act2" || type === "act5") && (!target || !target.live || (Boolean(target.fly) !== Boolean(w.inImmortalRealm)))) {
+        this.emit("toast", (target && target.live && Boolean(target.fly) !== Boolean(w.inImmortalRealm))
+          ? (w.inImmortalRealm ? (target.name + " 尚在凡間九州，仙凡相隔無法直接互動！") : (target.name + " 已飛升太虛仙域，凡塵難以相見！"))
+          : "此人目前無法進行互動。");
         return false;
       }
       if ((type === "act1" || type === "act2" || type === "act5") && !target.known && w.imprisonedBy !== target.id) {
@@ -4275,7 +4291,11 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var protag = w.protagonist;
       var npc = this.getPerson(npcId);
-      if (!npc || !npc.live || (npc.fly && !w.inImmortalRealm)) return null;
+      if (!npc || !npc.live) return null;
+      if (Boolean(npc.fly) !== Boolean(w.inImmortalRealm)) {
+        this.emit("toast", w.inImmortalRealm ? (npc.name + " 尚在凡間九州，仙凡相隔無法直接雙修！") : (npc.name + " 已飛升太虛仙域，凡塵難以相見！"));
+        return null;
+      }
       if (w.cauldronMasterId !== null) {
         this.emit("toast", "你正被鎖靈紋囚作爐鼎，無法自主發起雙修，僅能被動承受強行採補或設法脫困！");
         return null;
@@ -4432,11 +4452,9 @@ window.XianApp = window.XianApp || {};
       var poolMood = this.drawFromPool("mood", app.ROMANCE_POOLS ? app.ROMANCE_POOLS.moods : []);
       var poolConditional = this.pickConditionalRomanceTag(protag, npc);
 
-      // Snapshot fertility/tea buffs before rolling pregnancy
+      // Snapshot fertility/tea buffs before rolling pregnancy (single source of truth honoring worldRules.pregnancyRate)
       var blockedByTea = creampie && !wasAlreadyPregnant && pos.bottom.contraceptiveBuff > 0;
-      var basePregRate = (w.worldEra === "blood_moon") ? 0.22 : app.PREGNANCY_CHANCE;
-      var effectiveRate = (pos.bottom.fertilityBuff > 0 || pos.top.fertilityBuff > 0)
-        ? app.FERTILITY_BOOST_CHANCE : basePregRate;
+      var effectiveRate = this.getEffectivePregnancyRate(pos.top, pos.bottom, w);
 
       // Exact 15% pregnancy roll (22% during Blood Moon era, 45% with fertility incense, 0% with contraceptive tea)
       var becamePregnant = this.checkCreampiePregnancy(pos.top, pos.bottom, creampie, true);
@@ -4544,8 +4562,8 @@ window.XianApp = window.XianApp || {};
       }
       for (var i = 0; i < partnerIds.length; i++) {
         var p = this.getPerson(partnerIds[i]);
-        if (!p || !p.live || (p.fly && !w.inImmortalRealm) || p.isProtagonist) {
-          this.emit("toast", "所選同修夥伴中有人無法參與雙修。");
+        if (!p || !p.live || (Boolean(p.fly) !== Boolean(w.inImmortalRealm)) || p.isProtagonist) {
+          this.emit("toast", "所選同修夥伴中有人狀態不符或仙凡隔界，無法參與雙修。");
           return null;
         }
         if (this.isNpcAbducted(p)) {
@@ -4857,8 +4875,20 @@ window.XianApp = window.XianApp || {};
       return gain;
     },
 
-    // Exact 15% pregnancy chance on creampie for receiving party (被內射方)
-    // Honors optional contraceptive tea (0%) and fertility incense (45%) buffs
+    // Canonical pregnancy probability calculation honoring worldRules.pregnancyRate, blood_moon (+0.07 once), and fertility buff
+    getEffectivePregnancyRate: function (top, bottom, world) {
+      var w = world || this.world;
+      var ruleRate = (w && w.worldRules && w.worldRules.pregnancyRate !== undefined)
+        ? w.worldRules.pregnancyRate : app.PREGNANCY_CHANCE;
+      if (ruleRate <= 0) return 0;
+      var chance = (w && w.worldEra === "blood_moon") ? Math.min(0.85, ruleRate + 0.07) : ruleRate;
+      if ((bottom && bottom.fertilityBuff > 0) || (top && top.fertilityBuff > 0)) {
+        chance = Math.max(app.FERTILITY_BOOST_CHANCE, Math.min(0.85, chance * 2));
+      }
+      return chance;
+    },
+
+    // Exact pregnancy chance on creampie for receiving party (honors worldRules.pregnancyRate, blood_moon, tea & fertility buffs)
     checkCreampiePregnancy: function (top, bottom, didCreampie, silentLog) {
       if (!didCreampie) return false;
       if (!top || !bottom || !top.live || !bottom.live) return false;
@@ -4871,18 +4901,12 @@ window.XianApp = window.XianApp || {};
         return false;
       }
 
-      var customPreg = (this.world && this.world.worldRules && this.world.worldRules.pregnancyRate !== undefined)
-        ? this.world.worldRules.pregnancyRate : app.PREGNANCY_CHANCE;
-      if (customPreg <= 0) return false;
-      var chance = (this.world && this.world.worldRules && this.world.worldRules.pregnancyRate !== undefined)
-        ? customPreg : ((this.world && this.world.worldEra === "blood_moon") ? 0.22 : app.PREGNANCY_CHANCE);
-      if (this.world && this.world.worldEra === "blood_moon" && customPreg > 0) chance = Math.min(0.85, chance + 0.07);
+      var chance = this.getEffectivePregnancyRate(top, bottom, this.world);
+      if (chance <= 0) return false;
       if (bottom.fertilityBuff > 0) {
         bottom.fertilityBuff--;
-        chance = Math.max(app.FERTILITY_BOOST_CHANCE, Math.min(0.85, chance * 2));
       } else if (top.fertilityBuff > 0) {
         top.fertilityBuff--;
-        chance = Math.max(app.FERTILITY_BOOST_CHANCE, Math.min(0.85, chance * 2));
       }
 
       if (Math.random() < chance) {
@@ -8820,11 +8844,18 @@ window.XianApp = window.XianApp || {};
               },
               {
                 label: "贈與易容符與 80 靈石助其遠遁",
-                desc: "結識對方 · 好感 +15 · 消耗 80 靈石",
+                desc: "須備 80 靈石 · 結識對方 · 好感 +15",
                 onPick: function () {
-                  w.money = Math.max(0, w.money - 80);
-                  fug.known = true; fug.love = clamp(fug.love + 15, 0, 100); fug.lastContactDay = curDay;
-                  Engine.addLog(pn + "暗中塞給" + app.pLink(fug) + "盤纏與易容符助其甩開追兵，對方銘記恩情（好感 +15）。", { aboutProtag: true, personIds: [0, fug.id] });
+                  if (w.money < 80) {
+                    Engine.emit("toast", "隨身靈石不足 80，無力資助盤纏！");
+                    Engine.addLog("【囊中羞澀】" + pn + "摸遍儲物袋不足 80 靈石，只能目送逃修倉促離去。", { aboutProtag: true, personIds: [0] });
+                    return;
+                  }
+                  w.money -= 80;
+                  fug.known = true;
+                  var lg20 = Engine.adjustLove(fug, 15);
+                  fug.lastContactDay = curDay;
+                  Engine.addLog(pn + "暗中塞給" + app.pLink(fug) + "盤纏與易容符助其甩開追兵，對方銘記恩情（好感 +" + lg20 + "）。", { aboutProtag: true, personIds: [0, fug.id] });
                 }
               },
               {
@@ -10665,8 +10696,8 @@ window.XianApp = window.XianApp || {};
       var protag = w.protagonist;
       var npc = this.getPerson(npcId);
       if (!npc || !npc.live) return;
-      if (npc.fly && !w.inImmortalRealm) {
-        this.emit("toast", npc.name + " 已飛升太虛仙域，凡塵靈鶴難以跨界傳遞！");
+      if (Boolean(npc.fly) !== Boolean(w.inImmortalRealm)) {
+        this.emit("toast", w.inImmortalRealm ? (npc.name + " 尚在凡間九州，仙凡相隔難以跨界贈禮！") : (npc.name + " 已飛升太虛仙域，凡塵靈鶴難以跨界傳遞！"));
         return;
       }
       if (this.isProtagRestricted(w)) {
@@ -12033,6 +12064,10 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var protag = w && w.protagonist;
       if (!w || !protag) return false;
+      if (protag.fly || w.inImmortalRealm) {
+        this.emit("toast", "你已飛升太虛仙域，無須再赴凡間九州暗市以物易物！");
+        return false;
+      }
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("前往黑市以物易物", w));
         return false;
@@ -12752,8 +12787,18 @@ window.XianApp = window.XianApp || {};
 
     requestSectIntro: function (npcId) {
       var w = this.world;
+      var protag = w && w.protagonist;
       var npc = this.getPerson(npcId);
-      if (!npc || !npc.known || !npc.live || npc.fly || npc.specialType) return null;
+      if (!w || !protag || !protag.live) return null;
+      if (protag.fly || w.inImmortalRealm) {
+        this.emit("toast", "你已飛升太虛仙域，凡間十宗人脈不再需要托人引薦！");
+        return null;
+      }
+      if (this.isProtagRestricted(w)) {
+        this.emit("toast", this.getProtagRestrictedMsg("請摯友引薦同門人脈", w));
+        return null;
+      }
+      if (!npc || !npc.known || !npc.live || npc.fly || npc.specialType || npc.isCauldron || this.isNpcAbducted(npc)) return null;
       if ((npc.enemyIds && npc.enemyIds.indexOf(0) !== -1) || npc.love < 75) {
         this.emit("toast", "需與對方好感達 75 以上且非仇敵，方可請其引薦同門人脈！");
         return null;
@@ -13703,6 +13748,10 @@ window.XianApp = window.XianApp || {};
     buyLocalSpecialty: function (sectId, specIdx) {
       var w = this.world;
       var protag = w.protagonist;
+      if (protag.fly || w.inImmortalRealm) {
+        this.emit("toast", "你已飛升太虛仙域，凡間各宗特產坊市已不再適用！");
+        return false;
+      }
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("逛當地坊市採買特產", w));
         return false;
@@ -15350,7 +15399,9 @@ window.XianApp = window.XianApp || {};
       auc.log.push("你舉牌喊價 " + nextPrice + " 靈石競標「" + lot.name + "」！") ;
 
       // Check rival NPC reaction (including Rich Devoted Non-Kin Lover Stepping In to Pay For You!)
-      var rivals = auc.rivalIds.map(function (id) { return this.getPerson(id); }.bind(this)).filter(Boolean);
+      var rivals = auc.rivalIds.map(function (id) { return this.getPerson(id); }.bind(this)).filter(function (r) {
+        return r && r.live && !r.fly && !r.isCauldron && !this.isNpcAbducted(r);
+      }.bind(this));
       var richLover = rivals.find(function (r) {
         return r.known && r.love >= 80 && !this.isBloodKin(protag, r) && (!r.enemyIds || r.enemyIds.indexOf(0) === -1);
       }.bind(this));
@@ -15741,7 +15792,7 @@ window.XianApp = window.XianApp || {};
           var np = w.persons[k];
           if (!np.live || !np.known || np.age < 15 || this.isNpcAbducted(np) || np.isCauldron) continue;
           if (curDaySlip < (np.resentmentUntilDay || 0)) continue;
-          if (np.fly && !w.inImmortalRealm) continue;
+          if (Boolean(np.fly) !== Boolean(w.inImmortalRealm)) continue;
           // Prefer starred, lovers, disciples, children, or notable rivals
           if (np.starred || np.partnerId === 0 || np.isConsortOfProtag || np.masterId === 0 ||
               (np.parents && np.parents.indexOf(0) !== -1) || np.love >= 20 || np.love <= -10) {
@@ -16398,7 +16449,7 @@ window.XianApp = window.XianApp || {};
         if (!np.live || !np.known || this.isNpcAbducted(np) || np.isCauldron) continue;
         if (curDayB < (np.resentmentUntilDay || 0)) continue;
         if ((np.enemyIds && np.enemyIds.indexOf(0) !== -1) || (protag.enemyIds && protag.enemyIds.indexOf(np.id) !== -1)) continue;
-        if (np.fly && !w.inImmortalRealm) continue;
+        if (Boolean(np.fly) !== Boolean(w.inImmortalRealm)) continue;
         if (np.partnerId === 0 || np.isConsortOfProtag || this.isBloodKin(protag, np) || np.love >= 35) {
           guests.push(np);
         }
@@ -16538,7 +16589,7 @@ window.XianApp = window.XianApp || {};
       var protag = w && w.protagonist;
       if (!w || !protag || !protag.live || this.isPostpartum(protag)) return null;
       var pool = (eligibleGuests || []).filter(function (x) {
-        return x && x.live && (!x.fly || w.inImmortalRealm) && x.age >= 16 && !this.isMarriedToOther(x) && !x.blessedMarriage &&
+        return x && x.live && (Boolean(x.fly) === Boolean(w.inImmortalRealm)) && x.age >= 16 && !this.isMarriedToOther(x) && !x.blessedMarriage &&
           !this.isNpcAbducted(x) && !x.isCauldron && !this.isPostpartum(x) && !this.isBloodKin(protag, x) &&
           !(x.enemyIds && x.enemyIds.indexOf(0) !== -1) && !(protag.enemyIds && protag.enemyIds.indexOf(x.id) !== -1);
       }.bind(this));
@@ -16659,8 +16710,7 @@ window.XianApp = window.XianApp || {};
       var dbBotHadYang = !pos.bottom.lostYang;
       var wasPreg2 = !!pos.bottom.pregnant;
       var blockedTea2 = !wasPreg2 && pos.bottom.contraceptiveBuff > 0;
-      var baseRate2 = (w.worldEra === "blood_moon") ? 0.22 : app.PREGNANCY_CHANCE;
-      var effRate2 = (pos.bottom.fertilityBuff > 0 || pos.top.fertilityBuff > 0) ? app.FERTILITY_BOOST_CHANCE : baseRate2;
+      var effRate2 = this.getEffectivePregnancyRate(pos.top, pos.bottom, w);
       var yangG2 = isFirst2 ? this.extractYuanYang(protag, soloCand) : 0;
       protag.lostYang = true;
       soloCand.lostYang = true;
@@ -16997,7 +17047,15 @@ window.XianApp = window.XianApp || {};
               app.Audio.chime();
             }
           } else {
-            if (c.costMoney) w.money = Math.max(0, w.money - c.costMoney);
+            if (c.costMoney && w.money < c.costMoney) {
+              Engine.emit("toast", "隨身靈石不足 " + c.costMoney + "，未能支應此項開銷！");
+              Engine.addLog("【囊中羞澀】你本欲為愛子" + app.pLink(child) + "籌資處置此事，惜靈石不足 " + c.costMoney + " 只得暫作溫言安撫。", {
+                aboutProtag: true, personIds: [0, child.id]
+              });
+              Engine.emit("tick", w);
+              return;
+            }
+            if (c.costMoney) w.money -= c.costMoney;
             if (c.money) w.money += c.money;
             if (c.contrib) w.sectContribution = (w.sectContribution || 0) + c.contrib;
             if (c.mode === "accept") w.equips.push(app.createRandomEquipment(clamp(child.levelL + 1, 2, 6)));
@@ -17434,8 +17492,7 @@ window.XianApp = window.XianApp || {};
       var botLewdBeforeC = Math.floor(pos.bottom.lewdness || 0);
       var wasPreg = !!pos.bottom.pregnant;
       var blockedTeaC = !wasPreg && pos.bottom.contraceptiveBuff > 0;
-      var baseRateC = (w.worldEra === "blood_moon") ? 0.22 : app.PREGNANCY_CHANCE;
-      var effRateC = (pos.bottom.fertilityBuff > 0 || pos.top.fertilityBuff > 0) ? app.FERTILITY_BOOST_CHANCE : baseRateC;
+      var effRateC = this.getEffectivePregnancyRate(pos.top, pos.bottom, w);
       var yangG = isFirst ? this.extractYuanYang(protag, npc) : 0;
       protag.lostYang = true;
       npc.lostYang = true;
@@ -18027,8 +18084,7 @@ window.XianApp = window.XianApp || {};
       var posC = { top: master, bottom: protag };
       var wasPregC = !!posC.bottom.pregnant;
       var blockedTeaCap = !wasPregC && posC.bottom.contraceptiveBuff > 0;
-      var baseRateCap = (w.worldEra === "blood_moon") ? 0.22 : app.PREGNANCY_CHANCE;
-      var effRateCap = (posC.bottom.fertilityBuff > 0 || posC.top.fertilityBuff > 0) ? app.FERTILITY_BOOST_CHANCE : baseRateCap;
+      var effRateCap = this.getEffectivePregnancyRate(posC.top, posC.bottom, w);
       var brokeC = this.breakRearVirginity(posC.top, posC.bottom, true);
       var pregC = this.checkCreampiePregnancy(posC.top, posC.bottom, true, true);
       if (w.stats) {
@@ -18234,8 +18290,7 @@ window.XianApp = window.XianApp || {};
         var botLewdBeforeS = Math.floor(posS.bottom.lewdness || 0);
         var wasPregS = !!posS.bottom.pregnant;
         var blockedTeaS = !wasPregS && posS.bottom.contraceptiveBuff > 0;
-        var baseRateS = (w.worldEra === "blood_moon") ? 0.22 : app.PREGNANCY_CHANCE;
-        var effRateS = (posS.bottom.fertilityBuff > 0 || posS.top.fertilityBuff > 0) ? app.FERTILITY_BOOST_CHANCE : baseRateS;
+        var effRateS = this.getEffectivePregnancyRate(posS.top, posS.bottom, w);
         var yangGS = isFirstS ? this.extractYuanYang(protag, master) : 0;
         protag.lostYang = true;
         master.lostYang = true;
@@ -18371,8 +18426,8 @@ window.XianApp = window.XianApp || {};
           return false;
         }
         var rescuers = this.getAllPersons().filter(function (x) {
-          return !x.isProtagonist && x.id !== master.id && x.live && !x.fly && x.known && x.love >= 75 && !x.isCauldron;
-        }).sort(function (a, b) { return b.atk - a.atk; });
+          return !x.isProtagonist && x.id !== master.id && x.live && !x.fly && x.known && x.love >= 75 && !x.isCauldron && !this.isNpcAbducted(x) && !this.isPostpartum(x);
+        }.bind(this)).sort(function (a, b) { return b.atk - a.atk; });
         if (rescuers.length === 0) {
           this.emit("toast", "目前尚無好感 ≥ 75 的在世摯愛可前來破陣營救！");
           return false;
@@ -18464,9 +18519,7 @@ window.XianApp = window.XianApp || {};
         var brokeV = Engine.breakRearVirginity(pos.top, pos.bottom, true);
         if (brokeV && pos.top.isProtagonist) yangG += 2;
         var blockedTeaF = !wasPreg && pos.bottom.contraceptiveBuff > 0;
-        var baseRateF = (w.worldEra === "blood_moon") ? 0.22 : app.PREGNANCY_CHANCE;
-        var effRateF = (pos.bottom.fertilityBuff > 0 || pos.top.fertilityBuff > 0)
-          ? app.FERTILITY_BOOST_CHANCE : baseRateF;
+        var effRateF = Engine.getEffectivePregnancyRate(pos.top, pos.bottom, w);
         var preg = Engine.checkCreampiePregnancy(pos.top, pos.bottom, true, true);
         foe.lust = clamp((foe.lust || 0) + 22, 0, 100);
         foe.sday = (foe.sday || 0) + 10;
@@ -19778,6 +19831,10 @@ window.XianApp = window.XianApp || {};
     upgradeCustomSect: function (part) {
       var w = this.world;
       if (!w || !w.customSectName || w.protagonist.fami !== 100) return false;
+      if (w.protagonist.fly || w.inImmortalRealm) {
+        this.emit("toast", "你已飛升太虛仙域，凡間自創宗門基業已交由後世弟子傳承！");
+        return false;
+      }
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("建設自創宗門殿宇", w));
         return false;
@@ -19815,6 +19872,10 @@ window.XianApp = window.XianApp || {};
       var protag = w && w.protagonist;
       if (!w || !w.customSectName || protag.fami !== 100) {
         this.emit("toast", "須先執掌自創仙宗方可刻立鎮派絕學道碑！");
+        return false;
+      }
+      if (protag.fly || w.inImmortalRealm) {
+        this.emit("toast", "你已飛升太虛仙域，凡間自創宗門道碑已成永世傳承！");
         return false;
       }
       if (this.isProtagRestricted(w)) {
@@ -20679,12 +20740,19 @@ window.XianApp = window.XianApp || {};
                       },
                       {
                         label: "飛鶴送去療傷靈丹助其自行脫身（耗 150 靈石）",
-                        desc: "穩妥保住自身安全，助弟子療傷歸山（好感 +4）",
+                        desc: "須備 150 靈石 · 穩妥保住自身安全，助弟子療傷歸山（好感 +4）",
                         onPick: function () {
-                          w.money = Math.max(0, w.money - 150);
+                          if (w.money < 150) {
+                            Engine.emit("toast", "隨身靈石不足 150，無法購置救急靈丹送援！");
+                            Engine.addLog("【靈石捉襟】" + app.pLink(protag) + "手頭不足 150 靈石未能寄出療傷靈丹，" + app.pLink(disc) + "只得負傷苦撐自行脫身。", {
+                              aboutProtag: true, highlight: "danger", personIds: [0, disc.id]
+                            });
+                            return;
+                          }
+                          w.money -= 150;
                           disc.atk = Math.min(Engine.getMaxAtk(disc, w), Math.round(disc.atk * 1.25));
-                          disc.love = clamp((disc.love || 0) + 4, 0, 100);
-                          Engine.addLog("【飛鶴馳援】" + app.pLink(protag) + "遣靈鶴送去療傷秘藥掩護" + app.pLink(disc) + "脫離險境歸峰靜養（好感 +4）。", {
+                          var lgD4 = Engine.adjustLove(disc, 4);
+                          Engine.addLog("【飛鶴馳援】" + app.pLink(protag) + "遣靈鶴送去療傷秘藥掩護" + app.pLink(disc) + "脫離險境歸峰靜養（好感 +" + lgD4 + "）。", {
                             aboutProtag: true, personIds: [0, disc.id]
                           });
                         }
@@ -21185,14 +21253,23 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var protag = w && w.protagonist;
       var disc = this.getPerson(discId);
-      if (!w || !protag || !disc || !disc.live || disc.fly || disc.masterId !== 0) {
-        this.emit("toast", "僅可為座下在世親傳弟子指定培養路線！");
+      if (w && protag && (protag.fly || w.inImmortalRealm)) {
+        this.emit("toast", "你已飛升太虛仙域，凡間門徒已各承衣缽不再親自指點路線！");
+        return false;
+      }
+      if (this.isProtagRestricted(w)) {
+        this.emit("toast", this.getProtagRestrictedMsg("指點親傳弟子專修路線", w));
+        return false;
+      }
+      if (!w || !protag || !disc || !disc.live || disc.fly || disc.masterId !== 0 || disc.isCauldron || this.isNpcAbducted(disc)) {
+        this.emit("toast", "僅可為座下在世自由之親傳弟子指定培養路線！");
         return false;
       }
       var tr = app.DISCIPLE_TRACKS && app.DISCIPLE_TRACKS[trackId];
       if (!tr) return false;
+      var oldDiscMax = this.getMaxAtk(disc, w);
       disc.discipleTrack = tr.id;
-      disc.atk = this.getMaxAtk(disc, w);
+      this.syncAtkPreserveRatio(disc, oldDiscMax, w);
       this.addLog("【因材施教】" + app.pLink(protag) + "為親傳弟子" + app.pLink(disc) + "定下「" + tr.name + "」專修路線（" + tr.desc + "）。", {
         aboutProtag: true, highlight: "gold", personIds: [0, disc.id]
       });
@@ -23043,6 +23120,10 @@ window.XianApp = window.XianApp || {};
     attemptRescueNpc: function (rescueId) {
       var w = this.world;
       var protag = w && w.protagonist;
+      if (w && protag && (protag.fly || w.inImmortalRealm)) {
+        this.emit("toast", "你已飛升太虛仙域，仙凡相隔無法親身下界強闖凡間敵巢！");
+        return false;
+      }
       if (!w || !protag || !protag.live || this.isProtagRestricted(w)) {
         this.emit("toast", "你自身尚處危困囚禁中，無法外出營救他人！");
         return false;
@@ -24212,8 +24293,7 @@ window.XianApp = window.XianApp || {};
       var botLewdB = Math.floor(pos.bottom.lewdness || 0);
       var wasPreg = !!pos.bottom.pregnant;
       var blockedT = !wasPreg && pos.bottom.contraceptiveBuff > 0;
-      var baseR = (w.worldEra === "blood_moon") ? 0.22 : app.PREGNANCY_CHANCE;
-      var effR = (pos.bottom.fertilityBuff > 0 || pos.top.fertilityBuff > 0) ? app.FERTILITY_BOOST_CHANCE : baseR;
+      var effR = this.getEffectivePregnancyRate(pos.top, pos.bottom, w);
       var yang2 = isFirst ? this.extractYuanYang(protag, npc) : 0;
       protag.lostYang = true;
       npc.lostYang = true;
@@ -24418,8 +24498,7 @@ window.XianApp = window.XianApp || {};
         var bLewdB = Math.floor(pos.bottom.lewdness || 0);
         var wasP = !!pos.bottom.pregnant;
         var bTea = !wasP && pos.bottom.contraceptiveBuff > 0;
-        var baseR = (w.worldEra === "blood_moon") ? 0.22 : app.PREGNANCY_CHANCE;
-        var effR = (pos.bottom.fertilityBuff > 0 || pos.top.fertilityBuff > 0) ? app.FERTILITY_BOOST_CHANCE : baseR;
+        var effR = Engine.getEffectivePregnancyRate(pos.top, pos.bottom, w);
         var yG = isFirst ? Engine.extractYuanYang(protag, lover) : 0;
         protag.lostYang = true; lover.lostYang = true;
         var brV = Engine.breakRearVirginity(pos.top, pos.bottom, true);
@@ -25209,8 +25288,7 @@ window.XianApp = window.XianApp || {};
                 var lewdB = Math.floor(pos.bottom.lewdness || 0);
                 var wasP = !!pos.bottom.pregnant;
                 var bTea = !wasP && pos.bottom.contraceptiveBuff > 0;
-                var baseR = (w.worldEra === "blood_moon") ? 0.22 : app.PREGNANCY_CHANCE;
-                var effR = (pos.bottom.fertilityBuff > 0 || pos.top.fertilityBuff > 0) ? app.FERTILITY_BOOST_CHANCE : baseR;
+                var effR = Engine.getEffectivePregnancyRate(pos.top, pos.bottom, w);
                 var yG = isFirst ? Engine.extractYuanYang(p, tHt) : 0;
                 p.lostYang = true; tHt.lostYang = true;
                 var brokeV = Engine.breakRearVirginity(pos.top, pos.bottom, true);
@@ -25379,7 +25457,7 @@ window.XianApp = window.XianApp || {};
       var protag = w && w.protagonist;
       if (!w || !protag || !protag.live || this.isProtagRestricted(w) || this.isPostpartum(protag)) return [];
       var all = this.getAllPersons().filter(function (x) {
-        if (!x || x.isProtagonist || !x.live || (x.fly && !w.inImmortalRealm) || !x.known || x.age < 16) return false;
+        if (!x || x.isProtagonist || !x.live || (Boolean(x.fly) !== Boolean(w.inImmortalRealm)) || !x.known || x.age < 16) return false;
         if (this.isNpcAbducted(x) || x.isCauldron || this.isPostpartum(x) || this.isBloodKin(protag, x)) return false;
         if (this.isMarriedToOther(x) || x.blessedMarriage) return false;
         if ((x.enemyIds && x.enemyIds.indexOf(0) !== -1) || (protag.enemyIds && protag.enemyIds.indexOf(x.id) !== -1)) return false;
@@ -25432,8 +25510,15 @@ window.XianApp = window.XianApp || {};
       }
       var cands = this.getSensualEncounterCandidates(kind);
       var target = forceTargetId ? cands.find(function (c) { return c.id === forceTargetId; }) : (cands.length ? cands[0] : null);
-      if (!target && forceTargetId) target = this.getPerson(forceTargetId);
-      if (!target || !target.live || this.isPostpartum(target) || this.isBloodKin(protag, target) || target.age < 16) {
+      if (!target && forceTargetId) {
+        var forcedCand = this.getPerson(forceTargetId);
+        if (forcedCand && !forcedCand.isProtagonist && forcedCand.live && Boolean(forcedCand.fly) === Boolean(w.inImmortalRealm) &&
+            !this.isNpcAbducted(forcedCand) && !forcedCand.isCauldron && !this.isPostpartum(forcedCand) &&
+            !this.isBloodKin(protag, forcedCand) && forcedCand.age >= 16 && this.evaluatePairRoles(protag, forcedCand, false).allowed) {
+          target = forcedCand;
+        }
+      }
+      if (!target || !target.live || (Boolean(target.fly) !== Boolean(w.inImmortalRealm)) || this.isPostpartum(target) || this.isBloodKin(protag, target) || target.age < 16) {
         var failHint = kind === "lactation_care_play"
           ? "需主角或好感 ≥ 45 之紅心道侶正值顯懷孕中晚期（≥4月）或泌乳靈期（可服用「靈泉催乳玉露」即刻開啟）！"
           : (kind === "jealous_punish" ? "需至少 1 位好感 ≥ 55、獨佔欲 ≥ 45 且攻受契合之知己方會吃醋登門！" : "目前暫無符合條件之熟識男修可觸發此奇遇！");
@@ -25457,8 +25542,7 @@ window.XianApp = window.XianApp || {};
         var botLewdBefore = Math.floor(pos.bottom.lewdness || 0);
         var wasPreg = !!pos.bottom.pregnant;
         var blockedTea = !wasPreg && pos.bottom.contraceptiveBuff > 0;
-        var baseRate = (w.worldEra === "blood_moon") ? 0.22 : app.PREGNANCY_CHANCE;
-        var effRate = (pos.bottom.fertilityBuff > 0 || pos.top.fertilityBuff > 0) ? app.FERTILITY_BOOST_CHANCE : baseRate;
+        var effRate = Engine.getEffectivePregnancyRate(pos.top, pos.bottom, w);
         var yangG = isFirst ? Engine.extractYuanYang(protag, partner) : 0;
         protag.lostYang = true;
         partner.lostYang = true;
@@ -27486,8 +27570,17 @@ window.XianApp = window.XianApp || {};
 
     closeSectTradeRoute: function (targetSectId) {
       var w = this.world;
+      var protag = w && w.protagonist;
       var fid = parseInt(targetSectId, 10);
       if (!w || !w.sectTradeRoutes) return false;
+      if (protag && (protag.fly || w.inImmortalRealm)) {
+        this.emit("toast", "你已飛升太虛仙域，凡間跨宗靈石商路交由下界門人打理即可！");
+        return false;
+      }
+      if (this.isProtagRestricted(w)) {
+        this.emit("toast", this.getProtagRestrictedMsg("調整跨宗靈石商路", w));
+        return false;
+      }
       var before = w.sectTradeRoutes.length;
       w.sectTradeRoutes = w.sectTradeRoutes.filter(function (r) { return r.sectId !== fid; });
       if (w.sectTradeRoutes.length < before) {
@@ -27786,6 +27879,10 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var protag = w && w.protagonist;
       if (!w || !protag || !protag.live) return false;
+      if (protag.fly || w.inImmortalRealm) {
+        this.emit("toast", "你已飛升太虛仙域，凡間九州地脈異火已無須下界收服！");
+        return false;
+      }
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("深入險境收服天地異火", w));
         return false;
@@ -29222,6 +29319,10 @@ window.XianApp = window.XianApp || {};
     buildSectWonder: function (wonderId) {
       var w = this.world;
       var protag = w && w.protagonist;
+      if (w && protag && (protag.fly || w.inImmortalRealm)) {
+        this.emit("toast", "你已飛升太虛仙域，凡間自創仙宗奇觀已交後世執掌！");
+        return false;
+      }
       if (!w || !protag || !protag.live || !w.customSectName || !w.customSect || protag.fami !== 100) {
         this.emit("toast", "須為自創仙宗開山宗主，方可於主峰興建「宗門奇觀建築」！");
         return false;
@@ -29891,6 +29992,10 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var protag = w && w.protagonist;
       if (!w || !protag || !protag.live) return false;
+      if (protag.fly || w.inImmortalRealm) {
+        this.emit("toast", "你已飛升太虛仙域，凡間九幽鬼市黑拍不再通仙界！");
+        return false;
+      }
       if (this.isProtagRestricted(w)) {
         this.emit("toast", this.getProtagRestrictedMsg("深夜潛入九幽鬼市", w));
         return false;
@@ -33950,10 +34055,15 @@ window.XianApp = window.XianApp || {};
               },
               {
                 label: "以 300 靈石向黑市鬼手暗購仙鑰拓印，獨占先機",
-                desc: "耗 300 靈石 · 獲器魂石 +4 · 突破率 +4% · 解鎖第二幕",
+                desc: "須備 300 靈石 · 獲器魂石 +4 · 突破率 +4% · 解鎖第二幕",
                 onPick: function () {
+                  if (w.money < 300) {
+                    Engine.emit("toast", "隨身靈石不足 300，黑市鬼手冷笑拒絕交出仙鑰拓印！");
+                    Engine.addLog("【靈石不足】" + pn + "囊中不足 300 靈石未能購得仙鑰拓印，待籌足靈石再探太古仙府線索。", { aboutProtag: true, personIds: [0] });
+                    return;
+                  }
                   st.stage = 1;
-                  w.money = Math.max(0, w.money - 300);
+                  w.money -= 300;
                   w.spiritDust = (w.spiritDust || 0) + 4;
                   protag.lvupBonus = (protag.lvupBonus || 0) + 4;
                   Engine.addLog("【太古仙府卷 · 第一幕】" + pn + "暗購拓印秘鑰搶得太古仙府先機（器魂石 +4、突破率 +4%）！", {
@@ -34179,10 +34289,15 @@ window.XianApp = window.XianApp || {};
             },
             {
               label: "耗 600 靈石向藥王谷秘庫交換生骨蓮與續脈靈膏",
-              desc: "無傷穩妥 · 器魂石 +4 · 解鎖終章",
+              desc: "須備 600 靈石 · 無傷穩妥 · 器魂石 +4 · 解鎖終章",
               onPick: function () {
+                if (w.money < 600) {
+                  Engine.emit("toast", "隨身靈石不足 600，藥王谷執事未能放行九轉生骨蓮！");
+                  Engine.addLog("【靈石不足】" + pn + "手頭不足 600 靈石未能換得九轉生骨蓮，只得暫回籌措靈資。", { aboutProtag: true, personIds: [0] });
+                  return;
+                }
                 st.stage = 2;
-                w.money = Math.max(0, w.money - 600);
+                w.money -= 600;
                 w.spiritDust = (w.spiritDust || 0) + 4;
                 Engine.addLog("【古玉殘魂卷 · 第二幕】" + pn + "以重金自藥王谷換齊九轉生骨蓮與續脈靈膏，準備啟陣塑身！", {
                   aboutProtag: true, highlight: "gold", personIds: [0]
@@ -34449,10 +34564,15 @@ window.XianApp = window.XianApp || {};
           var chG1 = [
             {
               label: "出資 350 靈石暗中拍下幽冥古玉符，順藤摸瓜查清賣主",
-              desc: "耗 350 靈石 · 獲器魂石 +5 · 突破率 +5% · 解鎖第二幕",
+              desc: "須備 350 靈石 · 獲器魂石 +5 · 突破率 +5% · 解鎖第二幕",
               onPick: function () {
+                if (w.money < 350) {
+                  Engine.emit("toast", "隨身靈石不足 350，無法拍下幽冥古玉符！");
+                  Engine.addLog("【靈石不足】" + pn + "囊中不足 350 靈石未能競下幽冥古玉符，待備足靈石再探鬼市線索。", { aboutProtag: true, personIds: [0] });
+                  return;
+                }
                 st.stage = 1;
-                w.money = Math.max(0, w.money - 350);
+                w.money -= 350;
                 w.spiritDust = (w.spiritDust || 0) + 5;
                 protag.lvupBonus = (protag.lvupBonus || 0) + 5;
                 Engine.addLog("【九幽鬼市卷 · 第一幕】" + pn + "拍下幽冥古玉符並鎖定幕後畫舫線索（器魂石 +5、突破率 +5%）！", { aboutProtag: true, highlight: "gold", personIds: [0] });

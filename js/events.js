@@ -2096,16 +2096,22 @@ window.XianApp = window.XianApp || {};
           },
           {
             label: "擲出遁霧符暗中引開追兵，事後茶樓密會",
-            desc: "耗 180 靈石 · 穩得對方好感 +22 · 器魂石 +3",
+            desc: "須備 180 靈石 · 穩得對方好感 +22 · 器魂石 +3",
             onPick: function () {
-              w.money = Math.max(0, w.money - 180);
+              if (w.money < 180) {
+                Engine.emit("toast", "隨身靈石不足 180，無法購置遁霧符引開追兵！");
+                Engine.addLog("【囊中羞澀】" + pn + "摸遍儲物袋不足 180 靈石，無奈錯過暗中解圍良機。", { aboutProtag: true, personIds: [0] });
+                return;
+              }
+              w.money -= 180;
               w.spiritDust = (w.spiritDust || 0) + 3;
+              var lg47 = 0;
               if (bidder47) {
                 bidder47.known = true;
-                bidder47.love = clampN(bidder47.love + 22, 0, 100);
+                lg47 = Engine.adjustLove(bidder47, 22);
                 bidder47.lastContactDay = curDay;
               }
-              Engine.addLog("【暗度陳倉】" + pn + "巧設遁霧引開劫修，" + (bidder47 ? app.pLink(bidder47) : bName47) + "脫險後於茶樓秘贈器魂石 ×3 致謝（好感 +22）！", {
+              Engine.addLog("【暗度陳倉】" + pn + "巧設遁霧引開劫修，" + (bidder47 ? app.pLink(bidder47) : bName47) + "脫險後於茶樓秘贈器魂石 ×3 致謝（好感 +" + (lg47 || 22) + "）！", {
                 aboutProtag: true, highlight: "gold", personIds: bidder47 ? [0, bidder47.id] : [0]
               });
             }
@@ -2331,15 +2337,21 @@ window.XianApp = window.XianApp || {};
           },
           {
             label: "耗 200 靈石引爆震天雷封洞，先保眾人性命",
-            desc: "穩妥護眾：好感 +18 · 鑄劍靈材 ×1 · 清譽 +6",
+            desc: "須備 200 靈石 · 穩妥護眾：好感 +18 · 鑄劍靈材 ×1 · 清譽 +6",
             onPick: function () {
-              w.money = Math.max(0, w.money - 200);
+              if (w.money < 200) {
+                Engine.emit("toast", "隨身靈石不足 200，未能湊齊震天雷陣材！");
+                Engine.addLog("【雷材不足】" + pn + "囊中不足 200 靈石難以引爆震天雷，只得倉促引眾退避礦口。", { aboutProtag: true, personIds: [0] });
+                return;
+              }
+              w.money -= 200;
               var o51 = randIntN(0, 7);
               w.ores[o51] = (w.ores[o51] || 0) + 1;
               Engine.checkForgeNatalSword();
               Engine.addReputation("righteous", 6);
-              if (ally51) { ally51.known = true; ally51.love = clampN(ally51.love + 18, 0, 100); }
-              Engine.addLog("【雷封礦道】" + pn + "果斷引爆震天雷阻斷妖潮，護著" + aName51 + "撤出並順手拾得「" + app.ORES[o51].name + "」×1（好感 +18）。", {
+              var lg51 = 0;
+              if (ally51) { ally51.known = true; lg51 = Engine.adjustLove(ally51, 18); }
+              Engine.addLog("【雷封礦道】" + pn + "果斷引爆震天雷阻斷妖潮，護著" + aName51 + "撤出並順手拾得「" + app.ORES[o51].name + "」×1（好感 +" + (lg51 || 18) + "）。", {
                 aboutProtag: true, highlight: "gold", personIds: ally51 ? [0, ally51.id] : [0]
               });
             }
@@ -2666,9 +2678,14 @@ window.XianApp = window.XianApp || {};
         choices: [
           {
             label: "耗 220 靈石佈下清靈大陣，斬妖並散藥濟民",
-            desc: "大功德降身：渡劫保命 +6% · 清譽 +18 · 心魔 -14 · 修為 +10%",
+            desc: "須備 220 靈石 · 大功德降身：渡劫保命 +6% · 清譽 +18 · 心魔 -14 · 修為 +10%",
             onPick: function () {
-              w.money = Math.max(0, w.money - 220);
+              if (w.money < 220) {
+                Engine.emit("toast", "隨身靈石不足 220，無法佈設全城清靈大陣！");
+                Engine.addLog("【靈石捉襟】" + pn + "手頭不足 220 靈石難以佈設全城清靈大陣，只得略施靈力驅散街頭殘霧。", { aboutProtag: true, personIds: [0] });
+                return;
+              }
+              w.money -= 220;
               protag.fuBonus = (protag.fuBonus || 0) + 6;
               Engine.addReputation("righteous", 18);
               w.heartDemon = Math.max(0, (w.heartDemon || 0) - 14);

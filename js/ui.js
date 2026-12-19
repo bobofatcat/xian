@@ -1383,7 +1383,7 @@ window.XianApp = window.XianApp || {};
       }
       if (peopleState.onlyRearVirgin && (!p.rearVirgin || p.age < 16)) return false;
       if (peopleState.onlyHasYang && (p.lostYang || p.age < 16)) return false;
-      if (peopleState.onlyCanDual && (!p.live || p.fly || p.age < 16 || p.love < E.getFeelThreshold(p) || (E.isBloodKin && E.isBloodKin(w.protagonist, p)) || (E.isNpcAbducted && E.isNpcAbducted(p)) || p.isCauldron || (E.isPostpartum && E.isPostpartum(p)))) return false;
+      if (peopleState.onlyCanDual && (!p.live || (Boolean(p.fly) !== Boolean(w.inImmortalRealm)) || p.age < 16 || p.love < E.getFeelThreshold(p) || (E.isBloodKin && E.isBloodKin(w.protagonist, p)) || (E.isNpcAbducted && E.isNpcAbducted(p)) || p.isCauldron || (E.isPostpartum && E.isPostpartum(p)))) return false;
       if (peopleState.onlyHostile && !((p.enemyIds && p.enemyIds.indexOf(0) !== -1) || p.wantedBounty > 0)) return false;
       if (peopleState.onlyCauldron && !p.isCauldron) return false;
       if (peopleState.onlyConstitution && !p.constitution) return false;
@@ -1683,7 +1683,10 @@ window.XianApp = window.XianApp || {};
         var atkLabel = isWantedDemon ? ("誅魔領賞 (" + p.wantedBounty + "靈石)") : (isFoeOfProtag ? "血仇襲擊" : "襲擊奪寶");
         var ppWaitLeft = (p.postpartumDays > 0 && p.lastPostpartumCareDay) ? Math.max(0, (p.lastPostpartumCareDay + 5) - curDaysTotal) : 0;
         var statusActHtml = "";
-        if (p.live && !p.fly) {
+        if (p.live && !p.fly && w.inImmortalRealm) {
+          statusActHtml = '<span class="mini-pill" style="border-color:rgba(148,163,184,0.45);color:#cbd5e1;">尚留凡間九州 · 仙凡隔界（可赴太虛仙域破界召引有緣摯愛／真靈飛升）</span>' +
+            (p.partnerId === 0 ? '<button type="button" class="btn btn-danger" data-npc-act="divorce" data-nid="' + p.id + '">解除凡塵婚契</button>' : "");
+        } else if (p.live && !p.fly) {
           statusActHtml =
             (!isAbd ? '<button type="button" class="btn btn-outline" data-open-gift="' + p.id + '">送禮</button>' : "") +
             (!isAbd ? '<button type="button" class="btn btn-outline" data-npc-act="visit" data-nid="' + p.id + '">拜訪</button>' : "") +
@@ -1713,7 +1716,12 @@ window.XianApp = window.XianApp || {};
         } else if (p.live && p.fly) {
           var canImmRecDual = w.inImmortalRealm && p.age >= 16 && !isBloodKinP && !E.isMarriedToOther(p) && !p.blessedMarriage && !(p.enemyIds && p.enemyIds.indexOf(0) !== -1);
           statusActHtml = '<span class="mini-pill" style="border-color:rgba(246,223,135,0.5);color:#f6df87;">已破界飛升 · 太虛仙域真仙</span>' +
-            (canImmRecDual ? '<button type="button" class="btn btn-pink" data-npc-act="intimate" data-nid="' + p.id + '">仙域重逢雙修</button>' : "");
+            (w.inImmortalRealm ? '<button type="button" class="btn btn-outline" data-open-gift="' + p.id + '">贈送仙禮</button>' : "") +
+            (w.inImmortalRealm ? '<button type="button" class="btn btn-outline" data-npc-act="visit" data-nid="' + p.id + '">仙府拜訪</button>' : "") +
+            (w.inImmortalRealm && p.age >= 16 && !isFoeOfProtag ? '<button type="button" class="btn btn-outline" data-npc-act="spar" data-nid="' + p.id + '">仙域切磋</button>' : "") +
+            (canImmRecDual ? '<button type="button" class="btn btn-pink" data-npc-act="intimate" data-nid="' + p.id + '">仙域重逢雙修</button>' : "") +
+            (w.inImmortalRealm && p.pregnant ? '<button type="button" class="btn btn-pink" data-npc-act="prenatal" data-nid="' + p.id + '">撫腹安胎</button>' : "") +
+            (w.inImmortalRealm && p.postpartumDays > 0 ? '<button type="button" class="btn btn-secondary" data-npc-act="postpartum" data-nid="' + p.id + '"' + (ppWaitLeft > 0 ? " disabled" : "") + '>' + (ppWaitLeft > 0 ? ("產後溫補（冷卻 " + ppWaitLeft + " 日）") : "產後溫補照料") + "</button>" : "");
         } else {
           statusActHtml =
             '<button type="button" class="btn btn-gold" data-revive="' + p.id + '">九轉還魂丹復活 (持' + w.dans[12] + ")</button>";
@@ -2781,7 +2789,11 @@ window.XianApp = window.XianApp || {};
     var w = E.world;
     var protag = w.protagonist;
     var npc = E.getPerson(npcId);
-    if (!npc || !npc.live || (npc.fly && !w.inImmortalRealm)) return;
+    if (!npc || !npc.live) return;
+    if (Boolean(npc.fly) !== Boolean(w.inImmortalRealm)) {
+      showToast(w.inImmortalRealm ? (npc.name + " 尚在凡間九州，仙凡相隔無法雙修，可先於太虛仙域破界召引其飛升！") : (npc.name + " 已飛升太虛仙域，凡塵難以相見！"));
+      return;
+    }
     if (E.isPostpartum && E.isPostpartum(protag)) {
       showToast("你正處於產後靜養保護期（尚餘 " + protag.postpartumDays + " 日），暫不可進行親密雙修！");
       return;
