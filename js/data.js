@@ -537,7 +537,11 @@ window.XianApp = window.XianApp || {};
     { id: "talisman_savant",      name: "神符制勝",   desc: "親手繪製 3 張以上仙家戰符，並於三回合策略鬥法中祭出靈符扭轉戰局",           reward: { money: 1800, dust: 4 }, rewardText: "1800 靈石、器魂石 +4" },
     { id: "salon_maestro",        name: "萬仙名流",   desc: "於洞府主持「萬仙雅集 · 道途特邀私宴」累計達 2 次，廣交九州高修名士",        reward: { money: 2000, yang: 2 }, rewardText: "2000 靈石、陽氣 +2" },
     { id: "sect_wonder_founder",  name: "不朽奇觀",   desc: "於自創仙宗任命滿 3 位護法／傳功長老，或建成任一座「宗門奇觀建築」",          reward: { money: 3200, dust: 6, realmKeys: 1 }, rewardText: "3200 靈石、器魂石 +6、上古秘鑰 ×1" },
-    { id: "ancestral_blessing",   name: "香火長明",   desc: "於洞府「家族祖祠」祭拜歷代先祖或開派先師靈位累計達 2 次，承接道韻庇佑",      reward: { money: 1600, dust: 3, danId: 10, danQty: 1 }, rewardText: "1600 靈石、器魂石 +3、洗髓丹 ×1" }
+    { id: "ancestral_blessing",   name: "香火長明",   desc: "於洞府「家族祖祠」祭拜歷代先祖或開派先師靈位累計達 2 次，承接道韻庇佑",      reward: { money: 1600, dust: 3, danId: 10, danQty: 1 }, rewardText: "1600 靈石、器魂石 +3、洗髓丹 ×1" },
+    { id: "ancient_treasure_hunter", name: "太古尋寶王", desc: "集齊 4 片上古殘圖並親赴「太古藏寶圖遺跡」完成尋寶探秘",                   reward: { money: 2400, dust: 5, realmKeys: 1 }, rewardText: "2400 靈石、器魂石 +5、上古秘鑰 ×1" },
+    { id: "grand_dao_wedding",       name: "仙侶同心典", desc: "與正室道侶盛大舉辦「仙門張燈盛典」或「九州萬仙共賀」合籍大典",             reward: { money: 2200, yang: 3 }, rewardText: "2200 靈石、陽氣 +3" },
+    { id: "divine_sense_eye",        name: "千里神識眼", desc: "修至出竅期以上並施展「元神出竅 · 千里神識掃描」累計達 2 次",               reward: { money: 2000, dust: 4 }, rewardText: "2000 靈石、器魂石 +4" },
+    { id: "arena_mastermind",        name: "演武操盤手", desc: "於「九州演武台焦點盤口」精準押中勝方（含暗助操盤）贏得彩金累計達 2 次",     reward: { money: 2500, dust: 4 }, rewardText: "2500 靈石、器魂石 +4" }
   ];
 
   // 10-Sect Affinity Perks (3 tiers based on total love sum across living known members of each sect)
@@ -4136,6 +4140,56 @@ window.XianApp = window.XianApp || {};
       lvupAdd: 4,
       deathSub: 6,
       desc: "需本宗版圖 ≥ 4 脈：宗主突破率永久 +4%、大境界渡劫致死率 -6%，助本宗代代飛升。"
+    }
+  ];
+
+  // v52 System 2: Grand Dao-Partner Wedding Ceremony Scales (本命道侶合籍大典規格)
+  app.WEDDING_SCALES = [
+    {
+      id: "quiet_abode",
+      name: "清幽洞府雙修儀",
+      color: "#F687B3",
+      costMoney: 0,
+      desc: "不擾俗世，於自家靈峰洞府焚香結契：後院和諧 +6、雙方突破感悟 +4%、收錄溫馨合籍記憶。"
+    },
+    {
+      id: "sect_grand",
+      name: "仙門張燈盛典",
+      color: "#F6DF87",
+      costMoney: 600,
+      desc: "本宗與交好摯友齊聚賀喜：廣收門人紅封賀禮、破境丹藥與器魂石，若席間有偏執愛慕者更可能引爆搶親插曲！"
+    },
+    {
+      id: "kyushu_banquet",
+      name: "九州萬仙共賀大典",
+      color: "#90CDF4",
+      costMoney: 1800,
+      desc: "遍發請柬邀全九州交好宗門遣使觀禮：狂攬十宗重金賀禮、上古秘鑰、純粹陽氣 +3 與通靈靈紋法寶，全九州好友好感齊升！"
+    }
+  ];
+
+  // v52 System 3: Out-of-Body Divine Sense Scan Modes (元神出竅 · 千里神識掃描)
+  app.DIVINE_SCAN_MODES = [
+    {
+      id: "sense_danger",
+      name: "千里預警 · 窺破陰謀",
+      color: "#FC8181",
+      costMoney: 200,
+      desc: "以元神神識覆蓋千里山河：開啟 90 日神識預警庇佑防範暗算、滌淨心魔 -5、道心意志 +3。"
+    },
+    {
+      id: "sense_treasure",
+      name: "靈眼探寶 · 鎖定奇珍",
+      color: "#F6DF87",
+      costMoney: 200,
+      desc: "穿透地脈禁制鎖定荒野遺寶：必得「上古殘圖碎片」×1、器魂石 +3 與散落靈石 +400！"
+    },
+    {
+      id: "sense_rescue",
+      name: "萬里鎖魂 · 追蹤故人",
+      color: "#90CDF4",
+      costMoney: 200,
+      desc: "若有故人遭擄受困，即時鎖定密室坐標令營救／脫逃機率暴增；若舉世太平則神識結識一位未知高階大能並提升好感！"
     }
   ];
 

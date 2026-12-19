@@ -1617,6 +1617,7 @@ window.XianApp = window.XianApp || {};
             (p.isFatedProdigy && !isAbd && !p.isCauldron ? '<button type="button" class="btn btn-gold" data-prodigy-act="' + p.id + ':befriend">天驕論道</button><button type="button" class="btn btn-danger" data-prodigy-act="' + p.id + ':snatch">截胡氣運機緣</button>' : "") +
             (p.postpartumDays > 0 && !isAbd ? '<button type="button" class="btn btn-secondary" data-npc-act="postpartum" data-nid="' + p.id + '"' + (ppWaitLeft > 0 ? " disabled" : "") + '>' + (ppWaitLeft > 0 ? ("產後溫補（冷卻 " + ppWaitLeft + " 日）") : "產後溫補照料") + "</button>" : "") +
             (canPropose ? '<button type="button" class="btn btn-gold" data-propose-npc="' + p.id + '">' + (p.isConsortOfProtag ? "扶正為正室道侶" : "主動求婚結契") + "</button>" : "") +
+            (p.partnerId === 0 && w.protagonist.partnerId === p.id && w.weddingCeremonyDoneForId !== p.id ? '<button type="button" class="btn btn-pink" data-wedding-ceremony="' + p.id + '">籌辦本命道侶合籍大典</button>' : "") +
             (canConsort ? '<button type="button" class="btn btn-secondary" data-bestow-consort="' + p.id + '">冊封側君道伴</button>' : "") +
             (p.isConsortOfProtag ? '<button type="button" class="btn btn-ghost" data-revoke-consort="' + p.id + '">解除側君名分</button>' : "") +
             (canMatchmake ? '<button type="button" class="btn btn-gold" data-open-matchmake="' + p.id + '">為愛子撮合道侶</button>' : "") +
@@ -3191,6 +3192,7 @@ window.XianApp = window.XianApp || {};
         '<button type="button" class="tab-btn' + (expeditionTab === "tower" ? " active" : "") + '" data-etab="tower">九霄試煉塔 (' + clearedFloors + '/9)</button>' +
         '<button type="button" class="tab-btn' + (expeditionTab === "bounties" ? " active" : "") + '" data-etab="bounties">宗門月度懸賞板</button>' +
         '<button type="button" class="tab-btn' + (expeditionTab === "scheme" ? " active" : "") + '" data-etab="scheme">暗林算計 · 奪壽</button>' +
+        '<button type="button" class="tab-btn' + (expeditionTab === "treasure" ? " active" : "") + '" data-etab="treasure">藏寶 · 神識 · 盤口</button>' +
       "</div>";
 
     var body = "";
@@ -3432,6 +3434,61 @@ window.XianApp = window.XianApp || {};
       }).join("") + "</div></div>";
 
       body = schemeBanner + pactCard + statusCard + gambitHtml + schemeHtml;
+    } else if (expeditionTab === "treasure") {
+      var shardsT = w.treasureMapShards || 0;
+      var curQT = w.year * 4 + Math.floor((w.month - 1) / 3);
+      var canBuySh = w.lastShardBuyQuarter !== curQT && w.money >= 380;
+      var canLaunchMap = shardsT >= 4;
+      var canScanD = protag.levelL >= 4 && w.lastDivineScanQuarter !== curQT && w.money >= 200;
+      var warnDaysLeft = Math.max(0, (w.divineWarnUntilDay || 0) - E.getTotalDays(w));
+      var matchA = E.ensureArenaMatchup ? E.ensureArenaMatchup(w) : null;
+      var fAObj = matchA ? E.getPerson(matchA.idA) : null;
+      var fBObj = matchA ? E.getPerson(matchA.idB) : null;
+      var canWager = w.lastArenaWagerSeason !== curQT && !!fAObj && !!fBObj;
+      var hasBreakTf = (w.talismans && w.talismans.break_armor) || 0;
+
+      var treasureCard = '<div class="stat-card" style="margin-bottom:12px;border-left:3px solid #f6df87;">' +
+        '<div class="stat-row"><strong class="accent-gold">太古藏寶圖 · 上古殘圖拼湊（集齊 4 片啟程尋寶）</strong><span class="abode-lv-badge">已集 ' + shardsT + ' / 4 片</span></div>' +
+        '<div class="muted" style="margin-top:4px;">殘圖來源：散修探墟、身外化身四海尋寶、出竅神識靈眼探寶，或每季於雲夢暗市蒐購 1 片。拼成完整藏寶圖可親破太古仙帝三殿奪取套裝重寶、極品丹藥或沉睡異火！</div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">' +
+          '<button type="button" id="btn-buy-shard" class="btn btn-outline btn-sm"' + (!canBuySh ? " disabled" : "") + '>' + (w.lastShardBuyQuarter === curQT ? "本季暗市殘圖已購" : "雲夢暗市蒐購殘圖 (380靈石)") + "</button>" +
+          '<button type="button" id="btn-launch-treasure" class="btn btn-gold btn-sm"' + (!canLaunchMap ? " disabled" : "") + '>' + (canLaunchMap ? "拼齊殘圖 · 啟程太古藏寶遺跡！" : ("尚缺 " + (4 - shardsT) + " 片上古殘圖")) + "</button>" +
+        "</div></div>";
+
+      var divineCard = '<div class="stat-card" style="margin-bottom:12px;border-left:3px solid #90CDF4;">' +
+        '<div class="stat-row"><strong style="color:#90CDF4;">元神出竅 · 千里神識掃描（出竅期解鎖 · 每季一次 · 200 靈石）</strong>' +
+          '<span class="abode-lv-badge">' + (warnDaysLeft > 0 ? ("神識預警餘 " + warnDaysLeft + " 日") : (protag.levelL < 4 ? "需出竅期" : (w.lastDivineScanQuarter === curQT ? "本季已施展" : "元神充盈"))) + "</span></div>" +
+        '<div class="abode-grid" style="margin-top:8px;">' + (app.DIVINE_SCAN_MODES || []).map(function (dm) {
+          return '<div class="abode-card" style="border-left:3px solid ' + dm.color + ';">' +
+            '<div><strong style="color:' + dm.color + ';">' + escHtml(dm.name) + '</strong>' +
+            '<div class="item-card-desc" style="margin-top:4px;">' + escHtml(dm.desc) + '</div></div>' +
+            '<div class="item-card-actions"><button type="button" class="btn btn-gold btn-sm" data-divine-scan="' + dm.id + '"' + (!canScanD ? " disabled" : "") + '>' + (protag.levelL < 4 ? "需達出竅期" : (w.lastDivineScanQuarter === curQT ? "本季已掃描" : "施展神識掃描 (200石)")) + "</button></div>" +
+          "</div>";
+        }).join("") + "</div></div>";
+
+      var arenaCard = '<div class="stat-card" style="border-left:3px solid #fc8181;">' +
+        '<div class="stat-row"><strong class="accent-pink">九州演武台 · 本季焦點對決盤口與暗中助威（每季一次）</strong><span class="abode-lv-badge">' + (w.lastArenaWagerSeason === curQT ? "本季已開獎" : "開盤押注中") + "</span></div>" +
+        (fAObj && fBObj
+          ? '<div class="abode-grid" style="margin:8px 0;">' +
+              '<div class="abode-card" style="border-left:3px solid #90CDF4;">' +
+                '<div class="stat-row"><strong class="p-link" data-pid="' + fAObj.id + '">' + escHtml(fAObj.name) + '（甲方）</strong><span class="abode-lv-badge">賠率 ' + matchA.oddsA + '×</span></div>' +
+                '<div class="muted" style="margin-top:4px;">' + escHtml(E.getSectJobText(fAObj)) + ' · ' + app.getRealmText(fAObj.levelL, fAObj.levelS) + ' · 武力 ' + app.formatNum(fAObj.atk) + '</div>' +
+              "</div>" +
+              '<div class="abode-card" style="border-left:3px solid #fc8181;">' +
+                '<div class="stat-row"><strong class="p-link" data-pid="' + fBObj.id + '">' + escHtml(fBObj.name) + '（乙方）</strong><span class="abode-lv-badge">賠率 ' + matchA.oddsB + '×</span></div>' +
+                '<div class="muted" style="margin-top:4px;">' + escHtml(E.getSectJobText(fBObj)) + ' · ' + app.getRealmText(fBObj.levelL, fBObj.levelS) + ' · 武力 ' + app.formatNum(fBObj.atk) + '</div>' +
+              "</div>" +
+            "</div>" +
+            '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">' +
+              '<select id="sel-wager-stake" style="width:auto;min-width:120px;"><option value="200">押注 200 靈石</option><option value="500">押注 500 靈石</option><option value="1000">押注 1000 靈石</option></select>' +
+              '<select id="sel-wager-assist" style="flex:1;min-width:200px;"><option value="none">單純觀戰押注（無額外手段）</option><option value="boost_ally">暗贈符丹助陣（勝率 +22% · 對方好感 +12 · ' + (hasBreakTf > 0 ? "耗破甲符×1" : "耗250靈石") + '）</option><option value="sabotage_foe">神識干擾敵手（勝率 +18% · 心魔+3/魔威+5 · 25%敗露結仇）</option></select>' +
+              '<button type="button" class="btn btn-gold btn-sm" data-wager-side="A"' + (!canWager ? " disabled" : "") + '>押「' + escHtml(fAObj.name) + '」勝</button>' +
+              '<button type="button" class="btn btn-pink btn-sm" data-wager-side="B"' + (!canWager ? " disabled" : "") + '>押「' + escHtml(fBObj.name) + '」勝</button>' +
+            "</div>"
+          : '<div class="muted" style="margin-top:6px;">本季九州演武台休市。</div>') +
+      "</div>";
+
+      body = treasureCard + divineCard + arenaCard;
     }
 
     openSheet("秘境歷練與暗林算計", tabs + body, "expedition");
@@ -4150,13 +4207,14 @@ window.XianApp = window.XianApp || {};
             '<div class="item-grid">' + (app.TALISMANS || []).map(function (tf) {
               var holdT = tInv[tf.id] || 0;
               var can1 = w.money >= tf.costMoney && dustHave >= tf.costDust && (!tf.needHerb || totHerbsT >= 1);
+              var can3 = w.money >= tf.costMoney * 3 && dustHave >= tf.costDust * 3 && (!tf.needHerb || totHerbsT >= 3);
               return '<div class="item-card" style="border-left:3px solid ' + tf.color + ';">' +
                 '<div class="item-card-top"><strong style="color:' + tf.color + ';">' + escHtml(tf.name) + '</strong><span class="abode-lv-badge">持 ' + holdT + ' 張</span></div>' +
                 '<div class="item-card-desc">' + escHtml(tf.desc) + '</div>' +
                 '<div style="font-size:11.5px;" class="muted">耗材：' + tf.costMoney + '靈石 + 器魂石×' + tf.costDust + (tf.needHerb ? ' + 任意靈草×1' : '') + '</div>' +
                 '<div class="item-card-actions">' +
                   '<button type="button" class="btn btn-gold btn-sm" data-craft-talisman="' + tf.id + ':1"' + (!can1 ? " disabled" : "") + '>繪製 1 張</button>' +
-                  '<button type="button" class="btn btn-outline btn-sm" data-craft-talisman="' + tf.id + ':3">連繪 3 張</button>' +
+                  '<button type="button" class="btn btn-outline btn-sm" data-craft-talisman="' + tf.id + ':3"' + (!can3 ? " disabled" : "") + '>連繪 3 張</button>' +
                 "</div></div>";
             }).join("") + "</div></div>";
         })() +
@@ -4930,7 +4988,7 @@ window.XianApp = window.XianApp || {};
               return '<option value="' + c.id + '"' + (curId === c.id ? " selected" : "") + '>' + escHtml(c.name) + '（' + app.getRealmText(c.levelL, c.levelS) + ' · 好感' + Math.floor(c.love || 0) + '）</option>';
             }).join("");
             return '<div class="abode-card" style="border-left:3px solid ' + seat.color + ';">' +
-              '<div><div class="stat-row"><strong style="color:' + seat.color + ';">' + escHtml(seat.name) + '</strong><span class="abode-lv-badge">' + (curObj && curObj.live ? escHtml(curObj.name) : "空缺") + "</span></div>" +
+              '<div><div class="stat-row"><strong style="color:' + seat.color + ';">' + escHtml(seat.name) + '</strong><span class="abode-lv-badge">' + (curObj && curObj.live ? (escHtml(curObj.name) + (curObj.fly ? " (已飛升)" : "")) : "空缺") + "</span></div>" +
               '<div class="item-card-desc" style="margin-top:4px;">' + escHtml(seat.desc) + '</div>' +
               '<div style="margin-top:6px;"><select id="sel-officer-' + sk + '" style="width:100%;">' + optsO + "</select></div></div>" +
               '<div class="item-card-actions"><button type="button" class="btn btn-gold btn-sm" data-assign-officer="' + sk + '">確認授職</button></div>' +
@@ -7729,6 +7787,33 @@ window.XianApp = window.XianApp || {};
       var worAnc = ev.target.closest("[data-worship-anc]");
       if (worAnc) {
         if (E.worshipAncestors(worAnc.getAttribute("data-worship-anc")) && currentSheetMode === "abode") openAbodeModal();
+        return;
+      }
+      var wedCer = ev.target.closest("[data-wedding-ceremony]");
+      if (wedCer) {
+        var spIdW = parseInt(wedCer.getAttribute("data-wedding-ceremony"), 10);
+        if (E.promptGrandWeddingCeremony(spIdW) && currentSheetMode === "person") closeSheet();
+        return;
+      }
+      if (ev.target.id === "btn-buy-shard") {
+        if (E.buyTreasureMapShard() && currentSheetMode === "expedition") openExpeditionModal();
+        return;
+      }
+      if (ev.target.id === "btn-launch-treasure") {
+        if (E.launchTreasureMapExpedition() && currentSheetMode === "expedition") closeSheet();
+        return;
+      }
+      var divScan = ev.target.closest("[data-divine-scan]");
+      if (divScan) {
+        if (E.castDivineSenseScan(divScan.getAttribute("data-divine-scan")) && currentSheetMode === "expedition") openExpeditionModal();
+        return;
+      }
+      var wagerBtn = ev.target.closest("[data-wager-side]");
+      if (wagerBtn) {
+        var wSide = wagerBtn.getAttribute("data-wager-side");
+        var wStakeEl = $("sel-wager-stake");
+        var wAssistEl = $("sel-wager-assist");
+        if (E.placeTournamentWager(wSide, wStakeEl ? wStakeEl.value : 200, wAssistEl ? wAssistEl.value : "none") && currentSheetMode === "expedition") openExpeditionModal();
         return;
       }
       if (ev.target.id === "btn-attend-fest") {
