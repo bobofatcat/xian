@@ -1430,8 +1430,9 @@ window.XianApp = window.XianApp || {};
     var maxAtk = E.getMaxAtk(p, w);
     var heart = E.getHeartStage(p);
 
-    var statusText = !p.live ? '<span class="accent-red">已隕落</span>'
-      : (p.fly ? '<span class="accent-gold">已飛升上界</span>' : '<span class="accent-jade">在世修行</span>');
+    var statusText = (!p.live ? '<span class="accent-red">已隕落</span>'
+      : (p.fly ? '<span class="accent-gold">已飛升上界</span>' : '<span class="accent-jade">在世修行</span>')) +
+      (p.tribulationCleared ? (' <span class="rel-pill rel-pill-spouse">同心共劫 · ' + escHtml(p.tribulationTitle || "生死同契") + "</span>") : "");
 
     var pregHtml = "";
     if (p.pregnant) {
@@ -1544,6 +1545,7 @@ window.XianApp = window.XianApp || {};
             (canReqIntro ? '<button type="button" class="btn btn-secondary" data-req-intro="' + p.id + '">請他引薦同門</button>' : "") +
             (canInviteAbode ? '<button type="button" class="btn btn-secondary" data-invite-abode="' + p.id + '">飛鴿邀至洞府小住</button>' : "") +
             (!isAbd && p.age >= 16 && !isBloodKinP && !p.isCauldron && !E.isMarriedToOther(p) && !p.blessedMarriage && !(p.enemyIds && p.enemyIds.indexOf(0) !== -1) && (p.partnerId === 0 || p.isConsortOfProtag || p.love >= 55) ? '<button type="button" class="btn btn-outline" data-travel-comp="' + p.id + '">攜手同遊名山</button>' : "") +
+            (E.canTriggerPartnerTribulation && E.canTriggerPartnerTribulation(p, w) ? '<button type="button" class="btn btn-pink" data-partner-trib="' + p.id + '">共渡情劫心魔支線</button>' : "") +
             (canApprentice ? '<button type="button" class="btn btn-gold" data-apprentice="' + p.id + '">行禮拜師求藝（成功率 ' + appPct + '%）</button>' : "") +
             (canRecruit ? '<button type="button" class="btn btn-gold" data-recruit-disciple="' + p.id + '">收為親傳弟子</button>' : "") +
             (p.age >= 16 && !isAbd && !isBloodKinP ? '<button type="button" class="btn btn-pink" data-npc-act="intimate" data-nid="' + p.id + '">親密雙修 / 多人共修</button>' : "") +
@@ -1553,6 +1555,7 @@ window.XianApp = window.XianApp || {};
             (canConsort ? '<button type="button" class="btn btn-secondary" data-bestow-consort="' + p.id + '">冊封側君道伴</button>' : "") +
             (p.isConsortOfProtag ? '<button type="button" class="btn btn-ghost" data-revoke-consort="' + p.id + '">解除側君名分</button>' : "") +
             (canMatchmake ? '<button type="button" class="btn btn-gold" data-open-matchmake="' + p.id + '">為愛子撮合道侶</button>' : "") +
+            (!isAbd ? '<button type="button" class="btn btn-secondary" data-extend-life="' + p.id + '">賜仙靈延壽丹 +100年 (持' + w.dans[13] + ')</button>' : "") +
             (!isAbd ? '<button type="button" class="btn btn-outline" data-start-duel="' + p.id + '">三回合策略鬥法</button>' : "") +
             (!isAbd ? '<button type="button" class="btn btn-danger" data-npc-act="attack" data-nid="' + p.id + '">' + atkLabel + "</button>" : "");
         } else if (p.live && p.fly) {
@@ -1561,8 +1564,7 @@ window.XianApp = window.XianApp || {};
             (canImmRecDual ? '<button type="button" class="btn btn-pink" data-npc-act="intimate" data-nid="' + p.id + '">仙域重逢雙修</button>' : "");
         } else {
           statusActHtml =
-            '<button type="button" class="btn btn-gold" data-revive="' + p.id + '">九轉還魂丹復活 (持' + w.dans[12] + ")</button>" +
-            '<button type="button" class="btn btn-secondary" data-extend-life="' + p.id + '">仙靈延壽丹 +100年 (持' + w.dans[13] + ")</button>";
+            '<button type="button" class="btn btn-gold" data-revive="' + p.id + '">九轉還魂丹復活 (持' + w.dans[12] + ")</button>";
         }
         actionsBar = '<div class="profile-section" style="display:flex;flex-wrap:wrap;gap:8px;">' +
           '<button type="button" class="btn ' + (p.starred ? "btn-gold" : "btn-outline") + '" data-toggle-star="' + p.id + '">' + (p.starred ? "已關注（點擊取消）" : "加入關注列表") + "</button>" +
@@ -2987,7 +2989,7 @@ window.XianApp = window.XianApp || {};
     var clearedFloors = w.towerFloorCleared || 0;
     var tabs =
       '<div class="tab-bar">' +
-        '<button type="button" class="tab-btn' + (expeditionTab === "realms" ? " active" : "") + '" data-etab="realms">五大秘境定向歷練</button>' +
+        '<button type="button" class="tab-btn' + (expeditionTab === "realms" ? " active" : "") + '" data-etab="realms">八大秘境深層探險</button>' +
         '<button type="button" class="tab-btn' + (expeditionTab === "storyArcs" ? " active" : "") + '" data-etab="storyArcs">宿命連環卷</button>' +
         '<button type="button" class="tab-btn' + (expeditionTab === "tower" ? " active" : "") + '" data-etab="tower">九霄試煉塔 (' + clearedFloors + '/9)</button>' +
         '<button type="button" class="tab-btn' + (expeditionTab === "bounties" ? " active" : "") + '" data-etab="bounties">宗門月度懸賞板</button>' +
@@ -3012,22 +3014,36 @@ window.XianApp = window.XianApp || {};
           "</div>"
         : "";
 
-      var realmBannerHtml = app.SCENE_BANNERS ? renderSceneBannerHtml(app.SCENE_BANNERS.bamboo, "三層互動歷練 · 奇遇與險境並存") : "";
-      body = realmBannerHtml + '<div style="margin-bottom:12px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;">' +
-          '<span>持有靈石：<strong class="accent-gold">' + app.formatNum(w.money) + '</strong> · 秘境歷練為結識各宗男修與高階大能之主要途徑</span>' +
+      var realmBannerHtml = app.SCENE_BANNERS ? renderSceneBannerHtml(app.SCENE_BANNERS.bamboo, "三層＋隱藏第四層互動歷練 · 天象異變與奇遇並存") : "";
+      var phenState = w.realmPhenomenon;
+      var phenRealm = phenState ? (app.SECRET_REALMS || []).find(function (r) { return r.id === phenState.realmId; }) : null;
+      var phenInfo = phenState ? (app.REALM_PHENOMENA || []).find(function (ph) { return ph.id === phenState.phenomenonId; }) : null;
+      var curMkR = w.year + "_" + w.month;
+      var runsUsedR = (w.realmRunsMonthKey === curMkR ? (w.realmRunsThisMonth || 0) : 0);
+      var phenBannerHtml = (phenRealm && phenInfo)
+        ? '<div class="stat-card" style="margin-bottom:10px;border-left:3px solid ' + phenInfo.color + ';">' +
+            '<div class="stat-row"><strong style="color:' + phenInfo.color + ';">本月秘境天象異變 · ' + escHtml(phenRealm.name) + '【' + escHtml(phenInfo.name) + '】</strong>' +
+            '<span class="abode-lv-badge">上古秘鑰：' + (w.realmKeys || 0) + ' 枚 · 本月歷練 ' + runsUsedR + '/3</span></div>' +
+            '<div class="muted" style="margin-top:4px;">' + escHtml(phenInfo.desc) + '（通關第三層後可憑秘鑰或天象異變免費開啟「隱藏第四層 · 太古遺府」！）</div>' +
+          "</div>"
+        : "";
+      body = realmBannerHtml + phenBannerHtml + '<div style="margin-bottom:12px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;">' +
+          '<span>持有靈石：<strong class="accent-gold">' + app.formatNum(w.money) + '</strong> · 深入八大秘境結識十宗男修、奪取靈紋重寶與隱藏遺府</span>' +
           '<div style="display:flex;align-items:center;gap:6px;"><span class="muted">同行旅伴：</span><select id="sel-exp-comp" style="width:auto;">' + compOpts + "</select></div>" +
         "</div>" +
         resBanner +
         '<div class="realm-grid">' + (app.SECRET_REALMS || []).map(function (rm) {
           var locked = protag.levelL < rm.minRealm;
-          return '<div class="realm-card" style="border-left:3px solid ' + rm.color + ';">' +
+          var isPhenHere = !!(phenRealm && phenRealm.id === rm.id && phenInfo);
+          return '<div class="realm-card" style="border-left:3px solid ' + rm.color + ';' + (isPhenHere ? "box-shadow:0 0 0 1px " + phenInfo.color + " inset;" : "") + '">' +
             '<div>' +
               '<div class="stat-row"><strong style="color:' + rm.color + ';font-size:15px;">' + escHtml(rm.name) + '</strong><span class="mini-pill">風險：' + rm.risk + "</span></div>" +
+              (isPhenHere ? ('<div style="margin-top:4px;"><span class="rel-pill" style="border-color:' + phenInfo.color + ';color:' + phenInfo.color + ';">本月異變 · ' + escHtml(phenInfo.name) + "</span></div>") : "") +
               '<div class="item-card-desc" style="margin-top:6px;">' + escHtml(rm.focus) + "</div>" +
-              '<div class="muted" style="margin-top:6px;">門檻：' + app.REALMS[rm.minRealm].name + '期以上 · 盤纏 ' + rm.costMoney + " 靈石 · 三層互動歷練（5日）</div>" +
+              '<div class="muted" style="margin-top:6px;">門檻：' + app.REALMS[rm.minRealm].name + '期以上 · 盤纏 ' + rm.costMoney + " 靈石 · 3+1層互動歷練（5日）</div>" +
             "</div>" +
             '<div class="item-card-actions">' +
-              '<button type="button" class="btn btn-gold btn-sm" data-run-realm="' + rm.id + '"' + (locked ? " disabled" : "") + '>' + (locked ? ("需達" + app.REALMS[rm.minRealm].name + "期") : "進入三層互動探險") + "</button>" +
+              '<button type="button" class="btn btn-gold btn-sm" data-run-realm="' + rm.id + '"' + ((locked || runsUsedR >= 3) ? " disabled" : "") + '>' + (locked ? ("需達" + app.REALMS[rm.minRealm].name + "期") : (runsUsedR >= 3 ? "本月已探滿3次" : "進入深層互動探險")) + "</button>" +
             "</div>" +
           "</div>";
         }).join("") + "</div>";
@@ -3615,7 +3631,41 @@ window.XianApp = window.XianApp || {};
             }).join("") + "</div>");
     } else if (abodeTab === "manuals") {
       var mans = w.manuals || {};
-      body = '<div style="margin-bottom:10px;">洞府秘技書閣收錄八門上古修仙奇功，可消耗靈石與陽氣研習精進（亦可於地下拍賣行與正魔大戰免費習得）。持有：<strong class="accent-gold">' + app.formatNum(w.money) + ' 靈石</strong> · <strong class="accent-pink">' + w.yang + " 陽氣</strong></div>" +
+      var cArt = w.customArt;
+      var cPathMap = app.CUSTOM_ART_PATHS || {};
+      var cTiers = app.CUSTOM_ART_TIERS || ["", "人階自創", "玄階自創", "地階鎮宗", "天階無上", "仙品大道"];
+      var nextT = cArt ? (cArt.tier + 1) : 1;
+      var reqLvArt = nextT === 1 ? 2 : Math.min(7, nextT + 1);
+      var goldArt = 900 * nextT;
+      var dustArt = nextT === 1 ? 3 : (2 * nextT);
+      var yangArt = nextT === 1 ? 2 : nextT;
+      var customArtBox = "";
+      if (!cArt) {
+        var pathOptsArt = Object.keys(cPathMap).map(function (pk) {
+          return '<option value="' + pk + '">' + escHtml(cPathMap[pk].name) + " — " + escHtml(cPathMap[pk].desc) + "</option>";
+        }).join("");
+        customArtBox = '<div class="stat-card" style="margin-bottom:14px;border-left:3px solid #f6df87;">' +
+          '<div class="stat-row"><strong class="accent-gold">本命道統 · 開創自創絕學（金丹期解鎖）</strong><span class="abode-lv-badge">可推演至仙品 Lv.5</span></div>' +
+          '<div class="muted" style="margin-top:4px;">將畢生感悟熔鑄為專屬本命絕學！常駐提升境界核心屬性、直接取代三回合策略鬥法「秘技絕招」，並可銘刻玉簡傳授予摯愛、弟子與自創宗門！</div>' +
+          '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center;">' +
+            '<input type="text" id="inp-custom-art-name" maxlength="10" placeholder="自訂絕學名號（如：太虛斬情劍訣）" value="' + escHtml((app.CUSTOM_ART_NAME_PRESETS && app.CUSTOM_ART_NAME_PRESETS[0]) || "太虛斬情劍訣") + '" style="max-width:210px;" />' +
+            '<button type="button" id="btn-rand-art-name" class="btn btn-outline btn-sm">隨機取名</button>' +
+            '<select id="sel-custom-art-path" style="flex:1;min-width:220px;">' + pathOptsArt + "</select>" +
+            '<button type="button" id="btn-create-custom-art" class="btn btn-gold btn-sm"' + (w.protagonist.levelL < 2 ? " disabled" : "") + '>' + (w.protagonist.levelL < 2 ? "需達金丹期" : ("開創絕學 (" + goldArt + "靈石+" + dustArt + "器魂石+" + yangArt + "陽氣)")) + "</button>" +
+          "</div></div>";
+      } else {
+        var curP = cPathMap[cArt.path] || cPathMap.sword;
+        customArtBox = '<div class="stat-card" style="margin-bottom:14px;border-left:3px solid #f6df87;">' +
+          '<div class="stat-row"><strong class="accent-gold">自創本命絕學 · 《' + escHtml(cArt.name) + '》（' + escHtml(curP.name) + '）</strong><span class="abode-lv-badge">' + escHtml(cTiers[cArt.tier] || ("Lv." + cArt.tier)) + ' · Lv.' + cArt.tier + '/5</span></div>' +
+          '<div class="muted" style="margin-top:4px;">' + escHtml(curP.desc) + ' · 鬥法絕招已自動升級為「自創絕學 · 《' + escHtml(cArt.name) + '》」</div>' +
+          '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center;">' +
+            (cArt.tier < 5
+              ? '<button type="button" id="btn-create-custom-art" class="btn btn-gold btn-sm"' + (w.protagonist.levelL < reqLvArt ? " disabled" : "") + '>' + (w.protagonist.levelL < reqLvArt ? ("推演 Lv." + nextT + " 需達" + app.REALMS[reqLvArt].name + "期") : ("推演進階至 " + escHtml(cTiers[nextT]) + " (" + goldArt + "靈石+" + dustArt + "器魂石+" + yangArt + "陽氣)")) + "</button>"
+              : '<span class="accent-jade" style="font-size:12.5px;font-weight:700;">已推演至仙品大道極境！</span>') +
+            '<button type="button" id="btn-imprint-custom-art" class="btn btn-pink btn-sm">玉簡傳授摯愛／弟子／自創全宗 (400靈石)</button>' +
+          "</div></div>";
+      }
+      body = customArtBox + '<div style="margin-bottom:10px;">洞府秘技書閣收錄八門上古修仙奇功，可消耗靈石與陽氣研習精進（亦可於地下拍賣行與正魔大戰免費習得）。持有：<strong class="accent-gold">' + app.formatNum(w.money) + ' 靈石</strong> · <strong class="accent-pink">' + w.yang + ' 陽氣</strong> · <strong class="accent-jade">' + (w.spiritDust || 0) + " 器魂石</strong></div>" +
         '<div class="item-grid">' + (app.SECRET_MANUALS || []).map(function (m) {
           var lv = mans[m.id] || 0;
           var gCost = m.costMoney * (lv + 1);
@@ -3967,6 +4017,25 @@ window.XianApp = window.XianApp || {};
             '<button type="button" id="btn-transfer-sect" class="btn btn-outline btn-sm">正式轉投該勢力</button>' +
           "</div>" +
           '<div class="muted" style="margin-top:4px;">註：魔威過高且私藏爐鼎敗露時，亦可能遭宗門執法堂問責逐出師門淪為散修！</div>' +
+        "</div>" +
+        '<div class="profile-section"><h4>九州高階靈脈爭奪戰（長老以上／自創宗主／金丹大能解鎖 · 每月 1 日自動收成）</h4>' +
+          '<div class="abode-grid">' + (app.SPIRIT_VEINS || []).map(function (vn) {
+            var occ = w.occupiedVeins && w.occupiedVeins[vn.id];
+            var ownerSName = (app.SECTS[vn.ownerSect] && app.SECTS[vn.ownerSect].name) || "仙門";
+            var canQualify = protagH.levelL >= vn.minRealm && (protagH.fami === 100 || (protagH.job || 0) >= 1 || protagH.levelL >= 2);
+            return '<div class="abode-card" style="border-left:3px solid ' + vn.color + ';">' +
+              '<div>' +
+                '<div class="stat-row"><strong style="color:' + vn.color + ';">' + escHtml(vn.name) + '</strong><span class="abode-lv-badge">' + (occ ? (occ.mode === "leased" ? "盟約執掌中" : "武力執掌中") : (escHtml(ownerSName) + "鎮守")) + "</span></div>" +
+                '<div class="item-card-desc" style="margin-top:5px;">' + escHtml(vn.monthlyDesc) + '</div>' +
+                '<div class="muted" style="margin-top:4px;font-size:12px;">常駐增益：' + escHtml(vn.buffDesc) + "</div>" +
+              "</div>" +
+              '<div class="item-card-actions" style="display:flex;gap:6px;flex-wrap:wrap;">' +
+                (occ
+                  ? '<span class="accent-jade" style="font-size:12px;">已納入版圖 · 每月自動產出</span>'
+                  : '<button type="button" class="btn btn-danger btn-sm" data-contest-vein="conquer:' + vn.id + '"' + (!canQualify ? " disabled" : "") + '>武力奪脈（三合鬥法）</button>' +
+                    '<button type="button" class="btn btn-gold btn-sm" data-contest-vein="lease:' + vn.id + '"' + (!canQualify ? " disabled" : "") + '>盟約租借 (' + vn.leaseCost + '靈石)</button>') +
+              "</div></div>";
+          }).join("") + "</div>" +
         "</div>" +
         ownSectSection;
     }
@@ -4711,12 +4780,16 @@ window.XianApp = window.XianApp || {};
     var bestCounterId = counterMapUi[d.enemyIntent] || "";
     var activeArtListD = w.learnedSectArts || [];
     var activeArtObjD = (activeArtListD.length > 0 && app.getSectArtById) ? app.getSectArtById(activeArtListD[activeArtListD.length - 1]) : null;
+    var customArtD = (w.customArt && app.CUSTOM_ART_PATHS && app.CUSTOM_ART_PATHS[w.customArt.path]) ? w.customArt : null;
+    var customArtCfgD = customArtD ? app.CUSTOM_ART_PATHS[customArtD.path] : null;
+    var topArtNameD = customArtD ? ("《" + customArtD.name + "》") : (activeArtObjD ? activeArtObjD.name : "");
+    var topArtDescD = customArtCfgD ? customArtCfgD.desc : (activeArtObjD ? activeArtObjD.desc : "");
     var atkRatioPct = Math.round((protag.atk / Math.max(1, protag.atk + enemy.atk)) * 100);
     var counterGuideHtml = !d.finished
       ? '<div class="duel-counter-banner">' +
           '<div><strong class="accent-gold">招式相剋：</strong>凌厲劍訣 剋 合歡擾心 剋 護體靈陣 剋 凌厲劍訣</div>' +
           '<div><span class="muted">我方戰力優勢佔比：</span><strong class="' + (atkRatioPct >= 50 ? "accent-jade" : "accent-red") + '">' + atkRatioPct + '%</strong>' +
-            (activeArtObjD ? ' · <span class="accent-gold">絕學底牌：' + escHtml(activeArtObjD.name) + "</span>" : "") +
+            (topArtNameD ? ' · <span class="accent-gold">絕學底牌：' + escHtml(topArtNameD) + "</span>" : "") +
           "</div></div>"
       : "";
 
@@ -4728,10 +4801,10 @@ window.XianApp = window.XianApp || {};
           var isWeakMove = !disabled && intentObj.beats === m.id;
           var clsExtra = isRecCounter ? " duel-move-counter" : (isWeakMove ? " duel-move-weak" : "");
           var badgeTxt = isRecCounter ? ' <span class="rel-pill rel-pill-near">推薦剋制</span>' : (isWeakMove ? ' <span class="rel-pill rel-pill-hostile">遭敵剋制</span>' : "");
-          var titleDisp = (m.id === "secret_ultimate" && activeArtObjD) ? ("絕學 · " + activeArtObjD.name) : m.name;
+          var titleDisp = (m.id === "secret_ultimate" && topArtNameD) ? ((customArtD ? "自創絕學 · " : "絕學 · ") + topArtNameD) : m.name;
           return '<button type="button" class="choice-btn-card' + clsExtra + '" data-duel-move="' + m.id + '"' + (disabled ? " disabled" : "") + '>' +
             "<strong>" + escHtml(titleDisp) + (disabled ? "（已用）" : "") + badgeTxt + "</strong>" +
-            "<span>" + escHtml(m.id === "secret_ultimate" && activeArtObjD ? activeArtObjD.desc : m.desc) + "</span>" +
+            "<span>" + escHtml(m.id === "secret_ultimate" && topArtDescD ? topArtDescD : m.desc) + "</span>" +
           "</button>";
         }).join("") + "</div>" +
         '<div style="display:flex;justify-content:flex-end;margin-bottom:10px;"><button type="button" class="btn btn-outline btn-sm" id="btn-duel-auto">一鍵策略快算結算</button></div>';
@@ -6479,6 +6552,38 @@ window.XianApp = window.XianApp || {};
       if (ev.target.id === "btn-csect-war") {
         var dSelW = $("sel-csect-dip");
         if (dSelW && E.setCustomSectDiplomacy(parseInt(dSelW.value, 10), "conflict")) openAbodeModal();
+        return;
+      }
+      if (ev.target.id === "btn-rand-art-name") {
+        var inpArt = $("inp-custom-art-name");
+        var presetsArt = app.CUSTOM_ART_NAME_PRESETS || ["太虛斬情劍訣"];
+        if (inpArt) inpArt.value = presetsArt[Math.floor(Math.random() * presetsArt.length)];
+        return;
+      }
+      if (ev.target.id === "btn-create-custom-art") {
+        var inpNameA = $("inp-custom-art-name");
+        var selPathA = $("sel-custom-art-path");
+        if (E.createOrUpgradeCustomArt && E.createOrUpgradeCustomArt(inpNameA ? inpNameA.value : "", selPathA ? selPathA.value : "sword")) {
+          openAbodeModal();
+        }
+        return;
+      }
+      if (ev.target.id === "btn-imprint-custom-art") {
+        if (E.imprintCustomArtToDisciples && E.imprintCustomArtToDisciples()) openAbodeModal();
+        return;
+      }
+      var veinBtn = ev.target.closest("[data-contest-vein]");
+      if (veinBtn) {
+        var vParts = veinBtn.getAttribute("data-contest-vein").split(":");
+        if (E.contestSpiritVein && E.contestSpiritVein(vParts[1], vParts[0])) {
+          if (vParts[0] === "lease") openAbodeModal();
+        }
+        return;
+      }
+      var tribBtn = ev.target.closest("[data-partner-trib]");
+      if (tribBtn) {
+        var tribPid = parseInt(tribBtn.getAttribute("data-partner-trib"), 10);
+        if (E.triggerPartnerTribulation && E.triggerPartnerTribulation(tribPid)) closeSheet();
         return;
       }
       var immFac = ev.target.closest("[data-imm-faction]");

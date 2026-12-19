@@ -409,6 +409,36 @@ window.XianApp = window.XianApp || {};
       preferredSects: [5, 6, 1, 4],
       focus: "極易尋覓神秘靈蛋、突破頓悟，並有機會結緣星機閣、佛子與高階大能",
       color: "#F6E05E"
+    },
+    {
+      id: "frost_lotus_tomb",
+      name: "玄冰瑤池秘境",
+      minRealm: 1,
+      risk: "中高",
+      costMoney: 140,
+      preferredSects: [1, 2, 6, 3],
+      focus: "古修冰宮與溫熱寒泉並存，盛產洗髓與安胎靈丹、高階靈草，攜伴易觸發寒潭溫養雙修",
+      color: "#63B3ED"
+    },
+    {
+      id: "dragon_phoenix_ruin",
+      name: "龍鳳古墟遺址",
+      minRealm: 3,
+      risk: "極高",
+      costMoney: 420,
+      preferredSects: [7, 4, 20, 8],
+      focus: "太古真靈與人族劍聖古戰場，可奪天啟靈紋神兵、大量器魂石與靈伴淬體真血",
+      color: "#F6AD55"
+    },
+    {
+      id: "chaos_void_rift",
+      name: "太初鴻蒙秘境",
+      minRealm: 5,
+      risk: "絕險",
+      costMoney: 680,
+      preferredSects: [5, 1, 6, 4, 20],
+      focus: "千年一現的煉虛級混沌裂隙！直指渡劫飛昇無上機緣（辟雷符、天階靈紋重寶與上古秘鑰）",
+      color: "#D6BCFA"
     }
   ];
 
@@ -2771,6 +2801,181 @@ window.XianApp = window.XianApp || {};
     dragon:  "九霄祖龍",
     phoenix: "焚天仙鳳"
   };
+
+  // v36: Monthly Secret Realm Celestial Phenomena (秘境天象異變)
+  app.REALM_PHENOMENA = [
+    { id: "spirit_surge",  name: "靈潮噴發", color: "#68D391", desc: "本月該秘境靈脈翻湧，靈石、靈草與器魂石產出提升 50%，破陣頓悟收益大增！" },
+    { id: "ancient_vault", name: "古修遺府現世", color: "#F6DF87", desc: "本月該秘境深處顯露上古傳承暗門，破開第三層後 100% 免費開啟第四層「隱藏密室」！" },
+    { id: "blood_moon",    name: "血月煞起", color: "#FC8181", desc: "本月該秘境煞氣略增，但破關法寶極高機率附帶「天啟靈紋（+25%）」且必掉器魂石！" },
+    { id: "rose_mist",     name: "紅塵緋霧", color: "#F687B3", desc: "本月該秘境瀰漫暖玉靈霧，攜非血親旅伴同行好感與默契雙倍升溫，隱藏層必開靈泉雙修奇緣！" }
+  ];
+
+  // v36: Contested Kyushu High-Tier Spirit Veins (九州高階靈脈爭奪戰)
+  app.SPIRIT_VEINS = [
+    {
+      id: "azure_mine",
+      name: "青龍靈玉礦脈",
+      ownerSect: 8,
+      minRealm: 1,
+      guardRealm: 2,
+      leaseCost: 1100,
+      monthlyDesc: "每月 1 日產出 580 靈石 ＋ 鑄劍靈材 ×1",
+      buffDesc: "商會售出溢價 +6% · 穩定供應本命劍與煉器礦材",
+      color: "#90CDF4"
+    },
+    {
+      id: "immortal_herb_vein",
+      name: "九葉仙芝藥谷脈",
+      ownerSect: 2,
+      minRealm: 1,
+      guardRealm: 2,
+      leaseCost: 1100,
+      monthlyDesc: "每月 1 日產出當階靈草 ×3 ＋ 還春丹 ×1",
+      buffDesc: "洞府丹爐額外成丹暴擊率 +8%",
+      color: "#68D391"
+    },
+    {
+      id: "ancient_sword_vein",
+      name: "太古劍意靈脈",
+      ownerSect: 4,
+      minRealm: 2,
+      guardRealm: 3,
+      leaseCost: 1600,
+      monthlyDesc: "每月 1 日產出器魂石 ×4 ＋ 主角突破感悟 +1%",
+      buffDesc: "主角與自創仙宗全員武力上限永久 +8%",
+      color: "#F6AD55"
+    },
+    {
+      id: "crimson_spring_vein",
+      name: "赤霞合歡溫泉脈",
+      ownerSect: 0,
+      minRealm: 2,
+      guardRealm: 3,
+      leaseCost: 1500,
+      monthlyDesc: "每月 1 日產出純粹陽氣 +2 ＋ 靈石 320",
+      buffDesc: "全體雙修修為效率永久 +12%",
+      color: "#F687B3"
+    }
+  ];
+
+  // v36: Self-Created Signature Ultimate Art Paths (本命道統 · 自創絕學推演)
+  app.CUSTOM_ART_PATHS = {
+    sword: {
+      id: "sword",
+      name: "劍道殺伐",
+      atkPctPerTier: 6,
+      expPctPerTier: 2,
+      dualPctPerTier: 0,
+      deathSubPerTier: 0,
+      alchemyCritPerTier: 0,
+      ultScaleBase: 0.34,
+      ultScalePerTier: 0.08,
+      ultHeal: 0,
+      ultLeech: 0,
+      ultReflect: false,
+      ultGuard: 0.08,
+      desc: "極致劍氣破軍：每階總武力 +6%、修煉 +2%，鬥法絕招倍率極高。"
+    },
+    charm: {
+      id: "charm",
+      name: "合歡魅道",
+      atkPctPerTier: 3,
+      expPctPerTier: 3,
+      dualPctPerTier: 7,
+      deathSubPerTier: 0,
+      alchemyCritPerTier: 0,
+      ultScaleBase: 0.24,
+      ultScalePerTier: 0.06,
+      ultHeal: 0,
+      ultLeech: 0.24,
+      ultReflect: false,
+      ultGuard: 0.12,
+      desc: "陰陽攝心無雙：每階雙修效率 +7%、武力與修煉 +3%，鬥法絕招噬魂吸血 24%。"
+    },
+    alchemy: {
+      id: "alchemy",
+      name: "丹靈生生",
+      atkPctPerTier: 2,
+      expPctPerTier: 6,
+      dualPctPerTier: 2,
+      deathSubPerTier: 0,
+      alchemyCritPerTier: 3,
+      ultScaleBase: 0.20,
+      ultScalePerTier: 0.05,
+      ultHeal: 0.24,
+      ultLeech: 0,
+      ultReflect: false,
+      ultGuard: 0.15,
+      desc: "生生不息丹道：每階修煉速率 +6%、煉丹暴擊 +3%，鬥法絕招回血 24% 並滌除暗傷。"
+    },
+    tribulation: {
+      id: "tribulation",
+      name: "鎮魔破劫",
+      atkPctPerTier: 4,
+      expPctPerTier: 3,
+      dualPctPerTier: 0,
+      deathSubPerTier: 4,
+      alchemyCritPerTier: 0,
+      ultScaleBase: 0.26,
+      ultScalePerTier: 0.06,
+      ultHeal: 0.10,
+      ultLeech: 0,
+      ultReflect: true,
+      ultGuard: 0.20,
+      desc: "引雷鎮魂護道：每階渡劫死亡率 -4%、武力 +4%，鬥法絕招高減傷並反震敵手。"
+    }
+  };
+
+  app.CUSTOM_ART_TIERS = ["", "人階自創", "玄階自創", "地階鎮宗", "天階無上", "仙品大道"];
+
+  app.CUSTOM_ART_NAME_PRESETS = [
+    "太虛斬情劍訣",
+    "青蓮合歡無極經",
+    "九霄引雷破妄印",
+    "星河逆命歸元功",
+    "浮生問心太初劍",
+    "紅塵渡厄天元訣"
+  ];
+
+  // v36: Dao Partner Exclusive Heart-Tribulation Personal Quests (道侶／摯愛情劫心魔個人支線)
+  app.PARTNER_TRIBULATIONS = [
+    {
+      id: "blood_pursuit",
+      title: "情劫支線 · 舊宗血債追殺",
+      badgeTitle: "生死同契",
+      body: "夜雨傾盆，{NPC}面色蒼白地踉蹌步入你洞府，衣袖染滿殷紅血跡——原來他早年與一夥陰毒散修大能結下死仇，今夜仇家糾眾封鎖山腰，揚言要廢去他的修為將其擒作禁臠！{NPC}咬牙握緊兵器回眸看你，眼中滿是不願連累你的決絕與深藏眷戀。",
+      duelLabel: "執劍並肩殺出重圍 · 攜{NPC}聯手血戰宿敵！",
+      soulLabel: "引靈陣護脈共鳴 · 與{NPC}以身契合穩住瀕潰真元",
+      wealthLabel: "豪擲重金調動暗樁 · 耗 750 靈石與 2 點陽氣徹底擺平追殺"
+    },
+    {
+      id: "heart_backlash",
+      title: "情劫支線 · 本命道心心魔反噬",
+      badgeTitle: "靈骨共鳴",
+      body: "密室燭影搖曳，{NPC}因情根深種、執念過盛，修煉衝關之際竟引動了萬分兇險的「紅塵心魔劫」！他雙目赤紅、周身真元紊亂暴走，滾燙指節死死扣住你的手腕，聲音沙啞顫抖：「{PROTAG}……我識海快撐不住了，你快離我遠些，別被我傷了……」",
+      duelLabel: "神識入夢斬魔影 · 與{NPC}本我殘念聯手迎戰心魔化身！",
+      soulLabel: "以溫存靈肉撫平魔煞 · 親自相擁雙修替{NPC}疏導紊亂真元",
+      wealthLabel: "燃盡清心天香破劫 · 耗 750 靈石與 2 點陽氣布下鎮魂清心陣"
+    },
+    {
+      id: "ancient_gu",
+      title: "情劫支線 · 上古情蠱蝕骨之危",
+      badgeTitle: "同心破蠱",
+      body: "{NPC}自早年秘境歸來後一直暗暗壓抑心口寒痛，直至今日終於瞞你不住——他體內竟潛伏著一隻上古「相思斷魂蠱」，每逢對你動情愈深，蠱蟲便愈發反噬心脈！若不趁今夜月圓拔除，不出數月便會修為盡廢。",
+      duelLabel: "強殺蠱主奪母蠱 · 攜{NPC}直搗邪修巢穴以鬥法破局！",
+      soulLabel: "以自身真元引渡情蠱 · 透過緊密靈肉交融將蠱毒共擔化去",
+      wealthLabel: "重金求購九葉解蠱聖湯 · 耗 750 靈石與 2 點陽氣徹底拔毒"
+    },
+    {
+      id: "past_vow",
+      title: "情劫支線 · 前塵道誓斬念重塑",
+      badgeTitle: "劍心相映",
+      body: "月掛寒松，{NPC}獨坐斷崖久久未語。他輕聲向你吐露埋藏心底多年的隱痛：昔年入門時他曾對天道立下「斷情絕愛、獨行大道」的殘酷道誓，如今滿心皆是你，天道反噬已化作無形雷鎖懸於他眉心，隨時要斬斷他的道基與情緣。",
+      duelLabel: "逆天問道戰執法雷傀 · 與{NPC}並肩打碎天道誓鎖！",
+      soulLabel: "紅塵印心重立同心誓 · 以滾燙擁吻與交纏令舊誓徹底崩解",
+      wealthLabel: "祭出逆命替劫玉簡 · 耗 750 靈石與 2 點陽氣代償天道反噬"
+    }
+  ];
 
   // Format large numbers cleanly
   app.formatNum = function (n) {
