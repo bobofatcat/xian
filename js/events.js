@@ -590,6 +590,9 @@ window.XianApp = window.XianApp || {};
     var physAddons = getPhysiologicalAddons(bottomPerson);
     var rScen = opts.rescueScenario || null;
     var lewdProf = getLewdBedroomProfile(topPerson, bottomPerson);
+    var protagIn2P = topPerson.isProtagonist ? topPerson : (bottomPerson.isProtagonist ? bottomPerson : null);
+    var originFlavor = (protagIn2P && protagIn2P.originId && app.getOriginIntimateFlavor)
+      ? app.getOriginIntimateFlavor(protagIn2P.originId, protagIn2P.id === topPerson.id) : null;
 
     // Movement 1: Evocative Atmosphere (~165 chars)
     var envPool = [
@@ -653,7 +656,8 @@ window.XianApp = window.XianApp || {};
     } else {
       propBit = topName + "緩緩褪去層層仙袍，帶繭溫熱的掌心沿著緊緻脊背與腰窩反覆揉按，熾熱唇舌撬開齒關深吻吮吸，一路向下舔走鎖骨與胸口滑落的鹹甜汗珠，含住泛紅乳尖細細啃咬揉弄。";
     }
-    var p3 = propBit + lewdProf.foreplayReact + "滾燙汗珠沿著" + topName + "鎖骨滴落在" + botName + "白皙微顫的小腹上，" + topName + "倒出溫滑玉露塗滿指尖，分開修長長腿探向微縮發燙的幽口按揉擴張。手指沒入滾燙軟肉快速摳弄，濕滑水聲滋滋響起，惹得" + botName + "腳趾蜷緊、仰頸逸出甜膩呻吟：「啊……哈啊！手指別摳那裡……好酸好癢……快進來……唔嗯！」" +
+    var p3 = propBit + lewdProf.foreplayReact + (originFlavor ? originFlavor.text : "") +
+      "滾燙汗珠沿著" + topName + "鎖骨滴落小腹，" + topName + "塗滿溫滑玉露分開修長長腿，指尖探入幽口快速摳弄擴張，水聲滋滋響起，惹得" + botName + "腳趾蜷緊逸出甜膩呻吟：「啊……哈啊！別摳那裡……好癢……快進來……唔嗯！」" +
       (activeArtifact ? ("動用仙家靈器「" + activeArtifact.name + "」後，" + activeArtifact.sceneText) : "");
 
     // Movement 4: Explicit Core Penetration — Concrete Top & Bottom Sensations (~300 chars)
@@ -680,8 +684,8 @@ window.XianApp = window.XianApp || {};
       p6 = "快感攀至最終極限！" + topName + "沉腰加快最後數十記重撞，同時伸手熟練套弄" + botName + "紅腫微顫的前端。雙重刺激逼得" + botName + "眼角掛滿晶瑩淚珠、脖頸無力後仰，脆軟高亢地泣叫：" + lewdProf.climaxCry + "伴隨劇烈痙攣，" + botName + "滾燙濃白的精液一股股噴濺在兩人相貼的胸口與雪白鎖骨上；高潮緊絞的後穴直把" + topName + "夾得額角青筋微跳。念及今夜斂息不欲受孕，" + topName + "在神魂顛倒之際咬牙抽身，退離紅腫微張穴口的剎那低吼釋放，數道滾燙濃稠白濁盡數澆灑在" + botName + "汗濕微顫的小腹、腰窩、泛粉臀瓣與修長大腿內側上，順著如玉肌膚滑落流淌，將雪白身軀與錦褥染得香艷狼藉。";
     }
 
-    // Movement 7: Intimate Afterglow (~120 chars)
-    var p7 = "狂潮漸息，靜室內唯餘此起彼伏的急促喘息與暖燭輕響。" + topName + "扯過軟被裹住兩人汗濕緊貼的身軀，低頭輕吻" + botName + "淚濕的眼角與發燙耳垂，指尖細細拭去腿根仍在緩緩滴落的乳白水漬；" + botName + "四肢酥軟無力地埋進他滾燙胸膛，靈脈飽滿通透，餘韻久久未散。";
+    // Movement 7: Intimate Afterglow (~95 chars)
+    var p7 = "狂潮漸息，靜室內唯餘急促喘息與暖燭輕響。" + topName + "扯過軟被裹住兩人汗濕身軀，輕吻" + botName + "淚濕眼角並拭去腿根仍在滴落的乳白水漬；" + botName + "酥軟埋進滾燙胸膛，靈脈通透，餘韻未散。";
 
     var aftermath = [];
     if (brokeRearVirgin) {
@@ -692,6 +696,9 @@ window.XianApp = window.XianApp || {};
       aftermath.push("【雙修韻味】本次" + (opts.styleWasRandom ? "隨機抽選" : "選用") + "「" + styleObj.name + "」模式（" + styleObj.desc + "）。");
     }
     aftermath.push("【床第情態 · 淫蕩值】" + botName + "當前「" + lewdProf.tierName + "」（" + lewdProf.bVal + "/100" + (opts.lewdGainBot ? "，本次 +" + opts.lewdGainBot : "") + "）；" + topName + "當前「" + lewdProf.tTierName + "」（" + lewdProf.tVal + "/100" + (opts.lewdGainTop ? "，本次 +" + opts.lewdGainTop : "") + "）。");
+    if (originFlavor) {
+      aftermath.push("【主角出身情韻】「" + originFlavor.tag + "」——出身歷練自然流露於床第互動與反應之中。");
+    }
     var poolTagBits = [];
     if (opts.poolScene) poolTagBits.push("景致：" + opts.poolScene.name);
     if (opts.poolMood) poolTagBits.push("情調：" + opts.poolMood.name);
@@ -739,6 +746,7 @@ window.XianApp = window.XianApp || {};
 
     var sceneTags = [];
     sceneTags.push("床第：" + lewdProf.tierName);
+    if (originFlavor) sceneTags.push("出身：" + originFlavor.tag);
     if (drawnPosture) sceneTags.push(drawnPosture.name);
     if (drawnPlay) sceneTags.push(drawnPlay.name);
     if (activeArtifact) sceneTags.push((opts.artWasRandom ? "隨機靈器：" : "") + activeArtifact.name);
@@ -1072,8 +1080,14 @@ window.XianApp = window.XianApp || {};
     var isCauldronNpExtract = gContextTag === "cauldron_np_extract";
     var isDrunkBanquetNp = gContextTag === "drunk_banquet_np";
     var gLewdProf = getLewdBedroomProfile(leadTop, leadBot);
+    var protagIsTopNp = tops.some(function (t) { return t.isProtagonist; });
+    var gOriginFlavor = (protag && protag.originId && app.getOriginIntimateFlavor)
+      ? app.getOriginIntimateFlavor(protag.originId, protagIsTopNp) : null;
 
     aftermath.push("【床第情態 · 淫蕩值】" + leadBot.name + "當前「" + gLewdProf.tierName + "」（" + gLewdProf.bVal + "/100" + (opts.lewdGain ? "，本次 +" + opts.lewdGain : "") + "）。");
+    if (gOriginFlavor) {
+      aftermath.push("【主角出身情韻】「" + gOriginFlavor.tag + "」——主角早年出身氣質於多人交融間流露無遺。");
+    }
 
     // Movement 1: Venue & Multi-Partner Tension (~460 chars)
     var gp1 = isDrunkBanquetNp
@@ -1119,6 +1133,7 @@ window.XianApp = window.XianApp || {};
       propDesc = "眾人動作帶著近乎溺愛的溫柔，細心替彼此褪下層層繁複的宗門仙袍。雪白肩背、流暢腰線與修長雙腿在燭光與水霧間展露無遺。攻方們既有耐心地以綿長深吻安撫受方的緊張羞怯，又以溫熱掌心反覆揉暖緊緻脊背與大腿內側，同時在耳畔低聲傾訴著壓抑已久的愛意與讚嘆。沾滿溫潤玉露的修長指尖緩緩探入微燙穴口輕柔打轉擴張，每一記體貼入微的按揉都精準撫平了緊澀，將受方溫存得眉眼舒展、喉間逸出宛若小獸般甜軟迷醉的細碎輕哼。";
     }
     var gp3 = "衣帶解落之聲此起彼落，數襲各色仙袍很快在榻邊堆疊成一片凌亂雲霞。" + propDesc +
+      (gOriginFlavor ? gOriginFlavor.text : "") +
       (drawnGroupPlay ? ("【玩法點睛 · " + drawnGroupPlay.name + "】" + drawnGroupPlay.text) : "") +
       (groupArtifact ? ("【仙家靈器 · " + groupArtifact.name + "】" + groupArtifact.sceneText) : "") +
       "四面八方傳來的體溫、重疊交錯的呼吸與無所不在的愛撫，徹底瓦解了帳中最後一絲理智防線，令所有人的丹田靈海皆沸騰至臨界邊緣。";
@@ -1159,6 +1174,7 @@ window.XianApp = window.XianApp || {};
 
     var gTags = [];
     gTags.push("床第：" + gLewdProf.tierName);
+    if (gOriginFlavor) gTags.push("出身：" + gOriginFlavor.tag);
     if (drawnFormation) gTags.push(drawnFormation.name);
     if (drawnGroupPlay) gTags.push(drawnGroupPlay.name);
     if (groupArtifact) gTags.push((opts.artWasRandom ? "隨機靈器：" : "") + groupArtifact.name);

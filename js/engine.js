@@ -1236,6 +1236,10 @@ window.XianApp = window.XianApp || {};
         if (originObj.bonusDemonic) world.reputation.demonic = Math.max(0, world.reputation.demonic + originObj.bonusDemonic);
         if (originObj.id === "cursed_blood") world.heartDemon = 18;
         if (originObj.startBrokenRear) protag.rearVirgin = false;
+        if (originObj.id === "cauldron_escapee") protag.lewdness = 22;
+        else if (originObj.id === "hehuan_heir") protag.lewdness = 12;
+        else if (originObj.id === "music_minstrel") protag.lewdness = 10;
+        else if (originObj.id === "rogue_lucky") protag.lewdness = 8;
         if (originObj.startInjuryDays) protag.meridianInjuryDays = originObj.startInjuryDays;
         if (originObj.bonusOres) {
           for (var bo = 0; bo < originObj.bonusOres.length; bo++) world.ores[originObj.bonusOres[bo]]++;
@@ -2321,12 +2325,17 @@ window.XianApp = window.XianApp || {};
           }
         }
       } else if (act.type === "act4") {
-        // Attempt to escape imprisonment
+        // Attempt to escape soft imprisonment (captor also automatically forces extraction every 6 days!)
         var captor = this.getPerson(w.imprisonedBy);
         if (!captor || !captor.live || captor.fly) {
           w.imprisonedBy = null;
+          w.imprisonedDays = 0;
           this.setAction("journey");
           return;
+        }
+        w.imprisonedDays = (w.imprisonedDays || 0) + 1;
+        if (w.imprisonedDays % 6 === 0 && !this.isPostpartum(protag)) {
+          this.runCaptiveProtagExtraction(captor, "imprisoned", false);
         }
         act.progress++;
         if (act.progress >= act.maxProgress) {
@@ -2476,6 +2485,10 @@ window.XianApp = window.XianApp || {};
       var protag = w.protagonist;
       var npc = this.getPerson(npcId);
       if (!npc || !npc.live || (npc.fly && !w.inImmortalRealm)) return null;
+      if (w.cauldronMasterId !== null) {
+        this.emit("toast", "你正被鎖靈紋囚作爐鼎，無法自主發起雙修，僅能被動承受強行採補或設法脫困！");
+        return null;
+      }
       if (this.isPostpartum(protag)) {
         this.emit("toast", "你正處於產後靜養保護期（尚餘 " + protag.postpartumDays + " 日），暫不可進行親密雙修！");
         return null;
@@ -2671,6 +2684,10 @@ window.XianApp = window.XianApp || {};
       }
 
       var partners = [];
+      if (w.cauldronMasterId !== null) {
+        this.emit("toast", "你正被鎖靈紋囚作爐鼎，無法自主邀約多人共修！");
+        return null;
+      }
       if (this.isPostpartum(protag)) {
         this.emit("toast", "你正處於產後靜養保護期（尚餘 " + protag.postpartumDays + " 日），暫不可參與多人共修！");
         return null;
@@ -2679,6 +2696,10 @@ window.XianApp = window.XianApp || {};
         var p = this.getPerson(partnerIds[i]);
         if (!p || !p.live || p.fly || p.isProtagonist) {
           this.emit("toast", "所選同修夥伴中有人無法參與雙修。");
+          return null;
+        }
+        if (this.isNpcAbducted(p)) {
+          this.emit("toast", p.name + " 正遭擄走囚禁採補中，須先破陣營救方可共修！");
           return null;
         }
         if (this.isPostpartum(p)) {
@@ -9731,9 +9752,11 @@ window.XianApp = window.XianApp || {};
         this.emit("toast", "本月已向全體關注人物群發過靈鶴問候，待下月再敘情誼吧！");
         return 0;
       }
+      var curDayG = this.getTotalDays(w);
       var starred = this.getStarredPersons().filter(function (x) {
-        return x.live && !x.fly && x.known && (!x.enemyIds || x.enemyIds.indexOf(0) === -1);
-      });
+        return x.live && !x.fly && x.known && !this.isNpcAbducted(x) && !x.isCauldron &&
+          curDayG >= (x.resentmentUntilDay || 0) && (!x.enemyIds || x.enemyIds.indexOf(0) === -1);
+      }.bind(this));
       if (starred.length === 0) {
         this.emit("toast", "目前沒有可問候的在世關注人物。");
         return 0;
@@ -9792,10 +9815,12 @@ window.XianApp = window.XianApp || {};
       var sender = forceSender || null;
       if (!sender) {
         var cands = [];
+        var curDaySlip = this.getTotalDays(w);
         for (var k in w.persons) {
           if (!Object.prototype.hasOwnProperty.call(w.persons, k)) continue;
           var np = w.persons[k];
-          if (!np.live || !np.known || np.age < 15) continue;
+          if (!np.live || !np.known || np.age < 15 || this.isNpcAbducted(np) || np.isCauldron) continue;
+          if (curDaySlip < (np.resentmentUntilDay || 0)) continue;
           if (np.fly && !w.inImmortalRealm) continue;
           // Prefer starred, lovers, disciples, children, or notable rivals
           if (np.starred || np.partnerId === 0 || np.isConsortOfProtag || np.masterId === 0 ||
@@ -9859,6 +9884,54 @@ window.XianApp = window.XianApp || {};
       return slip;
     },
 
+    // v21: Automatically resolve urgent rescue blood-letter slips when captivity ends (rescued / escaped / deceased)
+    resolveAbductionSlips: function (victimId, statusText) {
+      var w = this.world;
+      if (!w || !w.jadeSlips || victimId === null || victimId === undefined) return 0;
+      var resolved = 0;
+      for (var i = 0; i < w.jadeSlips.length; i++) {
+        var sl = w.jadeSlips[i];
+        if (sl && !sl.replied && sl.category === "urgent_rescue" && sl.senderId === victimId) {
+          sl.replied = true;
+          sl.replyText = statusText || "【事件已結案】該名修士已非遭擄受困狀態，此封血書已自動歸檔。";
+          resolved++;
+        }
+      }
+      return resolved;
+    },
+
+    // v21: Explicitly archive/mark read any single unread slip or all stale/unread slips so inbox never jams
+    dismissJadeSlip: function (slipId) {
+      var w = this.world;
+      if (!w || !w.jadeSlips) return false;
+      for (var i = 0; i < w.jadeSlips.length; i++) {
+        if (w.jadeSlips[i].id === slipId) {
+          if (!w.jadeSlips[i].replied) {
+            w.jadeSlips[i].replied = true;
+            w.jadeSlips[i].replyText = "【已閱歸檔】你收起這封玉簡，未再另行回訊。";
+          }
+          this.emit("tick", w);
+          return true;
+        }
+      }
+      return false;
+    },
+
+    dismissAllUnreadSlips: function () {
+      var w = this.world;
+      if (!w || !w.jadeSlips) return 0;
+      var cnt = 0;
+      for (var i = 0; i < w.jadeSlips.length; i++) {
+        if (!w.jadeSlips[i].replied) {
+          w.jadeSlips[i].replied = true;
+          w.jadeSlips[i].replyText = "【已閱歸檔】已統一標記為已閱。";
+          cnt++;
+        }
+      }
+      if (cnt > 0) this.emit("tick", w);
+      return cnt;
+    },
+
     replyJadeSlip: function (slipId, choiceIdx) {
       var w = this.world;
       if (!w || !w.jadeSlips) return { ok: false, msg: "玉簡不存在。" };
@@ -9867,6 +9940,18 @@ window.XianApp = window.XianApp || {};
         if (w.jadeSlips[i].id === slipId) { slip = w.jadeSlips[i]; break; }
       }
       if (!slip || slip.replied) return { ok: false, msg: "此封玉簡已回覆過。" };
+      var protag = w.protagonist;
+      var npc = this.getPerson(slip.senderId);
+      // If this is an urgent rescue slip whose sender is no longer abducted or dead, archive it gracefully!
+      if (slip.category === "urgent_rescue" && (!npc || !npc.live || !this.isNpcAbducted(npc))) {
+        slip.replied = true;
+        slip.replyText = (!npc || !npc.live)
+          ? "【已結案歸檔】該名修士已不在人世，此封血書已歸檔。"
+          : "【已結案歸檔】" + npc.name + "目前已經脫困重獲自由，無須再行營救。";
+        this.emit("toast", slip.replyText);
+        this.emit("tick", w);
+        return { ok: true, reply: slip.replyText };
+      }
       var tpl = app.JADE_SLIP_TEMPLATES && app.JADE_SLIP_TEMPLATES[slip.category];
       var choiceList = (slip.choices && slip.choices.length) ? slip.choices : (tpl && tpl.choices ? tpl.choices : null);
       if (!choiceList || !choiceList[choiceIdx]) return { ok: false, msg: "無效的回覆選項。" };
@@ -9875,9 +9960,6 @@ window.XianApp = window.XianApp || {};
         this.emit("toast", "靈石不足（隨簡資助需 " + ch.moneyCost + " 靈石）！");
         return { ok: false, msg: "靈石不足" };
       }
-
-      var protag = w.protagonist;
-      var npc = this.getPerson(slip.senderId);
       if (ch.moneyCost) w.money -= ch.moneyCost;
       if (ch.money) w.money += ch.money;
       if (ch.exp) protag.exp = Math.min(this.getMaxExp(protag), protag.exp + ch.exp);
@@ -10142,10 +10224,12 @@ window.XianApp = window.XianApp || {};
       var protag = w && w.protagonist;
       if (!protag || !protag.live) return false;
       var guests = [];
+      var curDayB = this.getTotalDays(w);
       for (var k in w.persons) {
         if (!Object.prototype.hasOwnProperty.call(w.persons, k)) continue;
         var np = w.persons[k];
-        if (!np.live || !np.known) continue;
+        if (!np.live || !np.known || this.isNpcAbducted(np) || np.isCauldron) continue;
+        if (curDayB < (np.resentmentUntilDay || 0)) continue;
         if (np.fly && !w.inImmortalRealm) continue;
         if (np.partnerId === 0 || np.isConsortOfProtag || (np.parents && np.parents.indexOf(0) !== -1) || np.love >= 35) {
           guests.push(np);
@@ -11429,7 +11513,11 @@ window.XianApp = window.XianApp || {};
         personIds: [0, masterNpc.id]
       });
       app.Audio.alert();
-      this.emit("toast", "危局！你戰敗被 " + masterNpc.name + " 生擒淪為爐鼎！");
+      this.emit("toast", "危局！你戰敗被 " + masterNpc.name + " 生擒淪為爐鼎，正遭押入密室強行採補！");
+      // v21: Automatically trigger involuntary first captive extraction long narrative on capture!
+      if (!this.isPostpartum(protag)) {
+        this.runCaptiveProtagExtraction(masterNpc, "capture", false);
+      }
       this.emit("tick", w);
       return true;
     },
@@ -11518,10 +11606,8 @@ window.XianApp = window.XianApp || {};
         return sceneNp;
       }
 
-      // 2P Captive extraction (1500-2000 chars!)
-      var posC = (protag.role === "gong" && master.role === "shou")
-        ? { top: protag, bottom: master }
-        : { top: master, bottom: protag };
+      // 2P Captive extraction (1500-2000 chars! Captor is ALWAYS dominant top forcing protagonist!)
+      var posC = { top: master, bottom: protag };
       var wasPregC = !!posC.bottom.pregnant;
       var brokeC = this.breakRearVirginity(posC.top, posC.bottom, true);
       var pregC = this.checkCreampiePregnancy(posC.top, posC.bottom, true, true);
@@ -11621,7 +11707,13 @@ window.XianApp = window.XianApp || {};
         this.addLog("【忍辱蓄勢】" + pn + "暫且收斂鋒芒假意順從周旋，" + mn + "戒心稍降（戒備度降至 " + w.cauldronVigilance + "%），你暗中恢復了些許氣力並悟得 3% 破境機緣。", {
           aboutProtag: true, highlight: "pink", personIds: [0, master.id]
         });
-        this.emit("toast", "假意順從生效！戒備度降至 " + w.cauldronVigilance + "%，武力微復！");
+        // While enduring captivity, 45% chance captor takes advantage and forces an automatic extraction right away!
+        if (!this.isPostpartum(protag) && Math.random() < 0.45) {
+          this.runCaptiveProtagExtraction(master, "periodic", false);
+          this.emit("toast", "假意順從雖令戒備降至 " + w.cauldronVigilance + "%，但 " + master.name + " 趁勢將你按在榻上強行採補！");
+        } else {
+          this.emit("toast", "假意順從生效！戒備度降至 " + w.cauldronVigilance + "%，武力微復！");
+        }
         this.emit("tick", w);
         return true;
       } else if (actionKind === "seduce") {
@@ -12323,11 +12415,104 @@ window.XianApp = window.XianApp || {};
       foe.known = true;
 
       var fmt = function (s) { return String(s || "").replace(/\{FOE\}/g, foe.name); };
-      this.queueModal({
-        type: "choices",
-        title: evCfg.title,
-        body: fmt(evCfg.body) + "\n\n（我方武力：" + app.formatNum(protag.atk) + " vs 來敵武力：" + app.formatNum(foe.atk) + "）請做出抉擇：",
-        choices: [
+      var fateChoices = [];
+      if (orig && orig.id === "cauldron_escapee") {
+        // v21: Former Cauldron's Demonic Ex-Master hunts you down — NO bribing with spirit stones!
+        var allyGuard = (protag.partnerId !== null ? this.getPerson(protag.partnerId) : null);
+        if (!allyGuard || !allyGuard.live || allyGuard.fly) {
+          var spListF = [w.sword.spiritId, w.egg.petId].map(function (id) { return id ? this.getPerson(id) : null; }.bind(this)).filter(function (s) { return s && s.live; });
+          allyGuard = spListF.length ? spListF[0] : null;
+        }
+        var hehuanAff = this.getSectAffinity(0, w);
+        var hasStrongBackup = !!allyGuard || (hehuanAff && hehuanAff.tier >= 1);
+        fateChoices = [
+          {
+            label: "正面血戰 · 親手斬斷舊主魔障！",
+            desc: "依真實武力死戰——勝則徹底斬斷昔年因果奪其重寶 · 敗則重傷且 65% 被拖回魔窟重淪爐鼎！",
+            onPick: function () {
+              var winRate = clamp(0.24 + (protag.atk / Math.max(1, foe.atk)) * 0.45, 0.14, 0.90);
+              if (Math.random() < winRate) {
+                w.money += (evCfg.winMoney || 1100);
+                protag.lvupBonus += (evCfg.winLvup || 8);
+                w.yang += (evCfg.winYang || 2);
+                foe.atk = Math.max(1, Math.round(foe.atk * 0.35));
+                Engine.addLog("【宿命破局 · " + evCfg.title + "】" + fmt(evCfg.winText), {
+                  aboutProtag: true, highlight: "gold", personIds: [0, foe.id]
+                });
+                Engine.addMemory({
+                  type: "milestone",
+                  title: evCfg.title + " · 斬斷魔障",
+                  subtitle: "手刃舊日陰影",
+                  paragraphs: [fmt(evCfg.body), fmt(evCfg.winText)],
+                  results: ["成功擊潰昔年魔修舊主", "靈石 +1100 · 陽氣 +2 · 突破 +8%"],
+                  personIds: [0, foe.id]
+                });
+                app.Audio.chime();
+              } else {
+                protag.atk = Math.max(1, Math.round(protag.atk * 0.48));
+                protag.meridianInjuryDays = Math.max(protag.meridianInjuryDays || 0, 18);
+                Engine.addMutualEnemy(protag, foe);
+                if (protag.pregnant) Engine.checkPrenatalRisk(protag, "舊主索鼎血戰落敗");
+                if (Math.random() < 0.65) {
+                  Engine.captureProtagAsCauldron(foe, "舊主尋蹤魔窟索鼎正面慘敗遭重擒");
+                } else {
+                  Engine.addLog("【宿命折戟 · " + evCfg.title + "】你拼死抗拒遭舊主重創暗傷 18 日，幸得護山劍光驚動才險險遁回山門！", {
+                    aboutProtag: true, highlight: "danger", personIds: [0, foe.id]
+                  });
+                }
+                app.Audio.alert();
+              }
+            }
+          },
+          {
+            label: allyGuard ? ("傳訊急召「" + allyGuard.name + "」與宗門護法聯手逼退舊主") : "引動合歡宗護山大陣求助長老逼退舊主",
+            desc: hasStrongBackup ? "憑藉靠山與人脈逼退魔修（78% 成功逼退並重創舊主；22% 遭偷襲暗傷 14 日）" : "人微言輕（48% 獲長老順手相助逼退；52% 求援不及反遭舊主擊傷暗傷 18 日）",
+            onPick: function () {
+              var helpChance = hasStrongBackup ? 0.78 : 0.48;
+              if (Math.random() < helpChance) {
+                foe.atk = Math.max(1, Math.round(foe.atk * 0.55));
+                if (allyGuard) allyGuard.love = clamp(allyGuard.love + 8, 0, 100);
+                Engine.addLog("【強援逼退舊主】關鍵時刻" + (allyGuard ? (app.pLink(allyGuard) + "殺氣騰騰御空而至") : "合歡宗護山大陣靈光轟然降臨") + "，將企圖索鼎的" + app.pLink(foe) + "震傷逼退！", {
+                  aboutProtag: true, highlight: "pink", personIds: allyGuard ? [0, allyGuard.id, foe.id] : [0, foe.id]
+                });
+                app.Audio.chime();
+              } else {
+                protag.atk = Math.max(1, Math.round(protag.atk * 0.55));
+                protag.meridianInjuryDays = Math.max(protag.meridianInjuryDays || 0, 16);
+                Engine.addMutualEnemy(protag, foe);
+                Engine.addLog("【援手未至負傷】外圍禁陣未能及時阻敵，" + app.pLink(protag) + "硬捱" + app.pLink(foe) + "一記煞掌負傷遁逃（經脈暗傷 16 日）！", {
+                  aboutProtag: true, highlight: "danger", personIds: [0, foe.id]
+                });
+                app.Audio.alert();
+              }
+            }
+          },
+          {
+            label: "自毀殘留鎖靈紋 · 燃血破脈拚死遁逃",
+            desc: "絕不向舊主低頭！承受經脈暗傷 22 日、靈氣倒退 16% 與氣血大損，徹底斬斷追蹤禁紋逃離魔掌",
+            onPick: function () {
+              protag.atk = Math.max(1, Math.round(protag.atk * 0.55));
+              protag.exp = Math.max(0, protag.exp - Math.round(Engine.getMaxExp(protag) * 0.16));
+              protag.meridianInjuryDays = Math.max(protag.meridianInjuryDays || 0, 22);
+              Engine.addMutualEnemy(protag, foe);
+              if (protag.pregnant) Engine.checkPrenatalRisk(protag, "燃血自毀鎖靈紋");
+              Engine.addLog("【燃血斷紋 · " + evCfg.title + "】" + fmt(evCfg.yieldText), {
+                aboutProtag: true, highlight: "danger", personIds: [0, foe.id]
+              });
+              app.Audio.alert();
+            }
+          },
+          {
+            label: "力所不逮暫且屈身 · 隨舊主回魔窟暗圖後計",
+            desc: "避免當場隕落但將立刻重淪爐鼎遭自動強採（初始戒心較低 15%，便於日後密謀脫逃或求援）",
+            onPick: function () {
+              Engine.captureProtagAsCauldron(foe, "舊主尋蹤魔窟索鼎，忍辱屈身重返魔窟");
+              w.cauldronVigilance = 15;
+            }
+          }
+        ];
+      } else {
+        fateChoices = [
           {
             label: "正面迎戰 · 斬斷出身宿命因果！",
             desc: "依真實武力判定——勝則逆天改命獲重賞 · 敗則重傷暗傷失財，極險支線甚至遭生擒！",
@@ -12400,7 +12585,13 @@ window.XianApp = window.XianApp || {};
               });
             }
           }
-        ],
+        ];
+      }
+      this.queueModal({
+        type: "choices",
+        title: evCfg.title,
+        body: fmt(evCfg.body) + "\n\n（我方武力：" + app.formatNum(protag.atk) + " vs 來敵武力：" + app.formatNum(foe.atk) + "）請做出抉擇：",
+        choices: fateChoices,
         onChoice: function (ch) { if (ch && ch.onPick) ch.onPick(); Engine.emit("tick", w); }
       });
       return true;
@@ -13471,16 +13662,21 @@ window.XianApp = window.XianApp || {};
         var v = this.getPerson(r.victimId);
         var c = this.getPerson(r.captorId);
         if (!v || !v.live || !c || !c.live || c.fly) {
-          if (v) { v.abductedBy = null; v.longTermCaptive = false; v.abductedDays = 0; }
+          if (v) {
+            v.abductedBy = null; v.longTermCaptive = false; v.abductedDays = 0;
+            this.resolveAbductionSlips(v.id, "【鎖鏈瓦解 · 自動結案】囚禁者已不在人世，" + v.name + "已自行脫困。");
+          }
           continue;
         }
         r.daysLeft--;
         if (r.daysLeft <= 0) {
           v.longTermCaptive = true;
-          v.love = Math.max(0, v.love - 25);
+          v.guestUntilDay = 0;
+          v.love = Math.max(0, v.love - 45);
           v.lust = clamp((v.lust || 0) + 15, 0, 100);
-          if (v.love < 20) this.addMutualEnemy(w.protagonist, v);
-          this.addLog("【逾時淪為長期爐鼎】三十日急援已過仍未獲救，" + app.pLink(v) + "已被" + app.pLink(c) + "種下深層鎖靈紋長期關押採補，對你心灰意冷（好感 -25）；在原宗長老救出、自行逃脫或你日後強闖營救前，皆無法重獲自由！", {
+          v.resentmentUntilDay = this.getTotalDays(w) + 360;
+          if (v.love <= 20) this.addMutualEnemy(w.protagonist, v);
+          this.addLog("【逾時淪為長期爐鼎】三十日急援已過仍未見你來援，" + app.pLink(v) + "已被" + app.pLink(c) + "種下深層鎖靈紋長期關押採補，對你徹底心灰意冷（好感 -45、一年內絕不主動來訪示好）；在原宗長老救出、自行逃脫或你日後強闖營救前，皆無法重獲自由！", {
             aboutProtag: true, highlight: "danger", personIds: [0, v.id, c.id]
           });
           app.Audio.alert();
@@ -13506,6 +13702,7 @@ window.XianApp = window.XianApp || {};
           v.abductedDays = 0;
           v.locFami = v.fami;
           if (w.activeRescues) w.activeRescues = w.activeRescues.filter(function (r) { return r.victimId !== v.id; });
+          this.resolveAbductionSlips(v.id, "【已結案】囚禁" + v.name + "的強敵已不在人世，其已自行脫困返宗。");
           if (v.known) {
             this.addLog("【鎖鏈崩解】囚禁" + app.pLink(v) + "的強敵已不在人世，" + app.pLink(v) + "趁亂掙脫密室返回原宗。", {
               aboutProtag: v.starred, highlight: "gold", personIds: [v.id]
@@ -13543,12 +13740,20 @@ window.XianApp = window.XianApp || {};
             if (Math.random() < sectChance) {
               var sName = app.SECTS[v.fami].name;
               var daysHeldS = v.abductedDays;
+              var wasAbandonedS = !!v.longTermCaptive;
               v.abductedBy = null; v.longTermCaptive = false; v.abductedDays = 0; v.sectRescueBoost = 0; v.escapeBoost = 0;
+              v.guestUntilDay = 0;
               v.locFami = v.fami;
               c.atk = Math.max(1, Math.round(c.atk * 0.55));
               if (w.activeRescues) w.activeRescues = w.activeRescues.filter(function (r) { return r.victimId !== v.id; });
-              this.addLog("【宗門長老救出】「" + sName + "」護法長老終查明密室所在，殺入" + app.pLink(c) + "洞府擊傷敵酋，將受困採補 " + daysHeldS + " 日的" + app.pLink(v) + "接回宗門療傷！", {
-                aboutProtag: v.known || v.starred, highlight: "gold", personIds: [v.id, c.id]
+              this.resolveAbductionSlips(v.id, "【宗門救回 · 已結案】" + sName + "長老已將" + v.name + "救回宗門療傷。");
+              if (wasAbandonedS) {
+                v.love = Math.max(0, Math.min(v.love, 15));
+                v.resentmentUntilDay = this.getTotalDays(w) + 360;
+                v.isConsortOfProtag = false;
+              }
+              this.addLog("【宗門長老救出】「" + sName + "」護法長老終查明密室所在，殺入" + app.pLink(c) + "洞府擊傷敵酋，將受困採補 " + daysHeldS + " 日的" + app.pLink(v) + "接回宗門療傷" + (wasAbandonedS ? "；因你當初逾時未救，他心寒至極閉關謝客、絕不輕易原諒！" : "！"), {
+                aboutProtag: v.known || v.starred, highlight: wasAbandonedS ? "danger" : "gold", personIds: [v.id, c.id]
               });
               rescued = true;
             }
@@ -13557,12 +13762,20 @@ window.XianApp = window.XianApp || {};
             var escRate = clamp(0.14 + (v.atk / Math.max(1, c.atk)) * 0.20 + (v.escapeBoost || 0), 0.08, 0.78);
             if (Math.random() < escRate) {
               var daysHeldE = v.abductedDays;
+              var wasAbandonedE = !!v.longTermCaptive;
               v.abductedBy = null; v.longTermCaptive = false; v.abductedDays = 0; v.sectRescueBoost = 0; v.escapeBoost = 0;
+              v.guestUntilDay = 0;
               v.locFami = v.fami;
               v.atk = Math.max(1, Math.round(v.atk * 0.65));
               if (w.activeRescues) w.activeRescues = w.activeRescues.filter(function (r) { return r.victimId !== v.id; });
-              this.addLog("【絕境自行逃脫】遭囚禁採補 " + daysHeldE + " 日後，" + app.pLink(v) + "終於逮到破綻拚死震斷鎖靈鏈，滿身傷痕地逃離" + app.pLink(c) + "魔掌返回原宗！", {
-                aboutProtag: v.known || v.starred, highlight: "gold", personIds: [v.id, c.id]
+              this.resolveAbductionSlips(v.id, "【自行逃脫 · 已結案】" + v.name + "已拚死逃離敵手返回原宗。");
+              if (wasAbandonedE) {
+                v.love = Math.max(0, Math.min(v.love, 15));
+                v.resentmentUntilDay = this.getTotalDays(w) + 360;
+                v.isConsortOfProtag = false;
+              }
+              this.addLog("【絕境自行逃脫】遭囚禁採補 " + daysHeldE + " 日後，" + app.pLink(v) + "終於逮到破綻拚死震斷鎖靈鏈，滿身傷痕地逃離" + app.pLink(c) + "魔掌返回原宗" + (wasAbandonedE ? "；對你見死不救徹底心死，閉門療傷絕不再主動登門！" : "！"), {
+                aboutProtag: v.known || v.starred, highlight: wasAbandonedE ? "danger" : "gold", personIds: [v.id, c.id]
               });
             }
           }
@@ -13650,6 +13863,8 @@ window.XianApp = window.XianApp || {};
         victim.love = clamp(victim.love + 28, 0, 100);
         victim.lust = clamp(victim.lust + 12, 0, 100);
         victim.guestUntilDay = Math.max(victim.guestUntilDay || 0, this.getTotalDays(w) + 20);
+        victim.resentmentUntilDay = 0;
+        this.resolveAbductionSlips(victim.id, "【營救大捷 · 已結案】你已成功殺入敵巢力挫" + captor.name + "，將" + victim.name + "安全救回洞府！");
         captor.atk = Math.max(1, Math.round(captor.atk * 0.35));
         var lootG = 450 * (captor.levelL + 1);
         w.money += lootG;
@@ -13674,15 +13889,25 @@ window.XianApp = window.XianApp || {};
       } else {
         protag.atk = Math.max(1, Math.round(protag.atk * 0.45));
         protag.meridianInjuryDays = Math.max(protag.meridianInjuryDays || 0, 18);
+        // Victim remains strictly captive & suffers retaliatory extraction by captor!
+        victim.abductedBy = captor.id;
+        victim.guestUntilDay = 0;
+        victim.lostYang = true;
+        captor.lostYang = true;
+        var posRet = (captor.role === "shou" && victim.role === "gong") ? { top: victim, bottom: captor } : { top: captor, bottom: victim };
+        var brokeRet = this.breakRearVirginity(posRet.top, posRet.bottom, true);
+        var pregRet = this.checkCreampiePregnancy(posRet.top, posRet.bottom, true, true);
+        victim.exp1 = Math.max(0, victim.exp1 - Math.round(this.getMaxExp1(victim) * 0.30));
+        victim.atk = Math.max(1, Math.round(victim.atk * 0.85));
         if (protag.pregnant) this.checkPrenatalRisk(protag, "強闖敵巢營救失利");
         if (Math.random() < 0.35 && !protag.fly) {
           this.captureProtagAsCauldron(captor, "強闖敵巢營救 " + victim.name + " 慘敗反遭生擒");
         } else {
-          this.addLog("【營救折戟】" + app.pLink(protag) + "強闖" + app.pLink(captor) + "密室不敵重傷突圍（經脈暗傷 18 日），" + app.pLink(victim) + "仍陷敵手等待救援！", {
-            aboutProtag: true, highlight: "danger", personIds: [0, victim.id, captor.id]
+          this.addLog("【營救折戟 · 密室加刑】" + app.pLink(protag) + "強闖" + app.pLink(captor) + "密室不敵重傷突圍（經脈暗傷 18 日）；怒極的" + app.pLink(captor) + "反手回到密室對" + app.pLink(victim) + "強行報復採補" + (brokeRet ? "並強破其後穴處男膜" : "") + (pregRet ? "，更致其意外懷孕！" : "，其仍深陷囚籠！"), {
+            aboutProtag: true, highlight: pregRet ? "pregnant" : "danger", personIds: [0, victim.id, captor.id]
           });
           app.Audio.alert();
-          this.emit("toast", "營救失敗重傷撤退！請提升武力後於限期前再戰！");
+          this.emit("toast", "營救失敗重傷撤退！" + victim.name + " 仍被關押並遭報復性強行採補！");
         }
         this.emit("tick", w);
         return false;
@@ -14274,7 +14499,7 @@ window.XianApp = window.XianApp || {};
       for (var k in w.persons) {
         if (!Object.prototype.hasOwnProperty.call(w.persons, k)) continue;
         var p = w.persons[k];
-        if (p.live && !p.fly) alive.push(p);
+        if (p.live && !p.fly && !this.isNpcAbducted(p) && !p.isCauldron) alive.push(p);
       }
       if (alive.length < 4) return null;
       var a = pick(alive);
@@ -14700,12 +14925,13 @@ window.XianApp = window.XianApp || {};
         }
       }
 
-      // 9. Proactive Friendly NPC Actions toward Protagonist (Exclude NPCs married to others!)
+      // 9. Proactive Friendly NPC Actions toward Protagonist (Exclude abducted, cauldrons, resentful, and NPCs married to others!)
       if (r < 0.88) {
         var curDayNow = this.getTotalDays(w);
         var admirers = alive.filter(function (x) {
           return x.known && x.age >= 16 && x.love >= 35 && (x.enemyIds || []).indexOf(0) === -1 &&
-            !x.specialType && !this.isMarriedToOther(x) && !x.blessedMarriage;
+            !x.specialType && !this.isMarriedToOther(x) && !x.blessedMarriage &&
+            !this.isNpcAbducted(x) && !x.isCauldron && curDayNow >= (x.resentmentUntilDay || 0);
         }.bind(this));
         if (admirers.length > 0) {
           var adm = pick(admirers);
@@ -14864,10 +15090,13 @@ window.XianApp = window.XianApp || {};
           return;
         }
         var totalDaysNow = this.getTotalDays(w);
+        // Exclude married Dao Partner (partnerId === 0), Consorts, permanent Abode residents, abducted, cauldrons & resentful NPCs!
         var neglected = this.getStarredPersons().filter(function (x) {
           return x.live && !x.fly && x.love >= 65 && (totalDaysNow - (x.lastContactDay || 0)) >= 45 &&
+            x.partnerId !== 0 && !x.isConsortOfProtag && !this.isAbodePermanentResident(x, w) &&
             !x.specialType && !this.isMarriedToOther(x) && !x.blessedMarriage &&
-            totalDaysNow >= (x.neglectCooldownDay || 0);
+            !this.isNpcAbducted(x) && !x.isCauldron &&
+            totalDaysNow >= (x.neglectCooldownDay || 0) && totalDaysNow >= (x.resentmentUntilDay || 0);
         }.bind(this));
         if (neglected.length > 0 && w.imprisonedBy === null && !this.modalPaused && Math.random() < 0.35) {
           var vis = pick(neglected);
@@ -15417,6 +15646,12 @@ window.XianApp = window.XianApp || {};
                 { label: "飛訊原宗長老協同施壓營救", desc: "免費 · 大幅提升其原宗門派強者救人機率 (+30%)", actionType: "sectPressure", love: 6, lust: 0, reply: "你即刻飛訊對方原宗門長老通報密室行蹤並回信寬慰！" },
                 { label: "暗傳破禁秘符與 300 靈石助其自行脫逃", desc: "消耗 300 靈石 · 大幅提升其自行逃脫機率 (+32%)", actionType: "smuggleEscape", moneyCost: 300, love: 8, lust: 3, reply: "你暗渡破禁靈符入密室，囑咐其伺機掙斷鎖鏈突圍！" }
               ];
+            }
+            // Auto-archive stale urgent_rescue blood-letter slips if sender is no longer abducted or dead!
+            var sSender = parsed.persons && parsed.persons[sl.senderId];
+            if (!sl.replied && (!sSender || !sSender.live || sSender.abductedBy === null || sSender.abductedBy === undefined)) {
+              sl.replied = true;
+              sl.replyText = "【已結案歸檔】該名修士已非遭擄受困狀態，此封舊日求救血書已自動結案。";
             }
           }
         }

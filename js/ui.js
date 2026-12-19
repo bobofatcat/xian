@@ -906,7 +906,7 @@ window.XianApp = window.XianApp || {};
         if (cMaster && cMaster.live && !cMaster.fly) {
           cauldBanner.classList.remove("hidden");
           $("cauldron-captive-stats").textContent = "受困 " + (w.cauldronCaptivityDays || 0) + " 日 · 戒心 " + Math.round(w.cauldronVigilance || 35) + "%";
-          $("cauldron-captive-desc").textContent = "你正被 " + cMaster.name + "（" + E.getSectJobText(cMaster) + " · 武力 " + app.formatNum(cMaster.atk) + "）種下鎖靈紋囚作爐鼎，每 6 日將遭強榨 6% 修為！可忍辱降戒心、破財贖身、賭命破陣（失敗將重創暗傷）或傳訊好感 ≥ 75 摯愛血戰營救。";
+          $("cauldron-captive-desc").textContent = "你正被 " + cMaster.name + "（" + E.getSectJobText(cMaster) + " · 武力 " + app.formatNum(cMaster.atk) + "）種下鎖靈紋囚作爐鼎，無法自主發起雙修，每 6 日將自動觸發強行採補長篇（38% 機率遭多人輪採）！請設法忍辱降戒、賭命破陣、贖身或傳訊摯愛與靈伴破陣救出。";
         } else {
           w.cauldronMasterId = null;
           cauldBanner.classList.add("hidden");
@@ -1004,7 +1004,7 @@ window.XianApp = window.XianApp || {};
       var isTarget = w.action.targetId === npc.id;
       var canVisit = npc.live && !npc.fly && npc.lastVisitMonth !== curMonthIdx && w.imprisonedBy === null && w.cauldronMasterId === null;
       var isChildOrDisciple = npc.masterId === 0 || (npc.parents && npc.parents.indexOf(0) !== -1);
-      var canDualNow = npc.live && (!npc.fly || w.inImmortalRealm) && (npc.love >= E.getFeelThreshold(npc) || w.imprisonedBy === npc.id || npc.isCauldron) && npc.age >= 16;
+      var canDualNow = w.cauldronMasterId === null && npc.live && (!npc.fly || w.inImmortalRealm) && (npc.love >= E.getFeelThreshold(npc) || w.imprisonedBy === npc.id || npc.isCauldron) && npc.age >= 16;
       var glowCls = npc.pregnant ? " glow-pregnant" : ((npc.partnerId === 0 || npc.romanceTitle || npc.love >= 100) ? " glow-destined" : "");
 
       var relPills = [];
@@ -2275,8 +2275,8 @@ window.XianApp = window.XianApp || {};
       if (w.config.lastVenue) selectedIntimateVenue = w.config.lastVenue;
       if (w.config.lastStyle) selectedIntimateStyle = w.config.lastStyle;
     }
-    if (w.cauldronMasterId !== null && w.cauldronMasterId !== npc.id) {
-      showToast("你正被鎖靈紋囚為他人爐鼎，無法與外界男修雙修！");
+    if (w.cauldronMasterId !== null) {
+      showToast("你正被鎖靈紋囚作他人爐鼎，無法自主控制雙修，僅能被動承受強行採補或設法脫困！");
       return;
     }
     if (!npc.known && w.imprisonedBy !== npc.id && !npc.isCauldron) {
@@ -3797,15 +3797,35 @@ window.XianApp = window.XianApp || {};
     openSheet("九州十宗互動大世界地圖", html, "worldMap");
   }
 
-  // --- v10 Interactive Jade Slip Private Inbox Modal ---
+  // --- v10/v21 Interactive Jade Slip Private Inbox Modal (auto-reconciles expired rescue slips + dismiss controls!) ---
   function openJadeSlipsModal() {
     var w = E.world;
     var slips = w.jadeSlips || [];
+    // Reconcile any urgent_rescue blood-letters whose sender is no longer abducted or deceased so they never stay stuck!
+    var reconciledAny = false;
+    for (var rc = 0; rc < slips.length; rc++) {
+      var rSl = slips[rc];
+      if (rSl && !rSl.replied && rSl.category === "urgent_rescue") {
+        var rSnd = E.getPerson(rSl.senderId);
+        if (!rSnd || !rSnd.live || !E.isNpcAbducted(rSnd)) {
+          rSl.replied = true;
+          rSl.replyText = (!rSnd || !rSnd.live)
+            ? "【已結案歸檔】該名修士已不在人世，此封血書已自動歸檔。"
+            : "【已結案歸檔】" + rSnd.name + "目前已脫離囚禁狀態，此封求救血書已自動結案。";
+          reconciledAny = true;
+        }
+      }
+    }
+    if (reconciledAny) renderTopbar();
+
     var unread = E.getUnreadSlipCount ? E.getUnreadSlipCount() : 0;
     var headerBar =
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">' +
         '<div>共收到 <strong>' + slips.length + '</strong> 封傳訊玉簡 · 未回覆 <strong class="accent-pink">' + unread + '</strong> 封</div>' +
-        '<span class="muted">回覆玉簡可增進感情、邀請對方來洞府小住或指點子孫徒弟</span>' +
+        '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+          '<span class="muted">回覆玉簡可增進感情、邀請小住或即刻動身破陣營救</span>' +
+          (unread > 0 ? '<button type="button" class="btn btn-outline btn-xs" data-dismiss-all-slips="1">全部標記已閱</button>' : "") +
+        "</div>" +
       "</div>";
 
     var listHtml = "";
@@ -3826,20 +3846,24 @@ window.XianApp = window.XianApp || {};
             "</button>";
           }).join("") + "</div>";
         } else if (slip.replied) {
-          choicesHtml = '<div class="slip-reply-box"><strong>已回覆：</strong>' + escHtml(slip.replyText || "已飛訊回覆對方。") + "</div>";
+          choicesHtml = '<div class="slip-reply-box"><strong>已回覆／結案：</strong>' + escHtml(slip.replyText || "已飛訊回覆對方。") + "</div>";
         }
         var slipDateStr = (slip.year && slip.month && slip.day) ? ("第" + slip.year + "年" + slip.month + "月" + slip.day + "日") : (slip.date || "");
+        var captiveExtra = (slip.category === "urgent_rescue" && sender && E.isNpcAbducted(sender) && sender.longTermCaptive)
+          ? '<div class="accent-red" style="font-size:13px;margin-top:4px;">【長期遭擄受困第 ' + (sender.abductedDays || 30) + ' 日】仍可點選下方選項立即強闖營救或飛訊施壓！</div>'
+          : "";
         return '<div class="slip-card' + (!slip.replied ? " unread" : "") + '">' +
           '<div class="slip-header">' +
             '<div class="slip-sender">' +
               '<img src="' + imgSrc + '" alt="" data-pid="' + slip.senderId + '" style="cursor:pointer;" />' +
               '<div>' +
                 '<div><span class="p-link" data-pid="' + slip.senderId + '">' + escHtml(slip.senderName) + '</span> <span class="rel-pill">' + escHtml(slip.tag) + '</span>' + (!slip.replied ? ' <span class="rel-pill rel-pill-preg">待回覆</span>' : "") + "</div>" +
-                '<div class="muted" style="font-size:11.5px;">' + escHtml(slip.title) + (slipDateStr ? " · " + escHtml(slipDateStr) : "") + "</div>" +
+                '<div class="muted">' + escHtml(slip.title) + (slipDateStr ? " · " + escHtml(slipDateStr) : "") + "</div>" +
               "</div>" +
             "</div>" +
+            (!slip.replied ? '<button type="button" class="btn btn-ghost btn-xs" data-dismiss-slip="' + slip.id + '">標記已閱</button>' : "") +
           "</div>" +
-          '<div class="slip-body">' + escHtml(slip.body) + "</div>" +
+          '<div class="slip-body">' + escHtml(slip.body) + captiveExtra + "</div>" +
           choicesHtml +
         "</div>";
       }).join("");
@@ -5270,12 +5294,24 @@ window.XianApp = window.XianApp || {};
         return;
       }
 
-      // 10. v10 Delegated Controls: Jade Slip Reply & Taixu Immortal Domain
+      // 10. v10/v21 Delegated Controls: Jade Slip Reply, Dismiss/Archive & Taixu Immortal Domain
       var slipReplyBtn = ev.target.closest("[data-reply-slip]");
       if (slipReplyBtn) {
         var srParts = slipReplyBtn.getAttribute("data-reply-slip").split(":");
         var resSlip = E.replyJadeSlip(parseInt(srParts[0], 10), parseInt(srParts[1], 10));
         if (resSlip && resSlip.ok) openJadeSlipsModal();
+        return;
+      }
+      var slipDismissBtn = ev.target.closest("[data-dismiss-slip]");
+      if (slipDismissBtn) {
+        E.dismissJadeSlip(parseInt(slipDismissBtn.getAttribute("data-dismiss-slip"), 10));
+        openJadeSlipsModal();
+        return;
+      }
+      var slipDismissAllBtn = ev.target.closest("[data-dismiss-all-slips]");
+      if (slipDismissAllBtn) {
+        E.dismissAllUnreadSlips();
+        openJadeSlipsModal();
         return;
       }
 
