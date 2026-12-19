@@ -3267,6 +3267,88 @@ window.XianApp = window.XianApp || {};
     craftHall: { id: "craftHall", name: "丹器內堂", color: "#68D391", desc: "每名派駐成員每月煉製當階靈草 ×2 與還春丹／破境丹藥供宗主調用。" }
   };
 
+  // v39: Multi-Run Reincarnation Talent Tree (多周目輪迴道果天賦樹 · 跨存檔自由洗點)
+  app.REINCARNATION_TALENTS = [
+    {
+      id: "dao_qi",
+      name: "太初靈氣脈",
+      maxLv: 3,
+      color: "#68D391",
+      expPctPerLv: 12,
+      desc: "每級永久提升主角每日修煉靈氣 +12%（即時於當世與來世生效）。"
+    },
+    {
+      id: "sword_bone",
+      name: "劍骨天成",
+      maxLv: 3,
+      color: "#90CDF4",
+      atkPctPerLv: 10,
+      desc: "每級永久提升主角總武力上限 +10%（鬥法、秘境與奪脈全面受惠）。"
+    },
+    {
+      id: "peach_fate",
+      name: "百世桃花緣",
+      maxLv: 3,
+      color: "#F687B3",
+      dualPctPerLv: 12,
+      startYangPerLv: 2,
+      desc: "每級雙修效率永久 +12%，新開輪迴初始額外獲贈純粹陽氣 +2。"
+    },
+    {
+      id: "wealth_star",
+      name: "聚寶福星",
+      maxLv: 3,
+      color: "#F6DF87",
+      sellPctPerLv: 4,
+      startMoneyPerLv: 1200,
+      desc: "每級九州商會售出溢價 +4%，新開輪迴開局自帶 1200 靈石本金。"
+    },
+    {
+      id: "trib_shield",
+      name: "渡劫護道心",
+      maxLv: 3,
+      color: "#F6AD55",
+      lvupAddPerLv: 3,
+      deathSubPerLv: 4,
+      desc: "每級永久突破率 +3%、渡劫致死率 -4%，護航衝刺飛昇。"
+    },
+    {
+      id: "relic_heir",
+      name: "古寶秘鑰傳承",
+      maxLv: 3,
+      color: "#D6BCFA",
+      realmCorePerLv: 0.04,
+      startKeysPerLv: 1,
+      startDustPerLv: 3,
+      desc: "每級秘境核心破禁成功率 +4%，新開輪迴開局自帶上古秘鑰 +1 與器魂石 +3。"
+    }
+  ];
+
+  // v39: Kyushu Great-Era Ancient Forbidden Domain Crisis Scenarios (九州大勢 · 上古禁地限時現世)
+  app.ANCIENT_DOMAIN_CRISES = [
+    {
+      id: "god_sword_abyss",
+      name: "太古神魔葬劍淵",
+      bannerKey: "sword_ruins",
+      preferredSet: "taixu_sword",
+      body: "九天裂雷！九州大勢激盪竟震開了塵封十萬年的「太古神魔葬劍淵」，萬道劍氣破土而出直沖雲霄！十宗強者與魔域魔將皆蜂擁而至，主殿更封存著太古劍尊遺留的通靈套裝重寶！"
+    },
+    {
+      id: "nine_nether_tower",
+      name: "九幽玄火鎮仙塔",
+      bannerKey: "chaos_void",
+      preferredSet: "longfeng",
+      body: "地脈震顫，一座通體漆黑流轉紫金鴻蒙火紋的「九幽玄火鎮仙塔」自虛空降臨九州！塔中既有致命玄火大陣，也藏著足以改寫宗門氣運的上古秘鑰與龍鳳通靈重器！"
+    },
+    {
+      id: "red_dust_mausoleum",
+      name: "萬古紅塵仙帝陵",
+      bannerKey: "frost_realm",
+      preferredSet: "hongchen",
+      body: "緋色靈霞覆蓋千里！傳說中以情證道的上古仙帝行宮「萬古紅塵仙帝陵」於玄冰瑤池深處重現人間，唯道心契合之摯愛攜手方能以陰陽真元開啟最深處的情緣秘殿！"
+    }
+  ];
+
   // Format large numbers cleanly
   app.formatNum = function (n) {
     if (n === undefined || n === null || isNaN(n)) return "0";

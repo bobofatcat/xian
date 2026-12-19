@@ -48,7 +48,7 @@ window.XianApp = window.XianApp || {};
     });
   }
 
-  // 10 Ancient Chinese Ink-Wash Atmospheric Scene Banners (Intimate Story / Secret Realms / Abode / Market / Immortal Court)
+  // 14 Ancient Chinese Ink-Wash Atmospheric Scene Banners (all 8 Secret Realms + Abode + Market + Intimate + Immortal)
   app.SCENE_BANNERS = {
     boudoir:      { id: "boudoir",      name: "紅紗洞房", src: "assets/scenes/scene_boudoir.jpg" },
     hotspring:    { id: "hotspring",    name: "半山靈泉", src: "assets/scenes/scene_hotspring.jpg" },
@@ -59,7 +59,25 @@ window.XianApp = window.XianApp || {};
     frost_realm:  { id: "frost_realm",  name: "玄冰瑤池", src: "assets/scenes/scene_frost_realm.jpg" },
     dragon_ruin:  { id: "dragon_ruin",  name: "龍鳳古墟", src: "assets/scenes/scene_dragon_ruin.jpg" },
     abode_array:  { id: "abode_array",  name: "五行仙陣", src: "assets/scenes/scene_abode_array.jpg" },
-    spirit_market:{ id: "spirit_market",name: "九州仙市", src: "assets/scenes/scene_spirit_market.jpg" }
+    spirit_market:{ id: "spirit_market",name: "九州仙市", src: "assets/scenes/scene_spirit_market.jpg" },
+    herb_valley:  { id: "herb_valley",  name: "萬藥靈谷", src: "assets/scenes/scene_herb_valley.jpg" },
+    sword_ruins:  { id: "sword_ruins",  name: "古劍鑄墟", src: "assets/scenes/scene_sword_ruins.jpg" },
+    astral_sea:   { id: "astral_sea",   name: "太虛星海", src: "assets/scenes/scene_astral_sea.jpg" },
+    chaos_void:   { id: "chaos_void",   name: "太初鴻蒙", src: "assets/scenes/scene_chaos_void.jpg" }
+  };
+
+  app.getSecretRealmBannerKey = function (realmId) {
+    var map = {
+      herb_valley: "herb_valley",
+      sword_ruins: "sword_ruins",
+      flower_market: "boat",
+      demon_abyss: "demon",
+      astral_sea: "astral_sea",
+      frost_lotus_tomb: "frost_realm",
+      dragon_phoenix_ruin: "dragon_ruin",
+      chaos_void_rift: "chaos_void"
+    };
+    return map[realmId] || "bamboo";
   };
 
   app.BEAST_PORTRAITS = {

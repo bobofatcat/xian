@@ -1,5 +1,5 @@
 /* Offline PWA Service Worker for Xianxia Cultivation Sim (v35) */
-var CACHE_NAME = "xian-sim-v38-cache";
+var CACHE_NAME = "xian-sim-v39-cache";
 var CORE_ASSETS = [
   "./",
   "./index.html",

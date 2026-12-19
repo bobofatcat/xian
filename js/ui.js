@@ -3014,15 +3014,9 @@ window.XianApp = window.XianApp || {};
       var phenState = w.realmPhenomenon;
       var phenRealm = phenState ? (app.SECRET_REALMS || []).find(function (r) { return r.id === phenState.realmId; }) : null;
       var phenInfo = phenState ? (app.REALM_PHENOMENA || []).find(function (ph) { return ph.id === phenState.phenomenonId; }) : null;
-      var dynRealmBanner = app.SCENE_BANNERS ? app.SCENE_BANNERS.bamboo : null;
-      if (app.SCENE_BANNERS && phenRealm) {
-        if (phenRealm.id === "frost_lotus_tomb" && app.SCENE_BANNERS.frost_realm) dynRealmBanner = app.SCENE_BANNERS.frost_realm;
-        else if ((phenRealm.id === "dragon_phoenix_ruin" || phenRealm.id === "chaos_void_rift") && app.SCENE_BANNERS.dragon_ruin) dynRealmBanner = app.SCENE_BANNERS.dragon_ruin;
-        else if (phenRealm.id === "demon_abyss" && app.SCENE_BANNERS.demon) dynRealmBanner = app.SCENE_BANNERS.demon;
-        else if (phenRealm.id === "flower_market" && app.SCENE_BANNERS.boat) dynRealmBanner = app.SCENE_BANNERS.boat;
-        else if (phenRealm.id === "herb_valley" && app.SCENE_BANNERS.hotspring) dynRealmBanner = app.SCENE_BANNERS.hotspring;
-      }
-      var realmBannerHtml = dynRealmBanner ? renderSceneBannerHtml(dynRealmBanner, "三層＋隱藏第四層互動歷練 · 天象異變與奇遇並存") : "";
+      var dynBanKey = (phenRealm && app.getSecretRealmBannerKey) ? app.getSecretRealmBannerKey(phenRealm.id) : "bamboo";
+      var dynRealmBanner = (app.SCENE_BANNERS && app.SCENE_BANNERS[dynBanKey]) || (app.SCENE_BANNERS && app.SCENE_BANNERS.bamboo) || null;
+      var realmBannerHtml = dynRealmBanner ? renderSceneBannerHtml(dynRealmBanner, "八大秘境專屬水墨畫卷 · 天象異變與隱藏遺府") : "";
       var curMkR = w.year + "_" + w.month;
       var runsUsedR = (w.realmRunsMonthKey === curMkR ? (w.realmRunsThisMonth || 0) : 0);
       var phenBannerHtml = (phenRealm && phenInfo)
@@ -3099,7 +3093,13 @@ window.XianApp = window.XianApp || {};
     } else if (expeditionTab === "storyArcs") {
       var arcMetaMap = E.STORY_ARC_META || {};
       var arcStateMap = w.storyArcs || {};
-      body = '<div class="stat-card" style="margin-bottom:12px;">' +
+      var canCrisis = protag.levelL >= 1 && w.lastAncientCrisisYear !== w.year;
+      var crisisCardHtml = '<div class="stat-card" style="margin-bottom:12px;border-left:3px solid #fc8181;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">' +
+          '<div><strong class="accent-gold">九州大勢 · 限時上古禁地現世（每年一次 · 築基以上）</strong>' +
+          '<div class="muted" style="margin-top:3px;">攜道侶或紅心摯愛深入限時開啟的太古禁地！可雙劍合璧奪通靈套裝法寶、以陰陽雙修破開太古情陣或智取上古秘鑰！</div></div>' +
+          '<button type="button" id="btn-ancient-crisis" class="btn btn-pink btn-sm"' + (!canCrisis ? " disabled" : "") + '>' + (protag.levelL < 1 ? "需達築基期" : (canCrisis ? "攜伴奔赴上古禁地奪寶" : "今年禁地已閉合")) + "</button>" +
+        "</div>";
+      body = crisisCardHtml + '<div class="stat-card" style="margin-bottom:12px;">' +
           '<strong class="accent-gold">長篇多章連環奇遇 · 宿命連環卷</strong>' +
           '<div class="muted" style="margin-top:4px;">取材經典修仙長篇小說脈絡，隨境界提升分三幕推進抉擇，終章可獲天階通靈重寶或令萬年古尊化形歸來加入仙途！</div>' +
         "</div>" +
@@ -4316,7 +4316,26 @@ window.XianApp = window.XianApp || {};
     } else if (memoryTab === "endings") {
       E.evaluateAndUnlockEndings();
       unlockedEndings = E.getUnlockedEndings();
-      body = '<div class="muted" style="margin-bottom:10px;">達成修仙界各大里程碑結局後將永久刻入本機輪迴傳承，開啟任何新輪迴皆自動生效所有已解鎖加成！</div>' +
+      var tState = E.getReincarnationTalentState ? E.getReincarnationTalentState() : { alloc: {}, totalPoints: 2, spentPoints: 0, availablePoints: 2 };
+      var talentTreeHtml = '<div class="profile-section" style="margin-top:0;margin-bottom:14px;border-top:none;padding-top:0;">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">' +
+          '<div><h4 style="margin:0;">多周目輪迴道果天賦樹（跨存檔永久生效 · 免費隨時洗點）</h4>' +
+            '<div class="muted" style="font-size:12px;margin-top:2px;">每解鎖 1 個結局 +2 點 · 每解鎖 1 項手札成就 +1 點 · 當前可用道果點：<strong class="accent-gold">' + tState.availablePoints + '</strong> / ' + tState.totalPoints + "</div></div>" +
+          '<button type="button" id="btn-talent-reset" class="btn btn-outline btn-sm"' + (tState.spentPoints <= 0 ? " disabled" : "") + '>免費洗點重配</button>' +
+        "</div>" +
+        '<div class="abode-grid">' + (app.REINCARNATION_TALENTS || []).map(function (t) {
+          var lv = (tState.alloc && tState.alloc[t.id]) || 0;
+          var canAdd = lv < t.maxLv && tState.availablePoints >= 1;
+          return '<div class="abode-card" style="border-left:3px solid ' + t.color + ';">' +
+            '<div><div class="stat-row"><strong style="color:' + t.color + ';">' + escHtml(t.name) + '</strong><span class="abode-lv-badge">Lv.' + lv + "/" + t.maxLv + "</span></div>" +
+            '<div class="item-card-desc" style="margin-top:5px;">' + escHtml(t.desc) + "</div></div>" +
+            '<div class="item-card-actions">' +
+              (lv < t.maxLv
+                ? '<button type="button" class="btn btn-gold btn-sm" data-talent-add="' + t.id + '"' + (!canAdd ? " disabled" : "") + '>投入 1 點道果升級</button>'
+                : '<span class="accent-jade" style="font-size:12px;">已點滿極境</span>') +
+            "</div></div>";
+        }).join("") + "</div></div>";
+      body = talentTreeHtml + '<div class="muted" style="margin-bottom:10px;">達成修仙界各大里程碑結局後將永久刻入本機輪迴傳承，開啟任何新輪迴皆自動生效所有已解鎖加成！</div>' +
         '<div class="ach-grid">' + (app.ENDINGS_CATALOG || []).map(function (ed) {
           var st = unlockedEndings[ed.id];
           return '<div class="ach-card' + (st ? " unlocked" : "") + '">' +
@@ -5398,7 +5417,9 @@ window.XianApp = window.XianApp || {};
   function showEventModal(modal) {
     if (!modal) return;
     $("modal-event-title").textContent = modal.title || "奇遇事件";
-    var bodyHtml = '<div style="white-space:pre-line;line-height:1.8;">' + escHtml(modal.body) + "</div>";
+    var modalBannerObj = (modal.bannerKey && app.SCENE_BANNERS && app.SCENE_BANNERS[modal.bannerKey]) ? app.SCENE_BANNERS[modal.bannerKey] : null;
+    var bodyHtml = (modalBannerObj ? renderSceneBannerHtml(modalBannerObj, modal.bannerTag || modalBannerObj.name) : "") +
+      '<div style="white-space:pre-line;line-height:1.8;">' + escHtml(modal.body) + "</div>";
     var footerHtml = "";
 
     if (modal.type === "confirm") {
@@ -5414,7 +5435,9 @@ window.XianApp = window.XianApp || {};
       }).join("") + "</div>";
       footerHtml = '<span class="muted">請選擇你的回應</span>';
     } else if (modal.type === "sectPicker") {
-      bodyHtml += '<div class="sect-picker-grid">' + app.SECT_LIST.map(function (fid) {
+      var pickSectIds = app.SECT_LIST.slice();
+      if (E.world && E.world.customSectName && app.SECTS[100]) pickSectIds.unshift(100);
+      bodyHtml += '<div class="sect-picker-grid">' + pickSectIds.map(function (fid) {
         var s = app.SECTS[fid];
         return '<button type="button" class="sect-pick-btn" data-pick-sect="' + fid + '">' +
           '<strong style="color:' + s.accent + '">' + escHtml(s.name) + '</strong> <span class="muted">(' + s.type + ')</span>' +
@@ -6840,6 +6863,19 @@ window.XianApp = window.XianApp || {};
       if (hallBtn) {
         var hParts = hallBtn.getAttribute("data-assign-hall").split(":");
         if (E.assignCustomSectHall && E.assignCustomSectHall(parseInt(hParts[0], 10), hParts[1] || "")) openAbodeModal();
+        return;
+      }
+      var talBtn = ev.target.closest("[data-talent-add]");
+      if (talBtn) {
+        if (E.allocateReincarnationTalent && E.allocateReincarnationTalent(talBtn.getAttribute("data-talent-add"))) openMemoriesModal();
+        return;
+      }
+      if (ev.target.id === "btn-talent-reset") {
+        if (E.resetReincarnationTalents && E.resetReincarnationTalents()) openMemoriesModal();
+        return;
+      }
+      if (ev.target.id === "btn-ancient-crisis") {
+        if (E.triggerAncientDomainCrisis && E.triggerAncientDomainCrisis(false, expeditionCompanionId)) closeSheet();
         return;
       }
       var immFac = ev.target.closest("[data-imm-faction]");
