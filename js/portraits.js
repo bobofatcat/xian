@@ -48,20 +48,37 @@ window.XianApp = window.XianApp || {};
     });
   }
 
-  // 6 Ancient Chinese Ink-Wash Atmospheric Scene Banners (Intimate Story / Secret Realms / Immortal Court)
+  // 10 Ancient Chinese Ink-Wash Atmospheric Scene Banners (Intimate Story / Secret Realms / Abode / Market / Immortal Court)
   app.SCENE_BANNERS = {
-    boudoir:   { id: "boudoir",   name: "紅紗洞房", src: "assets/scenes/scene_boudoir.jpg" },
-    hotspring: { id: "hotspring", name: "半山靈泉", src: "assets/scenes/scene_hotspring.jpg" },
-    bamboo:    { id: "bamboo",    name: "雪夜竹林", src: "assets/scenes/scene_bamboo.jpg" },
-    boat:      { id: "boat",      name: "雲江畫舫", src: "assets/scenes/scene_boat.jpg" },
-    demon:     { id: "demon",     name: "魔域血殿", src: "assets/scenes/scene_demon.jpg" },
-    immortal:  { id: "immortal",  name: "九霄仙宮", src: "assets/scenes/scene_immortal.jpg" }
+    boudoir:      { id: "boudoir",      name: "紅紗洞房", src: "assets/scenes/scene_boudoir.jpg" },
+    hotspring:    { id: "hotspring",    name: "半山靈泉", src: "assets/scenes/scene_hotspring.jpg" },
+    bamboo:       { id: "bamboo",       name: "雪夜竹林", src: "assets/scenes/scene_bamboo.jpg" },
+    boat:         { id: "boat",         name: "雲江畫舫", src: "assets/scenes/scene_boat.jpg" },
+    demon:        { id: "demon",        name: "魔域血殿", src: "assets/scenes/scene_demon.jpg" },
+    immortal:     { id: "immortal",     name: "九霄仙宮", src: "assets/scenes/scene_immortal.jpg" },
+    frost_realm:  { id: "frost_realm",  name: "玄冰瑤池", src: "assets/scenes/scene_frost_realm.jpg" },
+    dragon_ruin:  { id: "dragon_ruin",  name: "龍鳳古墟", src: "assets/scenes/scene_dragon_ruin.jpg" },
+    abode_array:  { id: "abode_array",  name: "五行仙陣", src: "assets/scenes/scene_abode_array.jpg" },
+    spirit_market:{ id: "spirit_market",name: "九州仙市", src: "assets/scenes/scene_spirit_market.jpg" }
+  };
+
+  app.BEAST_PORTRAITS = {
+    beast_fox:    "assets/beasts/beast_fox.jpg",
+    beast_turtle: "assets/beasts/beast_turtle.jpg",
+    beast_crow:   "assets/beasts/beast_crow.jpg",
+    beast_marten: "assets/beasts/beast_marten.jpg",
+    beast_crane:  "assets/beasts/beast_crane.jpg",
+    beast_qilin:  "assets/beasts/beast_qilin.jpg"
   };
 
   app.pickSceneBanner = function (venue, opts) {
     opts = opts || {};
     var v = venue || "auto";
-    if (opts.inImmortalRealm || v === "immortal" || v === "star_tower") return app.SCENE_BANNERS.immortal;
+    if (opts.inImmortalRealm || v === "immortal" || v === "star_tower" || v === "celestial") return app.SCENE_BANNERS.immortal;
+    if (v === "frost_realm") return app.SCENE_BANNERS.frost_realm;
+    if (v === "dragon_ruin") return app.SCENE_BANNERS.dragon_ruin;
+    if (v === "abode_array") return app.SCENE_BANNERS.abode_array;
+    if (v === "spirit_market") return app.SCENE_BANNERS.spirit_market;
     if (opts.contextTag === "cauldron_extract" || opts.contextTag === "forced_sacrifice" || opts.isImprisoned || v === "demon_palace" || v === "demon") return app.SCENE_BANNERS.demon;
     if (v === "hot_spring" || v === "hotspring") return app.SCENE_BANNERS.hotspring;
     if (v === "bamboo_snow" || v === "bamboo" || v === "temple") return app.SCENE_BANNERS.bamboo;
@@ -123,16 +140,26 @@ window.XianApp = window.XianApp || {};
     }
   }
 
-  // Helper returning all portrait keys for a given faction (5 repurposed faces for Rogue Cultivators fami=9, 17 for major sects)
+  // Helper returning all portrait keys for a given faction (17 rogue faces for fami=9; pools major sect faces for custom sect fami=100)
   app.getSectPortraitKeys = function (fami) {
     var keys = [];
     if (fami === 9) {
       for (var r = 1; r <= app.ROGUE_PORTRAIT_COUNT; r++) keys.push("rogue_" + r);
       return keys;
     }
-    var targetF = app.SECTS && app.SECTS[fami] ? fami : 0;
+    var validSects = [0, 1, 2, 3, 4, 5, 6, 7, 8, 20];
+    if (validSects.indexOf(fami) === -1) {
+      // v38 fix: custom sect (fami=100) pools existing major-sect faces instead of invalid sect_100_X keys
+      var poolSects = [0, 1, 4, 8];
+      for (var ps = 0; ps < poolSects.length; ps++) {
+        for (var pi = 1; pi <= app.SECT_PORTRAIT_COUNT; pi++) {
+          keys.push("sect_" + poolSects[ps] + "_" + pi);
+        }
+      }
+      return keys;
+    }
     for (var idx = 1; idx <= app.SECT_PORTRAIT_COUNT; idx++) {
-      keys.push("sect_" + targetF + "_" + idx);
+      keys.push("sect_" + fami + "_" + idx);
     }
     return keys;
   };
@@ -251,11 +278,15 @@ window.XianApp = window.XianApp || {};
       if (person.protagChildPortraitKey && !person.useSectUniform && app.PORTRAIT_MAP[person.protagChildPortraitKey]) {
         return app.PORTRAIT_MAP[person.protagChildPortraitKey];
       }
+    } else if (person.protagChildPortraitKey && !person.useSectUniform && !person.customAppearancePicked && app.PORTRAIT_MAP[person.protagChildPortraitKey]) {
+      // v38 fix: Gen-2+ heir protagonist preserves their exclusive pchild portrait until they explicitly change appearance
+      return app.PORTRAIT_MAP[person.protagChildPortraitKey];
     }
     var key = person.portraitKey;
     if (app.PORTRAIT_MAP[key]) return app.PORTRAIT_MAP[key];
     if (app.LEGACY_PORTRAIT_FALLBACK[key]) return app.PORTRAIT_MAP[app.LEGACY_PORTRAIT_FALLBACK[key]];
-    return app.PORTRAIT_MAP["sect_" + (person.fami || 0) + "_1"] || app.PORTRAIT_MAP.protag_1;
+    var safeFami = (person.fami === 9 || person.fami === 100 || !app.PORTRAIT_MAP["sect_" + (person.fami || 0) + "_1"]) ? 0 : (person.fami || 0);
+    return app.PORTRAIT_MAP["sect_" + safeFami + "_1"] || app.PORTRAIT_MAP.protag_1;
   };
 
   app.getPortraitFilter = function (person) {

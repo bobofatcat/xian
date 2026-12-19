@@ -3140,6 +3140,133 @@ window.XianApp = window.XianApp || {};
     }
   ];
 
+  // v38: Cave Abode Spirit Beast Taming Park (洞府靈獸馴養園 · 6 大修仙瑞獸搭配專屬手繪立繪)
+  app.SPIRIT_BEASTS = [
+    {
+      id: "fox",
+      name: "九尾靈狐",
+      portraitKey: "beast_fox",
+      color: "#F687B3",
+      costMoney: 680,
+      minRealm: 0,
+      baseDualPct: 14, perLvDualPct: 6,
+      monthlyLoot: "每月初出巡採集紅塵奇珍，有機率帶回送子靈香或靈石 +240",
+      desc: "通靈雪狐擅魅惑紅塵：雙修效率 +14%（每階 +6%），常伴洞府提升後宮和睦與艷名。"
+    },
+    {
+      id: "turtle",
+      name: "玄武鎮海龜",
+      portraitKey: "beast_turtle",
+      color: "#68D391",
+      costMoney: 720,
+      minRealm: 0,
+      baseAtkPct: 6, perLvAtkPct: 4,
+      baseDeathSub: 6, perLvDeathSub: 3,
+      monthlyLoot: "每月初凝結玄武甘露，自動產出還春丹 ×1 與器魂石 ×1",
+      desc: "上古護山玄龜：主角總武力 +6%（每階 +4%）、渡劫致死率 -6%（每階 -3%），穩固山門。"
+    },
+    {
+      id: "crow",
+      name: "三足太陽金烏",
+      portraitKey: "beast_crow",
+      color: "#F6AD55",
+      costMoney: 880,
+      minRealm: 1,
+      baseAtkPct: 8, perLvAtkPct: 4,
+      baseAlcDouble: 10, perLvAlcDouble: 4,
+      monthlyLoot: "每月初引太陽真火淬丹，產出當階靈草 ×2 與純粹陽氣 +1",
+      desc: "焚天金烏真火助煉丹：煉丹雙丹暴擊 +10%（每階 +4%）、總武力 +8%（每階 +4%）。"
+    },
+    {
+      id: "marten",
+      name: "尋寶紫金貂",
+      portraitKey: "beast_marten",
+      color: "#D6BCFA",
+      costMoney: 620,
+      minRealm: 0,
+      baseSellPct: 6, perLvSellPct: 3,
+      monthlyLoot: "每月初鑽穴尋寶，必帶回靈石 +320×階位 與 器魂石 +2×階位",
+      desc: "天生嗅財奇獸：九州商會售出溢價 +6%（每階 +3%），每月穩定尋回海量靈石與器魂石。"
+    },
+    {
+      id: "crane",
+      name: "霜翼仙鶴",
+      portraitKey: "beast_crane",
+      color: "#90CDF4",
+      costMoney: 700,
+      minRealm: 0,
+      baseExpPct: 10, perLvExpPct: 5,
+      baseLvupAdd: 3, perLvLvupAdd: 2,
+      monthlyLoot: "每月初凌霄採露，贈主角突破感悟 +1% 與當階靈草 ×2",
+      desc: "仙山靈鶴導引清氣：每日修煉靈氣 +10%（每階 +5%）、突破機率 +3%（每階 +2%）。"
+    },
+    {
+      id: "qilin",
+      name: "赤炎祥瑞麒麟",
+      portraitKey: "beast_qilin",
+      color: "#FC8181",
+      costMoney: 1100,
+      minRealm: 2,
+      baseAtkPct: 6, perLvAtkPct: 3,
+      baseExpPct: 6, perLvExpPct: 3,
+      baseRealmCore: 0.06, perLvRealmCore: 0.03,
+      monthlyHdSub: 3,
+      monthlyLoot: "每月初踏雲尋瑞，有機率帶回「上古秘鑰」×1 或高階鑄劍靈材，並滌除心魔 -3",
+      desc: "萬獸瑞主（金丹期解鎖）：秘境核心成功率 +6%（每階 +3%）、武力與修煉雙升並鎮壓心魔。"
+    }
+  ];
+
+  // v38: Kyushu Dao-Path Grandmaster Title Certifications (九州多元道途宗師認證)
+  app.DAO_CERTIFICATIONS = {
+    alchemy: {
+      id: "alchemy",
+      name: "丹道宗師途",
+      color: "#68D391",
+      tiers: [
+        { lv: 1, title: "靈丹妙手", needText: "洞府累計煉丹 ≥ 5 枚",  rewardMoney: 500,  alcDouble: 6,  expPct: 5  },
+        { lv: 2, title: "九轉丹宗", needText: "洞府累計煉丹 ≥ 20 枚", rewardMoney: 1500, alcDouble: 12, expPct: 10 },
+        { lv: 3, title: "一代丹聖", needText: "洞府累計煉丹 ≥ 50 枚", rewardMoney: 3500, alcDouble: 20, expPct: 18 }
+      ]
+    },
+    forge: {
+      id: "forge",
+      name: "天工器師途",
+      color: "#90CDF4",
+      tiers: [
+        { lv: 1, title: "鑄器巧匠", needText: "累計鑄器 ≥ 2 或 靈紋法寶 ≥ 1", rewardMoney: 500,  atkPct: 5  },
+        { lv: 2, title: "煉器宗師", needText: "累計鑄器 ≥ 6 或 靈紋法寶 ≥ 3", rewardMoney: 1600, atkPct: 12 },
+        { lv: 3, title: "神兵天工", needText: "累計鑄器 ≥ 12 或 靈紋法寶 ≥ 5", rewardMoney: 3800, atkPct: 20 }
+      ]
+    },
+    merchant: {
+      id: "merchant",
+      name: "九州商聖途",
+      color: "#F6DF87",
+      tiers: [
+        { lv: 1, title: "坊市大賈", needText: "持有靈石 ≥ 3,000",               rewardMoney: 600,  sellPct: 5,  veinPct: 15 },
+        { lv: 2, title: "靈脈豪商", needText: "持有靈石 ≥ 15,000 或 執掌靈脈 ≥ 1", rewardMoney: 1800, sellPct: 10, veinPct: 30 },
+        { lv: 3, title: "九州首富", needText: "持有靈石 ≥ 50,000 或 執掌靈脈 ≥ 3", rewardMoney: 4200, sellPct: 18, veinPct: 50 }
+      ]
+    },
+    romance: {
+      id: "romance",
+      name: "合歡情聖途",
+      color: "#F687B3",
+      tiers: [
+        { lv: 1, title: "紅塵知音", needText: "累計雙修 ≥ 3 次且紅心知己 ≥ 2 人",    rewardMoney: 500,  dualPct: 10 },
+        { lv: 2, title: "傾城花主", needText: "累計雙修 ≥ 12 次且冊立側君或情劫圓滿", rewardMoney: 1500, dualPct: 22 },
+        { lv: 3, title: "萬花情聖", needText: "累計雙修 ≥ 25 次且正室側君合計 ≥ 2",  rewardMoney: 3500, dualPct: 36 }
+      ]
+    }
+  };
+
+  // v38: Custom Sect Three-Hall Dispatch Definitions (自創宗門三堂外派執事)
+  app.CUSTOM_SECT_HALLS = {
+    tradeHall: { id: "tradeHall", name: "商貿外堂", color: "#F6DF87", desc: "每名派駐長老／弟子每月 1 日上繳 420 靈石，並有機率採購鑄劍靈材。" },
+    scoutHall: { id: "scoutHall", name: "探秘暗堂", color: "#90CDF4", desc: "每名派駐成員每月尋獲器魂石 +2，高機率發掘高階法寶或「上古秘鑰」！ " },
+    craftHall: { id: "craftHall", name: "丹器內堂", color: "#68D391", desc: "每名派駐成員每月煉製當階靈草 ×2 與還春丹／破境丹藥供宗主調用。" }
+  };
+
   // Format large numbers cleanly
   app.formatNum = function (n) {
     if (n === undefined || n === null || isNaN(n)) return "0";

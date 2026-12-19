@@ -1694,7 +1694,6 @@ window.XianApp = window.XianApp || {};
       }
     } else {
       actionsBar = '<div class="profile-section"><button type="button" class="btn btn-outline" data-open-phistory="0">查看主角完整生平履歷</button></div>';
-      var curFami = app.SECTS[p.fami] ? p.fami : 0;
       var exFaceBtns = [];
       for (var pe = 1; pe <= (app.PROTAG_EXCLUSIVE_COUNT || 5); pe++) {
         var peKey = "protag_" + pe;
@@ -1702,12 +1701,6 @@ window.XianApp = window.XianApp || {};
         if (peSrc) {
           exFaceBtns.push('<button type="button" class="mini-face-btn is-exclusive' + (p.portraitKey === peKey ? " active" : "") + '" data-protag-face="' + peKey + '" title="主角專屬容貌 ' + pe + '"><img src="' + peSrc + '" alt="" /></button>');
         }
-      }
-      var faceBtns = [];
-      for (var fi = 1; fi <= app.SECT_PORTRAIT_COUNT; fi++) {
-        var fKey = "sect_" + curFami + "_" + fi;
-        var fSrc = app.PORTRAIT_MAP[fKey] || app.PORTRAIT_MAP.sect_0_1;
-        faceBtns.push('<button type="button" class="mini-face-btn' + (p.portraitKey === fKey ? " active" : "") + '" data-protag-face="' + fKey + '"><img src="' + fSrc + '" alt="" /></button>');
       }
       var varBtns = (app.PORTRAIT_VARIANTS || []).map(function (v) {
         return '<button type="button" class="chip-btn' + ((p.portraitVariant || 0) === v.id ? " active" : "") + '" data-protag-var="' + v.id + '">' + escHtml(v.name) + "</button>";
@@ -2066,7 +2059,10 @@ window.XianApp = window.XianApp || {};
       var tObj = (E.MARKET_TRENDS && E.MARKET_TRENDS[ms.trendId]) || { name: "十宗商路平穩", desc: "九州商會貨源充裕。" };
       var hPctM = Math.round((ms.herbMult || 1) * 100);
       var oPctM = Math.round((ms.oreMult || 1) * 100);
-      body = '<div class="stat-card" style="margin-bottom:12px;">' +
+      var mktBannerHtml = (app.SCENE_BANNERS && app.SCENE_BANNERS.spirit_market)
+        ? renderSceneBannerHtml(app.SCENE_BANNERS.spirit_market, "九州商會行市 · 低買高賣套利")
+        : "";
+      body = mktBannerHtml + '<div class="stat-card" style="margin-bottom:12px;">' +
           '<div class="stat-row"><strong class="accent-gold">本月九州行市 · ' + escHtml(tObj.name) + '</strong>' +
             '<span>持有靈石 <strong class="accent-gold">' + app.formatNum(w.money) + "</strong></span></div>" +
           '<div class="muted" style="margin-top:4px;">' + escHtml(tObj.desc) + '（靈草指數 ' + hPctM + '% · 靈材指數 ' + oPctM + '% ｜ 熱銷溢價 +25%：' +
@@ -3015,10 +3011,18 @@ window.XianApp = window.XianApp || {};
           "</div>"
         : "";
 
-      var realmBannerHtml = app.SCENE_BANNERS ? renderSceneBannerHtml(app.SCENE_BANNERS.bamboo, "三層＋隱藏第四層互動歷練 · 天象異變與奇遇並存") : "";
       var phenState = w.realmPhenomenon;
       var phenRealm = phenState ? (app.SECRET_REALMS || []).find(function (r) { return r.id === phenState.realmId; }) : null;
       var phenInfo = phenState ? (app.REALM_PHENOMENA || []).find(function (ph) { return ph.id === phenState.phenomenonId; }) : null;
+      var dynRealmBanner = app.SCENE_BANNERS ? app.SCENE_BANNERS.bamboo : null;
+      if (app.SCENE_BANNERS && phenRealm) {
+        if (phenRealm.id === "frost_lotus_tomb" && app.SCENE_BANNERS.frost_realm) dynRealmBanner = app.SCENE_BANNERS.frost_realm;
+        else if ((phenRealm.id === "dragon_phoenix_ruin" || phenRealm.id === "chaos_void_rift") && app.SCENE_BANNERS.dragon_ruin) dynRealmBanner = app.SCENE_BANNERS.dragon_ruin;
+        else if (phenRealm.id === "demon_abyss" && app.SCENE_BANNERS.demon) dynRealmBanner = app.SCENE_BANNERS.demon;
+        else if (phenRealm.id === "flower_market" && app.SCENE_BANNERS.boat) dynRealmBanner = app.SCENE_BANNERS.boat;
+        else if (phenRealm.id === "herb_valley" && app.SCENE_BANNERS.hotspring) dynRealmBanner = app.SCENE_BANNERS.hotspring;
+      }
+      var realmBannerHtml = dynRealmBanner ? renderSceneBannerHtml(dynRealmBanner, "三層＋隱藏第四層互動歷練 · 天象異變與奇遇並存") : "";
       var curMkR = w.year + "_" + w.month;
       var runsUsedR = (w.realmRunsMonthKey === curMkR ? (w.realmRunsThisMonth || 0) : 0);
       var phenBannerHtml = (phenRealm && phenInfo)
@@ -3285,14 +3289,16 @@ window.XianApp = window.XianApp || {};
     var residentsAll = E.getAbodeResidents ? E.getAbodeResidents() : [];
     var cauldronsAll = E.getCauldrons ? E.getCauldrons() : [];
     var maxCauld = E.getMaxCauldrons ? E.getMaxCauldrons() : 2;
-    var tabs =
+      var beastOwnedCnt = w.spiritBeasts && w.spiritBeasts.owned ? Object.keys(w.spiritBeasts.owned).length : 0;
+      var tabs =
       '<div class="tab-bar">' +
-        '<button type="button" class="tab-btn' + (abodeTab === "facility" ? " active" : "") + '" data-atab="facility">靈脈靈田升級</button>' +
+        '<button type="button" class="tab-btn' + (abodeTab === "facility" ? " active" : "") + '" data-atab="facility">靈脈靈田與陣法</button>' +
+        '<button type="button" class="tab-btn' + (abodeTab === "beasts" ? " active" : "") + '" data-atab="beasts">靈獸馴養園 (' + beastOwnedCnt + '/6)</button>' +
         '<button type="button" class="tab-btn' + (abodeTab === "alchemy" ? " active" : "") + '" data-atab="alchemy">丹爐自主煉丹</button>' +
         '<button type="button" class="tab-btn' + (abodeTab === "forge" ? " active" : "") + '" data-atab="forge">靈材鑄器工坊</button>' +
         '<button type="button" class="tab-btn' + (abodeTab === "cauldron" ? " active" : "") + '" data-atab="cauldron">靜室爐鼎閣 (' + cauldronsAll.length + '/' + maxCauld + ')</button>' +
         '<button type="button" class="tab-btn' + (abodeTab === "guests" ? " active" : "") + '" data-atab="guests">靈峰居客廳 (' + residentsAll.length + ')</button>' +
-        '<button type="button" class="tab-btn' + (abodeTab === "manuals" ? " active" : "") + '" data-atab="manuals">秘技書閣</button>' +
+        '<button type="button" class="tab-btn' + (abodeTab === "manuals" ? " active" : "") + '" data-atab="manuals">秘技與道途認證</button>' +
         '<button type="button" class="tab-btn' + (abodeTab === "sectHall" ? " active" : "") + '" data-atab="sectHall">宗門大殿</button>' +
       "</div>";
 
@@ -3346,7 +3352,10 @@ window.XianApp = window.XianApp || {};
       var gNeed = gCfg.harvestDays[gLv - 1];
       var gPct = Math.min(100, Math.round(((ab.gardenDays || 0) / gNeed) * 100));
 
-      body = '<div style="margin-bottom:12px;">當前持有：<strong class="accent-gold">' + app.formatNum(w.money) + ' 靈石</strong> · 累計自主成丹 <strong>' + (ab.totalCrafted || 0) + '</strong> 枚 · 累計鍛造法寶 <strong>' + (ab.totalForged || 0) + "</strong> 件</div>" +
+      var abodeBannerHtml = (app.SCENE_BANNERS && app.SCENE_BANNERS.abode_array)
+        ? renderSceneBannerHtml(app.SCENE_BANNERS.abode_array, "洞府五行護法陣 · 天機觀星台")
+        : "";
+      body = abodeBannerHtml + '<div style="margin-bottom:12px;">當前持有：<strong class="accent-gold">' + app.formatNum(w.money) + ' 靈石</strong> · 累計自主成丹 <strong>' + (ab.totalCrafted || 0) + '</strong> 枚 · 累計鍛造法寶 <strong>' + (ab.totalForged || 0) + "</strong> 件</div>" +
         '<div class="abode-grid">' +
           '<div class="abode-card">' +
             '<div>' +
@@ -3486,6 +3495,42 @@ window.XianApp = window.XianApp || {};
               '<button type="button" class="btn btn-pink btn-sm" data-divine-mode="steer_realm"' + (!canDiv ? " disabled" : "") + '>強啟秘境異變 (' + Math.round(480 * dMult) + '石+1陽)</button>' +
             "</div></div>";
         })();
+    } else if (abodeTab === "beasts") {
+      var sbSt = w.spiritBeasts || { owned: {}, active: [] };
+      var sbBonus = E.getSpiritBeastBonuses ? E.getSpiritBeastBonuses(w) : { ownedCount: 0, collectionAura: false };
+      var yaoAffB = E.getSectAffinity ? E.getSectAffinity(7, w) : { tier: 0 };
+      body = '<div class="stat-card" style="margin-bottom:12px;border-left:3px solid #f6ad55;">' +
+          '<div class="stat-row"><strong class="accent-gold">洞府靈獸馴養園（已收服 ' + sbBonus.ownedCount + ' / 6 · 同時出陣護法上限 2 隻）</strong>' +
+            '<span class="abode-lv-badge">' + (sbBonus.collectionAura ? "百獸朝宗光環生效 (+5%全屬性)" : "收服 4 隻啟用百獸朝宗光環") + "</span></div>" +
+          '<div class="muted" style="margin-top:4px;">持有靈石 <strong class="accent-gold">' + app.formatNum(w.money) + '</strong> · 出陣靈獸不僅提供常駐修仙光環，更於每月 1 日自動外出尋回靈草、器魂石、陽氣乃至上古秘鑰！' + (yaoAffB.tier >= 1 ? "（萬獸山交好折扣：收服費用七五折！）" : "") + "</div>" +
+        "</div>" +
+        '<div class="abode-grid">' + (app.SPIRIT_BEASTS || []).map(function (b) {
+          var ownedObj = sbSt.owned && sbSt.owned[b.id];
+          var isActB = (sbSt.active || []).indexOf(b.id) !== -1;
+          var bSrc = (app.BEAST_PORTRAITS && app.BEAST_PORTRAITS[b.portraitKey]) || "";
+          var tameCost = Math.round(b.costMoney * (yaoAffB.tier >= 1 ? 0.75 : 1.0));
+          var lvLabel = ownedObj ? (ownedObj.lv === 3 ? "三階 · 太古瑞獸" : (ownedObj.lv === 2 ? "二階 · 千年靈獸" : "一階 · 靈獸幼體")) : "待馴養收服";
+          var lockedB = !ownedObj && w.protagonist.levelL < (b.minRealm || 0);
+          return '<div class="abode-card" style="border-left:3px solid ' + b.color + ';' + (isActB ? "box-shadow:0 0 0 1px " + b.color + " inset;" : "") + '">' +
+            '<div>' +
+              '<div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;">' +
+                '<img src="' + bSrc + '" alt="' + escHtml(b.name) + '" style="width:76px;height:76px;border-radius:10px;object-fit:cover;border:2px solid ' + b.color + ';flex-shrink:0;" />' +
+                '<div style="flex:1;min-width:0;">' +
+                  '<div class="stat-row"><strong style="color:' + b.color + ';font-size:15px;">' + escHtml(b.name) + '</strong><span class="abode-lv-badge">' + (isActB ? "出陣護法中" : lvLabel) + "</span></div>" +
+                  '<div class="item-card-desc" style="margin-top:4px;">' + escHtml(b.desc) + "</div>" +
+                "</div>" +
+              "</div>" +
+              '<div class="muted" style="font-size:12px;">每月尋寶：' + escHtml(b.monthlyLoot) + "</div>" +
+            "</div>" +
+            '<div class="item-card-actions" style="display:flex;gap:6px;flex-wrap:wrap;">' +
+              (!ownedObj
+                ? '<button type="button" class="btn btn-gold btn-sm" data-tame-beast="' + b.id + '"' + (lockedB ? " disabled" : "") + '>' + (lockedB ? ("需達" + app.REALMS[b.minRealm].name + "期") : ("佈陣收服 (" + tameCost + "靈石)")) + "</button>"
+                : '<button type="button" class="btn ' + (isActB ? "btn-outline" : "btn-gold") + ' btn-sm" data-toggle-beast="' + b.id + '">' + (isActB ? "召回休憩" : "派遣出陣護法") + "</button>" +
+                  (ownedObj.lv < 3
+                    ? '<button type="button" class="btn btn-pink btn-sm" data-feed-beast="' + b.id + '">靈果進階 Lv.' + (ownedObj.lv + 1) + ' (' + (380 * (ownedObj.lv + 1)) + '靈石+2靈草)</button>'
+                    : '<span class="accent-jade" style="font-size:12px;">已達太古瑞獸極境</span>')) +
+            "</div></div>";
+        }).join("") + "</div>";
     } else if (abodeTab === "alchemy") {
       var fLv2 = ab.furnaceLv || 1;
       var alcSt = E.getAlchemyStats ? E.getAlchemyStats(w) : { rankName: "初入丹道", totalCrafted: 0, profSucc: 0, alcDiscCnt: 0, hasYwArt: false, ywPct: 0, doubleChance: 0.05, extraSucc: 0 };
@@ -3743,7 +3788,21 @@ window.XianApp = window.XianApp || {};
             '<button type="button" id="btn-imprint-custom-art" class="btn btn-pink btn-sm">玉簡傳授摯愛／弟子／自創全宗 (400靈石)</button>' +
           "</div></div>";
       }
-      body = customArtBox + '<div style="margin-bottom:10px;">洞府秘技書閣收錄八門上古修仙奇功，可消耗靈石與陽氣研習精進（亦可於地下拍賣行與正魔大戰免費習得）。持有：<strong class="accent-gold">' + app.formatNum(w.money) + ' 靈石</strong> · <strong class="accent-pink">' + w.yang + ' 陽氣</strong> · <strong class="accent-jade">' + (w.spiritDust || 0) + " 器魂石</strong></div>" +
+      var daoCertBox = '<div class="profile-section" style="margin-top:0;margin-bottom:14px;border-top:none;padding-top:0;"><h4>九州多元道途宗師認證（丹道／器道／商聖／情聖 · 永久宗師光環）</h4>' +
+        '<div class="abode-grid">' + Object.keys(app.DAO_CERTIFICATIONS || {}).map(function (pid) {
+          var stC = E.getDaoCertStatus ? E.getDaoCertStatus(pid, w) : null;
+          if (!stC) return "";
+          return '<div class="abode-card" style="border-left:3px solid ' + stC.cfg.color + ';">' +
+            '<div><div class="stat-row"><strong style="color:' + stC.cfg.color + ';">' + escHtml(stC.cfg.name) + ' · ' + escHtml(stC.curTitle) + '</strong><span class="abode-lv-badge">Lv.' + stC.curLv + '/3</span></div>' +
+            '<div class="muted" style="margin-top:4px;font-size:12px;">當前進度：' + escHtml(stC.curSummary) + "</div>" +
+            (stC.nextTier ? ('<div class="item-card-desc" style="margin-top:4px;">下階「' + escHtml(stC.nextTier.title) + '」條件：' + escHtml(stC.nextTier.needText) + '</div>') : '<div class="accent-jade" style="margin-top:4px;font-size:12px;">已榮登本道途九州最高尊銜！</div>') +
+            '</div><div class="item-card-actions">' +
+              (stC.nextTier
+                ? '<button type="button" class="btn ' + (stC.met ? "btn-gold" : "btn-outline") + ' btn-sm" data-claim-cert="' + pid + '"' + (!stC.met ? " disabled" : "") + '>' + (stC.met ? ("接受考核加冕「" + escHtml(stC.nextTier.title) + "」") : "條件未達") + "</button>"
+                : '<span class="accent-jade" style="font-size:12px;">圓滿加冕</span>') +
+            "</div></div>";
+        }).join("") + "</div></div>";
+      body = customArtBox + daoCertBox + '<div style="margin-bottom:10px;">洞府秘技書閣收錄八門上古修仙奇功，可消耗靈石與陽氣研習精進（亦可於地下拍賣行與正魔大戰免費習得）。持有：<strong class="accent-gold">' + app.formatNum(w.money) + ' 靈石</strong> · <strong class="accent-pink">' + w.yang + ' 陽氣</strong> · <strong class="accent-jade">' + (w.spiritDust || 0) + " 器魂石</strong></div>" +
         '<div class="item-grid">' + (app.SECRET_MANUALS || []).map(function (m) {
           var lv = mans[m.id] || 0;
           var gCost = m.costMoney * (lv + 1);
@@ -3927,6 +3986,32 @@ window.XianApp = window.XianApp || {};
                   return '<button type="button" class="group-invite-chip" data-appoint-elder="' + ec.id + '">任命 ' + escHtml(ec.name) + "（武力 " + app.formatNum(ec.atk) + "）</button>";
                 }).join("") + "</div>"
             : "") +
+          (function () {
+            var hallsCfg = app.CUSTOM_SECT_HALLS || {};
+            var hState = (cs && cs.halls) || { tradeHall: [], scoutHall: [], craftHall: [] };
+            var allSectStaff = cElders.concat(cDiscs.filter(function (d) { return cElders.every(function (e) { return e.id !== d.id; }); }));
+            var staffHtml = allSectStaff.length === 0
+              ? '<div class="muted">尚無門下長老或弟子可派駐三堂（請先任命長老或開山招徒）。</div>'
+              : allSectStaff.slice(0, 12).map(function (m) {
+                  var curH = (hState.tradeHall || []).indexOf(m.id) !== -1 ? "tradeHall"
+                    : ((hState.scoutHall || []).indexOf(m.id) !== -1 ? "scoutHall"
+                    : ((hState.craftHall || []).indexOf(m.id) !== -1 ? "craftHall" : ""));
+                  return '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;padding:5px 8px;border:1px solid var(--border-subtle);border-radius:6px;margin-bottom:5px;">' +
+                    '<span><span class="p-link" data-pid="' + m.id + '">' + escHtml(m.name) + '</span> <span class="muted">(' + escHtml(app.getRealmText(m.levelL, m.levelS)) + ')</span></span>' +
+                    '<div style="display:flex;gap:4px;flex-wrap:wrap;">' +
+                      '<button type="button" class="btn btn-xs ' + (curH === "tradeHall" ? "btn-gold" : "btn-outline") + '" data-assign-hall="' + m.id + ':tradeHall"' + (!inOwnSect ? " disabled" : "") + '>商貿外堂</button>' +
+                      '<button type="button" class="btn btn-xs ' + (curH === "scoutHall" ? "btn-gold" : "btn-outline") + '" data-assign-hall="' + m.id + ':scoutHall"' + (!inOwnSect ? " disabled" : "") + '>探秘暗堂</button>' +
+                      '<button type="button" class="btn btn-xs ' + (curH === "craftHall" ? "btn-gold" : "btn-outline") + '" data-assign-hall="' + m.id + ':craftHall"' + (!inOwnSect ? " disabled" : "") + '>丹器內堂</button>' +
+                      (curH ? '<button type="button" class="btn btn-xs btn-ghost" data-assign-hall="' + m.id + ':"' + (!inOwnSect ? " disabled" : "") + '>調回</button>' : "") +
+                    "</div></div>";
+                }).join("");
+            return '<div style="margin-top:10px;padding:8px 10px;border:1px solid var(--border-subtle);border-radius:8px;">' +
+              '<div class="stat-row" style="margin-bottom:6px;"><strong class="accent-gold">本宗三堂外派執事（每月 1 日自動回山呈繳）</strong>' +
+                '<span class="muted">商貿(' + (hState.tradeHall || []).length + '/4) · 探秘(' + (hState.scoutHall || []).length + '/4) · 丹器(' + (hState.craftHall || []).length + '/4)</span></div>' +
+              '<div class="muted" style="font-size:12px;margin-bottom:6px;">' +
+                Object.keys(hallsCfg).map(function (hk) { return "【" + escHtml(hallsCfg[hk].name) + "】" + escHtml(hallsCfg[hk].desc); }).join(" ｜ ") +
+              "</div>" + staffHtml + "</div>";
+          })() +
         "</div>";
       } else {
         ownSectSection = '<div class="profile-section"><h4>開山立派 · 自立仙宗（分神期＋5000靈石＋2位好感≥75心腹）</h4>' +
@@ -6729,6 +6814,32 @@ window.XianApp = window.XianApp || {};
       if (canBtn) {
         var cParts = canBtn.getAttribute("data-canonize-imm").split(":");
         if (E.canonizeImmortalConsort && E.canonizeImmortalConsort(parseInt(cParts[1], 10), cParts[0])) openImmortalModal();
+        return;
+      }
+      var tameBtn = ev.target.closest("[data-tame-beast]");
+      if (tameBtn) {
+        if (E.tameSpiritBeast && E.tameSpiritBeast(tameBtn.getAttribute("data-tame-beast"))) openAbodeModal();
+        return;
+      }
+      var feedBtn = ev.target.closest("[data-feed-beast]");
+      if (feedBtn) {
+        if (E.feedSpiritBeast && E.feedSpiritBeast(feedBtn.getAttribute("data-feed-beast"))) openAbodeModal();
+        return;
+      }
+      var togBeast = ev.target.closest("[data-toggle-beast]");
+      if (togBeast) {
+        if (E.toggleSpiritBeastActive && E.toggleSpiritBeastActive(togBeast.getAttribute("data-toggle-beast"))) openAbodeModal();
+        return;
+      }
+      var certBtn = ev.target.closest("[data-claim-cert]");
+      if (certBtn) {
+        if (E.claimDaoCertification && E.claimDaoCertification(certBtn.getAttribute("data-claim-cert"))) openAbodeModal();
+        return;
+      }
+      var hallBtn = ev.target.closest("[data-assign-hall]");
+      if (hallBtn) {
+        var hParts = hallBtn.getAttribute("data-assign-hall").split(":");
+        if (E.assignCustomSectHall && E.assignCustomSectHall(parseInt(hParts[0], 10), hParts[1] || "")) openAbodeModal();
         return;
       }
       var immFac = ev.target.closest("[data-imm-faction]");
