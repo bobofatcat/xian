@@ -805,7 +805,75 @@ window.XianApp = window.XianApp || {};
       }
       return "一波未平一波又起的輪番接力讓" + botName + "根本無暇回神，敏感微張的後穴剛記住前人的形狀便又迎來另一股嶄新炙熱撐開深頂，連綿不絕的陌生角度衝擊直教他腰肢軟成春水、哭喘聲一浪高過一浪！";
     }
+    if (drawnFormation.id === "gf_triple_dragon") {
+      if (isForcedCaptive && !isHighLewd) {
+        return "三道滾燙粗碩輪番且雙龍交錯塞滿後穴與微張濕唇，極致撐脹逼得" + botName + "眼角湧出崩潰熱淚、雙腿抖得連站都站不住，只剩從喉間擠出的絕望嗚咽：「唔唔……三個人太勉強了……下面快被撐壞了……停下來……嗚！」";
+      }
+      return "三名攻方密不透風的極限包圍與交替雙龍深頂徹底點燃了" + botName + "每一寸神經，紅腫微翻的幽口與濡濕唇瓣皆被滾燙硬熱撐滿填實，他失神仰頭、淚眼迷離地浪聲高叫：「啊哈啊——三個一起來太滿了……裡面全被磨軟了……再深一點、別停啊！」";
+    }
+    if (drawnFormation.id === "gf_train") {
+      return "首尾相連的連鎖律動令" + botName + "同時感受著前後兩端交匯的極致酥麻——前方溫熱緊裹的吸吮與後方每一次狠命貫穿交織震盪，直惹得整排相連的汗濕身軀同時痙攣喘息、浪叫此起彼伏！";
+    }
+    if (drawnFormation.id === "gf_469" || drawnFormation.id === "gf_twin_spitroast") {
+      return "兩位受方近在咫尺互相聽見彼此破碎泣吟與水滋滋的抽插聲響，羞恥與同步高潮的狂潮相互催化，" + botName + "泛紅眼尾掛著水光與身畔同伴對視一眼，腰胯便不受控地軟成春水、高聲哭喊著迎向後方連綿深頂！";
+    }
     return "";
+  }
+
+  // v40: Build bespoke sensual sensory prose for Carnal Elixirs, Engraved Carnal Marks, Developed Erogenous Zones & Double Climax
+  function getCarnalSensoryAddons(topPerson, bottomPerson, opts) {
+    opts = opts || {};
+    var out = { foreplayBit: "", rhythmBit: "", climaxBit: "", tags: [], aftermathNotes: [] };
+    var elix = opts.elixirObj || null;
+    if (elix && elix.sceneText) {
+      out.foreplayBit += "【合歡秘藥 · " + elix.name + "】" + elix.sceneText;
+      out.tags.push("秘藥：" + elix.name);
+      out.aftermathNotes.push("【合歡秘藥催動】本場啟用「" + elix.name + "」（" + elix.desc + "）。");
+    }
+
+    var bMark = (bottomPerson && bottomPerson.carnalMark && app.CARNAL_MARKS) ? app.CARNAL_MARKS[bottomPerson.carnalMark] : null;
+    var tMark = (topPerson && topPerson.carnalMark && app.CARNAL_MARKS) ? app.CARNAL_MARKS[topPerson.carnalMark] : null;
+    var activeMark = bMark || tMark;
+    var markOwner = bMark ? bottomPerson : (tMark ? topPerson : null);
+    if (activeMark && markOwner) {
+      var skipMilk = activeMark.autoLactateText && markOwner.postpartumDays > 0;
+      if (!skipMilk) {
+        out.rhythmBit += markOwner.name + activeMark.sceneBit;
+        out.tags.push("靈紋：" + activeMark.name);
+        out.aftermathNotes.push("【合歡靈紋共鳴】" + markOwner.name + "小腹「" + activeMark.name + "」隨情潮發熱泛光，大幅放大感官與雙修收益。");
+      }
+    }
+
+    var ezB = (bottomPerson && bottomPerson.erogenous) ? bottomPerson.erogenous : null;
+    var ezT = (topPerson && topPerson.erogenous) ? topPerson.erogenous : null;
+    var zoneBits = [];
+    if (ezB && ezB.rear >= 60) {
+      zoneBits.push(bottomPerson.name + (ezB.rear >= 90
+        ? "早經深度開發修成「極樂名器」的幽穴深處彷彿生出無數靈巧濕熱軟舌，甫一吞入便層層吸絞痙攣、春水不斷自紅腫穴口汩汩淌下，"
+        : "歷經反覆開拓而格外敏感濕軟的後穴內壁一經觸碰便自動泛熱發軟、緊密吸附著每一寸深頂抽送，"));
+      out.tags.push(ezB.rear >= 90 ? "名器幽穴" : "敏感幽穴");
+    }
+    if (ezB && ezB.chest >= 60) {
+      zoneBits.push("胸前高度敏化的紅腫茱萸僅被粗糙指腹輕輕一捻，便激得" + bottomPerson.name + "胸膛猛地挺高、眼眶泛淚失聲驚叫，");
+    } else if (ezB && ezB.earNeck >= 60) {
+      zoneBits.push("耳骨與鎖骨間最怕熱氣的敏感帶一遭滾燙唇舌輕咬低語，便惹得" + bottomPerson.name + "腰腿頓時軟成一灘春水、泣喘連連，");
+    }
+    if (ezT && ezT.jadeStalk >= 60 && topPerson) {
+      zoneBits.push(topPerson.name + "深諳玄陽控精之道，硬脹灼燙得青筋畢露的器物每一次重頂皆精準刮擦過最銷魂軟心，久戰不洩直把懷中人頂得淚眼迷離。");
+    }
+    if (zoneBits.length) {
+      out.rhythmBit += zoneBits.join("");
+    }
+
+    var doDoubleEjac = !!(elix && elix.doubleEjac) || !!(activeMark && activeMark.doubleClimax) || !!(ezT && ezT.jadeStalk >= 90);
+    if (doDoubleEjac && topPerson && bottomPerson) {
+      out.climaxBit = "更銷魂的是，首輪滾燙白濁尚未平息，" + topPerson.name + "便扣緊" + bottomPerson.name + "不斷抽搐發抖的細腰再起狂潮狠命頂進最深處，連射第二股更為濃稠灼熱的精元！雙重灌注令" + bottomPerson.name + "徹底翻起失神水霧、小腹微脹發燙，濃白精液如決堤春泉般順著紅腫穴口與光潔大腿內側滴滴答答流淌不絕。";
+    }
+
+    if (opts.zoneUpdates && opts.zoneUpdates.length) {
+      out.aftermathNotes.push("【敏感帶開發突破】" + opts.zoneUpdates.join("；") + "！");
+    }
+    return out;
   }
 
   // Deep Long-Form Intimate Dual-Cultivation Narrative Composer (>= 3000 Traditional Chinese chars)
@@ -861,6 +929,7 @@ window.XianApp = window.XianApp || {};
     var protagIn2P = topPerson.isProtagonist ? topPerson : (bottomPerson.isProtagonist ? bottomPerson : null);
     var originFlavor = (protagIn2P && protagIn2P.originId && app.getOriginIntimateFlavor)
       ? app.getOriginIntimateFlavor(protagIn2P.originId, protagIn2P.id === topPerson.id) : null;
+    var carnalAddons = getCarnalSensoryAddons(topPerson, bottomPerson, opts);
 
     // Movement 1: Evocative Atmosphere (~135 chars)
     var envPool = [
@@ -871,6 +940,16 @@ window.XianApp = window.XianApp || {};
     var p1 = "";
     if (contextTag === "drunk_banquet") {
       p1 = "生辰花廳紅燈徹夜長明，紫檀案上傾倒數隻青玉酒壺，甘醇桂花仙釀順著衣襟滲入單薄中衣，薰得整座暖閣酒香與體熱交融。散席後兩人早已微醺失衡，踉蹌跌進垂滿紅紗的軟錦暖榻，雙頰酡紅、眸光瀲灩，連吐出的熱氣都帶著勾魂醉意。";
+    } else if (contextTag === "imprisoned_escape_fail") {
+      p1 = "剛踏出秘室門檻半步便遭凜冽威壓當場截回，" + topName + "眸底壓抑的瘋狂執念與怒意徹底焚毀理智！冰冷玄玉鎖鏈重新反扣住" + botName + "微顫雙腕將人重重壓回幽暗緋燈下的暖玉大榻，滿室冷冽松香混著危險焦灼的炙熱吐息，一場毫不留情的懲罰索歡就此展開。";
+    } else if (contextTag === "jealous_punish") {
+      p1 = "深宵紅紗帳內燭火劇烈晃動，隔音靈陣轟然合攏。" + topName + "雙眸泛著深沉醋火與難以遏制的獨佔欲，修長勁腕將" + botName + "牢牢禁錮於拔步床錦柱與滾燙胸膛之間，微涼沉香早被兩人急促交織的炙熱呼吸與衣帶滑落聲徹底掩蓋。";
+    } else if (contextTag === "spring_temptation") {
+      p1 = "月華灑落半山白玉靈泉，柔白水霧將整座青石池圍得朦朧如夢。被溫熱泉水浸透的素白裡衣緊緊貼合修長精瘦的腰腹肌理，水波隨著兩人步步貼近輕輕拍打岸石，氤氳熱氣熏得眼尾泛起誘人桃粉，每一次呼吸皆沾滿潮濕甜意。";
+    } else if (contextTag === "aphrodisiac_mist" || contextTag === "aphrodisiac_valley") {
+      p1 = "漫天粉紅合歡春霧滾滾湧入玉室石亭，千年合歡花藥香霸道鑽入肺腑與經脈，將平日裡所有仙門克制瞬間焚成灰燼！兩人額髮汗濕、雙頰染起濃艷酡紅，衣帶才剛鬆開一寸，滾燙發軟的肌膚便如乾柴碰上烈火般緊密相吸。";
+    } else if (contextTag === "lactation_care_play") {
+      p1 = "暖紅紗帳內炭火溫融，案頭溫水與靈巾散發著淡淡草木清香。" + botName + "單薄中衣前襟被悄悄滲出的清甜乳液浸潤出淡粉濕痕，滿室氤氳著令人血脈僨張的奶香與體溫，溫存照料很快在滾燙掌心游走間化作濃烈難抑的旖旎情潮。";
     } else if (contextTag === "cauldron_captive" && isCaptureMoment) {
       p1 = "戰敗倒地的剎那甚至未及調息，" + topName + "已悍然封死經脈將" + botName + "押入地底幽暗密室！四壁鎖靈血紋驟亮，冰冷玄鐵玉鍊當場扣緊雙腕高鎖於玄玉榻畔，一道妖冶滾燙的爐鼎禁紋隨即烙進小腹，毫不容情的初次強採即刻降臨。";
     } else if (contextTag === "cauldron_captive") {
@@ -957,6 +1036,7 @@ window.XianApp = window.XianApp || {};
       propBit = topName + "緩緩褪去層層仙袍，帶繭溫熱的掌心沿著緊緻脊背與腰窩反覆揉按，熾熱唇舌撬開齒關深吻吮吸，一路向下舔走鎖骨與胸口滑落的鹹甜汗珠，含住泛紅乳尖細細啃咬揉弄。";
     }
     var p3 = propBit + lewdProf.foreplayReact + (originFlavor ? originFlavor.text : "") +
+      (carnalAddons.foreplayBit || "") +
       "滾燙汗珠沿著" + topName + "鎖骨滴落小腹，" + topName + "塗滿溫滑玉露強行分開修長長腿，指尖探入幽口快速摳弄擴張，水聲滋滋響起，" +
       (isForcedCaptive && !isHighLewd ? ("逼得" + botName + "渾身劇顫、眼尾含淚咬牙驚罵：") : ("惹得" + botName + "腳趾蜷緊逸出細顫呻吟：")) +
       lewdProf.fingerCry +
@@ -985,15 +1065,16 @@ window.XianApp = window.XianApp || {};
     var pregSceneBit = pregProf.hasAny ? pregProf.sceneText : "";
     var postureLead = (drawnPosture && (!pregProf.hasAny || preLen < 1040)) ? ("兩人隨即轉作「" + drawnPosture.name + "」——" + drawnPosture.desc) : "";
     var playLead = (!pregProf.hasAny && drawnPlay && preLen < 1050) ? ("更兼「" + drawnPlay.name + "」催動，" + drawnPlay.text) : "";
-    var lactOnly = (!pregProf.hasAny && physAddons.texts.length && preLen < 1020) ? physAddons.texts.join("") : "";
-    var p5 = pregSceneBit + postureLead + playLead + lactOnly +
+    // v40 fix: Always include active lactation sensory prose when lactation is triggered (never silently drop while showing the tag!)
+    var lactOnly = (!pregProf.hasAny && physAddons.texts.length) ? physAddons.texts.join("") : "";
+    var p5 = pregSceneBit + postureLead + playLead + lactOnly + (carnalAddons.rhythmBit || "") +
       topName + "扣緊" + botName + "捏出紅印的細腰大開大合加快抽插。每回抽出半截帶出大片瑩亮濕水，再對準裡頭敏感軟肉狠狠撞進最深，啪啪肉體拍擊聲與黏膩噗嗤水聲在靜室迴盪。滾燙汗珠沿著" + topName + "下顎砸在" + botName + "泛紅濕亮的胸膛上。" + lewdProf.rhythmReact + lewdProf.topTease;
 
     // Movement 6: Dual Climax, Ejaculation & Semen Spilling Out & Coating Body (~310 chars)
     var p6 = "";
     var climaxOpen = (isForcedCaptive && !isHighLewd) ? "屈辱與禁紋催發的無情快感同時淹沒神智！" : "快感如海嘯吞沒理智！";
     if (didCreampie) {
-      p6 = climaxOpen + topName + "將" + botName + "雙腿折壓向胸口狠命直搗軟心，同時濕滑大掌牢牢握住" + botName + "紅腫發燙、淚光淋漓的前端急促套弄。前後夾擊下，" + botName + "驟然弓起雪白脊背、腳趾死命蜷緊，失神迸出高亢泣喊：" + lewdProf.climaxCry + "劇烈痙攣中，" + botName + "率先攀上頂峰，滾燙濃白的精液自微顫前端一股股急促噴湧，濺滿自己汗濕起伏的小腹、胸口與" + topName + "的掌指！濕熱後穴隨即發瘋般死死絞緊吸吮，徹底點爆" + topName + "最後防線——他低吼著死死按住懷中人狠挺到底，將積蓄已久的滾燙濃稠精元一股股盡數噴射進" + botName + "體內最深處！滾燙白濁猛烈沖刷內壁，燙得" + botName + "哭喘連連。待" + topName + "緩緩抽出，啵的一聲清響，紅腫微張的後穴口再也兜不住滿滿精華，大量濃稠乳白精液混著春水" + (brokeRearVirgin ? "與淡紅初血" : "") + "汩汩湧流而出，順著光潔臀縫與顫抖大腿內側流淌，精液與晶瑩汗水佈滿" + botName + "泛粉胸腹與素白雲錦，滿室香艷靡麗。";
+      p6 = climaxOpen + topName + "將" + botName + "雙腿折壓向胸口狠命直搗軟心，同時濕滑大掌牢牢握住" + botName + "紅腫發燙、淚光淋漓的前端急促套弄。前後夾擊下，" + botName + "驟然弓起雪白脊背、腳趾死命蜷緊，失神迸出高亢泣喊：" + lewdProf.climaxCry + "劇烈痙攣中，" + botName + "率先攀上頂峰，滾燙濃白的精液自微顫前端一股股急促噴湧，濺滿自己汗濕起伏的小腹、胸口與" + topName + "的掌指！濕熱後穴隨即發瘋般死死絞緊吸吮，徹底點爆" + topName + "最後防線——他低吼著死死按住懷中人狠挺到底，將積蓄已久的滾燙濃稠精元一股股盡數噴射進" + botName + "體內最深處！滾燙白濁猛烈沖刷內壁，燙得" + botName + "哭喘連連。待" + topName + "緩緩抽出，啵的一聲清響，紅腫微張的後穴口再也兜不住滿滿精華，大量濃稠乳白精液混著春水" + (brokeRearVirgin ? "與淡紅初血" : "") + "汩汩湧流而出，順著光潔臀縫與顫抖大腿內側流淌，精液與晶瑩汗水佈滿" + botName + "泛粉胸腹與素白雲錦，滿室香艷靡麗。" + (carnalAddons.climaxBit || "");
     } else {
       p6 = climaxOpen + topName + "沉腰加快最後數十記重撞，同時伸手熟練套弄" + botName + "紅腫微顫的前端。雙重刺激逼得" + botName + "眼角掛滿晶瑩淚珠、脖頸無力後仰，脆軟高亢地泣叫：" + lewdProf.climaxCry + "伴隨劇烈痙攣，" + botName + "滾燙濃白的精液一股股噴濺在兩人相貼的胸口與雪白鎖骨上；高潮緊絞的後穴直把" + topName + "夾得額角青筋微跳。念及今夜斂息不欲受孕，" + topName + "在神魂顛倒之際咬牙抽身，退離紅腫微張穴口的剎那低吼釋放，數道滾燙濃稠白濁盡數澆灑在" + botName + "汗濕微顫的小腹、腰窩、泛粉臀瓣與修長大腿內側上，順著如玉肌膚滑落流淌，將雪白身軀與錦褥染得香艷狼藉。";
     }
@@ -1022,6 +1103,9 @@ window.XianApp = window.XianApp || {};
     aftermath.push("【床第情態 · 淫蕩值】" + botName + "當前「" + lewdProf.tierName + "」（" + lewdProf.bVal + "/100" + (opts.lewdGainBot ? "，本次 +" + opts.lewdGainBot : "") + "）；" + topName + "當前「" + lewdProf.tTierName + "」（" + lewdProf.tVal + "/100" + (opts.lewdGainTop ? "，本次 +" + opts.lewdGainTop : "") + "）。");
     if (originFlavor) {
       aftermath.push("【主角出身情韻】「" + originFlavor.tag + "」——出身歷練自然流露於床第互動與反應之中。");
+    }
+    if (carnalAddons.aftermathNotes.length) {
+      aftermath = aftermath.concat(carnalAddons.aftermathNotes);
     }
     var poolTagBits = [];
     if (opts.poolScene) poolTagBits.push("景致：" + opts.poolScene.name);
@@ -1060,6 +1144,11 @@ window.XianApp = window.XianApp || {};
     }
 
     var sceneSubtitle = contextTag === "drunk_banquet" ? ("花廳醉歡 · 良宵沉淪" + (brokeRearVirgin ? "（初破處男膜）" : ""))
+      : (contextTag === "imprisoned_escape_fail" ? ("逃脫失敗 · 帳中懲罰" + (brokeRearVirgin ? "（初破處男膜）" : ""))
+      : (contextTag === "jealous_punish" ? ("醋火索歡 · 帳中懲罰" + (brokeRearVirgin ? "（初破處男膜）" : ""))
+      : (contextTag === "spring_temptation" ? ("靈泉夜浴 · 濕衣纏綿" + (brokeRearVirgin ? "（初破處男膜）" : ""))
+      : (contextTag === "aphrodisiac_mist" || contextTag === "aphrodisiac_valley" ? ("春霧迷情 · 花香合歡" + (brokeRearVirgin ? "（初破處男膜）" : ""))
+      : (contextTag === "lactation_care_play" ? ("孕乳調教 · 暖帳溫存" + (brokeRearVirgin ? "（初破處男膜）" : ""))
       : (contextTag === "cauldron_captive" ? ("淪為爐鼎 · 禁室強採" + (brokeRearVirgin ? "（初破處男膜）" : ""))
       : (contextTag === "forced_sacrifice" ? ("被迫捨身 · 絕境合氣" + (brokeRearVirgin ? "（初破處男膜）" : ""))
       : (contextTag === "cauldron_extract" ? ("靜室採補 · 鎖靈汲元" + (brokeRearVirgin ? "（初破處男膜）" : ""))
@@ -1068,7 +1157,7 @@ window.XianApp = window.XianApp || {};
       : (brokeRearVirgin ? "初破處男膜 · 香艷長篇"
       : (alreadyPregnant ? "孕期溫存 · 香艷長篇"
       : (isImprisoned ? "禁室囚歡 · 香艷長篇"
-      : (isMarried ? "道侶洞房 · 香艷長篇" : "深度雙修 · 香艷長篇")))))))));
+      : (isMarried ? "道侶洞房 · 香艷長篇" : "深度雙修 · 香艷長篇"))))))))))))));
 
     var sceneTags = [];
     sceneTags.push("床第：" + lewdProf.tierName);
@@ -1077,6 +1166,7 @@ window.XianApp = window.XianApp || {};
     if (drawnPosture) sceneTags.push(drawnPosture.name);
     if (drawnPlay) sceneTags.push(drawnPlay.name);
     if (activeArtifact) sceneTags.push((opts.artWasRandom ? "隨機靈器：" : "") + activeArtifact.name);
+    if (carnalAddons.tags.length) sceneTags = sceneTags.concat(carnalAddons.tags);
     if (!pregProf.hasAny && physAddons.tags.length) sceneTags = sceneTags.concat(physAddons.tags);
 
     return {
@@ -1320,10 +1410,10 @@ window.XianApp = window.XianApp || {};
     // v16/v19: Group 3-Pool Draw filtered by participant top/bottom composition so formations always match roles!
     var allTrueLovers = tops.concat(bottoms).every(function (x) { return x.isProtagonist || x.partnerId === 0 || x.isConsortOfProtag; });
     var allowedFormationIds = modeKind === "manyTopsOneBot"
-      ? ["gf_double_dragon", "gf_spitroast", "gf_relay", "gf_lap_flank", "gf_stack", "gf_circle", "gf_fullseal"]
+      ? ["gf_double_dragon", "gf_spitroast", "gf_relay", "gf_lap_flank", "gf_stack", "gf_circle", "gf_fullseal"].concat(tops.length >= 3 ? ["gf_triple_dragon"] : [])
       : (modeKind === "oneTopManyBots"
         ? ["gf_sidebyside", "gf_emperor", "gf_stack"]
-        : ["gf_mirror", "gf_sidebyside", "gf_stack", "gf_relay", "gf_circle"]);
+        : ["gf_mirror", "gf_sidebyside", "gf_stack", "gf_relay", "gf_circle", "gf_train", "gf_469"].concat(tops.length >= 4 && bottoms.length >= 2 ? ["gf_twin_spitroast"] : []));
     var newlyPregEarlyIds = (pregnantResults || []).map(function (pr) { return pr && pr.bottom ? pr.bottom.id : -1; });
     var anyBotPrePregnant = bottoms.some(function (b) { return b && b.pregnant && newlyPregEarlyIds.indexOf(b.id) === -1; });
     if (anyBotPrePregnant) {
@@ -1440,9 +1530,13 @@ window.XianApp = window.XianApp || {};
     var protagIsTopNp = tops.some(function (t) { return t.isProtagonist; });
     var gOriginFlavor = (protag && protag.originId && app.getOriginIntimateFlavor)
       ? app.getOriginIntimateFlavor(protag.originId, protagIsTopNp) : null;
+    var gCarnalAddons = getCarnalSensoryAddons(leadTop, leadBot, opts);
 
     if (pregProfNp.hasAny && pregProfNp.aftermathNotes.length) {
       aftermath = aftermath.concat(pregProfNp.aftermathNotes);
+    }
+    if (gCarnalAddons.aftermathNotes.length) {
+      aftermath = aftermath.concat(gCarnalAddons.aftermathNotes);
     }
 
     if (isForcedNp && hadUnbrokenYangNp) {
@@ -1513,6 +1607,7 @@ window.XianApp = window.XianApp || {};
     }
     var gp3 = "衣帶解落之聲此起彼落，數襲各色仙袍很快在榻邊堆疊成一片凌亂雲霞。" + propDesc +
       (gOriginFlavor ? gOriginFlavor.text : "") +
+      (gCarnalAddons.foreplayBit || "") +
       (drawnGroupPlay ? ("【玩法點睛 · " + drawnGroupPlay.name + "】" + drawnGroupPlay.text) : "") +
       (groupArtifact ? ("【仙家靈器 · " + groupArtifact.name + "】" + groupArtifact.sceneText) : "") +
       "四面八方傳來的體溫、重疊交錯的呼吸與無所不在的愛撫，徹底瓦解了帳中最後一絲理智防線，令所有人的丹田靈海皆沸騰至臨界邊緣。";
@@ -1543,6 +1638,7 @@ window.XianApp = window.XianApp || {};
       formationBotReact +
       (pregProfNp.hasAny ? pregProfNp.sceneText : "") +
       (!pregProfNp.hasAny && groupPhys.texts.length ? groupPhys.texts.join("") : "") +
+      (gCarnalAddons.rhythmBit || "") +
       "隨著《上善訣》周天大陣徹底運轉開來，淡金與淺粉交織的靈韻在" + totalCount + "道緊密交纏的修長身影間奔騰不息。攻方們不再克制力道，雙手緊扣著泛紅微顫的腰臀加快了深淺衝刺的節奏，清脆響亮的肉體拍擊聲與黏膩水聲在寂靜秘閣裡交響不斷。晶瑩汗珠沿著凌厲下顎線與微弓脊背大顆大顆滾落，滴在彼此滾燙泛粉的胸膛、鎖骨與平坦小腹上，很快融作一片反光的薄濕。" + gLewdProf.npReact +
       (isForcedNp && !isHighLewdNp
         ? "眾敵修聽著耳畔如此絕望發顫的泣罵與壓抑哭喘，眼底掠奪狂熱反而燒得更加失控，一邊毫不留情按緊他無力反抗的腰胯輪番重鑿，一邊低啞戲謔嘲弄：「再怎麼哭罵掙扎也逃不出這座鎖靈密室，乖乖把渾身純元全交出來吧！」"
@@ -1551,7 +1647,7 @@ window.XianApp = window.XianApp || {};
     // Movement 6: Synchronized Multi-Climax, Ejaculation & Creampie Overflow (~650 chars)
     var gp6 = "";
     if (didCreampie) {
-      gp6 = (isForcedNp && !isHighLewdNp ? "屈辱崩潰與鎖靈禁紋強逼的生理高潮如山洪般轟然到達最終頂峰！" : "極致歡愉如決堤山洪般轟然到達最終頂峰！") + "攻方們一手牢牢按住受方不斷戰慄的腰胯狠命深頂敏感軟點，一手同步探至身前握住受方早已紅腫發燙、淚光盈盈的前端急促套弄。前後夾擊之下，" + botNames + "接連如遭雷擊般驟然弓起修長脊背，腳趾緊緊蜷縮，口中迸出一連串高亢發顫的破碎泣喊：" + gLewdProf.climaxCry + "劇烈高潮席捲全身，受方們紛紛率先攀上極樂雲端，滾燙濃白的精液自微顫前端一股股急促噴湧而出，濺滿了自己劇烈起伏的雪白胸腹、鎖骨與身旁同修的掌心。高潮痙攣瞬間，濕熱緊緻的後穴不受控制地瘋狂絞緊吸吮，將深埋在內裡的碩大硬熱夾得銷魂蝕骨！這一下致命緊絞徹底點爆了所有攻方壓抑到極限的狂潮！" + topNames + "喉間相繼滾出低沉性感的沙啞嘶吼，緊鎖著懷中人迷離失神、淚眼緋紅的絕美容顏，" + (tops.length > 1 ? "輪番狠狠挺腰頂至最幽深的花心盡頭，接二連三將積蓄已久、滾燙濃稠的熾熱精元毫無保留地一股股盡數噴射進受方體內深處！" : "狠狠挺腰撞入最幽深盡頭，將積蓄已久的滾燙濃稠精元毫無保留地盡數射入受方體內深處！") + "灼熱白濁接連沖刷過敏感內壁，燙得受方連連抽搐哽咽，小腹甚至微微發燙發脹。待最後一位攻方終於依依不捨地緩緩退身抽出時，幾聲曖昧清晰的啵響接連響起，被徹底操開得紅腫微張、尚在無意識微縮抽搐的後穴口再也兜不住過於飽滿的滾燙精華，大量濃稠乳白的精液混合著透明體液" + (brokeRearList && brokeRearList.length > 0 ? "與幾抹艷麗淡紅初血" : "") + "汩汩自穴口湧流而出，順著光潔泛粉的臀縫與微顫大腿內側蜿蜒流淌，在身下素白雲錦大褥上浸出大片濕熱狼藉的痕跡，眾人汗濕的胸腹、腰窩與腿根間遍布交歡後閃爍微光的白濁與吻痕，滿室盡是令人窒息的香艷與靡麗。";
+      gp6 = (isForcedNp && !isHighLewdNp ? "屈辱崩潰與鎖靈禁紋強逼的生理高潮如山洪般轟然到達最終頂峰！" : "極致歡愉如決堤山洪般轟然到達最終頂峰！") + "攻方們一手牢牢按住受方不斷戰慄的腰胯狠命深頂敏感軟點，一手同步探至身前握住受方早已紅腫發燙、淚光盈盈的前端急促套弄。前後夾擊之下，" + botNames + "接連如遭雷擊般驟然弓起修長脊背，腳趾緊緊蜷縮，口中迸出一連串高亢發顫的破碎泣喊：" + gLewdProf.climaxCry + "劇烈高潮席捲全身，受方們紛紛率先攀上極樂雲端，滾燙濃白的精液自微顫前端一股股急促噴湧而出，濺滿了自己劇烈起伏的雪白胸腹、鎖骨與身旁同修的掌心。高潮痙攣瞬間，濕熱緊緻的後穴不受控制地瘋狂絞緊吸吮，將深埋在內裡的碩大硬熱夾得銷魂蝕骨！這一下致命緊絞徹底點爆了所有攻方壓抑到極限的狂潮！" + topNames + "喉間相繼滾出低沉性感的沙啞嘶吼，緊鎖著懷中人迷離失神、淚眼緋紅的絕美容顏，" + (tops.length > 1 ? "輪番狠狠挺腰頂至最幽深的花心盡頭，接二連三將積蓄已久、滾燙濃稠的熾熱精元毫無保留地一股股盡數噴射進受方體內深處！" : "狠狠挺腰撞入最幽深盡頭，將積蓄已久的滾燙濃稠精元毫無保留地盡數射入受方體內深處！") + "灼熱白濁接連沖刷過敏感內壁，燙得受方連連抽搐哽咽，小腹甚至微微發燙發脹。待最後一位攻方終於依依不捨地緩緩退身抽出時，幾聲曖昧清晰的啵響接連響起，被徹底操開得紅腫微張、尚在無意識微縮抽搐的後穴口再也兜不住過於飽滿的滾燙精華，大量濃稠乳白的精液混合著透明體液" + (brokeRearList && brokeRearList.length > 0 ? "與幾抹艷麗淡紅初血" : "") + "汩汩自穴口湧流而出，順著光潔泛粉的臀縫與微顫大腿內側蜿蜒流淌，在身下素白雲錦大褥上浸出大片濕熱狼藉的痕跡，眾人汗濕的胸腹、腰窩與腿根間遍布交歡後閃爍微光的白濁與吻痕，滿室盡是令人窒息的香艷與靡麗。" + (gCarnalAddons.climaxBit || "");
     } else {
       gp6 = "極致歡愉如決堤山洪般攀至最終頂峰！攻方們一邊維持著深重迅疾的節奏反覆碾壓裡頭最敏感的軟肉，一邊伸手探至身前熟練套弄著受方早已發燙微顫、頂端晶瑩滲液的前端。雙重刺激與周圍此起彼伏的喘息聲徹底擊潰了最後防線，" + botNames + "紛紛眼眸迷離、雙頰緋紅如醉，纖長睫毛被汗水與淚意黏作一綹綹，修長脖頸無力後仰，喉間溢出一連串清脆甜軟的高亢泣吟：" + gLewdProf.climaxCry + "伴隨劇烈痙攣與腳趾蜷緊，受方們相繼登上極樂巔峰，熱燙濃稠的白濁一股股噴濺於彼此緊貼起伏的胸口、雪白鎖骨與微汗掌心之間。緊緻後穴在高潮裡瘋狂絞緊抽搐，一陣陣濕熱吸吮直把攻方們逼至失控邊緣；然而念及今夜斂息不欲令受方意外懷胎，" + topNames + "在神魂顛倒的最後關頭皆憑驚人定力咬牙及時抽身，幾乎在退離紅腫微張穴口的同一剎那接連低吼釋放，數道滾燙濃稠的精液盡數灑落在受方平坦微顫的小腹、細瘦腰窩、泛紅臀肉與光潔大腿內側之上。溫熱乳白汁液順著泛粉肌膚肌理緩緩流淌滑落，在素白雲錦被褥上留下片片曖昧水痕，與細密汗水交織出一幅極盡香艷動人的絕美畫卷，眾人久久渾身微痙、緊緊相擁著急喘難以平復。";
     }
@@ -1571,15 +1667,18 @@ window.XianApp = window.XianApp || {};
     if (drawnFormation) gTags.push(drawnFormation.name);
     if (drawnGroupPlay) gTags.push(drawnGroupPlay.name);
     if (groupArtifact) gTags.push((opts.artWasRandom ? "隨機靈器：" : "") + groupArtifact.name);
+    if (gCarnalAddons.tags.length) gTags = gTags.concat(gCarnalAddons.tags);
     if (!pregProfNp.hasAny && groupPhys.tags.length) gTags = gTags.concat(groupPhys.tags);
 
     var gpTitle = isDrunkBanquetNp
       ? ("醉酒花廳 · " + totalCount + "P 芳辰同歡（深度長篇）")
+      : (gContextTag === "spring_temptation" ? ("靈泉夜浴 · " + totalCount + "P 濕衣共浴（深度長篇）")
+      : (gContextTag === "aphrodisiac_valley" ? ("合歡花霧 · " + totalCount + "P 迷情群歡（深度長篇）")
       : (isCauldronNpCaptive
       ? ("淪為爐鼎 · " + totalCount + "P 密室群採（深度長篇）")
       : (isCauldronNpExtract
         ? ("靜室群採 · " + totalCount + "P 爐鼎共修（深度長篇）")
-        : (totalCount + "P 合歡共修 · " + modeLabel + "（深度長篇）")));
+        : (totalCount + "P 合歡共修 · " + modeLabel + "（深度長篇）")))));
     return {
       title: gpTitle,
       roleSummary: "攻方：" + topNames + "　受方：" + botNames + (styleObj ? "　情趣：" + styleObj.name : "") + (venueObj ? "　場地：" + venueObj.name : "") + (drawnFormation ? "　陣型：" + drawnFormation.name : ""),
@@ -2559,18 +2658,76 @@ window.XianApp = window.XianApp || {};
             desc: canSensual58 ? "觸發捨身雙修長篇／大幅增進修為、好感與床笫默契" : "產後保護期穩妥度氣：修為 +12% · 好感 +20",
             onPick: function () {
               if (canSensual58 && trap58) {
+                // v40 fix: Execute full real intimate encounter (physiology, rear virginity, 15% pregnancy, long story modal & Memory Album — never summarize sex!)
                 trap58.known = true;
+                var pairEval58 = Engine.evaluatePairRoles ? Engine.evaluatePairRoles(protag, trap58, false) : { allowed: true, forcedTopId: null };
+                var pos58 = pairEval58.forcedTopId === 0 ? { top: protag, bottom: trap58 }
+                  : (pairEval58.forcedTopId === trap58.id ? { top: trap58, bottom: protag }
+                    : (Math.random() < 0.5 ? { top: protag, bottom: trap58 } : { top: trap58, bottom: protag }));
+                var isFirst58 = !trap58.lostYang;
+                var botHadYang58 = !pos58.bottom.lostYang;
+                var botLewdBefore58 = Math.floor(pos58.bottom.lewdness || 0);
+                var wasPreg58 = !!pos58.bottom.pregnant;
+                var blockedTea58 = !wasPreg58 && pos58.bottom.contraceptiveBuff > 0;
+                var baseRate58 = (w.worldEra === "blood_moon") ? 0.22 : app.PREGNANCY_CHANCE;
+                var effRate58 = (pos58.bottom.fertilityBuff > 0 || pos58.top.fertilityBuff > 0) ? app.FERTILITY_BOOST_CHANCE : baseRate58;
+                var yang58 = isFirst58 ? Engine.extractYuanYang(protag, trap58) : 0;
+                protag.lostYang = true;
+                trap58.lostYang = true;
+                var broke58 = Engine.breakRearVirginity(pos58.top, pos58.bottom, true);
+                if (broke58 && pos58.top.isProtagonist) yang58 += 2;
+                var preg58 = Engine.checkCreampiePregnancy(pos58.top, pos58.bottom, true, true);
                 trap58.love = clampN(trap58.love + 26, 0, 100);
                 trap58.lust = clampN((trap58.lust || 0) + 16, 0, 100);
                 trap58.sday = (trap58.sday || 0) + 12;
                 trap58.lastContactDay = curDay;
-                Engine.gainLewdness(protag, 6);
-                Engine.gainLewdness(trap58, 6);
-                addExpPct(protag, 0.16);
+                var lGainP58 = Engine.gainLewdness(protag, 7);
+                var lGainN58 = Engine.gainLewdness(trap58, 7);
+                var exp58 = addExpPct(protag, 0.16);
                 Engine.addReputation("allure", 10);
-                Engine.addLog("【春霧迷情】迷霧玉室之中，" + pn + "與" + app.pLink(trap58) + "再難壓抑翻湧情潮，抵死纏綿共度巫山以陰陽交融化散春毒（修為 +16%、好感 +26、默契 +12）！", {
-                  aboutProtag: true, highlight: "pink", personIds: [0, trap58.id]
+                if (w.stats) {
+                  w.stats.dualCount = (w.stats.dualCount || 0) + 1;
+                  if (broke58) w.stats.brokeAnyRear = true;
+                }
+                var resOpt58 = Engine.resolveIntimateOptions({ style: "prop_incense", artifactId: "random", venue: "spring" }, w);
+                var scene58 = app.buildIntimateScene(w, pos58.top, pos58.bottom, true, preg58, yang58, exp58, isFirst58, {
+                  brokeRearVirgin: broke58,
+                  hadUnbrokenYang: botHadYang58,
+                  lewdBefore: botLewdBefore58,
+                  wasAlreadyPregnant: wasPreg58,
+                  blockedByTea: blockedTea58,
+                  effectiveRate: effRate58,
+                  style: "prop_incense",
+                  styleWasRandom: false,
+                  lengthMode: "long",
+                  venue: "spring",
+                  artifactId: resOpt58.effectiveArtifactId,
+                  artWasRandom: resOpt58.artWasRandom,
+                  lewdGainTop: pos58.top.isProtagonist ? lGainP58 : lGainN58,
+                  lewdGainBot: pos58.bottom.isProtagonist ? lGainP58 : lGainN58,
+                  isLovePoisonRescue: true,
+                  contextTag: "aphrodisiac_mist",
+                  poisonVictimId: trap58.id,
+                  rescueScenario: { causeTag: "千年合歡春霧", aftermathNote: "兩人在氤氳春霧裡深度交融，盡數化散古洞催情異香" }
                 });
+                scene58.bannerKey = (app.SCENE_BANNERS && app.SCENE_BANNERS.herb_valley) ? "herb_valley" : "hotspring";
+                Engine.addLog("【春霧迷情】迷霧玉室之中，" + pn + "與" + app.pLink(trap58) + "在千年合歡春霧裡陰陽交融化散春毒" +
+                  (broke58 ? "（初破" + app.pLink(pos58.bottom) + "後穴處男膜）" : "") +
+                  (preg58 ? "，且" + app.pLink(pos58.bottom) + "竟因此有孕！" : "（修為 +16%、好感 +26、默契 +12）！"), {
+                  aboutProtag: true, highlight: preg58 ? "pregnant" : "pink", personIds: [0, trap58.id]
+                });
+                Engine.addMemory({
+                  type: broke58 ? "firstRear" : (preg58 ? "pregnant" : "intimate"),
+                  title: scene58.title,
+                  subtitle: "千年合歡春霧 · " + scene58.roleSummary,
+                  paragraphs: scene58.paragraphs,
+                  results: scene58.results,
+                  tags: scene58.tags || [],
+                  bannerKey: scene58.bannerKey,
+                  personIds: [0, trap58.id]
+                });
+                Engine.checkAchievements();
+                Engine.emit("openIntimateStory", { partnerId: trap58.id, scene: scene58 });
               } else {
                 addExpPct(protag, 0.12);
                 if (trap58) { trap58.known = true; trap58.love = clampN(trap58.love + 20, 0, 100); }

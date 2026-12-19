@@ -1802,7 +1802,11 @@ window.XianApp = window.XianApp || {};
             (function () {
               var lvVal = Math.floor(p.lewdness || 0);
               var ltObj = app.getLewdnessTier ? app.getLewdnessTier(lvVal) : { name: "青澀純情", color: "#90CDF4", desc: "" };
-              return '<div style="grid-column:1 / -1;"><span class="muted">淫蕩程度：</span><strong style="color:' + ltObj.color + '">' + lvVal + "/100（" + escHtml(ltObj.name) + '）</strong> <span class="muted">' + escHtml(ltObj.desc) + "</span></div>";
+              var mkObj = (p.carnalMark && app.CARNAL_MARKS && app.CARNAL_MARKS[p.carnalMark]) ? app.CARNAL_MARKS[p.carnalMark] : null;
+              var lactPill = (p.lactationDays && p.lactationDays > 0 && !(p.postpartumDays > 0))
+                ? (' <span class="rel-pill rel-pill-spouse">甘乳豐盈 · 餘 ' + p.lactationDays + ' 日</span>') : "";
+              var mkPill = mkObj ? (' <span class="rel-pill rel-pill-const" style="border-color:' + mkObj.color + ';color:' + mkObj.color + ';">靈紋 · ' + escHtml(mkObj.name) + '</span>') : "";
+              return '<div style="grid-column:1 / -1;"><span class="muted">淫蕩程度：</span><strong style="color:' + ltObj.color + '">' + lvVal + "/100（" + escHtml(ltObj.name) + '）</strong>' + mkPill + lactPill + ' <span class="muted">' + escHtml(ltObj.desc) + "</span></div>";
             })() +
             (!p.isProtagonist ? '<div><span class="muted">對你好感：</span><strong style="color:' + heart.color + '">' + Math.floor(p.love) + "/100 (" + heart.label + ")</strong></div>" : "") +
             (!p.isProtagonist ? '<div><span class="muted">獨佔欲：</span><strong>' + Math.floor(p.lust) + "/100</strong></div>" : "") +
@@ -1813,6 +1817,32 @@ window.XianApp = window.XianApp || {};
       "</div>" +
       actionsBar +
       extraMetaHtml +
+      (function () {
+        if (p.age < 16 || (!p.isProtagonist && E.isBloodKin && E.isBloodKin(w.protagonist, p))) return "";
+        var ez = E.ensureErogenous ? E.ensureErogenous(p) : (p.erogenous || { rear: 0, chest: 0, earNeck: 0, waist: 0, jadeStalk: 0 });
+        var zRows = (app.EROGENOUS_ZONES || []).map(function (z) {
+          var v = Math.floor(ez[z.id] || 0);
+          var st = app.getZoneStage ? app.getZoneStage(v) : { name: "未經開發", color: "#A8A095" };
+          return '<div style="padding:6px 8px;background:rgba(255,255,255,0.03);border:1px solid var(--border-subtle);border-radius:6px;">' +
+            '<div class="stat-row" style="font-size:12px;"><strong style="color:' + z.color + ';">' + escHtml(z.name) + '</strong>' +
+              '<span><strong style="color:' + st.color + ';">' + escHtml(st.name) + '</strong> <span class="muted">' + v + '/100</span></span></div>' +
+            '<div class="bar-track" style="margin-top:4px;height:5px;"><div class="bar-fill" style="width:' + v + '%;background:' + z.color + ';"></div></div>' +
+          "</div>";
+        }).join("");
+        var canEngrave = p.live && !(p.postpartumDays > 0) && !E.isProtagRestricted(w) &&
+          (p.isProtagonist || (!E.isNpcAbducted(p) && (p.love >= 75 || (p.isCauldron && (p.cauldronObedience || 0) >= 75))));
+        var markBtns = canEngrave ? ('<div style="margin-top:8px;"><div class="muted" style="font-size:12px;margin-bottom:5px;">親手烙印小腹合歡靈紋（須達對應淫蕩值與靈石）：</div><div class="group-invite-list">' +
+          Object.keys(app.CARNAL_MARKS || {}).map(function (mid) {
+            var mk = app.CARNAL_MARKS[mid];
+            var cur = p.carnalMark === mid;
+            var ok = !cur && Math.floor(p.lewdness || 0) >= mk.minLewd && w.money >= mk.price;
+            return '<button type="button" class="group-invite-chip' + (cur ? " active" : "") + '" data-engrave-mark="' + p.id + ":" + mid + '" title="' + escHtml(mk.desc) + '"' + (!ok ? " disabled" : "") + '>' +
+              (cur ? "已烙 · " : "") + escHtml(mk.name) + " (淫" + mk.minLewd + "/" + mk.price + "靈石)</button>";
+          }).join("") + "</div></div>") : "";
+        return '<details class="profile-section profile-collapsible"><summary>敏感帶開發與合歡靈紋（情慾檔案）</summary>' +
+          '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;margin-top:8px;">' + zRows + "</div>" +
+          markBtns + "</details>";
+      })() +
       '<div class="profile-section"><h4>人際與家族脈絡（全男修真族譜）</h4>' +
         '<div class="profile-stats-grid">' +
           '<div><span class="muted">正室道侶：</span>' + partnerHtml + "</div>" +
@@ -2015,6 +2045,31 @@ window.XianApp = window.XianApp || {};
       }).join("")) + "</div>";
     } else if (itemsTab === "artifacts") {
       var ownedArts = w.intimateArtifacts || [];
+      var pObjA = w.protagonist;
+      var pLewdA = Math.floor((pObjA && pObjA.lewdness) || 0);
+      var elixBag = w.carnalElixirs || {};
+      var elixirShopHtml = '<div class="profile-section" style="margin-top:16px;"><h4>紅塵秘閣 · 合歡助興秘藥（雙修前可選用，亦可於九轉丹爐自煉）</h4>' +
+        '<div class="item-grid">' + (app.CARNAL_ELIXIRS || []).map(function (el) {
+          var ep = E.getShopPrice ? E.getShopPrice(el.price) : el.price;
+          var haveE = elixBag[el.id] || 0;
+          return '<div class="item-card">' +
+            '<div class="item-card-top"><strong class="accent-pink">' + escHtml(el.name) + '</strong><span class="accent-jade">持有 ' + haveE + '</span></div>' +
+            '<div class="item-card-desc">' + escHtml(el.desc) + '</div>' +
+            '<div class="item-card-actions"><button type="button" class="btn btn-pink btn-sm" data-buy-elixir="' + el.id + '">直購 (' + ep + '靈石)</button></div>' +
+          "</div>";
+        }).join("") + "</div></div>";
+      var markShopHtml = '<div class="profile-section" style="margin-top:16px;"><h4>主角小腹合歡靈紋烙印（當前淫蕩值 ' + pLewdA + '/100）</h4>' +
+        '<div class="item-grid">' + Object.keys(app.CARNAL_MARKS || {}).map(function (mid) {
+          var mk = app.CARNAL_MARKS[mid];
+          var isCur = pObjA && pObjA.carnalMark === mid;
+          var canM = !isCur && pLewdA >= mk.minLewd && w.money >= mk.price && !(pObjA && pObjA.postpartumDays > 0);
+          return '<div class="item-card" style="' + (isCur ? "border-color:var(--rose);" : "") + '">' +
+            '<div class="item-card-top"><strong style="color:' + mk.color + ';">' + escHtml(mk.name) + '</strong><span class="muted">需淫蕩 ' + mk.minLewd + '</span></div>' +
+            '<div class="item-card-desc">' + escHtml(mk.desc) + '</div>' +
+            '<div class="item-card-actions">' +
+              (isCur ? '<span class="rel-pill rel-pill-spouse">主角已烙印</span>' : '<button type="button" class="btn btn-gold btn-sm" data-engrave-mark="0:' + mid + '"' + (!canM ? " disabled" : "") + '>烙印靈紋 (' + mk.price + '靈石)</button>') +
+            "</div></div>";
+        }).join("") + "</div></div>";
       body = '<div style="margin-bottom:12px;">紅塵秘閣珍藏共 <strong>' + ownedArts.length + ' / ' + (app.INTIMATE_ARTIFACTS || []).length + '</strong> 款（持有靈石：<strong class="accent-gold">' + app.formatNum(w.money) + '</strong>）' +
         ' · 收藏後將自動納入「雙修隨機助興道具池」，每回雙修／多人共修自動隨機啟用一款觸發專屬感官劇情與修煉加成！</div>' +
         '<div class="item-grid">' + (app.INTIMATE_ARTIFACTS || []).map(function (art) {
@@ -2028,7 +2083,7 @@ window.XianApp = window.XianApp || {};
                 ? '<button type="button" class="btn btn-gold btn-sm" data-buy-art="' + art.id + '">購入珍藏 (' + art.price + '靈石)</button>'
                 : '<span class="rel-pill rel-pill-near">雙修自動隨機啟用</span>') +
             "</div></div>";
-        }).join("") + "</div>";
+        }).join("") + "</div>" + elixirShopHtml + markShopHtml;
     } else if (itemsTab === "shop") {
       var shopDisc = E.getSectPerkVal ? E.getSectPerkVal(8) : 0;
       var mystPrice = E.getShopPrice ? E.getShopPrice(800) : 800;
@@ -2562,7 +2617,8 @@ window.XianApp = window.XianApp || {};
 
     var state = {
       partnerIds: [npc.id],
-      roleAssign: {} // pid -> 'top' | 'bot'
+      roleAssign: {}, // pid -> 'top' | 'bot'
+      elixirId: ""
     };
 
     function initMemberRole(p, fallbackTop) {
@@ -2741,12 +2797,28 @@ window.XianApp = window.XianApp || {};
       var ownedArtList = (app.INTIMATE_ARTIFACTS || []).filter(function (a) {
         return w.intimateArtifacts && w.intimateArtifacts.indexOf(a.id) !== -1;
       });
+      var elixInv = w.carnalElixirs || {};
+      var ownedElixirs = (app.CARNAL_ELIXIRS || []).filter(function (el) { return (elixInv[el.id] || 0) > 0; });
+      var elixirPickerHtml = '<div class="form-group">' +
+        '<label class="field-label">本場助興合歡秘藥（可選消耗 1 份 · 丹爐煉製或紅塵秘閣購得）</label>' +
+        (ownedElixirs.length > 0
+          ? '<div class="group-invite-list" id="intimate-elixir-list">' +
+              '<button type="button" class="group-invite-chip' + (!state.elixirId ? " active" : "") + '" data-ielixir="">不用秘藥</button>' +
+              ownedElixirs.map(function (el) {
+                return '<button type="button" class="group-invite-chip' + (state.elixirId === el.id ? " active" : "") + '" data-ielixir="' + el.id + '" title="' + escHtml(el.desc) + '">' + escHtml(el.name) + " ×" + elixInv[el.id] + "</button>";
+              }).join("") +
+            "</div>"
+          : '<div class="muted" style="font-size:12px;">尚無合歡秘藥存貨，可於「洞府 → 九轉丹爐」煉製或「道具 → 紅塵秘閣」購買催情散、催乳玉露、潤穴靈膏等！</div>') +
+      "</div>";
+      var pMkShow = protag.carnalMark && app.CARNAL_MARKS && app.CARNAL_MARKS[protag.carnalMark] ? app.CARNAL_MARKS[protag.carnalMark].name : "";
+      var nMkShow = npc.carnalMark && app.CARNAL_MARKS && app.CARNAL_MARKS[npc.carnalMark] ? app.CARNAL_MARKS[npc.carnalMark].name : "";
+      var markHintTxt = (pMkShow || nMkShow) ? (" · 靈紋加持：" + [pMkShow ? ("主角·" + pMkShow) : "", nMkShow ? (npc.name + "·" + nMkShow) : ""].filter(Boolean).join("／")) : "";
       var autoRandomBanner = '<div class="stat-card" style="margin-bottom:12px;border-color:rgba(224,122,154,0.45);background:rgba(224,122,154,0.08);">' +
         '<div class="stat-row"><strong class="accent-pink">雙修情趣與助興道具 · 全自動隨機抽選</strong><span class="accent-gold">已藏秘閣靈器 ' + ownedArtList.length + ' / ' + (app.INTIMATE_ARTIFACTS || []).length + '</span></div>' +
-        '<div class="muted" style="margin-top:4px;">本場情趣韻味（溫柔／強勢／紅繩／靈玉／迷香）與房中助興靈器將由系統自動隨機搭配，無須手動點選；於「道具 → 紅塵秘閣」收藏愈多靈器，隨機觸發之修煉與默契加成愈豐厚！</div>' +
+        '<div class="muted" style="margin-top:4px;">本場情趣韻味（溫柔／強勢／紅繩／靈玉／迷香）與房中助興靈器將由系統自動隨機搭配，無須手動點選' + escHtml(markHintTxt) + "。</div>" +
       "</div>";
 
-      var html = pairOrGroupHeader + inviteHtml + venueHtml + autoRandomBanner +
+      var html = pairOrGroupHeader + inviteHtml + venueHtml + elixirPickerHtml + autoRandomBanner +
         '<div class="stat-card" style="margin-bottom:12px;">' +
           '<div style="display:flex;flex-direction:column;gap:8px;">' +
             '<label class="toggle-inline" style="color:var(--text-main);">' +
@@ -2851,6 +2923,16 @@ window.XianApp = window.XianApp || {};
           });
         });
       }
+      if ($("intimate-elixir-list")) {
+        $("intimate-elixir-list").addEventListener("click", function (ev) {
+          var btn = ev.target.closest("[data-ielixir]");
+          if (!btn) return;
+          state.elixirId = btn.getAttribute("data-ielixir") || "";
+          $("intimate-elixir-list").querySelectorAll("[data-ielixir]").forEach(function (b) {
+            b.classList.toggle("active", b === btn);
+          });
+        });
+      }
 
       if ($("btn-do-continuous-dual")) {
         $("btn-do-continuous-dual").addEventListener("click", function () {
@@ -2868,7 +2950,7 @@ window.XianApp = window.XianApp || {};
         var creampie = $("chk-intimate-creampie").checked;
         var lengthMode = $("chk-intimate-long") && $("chk-intimate-long").checked ? "long" : "standard";
         if (w.config) w.config.intimateLength = lengthMode;
-        var opts = { style: "random", lengthMode: lengthMode, venue: selectedIntimateVenue, artifactId: "random" };
+        var opts = { style: "random", lengthMode: lengthMode, venue: selectedIntimateVenue, artifactId: "random", elixirId: state.elixirId || "" };
         var scene;
         if (state.partnerIds.length === 1) {
           var soloTopId = (state.roleAssign[0] === "top") ? 0 : npc.id;
@@ -3565,7 +3647,28 @@ window.XianApp = window.XianApp || {};
                   '<button type="button" class="btn btn-outline btn-sm" data-craft-pill="' + rec.id + ':5"' + (!canCraft ? " disabled" : "") + '>連煉 5 枚</button>') +
             "</div>" +
           "</div>";
-        }).join("") + "</div>";
+        }).join("") + "</div>" +
+        '<div class="profile-section" style="margin-top:16px;"><h4 class="accent-pink">合歡秘藥煉製（專供雙修助興、催乳調教與敏感開發）</h4>' +
+        '<div class="item-grid">' + (app.CARNAL_ELIXIRS || []).map(function (el) {
+          var unlE = fLv2 >= el.minFurnace;
+          var okE = unlE;
+          var ingE = el.herbs.map(function (rq) {
+            var hv = w.herbs[rq.id] || 0;
+            if (hv < rq.qty) okE = false;
+            return '<span style="color:' + (hv >= rq.qty ? "#68d391" : "#fc8181") + '">' + app.HERBS[rq.id].name + " " + hv + "/" + rq.qty + "</span>";
+          }).join(" + ");
+          var curHold = (w.carnalElixirs && w.carnalElixirs[el.id]) || 0;
+          return '<div class="item-card">' +
+            '<div class="item-card-top"><strong class="accent-pink">' + escHtml(el.name) + '</strong><span class="muted">持 ' + curHold + '</span></div>' +
+            '<div class="item-card-desc">' + escHtml(el.desc) + '</div>' +
+            '<div style="font-size:11.5px;">靈草：' + ingE + '</div>' +
+            '<div class="item-card-actions">' +
+              (!unlE
+                ? '<span class="muted">需丹爐 Lv.' + el.minFurnace + '</span>'
+                : '<button type="button" class="btn btn-pink btn-sm" data-craft-elixir="' + el.id + ':1"' + (!okE ? " disabled" : "") + '>煉製 1 份</button>' +
+                  '<button type="button" class="btn btn-outline btn-sm" data-craft-elixir="' + el.id + ':3"' + (!okE ? " disabled" : "") + '>連煉 3 份</button>') +
+            "</div></div>";
+        }).join("") + "</div></div>";
     } else if (abodeTab === "forge") {
       var dustHave = w.spiritDust || 0;
       var protagF = w.protagonist;
@@ -3856,6 +3959,22 @@ window.XianApp = window.XianApp || {};
             '<div class="muted">廣邀正室、側君、親眷與交好同道共度四時佳節，三選一論道／調和後院／幽處私語！</div></div>' +
             '<button type="button" id="btn-seasonal-gather" class="btn btn-gold btn-sm"' + (!canSeasA ? " disabled" : "") + '>' + (canSeasA ? "籌辦本季雅集 (220靈石)" : "本季已雅集") + "</button>" +
           "</div>";
+        })() +
+        (function () {
+          var canSensM = w.lastSensualEncMonth !== (w.year * 12 + w.month) && !(w.protagonist && w.protagonist.postpartumDays > 0);
+          var encMeta = [
+            { id: "jealous_punish",      label: "醋火索歡 · 帳中懲罰" },
+            { id: "spring_temptation",   label: "靈泉夜浴 · 濕衣誘惑" },
+            { id: "aphrodisiac_valley",  label: "合歡花霧 · 失控共修" },
+            { id: "lactation_care_play", label: "孕乳溫存 · 吸乳調教" }
+          ];
+          return '<div class="stat-card" style="margin-bottom:12px;border-color:rgba(224,122,154,0.45);">' +
+            '<div class="stat-row"><strong class="accent-pink">紅塵秘閣 · 風月奇遇劇情（每月一次 · 直入香艷長篇）</strong><span class="muted">' + (canSensM ? "本月可觸發" : "本月已歷／靜養期") + '</span></div>' +
+            '<div class="muted" style="margin-top:4px;margin-bottom:8px;">擇一修仙風月名場面主動觸發，劇情與 1500–3000 字+ 感官雙修自然交融：</div>' +
+            '<div style="display:flex;gap:6px;flex-wrap:wrap;">' + encMeta.map(function (em) {
+              var cnt = E.getSensualEncounterCandidates ? E.getSensualEncounterCandidates(em.id).length : 0;
+              return '<button type="button" class="btn btn-pink btn-xs" data-sensual-enc="' + em.id + '"' + ((!canSensM || cnt === 0) ? " disabled" : "") + '>' + escHtml(em.label) + " (" + cnt + "人可遇)</button>";
+            }).join("") + "</div></div>";
         })() +
         '<div class="profile-section" style="margin-top:0;border-top:none;padding-top:0;"><h4>洞府常駐與小住名冊（' + residentsAll.length + ' 人 · 常駐僅限正室／側君／弟子／未婚愛子／爐鼎／靈伴，小住期滿自動返宗）</h4>' +
         '<div class="people-grid">' +
@@ -4267,7 +4386,9 @@ window.XianApp = window.XianApp || {};
         { id: "pchild", label: "愛子專屬 (10)" },
         { id: "young", label: "幼童少年 (" + youngTotal + ")" },
         { id: "spirit", label: "靈伴 (3)" },
-        { id: "immortal", label: "仙界仙君 (" + immTotal + ")" }
+        { id: "immortal", label: "仙界仙君 (" + immTotal + ")" },
+        { id: "beasts", label: "山海靈獸 (6)" },
+        { id: "scenes", label: "九州畫卷 (" + Object.keys(app.SCENE_BANNERS || {}).length + ")" }
       ].concat(app.SECT_LIST.map(function (fid) {
         var fKeys = app.getSectPortraitKeys ? app.getSectPortraitKeys(fid) : [];
         return { id: "sect_" + fid, label: app.SECTS[fid].name + " (" + fKeys.length + ")" };
@@ -4300,14 +4421,36 @@ window.XianApp = window.XianApp || {};
       }
 
       var visEntries = allEntries.filter(function (e) { return galleryCat === "all" || e.cat === galleryCat; });
-      var gridHtml = '<div class="gallery-grid">' + visEntries.map(function (e) {
-        var isUn = !!galStats.seen[e.key];
-        var src = app.PORTRAIT_MAP[e.key] || "";
-        return '<div class="gallery-item ' + (isUn ? "unlocked" : "locked") + '"' + (isUn ? (' data-gal-zoom="' + escHtml(src) + '" data-gal-name="' + escHtml(e.label) + '"') : "") + '>' +
-          '<img src="' + src + '" loading="lazy" alt="' + escHtml(e.label) + '" />' +
-          '<div class="gallery-caption">' + (isUn ? escHtml(e.label) : "待結緣解鎖") + "</div>" +
-        "</div>";
-      }).join("") + "</div>";
+      var gridHtml = "";
+      if (galleryCat === "beasts") {
+        var ownedBMap = w.spiritBeasts || {};
+        gridHtml = '<div class="gallery-grid">' + (app.SPIRIT_BEASTS || []).map(function (b) {
+          var bSrc = (app.BEAST_PORTRAITS && app.BEAST_PORTRAITS[b.portraitKey]) || "";
+          var bOwn = !!ownedBMap[b.id];
+          return '<div class="gallery-item unlocked" data-gal-zoom="' + escHtml(bSrc) + '" data-gal-name="' + escHtml(b.name) + '">' +
+            '<img src="' + bSrc + '" loading="lazy" alt="' + escHtml(b.name) + '" />' +
+            '<div class="gallery-caption">' + escHtml(b.name) + (bOwn ? "（已契約）" : "") + "</div>" +
+          "</div>";
+        }).join("") + "</div>";
+      } else if (galleryCat === "scenes") {
+        gridHtml = '<div class="abode-grid">' + Object.keys(app.SCENE_BANNERS || {}).map(function (sk) {
+          var sb = app.SCENE_BANNERS[sk];
+          var sbName = sb.name || sk;
+          return '<div class="abode-card" style="padding:8px;cursor:pointer;" data-gal-zoom="' + escHtml(sb.src) + '" data-gal-name="' + escHtml(sbName) + '">' +
+            '<img src="' + sb.src + '" loading="lazy" alt="' + escHtml(sbName) + '" style="width:100%;height:110px;object-fit:cover;border-radius:6px;" />' +
+            '<div style="margin-top:6px;text-align:center;"><strong class="accent-gold" style="font-size:13px;">' + escHtml(sbName) + "</strong></div>" +
+          "</div>";
+        }).join("") + "</div>";
+      } else {
+        gridHtml = '<div class="gallery-grid">' + visEntries.map(function (e) {
+          var isUn = !!galStats.seen[e.key];
+          var src = app.PORTRAIT_MAP[e.key] || "";
+          return '<div class="gallery-item ' + (isUn ? "unlocked" : "locked") + '"' + (isUn ? (' data-gal-zoom="' + escHtml(src) + '" data-gal-name="' + escHtml(e.label) + '"') : "") + '>' +
+            '<img src="' + src + '" loading="lazy" alt="' + escHtml(e.label) + '" />' +
+            '<div class="gallery-caption">' + (isUn ? escHtml(e.label) : "待結緣解鎖") + "</div>" +
+          "</div>";
+        }).join("") + "</div>";
+      }
 
       body =
         '<div style="margin-bottom:8px;"><div class="stat-row"><span>已收錄紅塵畫卷：<strong>' + galStats.collected + ' / ' + galStats.total + '</strong>（跨輪迴永久保存）</span><span class="accent-gold">' + galPct + '%</span></div>' +
@@ -6888,6 +7031,32 @@ window.XianApp = window.XianApp || {};
       var buyArt = ev.target.closest("[data-buy-art]");
       if (buyArt) {
         if (E.buyIntimateArtifact(buyArt.getAttribute("data-buy-art"))) openItemsModal();
+        return;
+      }
+      var buyElix = ev.target.closest("[data-buy-elixir]");
+      if (buyElix) {
+        if (E.buyCarnalElixir && E.buyCarnalElixir(buyElix.getAttribute("data-buy-elixir"))) openItemsModal();
+        return;
+      }
+      var craftElix = ev.target.closest("[data-craft-elixir]");
+      if (craftElix) {
+        var ceParts = craftElix.getAttribute("data-craft-elixir").split(":");
+        if (E.craftCarnalElixir && E.craftCarnalElixir(ceParts[0], parseInt(ceParts[1], 10) || 1)) openAbodeModal();
+        return;
+      }
+      var engMk = ev.target.closest("[data-engrave-mark]");
+      if (engMk) {
+        var emParts = engMk.getAttribute("data-engrave-mark").split(":");
+        var emPid = parseInt(emParts[0], 10);
+        if (E.engraveCarnalMark && E.engraveCarnalMark(emPid, emParts[1])) {
+          if (currentSheetMode === "items") openItemsModal();
+          else openPersonModal(emPid);
+        }
+        return;
+      }
+      var sensEnc = ev.target.closest("[data-sensual-enc]");
+      if (sensEnc) {
+        if (E.triggerSensualEncounter && E.triggerSensualEncounter(sensEnc.getAttribute("data-sensual-enc"))) closeSheet();
         return;
       }
       var eqArt = ev.target.closest("[data-equip-art]");

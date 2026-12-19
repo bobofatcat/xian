@@ -2453,7 +2453,15 @@ window.XianApp = window.XianApp || {};
       { id: "dp_desk",      name: "書案壓腰凌歡式", desc: "筆墨卷軸被隨手拂落，受方上半身被按在微涼檀木書案上，攻方緊握其後腰自後方大開大合頂弄得案几輕震。" },
       { id: "dp_spring",    name: "靈泉浮水交融式", desc: "溫熱白玉溫泉水波輕托著兩具泛紅身軀，攻方摟緊受方腰肢借著水流浮力一深一淺地撞入，水花四濺霧氣蒸騰。" },
       { id: "dp_pretzel",   name: "側壓單腿斜插式", desc: "受方半側臥展開單側修長玉腿搭在攻方腰側，奇特的斜切角度令頂端次次精準刮擦過最敏感的微凸軟點。" },
-      { id: "dp_anvil",     name: "折身對疊極深式", desc: "受方雙膝大幅折向胸口完全敞開防備，攻方居高臨下凝視對方淚眼迷離的絕美容顏，沉腰一寸不留地徹底貫滿到底。" }
+      { id: "dp_anvil",     name: "折身對疊極深式", desc: "受方雙膝大幅折向胸口完全敞開防備，攻方居高臨下凝視對方淚眼迷離的絕美容顏，沉腰一寸不留地徹底貫滿到底。" },
+      { id: "dp_trainbox",  name: "懸空托腿凌歡式", desc: "攻方雙臂穿過受方膝彎將整個人穩穩托離地面，受方雙手慌亂攀緊攻方頸項，藉著下墜重力令滾燙碩大深深釘入最幽深花心。" },
+      { id: "dp_kneelhug",  name: "跪姿後抱深磨式", desc: "受方跪立於軟錦之上，攻方自背後緊緊環抱住他汗濕的胸膛與腰肢，一邊揉捏胸前紅莓、一邊自後方沉腰緩慢深頂旋磨。" },
+      { id: "dp_cross",     name: "玉榻十字交叉式", desc: "兩人於寬闊暖玉榻上呈交錯斜角緊密相嵌，受方單腿搭過攻方勁腰，微側的角度把每一次進出摩擦皆放大得鮮明入骨。" },
+      { id: "dp_nelson",    name: "鎖臂折膝深貫式", desc: "攻方雙臂穿過受方腋下扣牢頸後、將雙腿大幅折壓上抬，無處閃躲的完全展開姿態令每一次重撞都直抵靈魂深處。" },
+      { id: "dp_swing",     name: "靈絲鞦韆凌空式", desc: "紅紗帳頂垂下兩條柔韌靈絲托起受方修長腰腿，受方隨攻方每一次挺腰深頂在半空輕輕晃蕩，失重與充實交織得淚眼迷離。" },
+      { id: "dp_butterfly", name: "蝴蝶展翼床邊式", desc: "受方仰躺於玉榻邊緣、腰臀微懸並大幅敞開雙腿，攻方站立於榻前俯身扶住細腰大開大合長驅直入，撞得白皙臀肉層層泛粉。" },
+      { id: "dp_kneelmission", name: "蓮台跪立交融式", desc: "受方仰靠疊高的雲錦軟枕，攻方跪立其間扣緊修長大腿根部俯身重壓，居高臨下看著對方眼尾含淚、嘴唇微張承受每一記深頂。" },
+      { id: "dp_matingpress", name: "雙腿纏腰種付式", desc: "受方雙膝被高折至耳畔、腳踝死死纏住攻方汗濕後腰，攻方全身沉壓而下狠狠抵死在最深處傾注滾燙精元，半滴不留地盡數灌滿。" }
     ],
     groupFormations: [
       { id: "gf_double_dragon", name: "雙龍同入後穴陣", desc: "兩位攻方默契配合呈上下交錯姿態，將兩根同樣滾燙粗碩的火熱一併緩緩擠入受方緊緻濕熱的同一處後穴，極致撐脹與雙重摩擦令受方淚灑錦枕、幾欲魂飛魄散。" },
@@ -2465,7 +2473,11 @@ window.XianApp = window.XianApp || {};
       { id: "gf_circle",        name: "星環圍伺承歡陣", desc: "受方跪坐於數位攻方圍成的暖玉陣心，輪番抬眸仰首承接溫熱愛撫與含吞，隨後被按倒錦褥承受接連不斷的深抵與內射。" },
       { id: "gf_emperor",       name: "一攻巡幸眾受陣", desc: "主攻者居中而坐，數具白皙精瘦、早已動情濕軟的絕色身軀圍擁身側爭相獻吻乞愛，逐一被抱上懷中填滿貫穿、滿榻春色靡麗。" },
       { id: "gf_mirror",        name: "雙對並排合歡陣", desc: "兩對道侶緊挨著同榻採一致體位同步交融，近到彼此能清晰看見身畔人的迷離眼波與聽見清脆拍擊水聲，羞恥與狂熱雙雙倍增。" },
-      { id: "gf_fullseal",      name: "前後封禁極樂陣", desc: "眾攻方前後左右緊緊貼合包圍，雙唇、胸前紅點、腰胯與幽深後穴皆有滾燙唇掌與硬熱同時伺候，將受方徹底推上滅頂雲端。" }
+      { id: "gf_fullseal",      name: "前後封禁極樂陣", desc: "眾攻方前後左右緊緊貼合包圍，雙唇、胸前紅點、腰胯與幽深後穴皆有滾燙唇掌與硬熱同時伺候，將受方徹底推上滅頂雲端。" },
+      { id: "gf_triple_dragon", name: "三龍齊聚極限陣", desc: "三名攻方前後左右緊密合圍，輪番與雙龍交錯撐開受方紅腫濕滑的幽深入口與微張濕唇，極限的脹滿與滾燙摩擦讓受方眼眸失焦、哭叫得嗓音徹底沙啞。" },
+      { id: "gf_train",         name: "玉榻連鎖首尾陣", desc: "眾人在寬闊赤金大榻上首尾相連排成一列，居中之人既向前深頂懷中愛侶、又同時承受身後攻方源源不斷的滾燙貫穿，雙重浪潮交匯令人魂銷骨軟。" },
+      { id: "gf_469",           name: "雙受四六九疊歡陣", desc: "兩位受方頭尾相對上下交疊互相含吮愛撫，後方與上方兩名攻方則同步扣緊兩處高抬泛粉的腰臀狠命貫入，四具滾燙身軀交織成香艷難言的極樂陣圖。" },
+      { id: "gf_twin_spitroast",name: "鏡像雙組串燒陣", desc: "兩位受方緊挨並排伏跪在雲錦之上，前方各有一名攻方餵以濕熱深吻與口腔填滿，後方更有兩名攻方同步扣腰深鑿，鏡像對稱的急促拍擊聲與合鳴哭喘響徹秘閣。" }
     ],
     playThemes: [
       { id: "pt_rope",      name: "紅繩縛腕調教",   text: "柔韌赤色靈蠶紅繩在白皙手腕與鎖骨間纏出冶艷紋樣，受方稍一掙動便帶起難耐羞恥與緊繃酥麻。" },
@@ -2479,7 +2491,13 @@ window.XianApp = window.XianApp || {};
       { id: "pt_blindfold", name: "素綢蒙眼聽聲",   text: "一條帶著沉香氣息的半透明白綢輕輕蒙住受方雙眼，視覺剝奪令聽覺與肌膚觸感瞬間放大十倍，每一次突如其來的深吻與撞擊皆引出驚喘。" },
       { id: "pt_overstim",  name: "靈脈共振無盡絕頂", text: "藉合歡秘法源源不絕渡入精純靈氣撫平疲倦，令快感一浪接一浪永不停歇，高潮餘韻未散便再度被推上更高雲端。" },
       { id: "pt_drunk",     name: "仙釀微醺半推半就", text: "案頭百花仙釀餘香未散，微醺酒意染紅雙頰與眼尾，令平日裡的矜持防線融化得一乾二淨，只餘醉意朦朧的甜軟依戀。" },
-      { id: "pt_bath",      name: "靈泉水波濡濕纏綿", text: "溫熱泉水浸潤過每一寸白皙肌理，水波隨著深淺律動陣陣拍打岸石，濕滑水光令兩人相貼更加密不透風。" }
+      { id: "pt_bath",      name: "靈泉水波濡濕纏綿", text: "溫熱泉水浸潤過每一寸白皙肌理，水波隨著深淺律動陣陣拍打岸石，濕滑水光令兩人相貼更加密不透風。" },
+      { id: "pt_plugwalk",  name: "暖玉塞穴含忍挑逗", text: "先將一枚圓潤溫熱的聚靈小玉塞緩緩推入緊緻幽口卡住軟心，逼得受方光靠體內輕微收縮便滲出滿腿晶瑩春水，才在羞哭哀求下拔出玉塞狠狠頂進。" },
+      { id: "pt_deepthroat",name: "跪姿深喉含吞侍奉", text: "受方眼眶泛濕跪伏於膝前，張開微紅唇瓣努力含住攻方青筋跳動的灼熱反覆吞吐舔弄，喉頭微動與唇角滑落的銀絲直把攻方勾得雙眸赤紅。" },
+      { id: "pt_semenmark", name: "滾燙濃精塗身標記", text: "高潮傾瀉後攻方並未急著擦拭，反而指腹沾著濃稠乳白的滾燙精液，慢條斯理抹過受方泛粉胸口、雪白鎖骨與微顫小腹，宣告徹頭徹尾的獨佔印記。" },
+      { id: "pt_aphrobath", name: "合歡花露溫浴調情", text: "白玉浴池撒滿碾碎的千年合歡紅瓣與溫熱花露，甘甜催情藥香隨水汽滲進毛孔，兩人隔著粉紅水面緊緊交纏、每次挺進皆激起陣陣溫熱水花。" },
+      { id: "pt_gapmoe",    name: "高冷破防淫語反差", text: "平日裡愈是端方冷峻的仙門傲骨，此刻在耳畔反覆追問與敏感點重壓下便崩潰得愈發徹底，斷續吐露出的直白求歡與脆弱淚光教人血脈炸裂。" },
+      { id: "pt_squirting", name: "失神潮吹連綿絕頂", text: "攻方死死瞄準內壁最凸起發燙的那處軟點連續猛烈碾磨，逼得受方腰腹劇烈抽搐、清澈滾燙的春潮與白濁同時失控噴湧浸濕大床，徹底攀上魂飛魄散的滅頂巔峰。" }
     ],
     physiologicalPool: {
       pregnancy: {
@@ -2504,7 +2522,99 @@ window.XianApp = window.XianApp || {};
     { id: "jade_pillow",   name: "溫脈雙修玉枕",   price: 720,  dualExpPct: 16, sdayBonus: 6,  loveBonus: 3, cauldronObey: 2, twinsAdd: 0,    desc: "聚靈暖玉枕，雙修後自動回補參與者 35% 精氣並於孕期額外護持胎氣。", sceneText: "墊於腰際的「溫脈雙修玉枕」源源散發柔和聚靈暖輝，既將角度托至最深最契合處，又溫潤護養經脈令長夜交歡不顯疲態。" },
     { id: "yin_mirror",    name: "玄陰聚靈銅鏡",   price: 800,  dualExpPct: 22, sdayBonus: 7,  loveBonus: 2, cauldronObey: 6, twinsAdd: 0,    desc: "上古靈銅秘鏡，雙修靈氣 +22%、紅塵艷名額外 +4，觸發鏡前共觀羞恥段落。", sceneText: "榻畔「玄陰聚靈銅鏡」流轉幽光，將兩人赤身交疊、眼尾泛紅與交合處水光淋漓的旖旎姿態映得纖毫畢現，倍添難以言喻的羞恥快感。" },
     { id: "spirit_bell",   name: "攝魂雙鈴腳鍊",   price: 620,  dualExpPct: 20, sdayBonus: 8,  loveBonus: 2, cauldronObey: 5, twinsAdd: 0,    desc: "細銀靈鈴踝鍊，3P～6P 多人共修靈氣額外 +20%、默契 +8，隨律動清脆作響。", sceneText: "繫於白皙腳踝的「攝魂雙鈴腳鍊」隨著每次深重頂弄發出清脆急促的叮噹細響，悅耳鈴聲與壓抑不住的哭喘交織成一曲靡麗春音。" },
-    { id: "fertility_lamp",name: "麒麟蘊脈宮燈",   price: 900,  dualExpPct: 12, sdayBonus: 4,  loveBonus: 3, cauldronObey: 0, twinsAdd: 0.10, desc: "祥瑞麒麟仙燈，懷孕時誕生雙胞胎機率額外 +10%，並令帳內籠罩暖金祥輝。", sceneText: "案頭「麒麟蘊脈宮燈」映出柔和暖金祥輝，溫潤靈氣隨著深度內射緩緩聚攏小腹丹田，隱隱催生生生不息的血脈靈韻。" }
+    { id: "fertility_lamp",name: "麒麟蘊脈宮燈",   price: 900,  dualExpPct: 12, sdayBonus: 4,  loveBonus: 3, cauldronObey: 0, twinsAdd: 0.10, desc: "祥瑞麒麟仙燈，收藏後即常駐洞府，懷孕時誕生雙胞胎機率永久 +10%，並令帳內籠罩暖金祥輝。", sceneText: "案頭「麒麟蘊脈宮燈」映出柔和暖金祥輝，溫潤靈氣隨著深度內射緩緩聚攏小腹丹田，隱隱催生生生不息的血脈靈韻。" },
+    { id: "vibrating_jade",name: "震靈暖玉勢",     price: 860,  dualExpPct: 20, sdayBonus: 7,  loveBonus: 2, cauldronObey: 7, twinsAdd: 0,    zoneBoost: "rear", desc: "刻有微頻震靈陣的極品暖玉勢，雙修靈氣 +20%、幽穴敏感帶開發額外 +5，逼出酥麻顫抖高潮。", sceneText: "啟動聚靈陣紋的「震靈暖玉勢」一探入濕軟內壁便傳出細密溫熱震動，貼著敏感軟點嗡嗡震顫，直把受方震得眼眶飆淚、腳趾繃緊連連哭喘。" },
+    { id: "nipple_bells",  name: "金絲乳環靈鈴",   price: 780,  dualExpPct: 16, sdayBonus: 6,  loveBonus: 3, cauldronObey: 6, twinsAdd: 0,    zoneBoost: "chest", desc: "輕巧靈金乳夾配微型銀鈴，雙修靈氣 +16%、胸前茱萸開發額外 +8，隨每記頂弄清響牽扯。", sceneText: "精巧「金絲乳環靈鈴」輕輕夾住胸前兩點早已硬挺泛紅的茱萸，每逢下身狠命衝撞，胸口晃動便牽起細碎鈴響與酥癢微痛，惹得受方胸膛高挺喘息不斷。" },
+    { id: "dual_jade_dragon", name: "雙頭白玉龍根", price: 980,  dualExpPct: 22, sdayBonus: 10, loveBonus: 2, cauldronObey: 6, twinsAdd: 0,    zoneBoost: "waist", desc: "溫潤白玉雙頭龍勢，3P～6P 靈氣額外 +22%、默契 +10，並強化雙受並排與腰眼開發。", sceneText: "圓潤滾燙的「雙頭白玉龍根」沾滿滑膩凝露交替旋磨開拓，將濕熱緊窄的幽處熨帖得春水橫流、連腰眼皆陣陣發軟抽搐。" },
+    { id: "silk_blindfold",name: "幽蘭蒙眼羅紗",   price: 680,  dualExpPct: 14, sdayBonus: 7,  loveBonus: 5, cauldronObey: 4, twinsAdd: 0,    zoneBoost: "earNeck", desc: "薰過合歡幽蘭香的半透明白紗，雙修好感額外 +5、耳骨與鎖骨開發 +8，視覺剝奪放大十倍觸感。", sceneText: "「幽蘭蒙眼羅紗」輕柔覆住受方微濕眼眸，在幽暗微光裡每一次耳畔低喘、舌尖舔吻鎖骨與毫無預兆的深重頂入皆被放大十倍，激得渾身細密戰慄。" }
+  ];
+
+  // v40: Erogenous Zone Sensual Development System (5 anatomical zones, 0..100 each)
+  app.EROGENOUS_ZONES = [
+    { id: "rear",      name: "幽穴花心", color: "#F687B3", desc: "承受貫穿與開拓累積：達 60 雙修效率 +8%/默契 +2；達 90 昇華「極樂名器」（效率 +15%/默契 +3）並解鎖專屬深處吸絞描寫。" },
+    { id: "chest",     name: "胸前茱萸", color: "#FBB6CE", desc: "吮咬揉捏與催乳調教累積：達 60 雙修好感 +1；達 90 昇華「雪胸靈乳」（好感 +2、大幅強化胸口顫慄與溢乳描寫）。" },
+    { id: "earNeck",   name: "耳骨鎖骨", color: "#B794F4", desc: "貼耳淫語、蒙眼與深吻累積：達 60 紅塵艷名 +1；達 90 昇華「聽息動情」（好感 +2、艷名 +2，觸發耳畔失神反應）。" },
+    { id: "waist",     name: "腰眼臀肉", color: "#F6AD55", desc: "束縛、強勢與多變體位累積：達 60 多人 3P–6P 效率 +6%；達 90 昇華「折腰媚骨」（多人效率 +12%、獨佔欲 +3）。" },
+    { id: "jadeStalk", name: "前陰玉莖", color: "#90CDF4", desc: "攻方深頂、口交與控精累積：達 60 精氣損耗 -10%；達 90 昇華「玄陽御龍」（精氣損耗 -18%、解鎖極致連射濃精描寫）。" }
+  ];
+
+  app.getZoneStage = function (val) {
+    var v = Math.max(0, Math.min(100, Math.floor(val || 0)));
+    if (v >= 90) return { tier: 3, name: "極樂名器", color: "#FC8181" };
+    if (v >= 60) return { tier: 2, name: "敏感濕軟", color: "#ED64A6" };
+    if (v >= 30) return { tier: 1, name: "漸敏初綻", color: "#FBB6CE" };
+    return { tier: 0, name: "未經開發", color: "#A8A095" };
+  };
+
+  // v40: Xianxia Carnal Spirit Marks (小腹合歡靈紋／淫紋 — engravable on protagonist or high-bond partners!)
+  app.CARNAL_MARKS = {
+    lotus_mark: {
+      id: "lotus_mark", name: "紅蓮合歡紋", minLewd: 25, price: 380, color: "#F687B3",
+      dualPct: 12, groupPct: 0, feelReduce: 0, allureAdd: 2, sdayAdd: 2, zoneRate: 1.35, healPct: 0,
+      desc: "小腹丹田浮現淡粉紅蓮靈紋：雙修靈氣 +12%、全敏感帶開發速度 ×1.35、默契 +2，高潮時紅蓮泛起妖冶暖光。",
+      sceneBit: "小腹處那朵「紅蓮合歡紋」隨著深重撞擊驟然透出妖冶粉光，陣陣暖流順著丹田直湧敏感深處，逼得腰腹不受控地劇烈輕顫、春水直淌。"
+    },
+    fox_mark: {
+      id: "fox_mark", name: "九尾媚骨靈紋", minLewd: 50, price: 780, color: "#ED64A6",
+      dualPct: 10, groupPct: 6, feelReduce: 6, allureAdd: 4, sdayAdd: 4, zoneRate: 1.25, healPct: 0,
+      desc: "尾椎至小腹綻放九尾狐影靈紋：雙修靈氣 +10%、所有男修好感雙修門檻 -6、每次雙修艷名 +4、默契 +4！",
+      sceneBit: "雪白腰腹間蔓延的「九尾媚骨靈紋」在高熱汗水浸潤下愈發赤艷如活物，散發出令高冷仙修亦徹底失控的勾魂甜香，每一寸相貼皆撩撥得對方雙眸赤紅。"
+    },
+    milk_mark: {
+      id: "milk_mark", name: "靈泉玉露乳紋", minLewd: 65, price: 960, color: "#FBD38D",
+      dualPct: 14, groupPct: 4, feelReduce: 2, allureAdd: 3, sdayAdd: 3, zoneRate: 1.30, healPct: 0.20, autoLactateText: true,
+      desc: "胸口鎖骨與小腹共鳴玉露靈紋：雙修靈氣 +14%、事後回補 20% 氣血與精氣，並於非產後禁房期解鎖專屬「胸前微溢甘乳」香艷描寫！",
+      sceneBit: "胸膛鎖骨下隱隱流轉的「靈泉玉露乳紋」受滾燙唇舌激發，令胸前紅腫發燙的茱萸竟滲出縷縷溫熱清甜的晶瑩乳汁，順著泛粉肌理滑落並被攻方悉數貪婪吮盡，羞恥酥麻直衝天靈！"
+    },
+    emperor_mark: {
+      id: "emperor_mark", name: "極樂無雙仙紋", minLewd: 85, price: 1600, color: "#FC8181",
+      dualPct: 24, groupPct: 18, feelReduce: 8, allureAdd: 6, sdayAdd: 6, zoneRate: 1.50, healPct: 0.15, doubleClimax: true,
+      desc: "紫金合歡大陣烙印小腹與腰眼：雙修靈氣 +24%、3P–6P 額外 +18%、雙修門檻 -8、敏感開發 ×1.5，高潮觸發「雙重連射噴潮」絕景！",
+      sceneBit: "橫貫小腹與纖細腰眼的「極樂無雙仙紋」轟然亮起紫金粉霞，將兩人四肢百骸的每一縷快感盡數串聯倍增，高潮接連不斷湧來、教人連神魂都在無邊極樂中徹底融化！"
+    }
+  };
+
+  // v40: Craftable & Usable Xianxia Aphrodisiacs & Sensual Elixirs (合歡秘藥)
+  app.CARNAL_ELIXIRS = [
+    {
+      id: "hehuan_incense", name: "九轉合歡催情散", price: 220, minFurnace: 1,
+      herbs: [{ id: 0, qty: 2 }, { id: 1, qty: 1 }],
+      dualPct: 28, lewdMult: 1.6, loveAdd: 4, lustAdd: 6, sdayAdd: 4, allureAdd: 3, zoneMult: 1.3, drainMult: 1.0,
+      desc: "本場雙修靈氣 +28%、淫蕩成長 ×1.6、好感 +4，並大幅激發帳中迷情浪喘與主動纏綿特寫。",
+      sceneText: "方才點燃的「九轉合歡催情散」化作濃郁甜暖的粉霧浸透錦帳，藥力一入肺腑便將平日克制燒得灰飛煙滅，兩人雙眸皆染滿迷離春水、肌膚滾燙得一碰便激起劇烈戰慄與失控喘叫。"
+    },
+    {
+      id: "lactation_dew", name: "靈泉催乳玉露", price: 260, minFurnace: 1,
+      herbs: [{ id: 2, qty: 2 }, { id: 0, qty: 1 }],
+      dualPct: 14, lewdMult: 1.3, loveAdd: 3, lustAdd: 5, sdayAdd: 5, allureAdd: 4, zoneMult: 1.25, drainMult: 1.0,
+      triggerLactationDays: 60, focusZone: "chest",
+      desc: "受方服下後（非產後禁房期）即刻開啟 60 日「甘乳豐盈」狀態，胸前開發大漲，解鎖平日吸乳、擠奶與高潮噴奶香艷長篇！",
+      sceneText: "「靈泉催乳玉露」藥效迅速在受方精瘦胸膛化開，兩點紅潤茱萸轉眼便腫脹發燙得格外敏感挺立；攻方粗熱掌心才剛用力揉擠，清甜溫熱的乳白甘液便自泛紅尖端汩汩溢流而出，唇舌重重含吮拉扯更逼得受方哭喘連連、高潮時甚至失控噴濺出幾縷細密奶水沾濕鎖骨！"
+    },
+    {
+      id: "jade_lube", name: "冰火潤穴靈膏", price: 200, minFurnace: 1,
+      herbs: [{ id: 1, qty: 2 }, { id: 2, qty: 1 }],
+      dualPct: 12, lewdMult: 1.2, loveAdd: 2, lustAdd: 3, sdayAdd: 12, allureAdd: 2, zoneMult: 2.0, drainMult: 1.0,
+      focusZone: "rear",
+      desc: "雙修默契 +12、本場敏感帶開發速度 ×2.0、幽穴大幅溫潤開發，長篇融入清涼轉灼熱的濕滑水聲特寫。",
+      sceneText: "攻方挑出滿指晶瑩「冰火潤穴靈膏」盡數探進緊緻幽口細細塗抹開拓——初觸如冰雪清涼激得受方腰臀一縮，轉瞬便化作萬千滾燙熱流漫過每一道軟嫩褶皺，滑膩靈液在急促抽插間激出極為淫靡響亮的噗嗤水聲，直教兩人爽得頭皮發麻。"
+    },
+    {
+      id: "lock_essence", name: "鎖精固元仙露", price: 300, minFurnace: 2,
+      herbs: [{ id: 3, qty: 2 }, { id: 2, qty: 1 }],
+      dualPct: 22, lewdMult: 1.2, loveAdd: 2, lustAdd: 4, sdayAdd: 6, allureAdd: 3, zoneMult: 1.2, drainMult: 0.60,
+      focusZone: "jadeStalk", doubleEjac: true,
+      desc: "伴侶精氣損耗 -40%、雙修靈氣 +22%、前陰控精開發大增，高潮時觸發「連番兩輪滾燙濃精灌滿溢流」特寫！",
+      sceneText: "「鎖精固元仙露」令攻方元陽洶湧沛然、久戰不疲，每一下重頂都既硬又燙得教受方幾乎哭暈過去；攀上絕頂時更連射兩輪灼熱濃精，將受方幽深花心灌得飽脹微凸，抽出後濃稠乳白精液如泉水般久久汩汩淌落大腿與錦褥！"
+    },
+    {
+      id: "drunk_flower_wine", name: "百媚醉仙春釀", price: 280, minFurnace: 2,
+      herbs: [{ id: 5, qty: 1 }, { id: 1, qty: 2 }],
+      dualPct: 18, lewdMult: 1.4, loveAdd: 5, lustAdd: 8, sdayAdd: 6, allureAdd: 8, zoneMult: 1.35, drainMult: 1.0,
+      focusZone: "earNeck",
+      desc: "本場艷名 +8、好感 +5、獨佔欲 +8、靈氣 +18%，醉意徹底卸下高冷防線，引出反差極大的軟語浪叫與貼身糾纏！",
+      sceneText: "甘烈醇美的「百媚醉仙春釀」才下咽喉，雙頰與眼尾便暈開一片勾魂醉紅；清甜酒液順著唇角與雪白頸項滑落胸膛，被對方滾燙唇舌一路舔舐殆盡，平日再高冷自持的傲骨此刻也全化作醉醺醺的主動討吻與直白浪叫。"
+    }
   ];
 
   // v16: Starting Destiny Difficulty & Playstyle Challenge Modes (開局天命模式)
