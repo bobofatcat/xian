@@ -3625,7 +3625,7 @@ window.XianApp = window.XianApp || {};
         '<button type="button" class="tab-btn' + (abodeTab === "facility" ? " active" : "") + '" data-atab="facility">靈脈靈田與陣法</button>' +
         '<button type="button" class="tab-btn' + (abodeTab === "beasts" ? " active" : "") + '" data-atab="beasts">靈獸馴養園 (' + beastOwnedCnt + '/6)</button>' +
         '<button type="button" class="tab-btn' + (abodeTab === "alchemy" ? " active" : "") + '" data-atab="alchemy">丹爐煉丹與異火</button>' +
-        '<button type="button" class="tab-btn' + (abodeTab === "forge" ? " active" : "") + '" data-atab="forge">靈材鑄器工坊</button>' +
+        '<button type="button" class="tab-btn' + (abodeTab === "forge" ? " active" : "") + '" data-atab="forge">鑄器與戰符工坊</button>' +
         '<button type="button" class="tab-btn' + (abodeTab === "cauldron" ? " active" : "") + '" data-atab="cauldron">靜室爐鼎閣 (' + cauldronsAll.length + '/' + maxCauld + ')</button>' +
         '<button type="button" class="tab-btn' + (abodeTab === "guests" ? " active" : "") + '" data-atab="guests">靈峰居客廳 (' + residentsAll.length + ')</button>' +
         '<button type="button" class="tab-btn' + (abodeTab === "manuals" ? " active" : "") + '" data-atab="manuals">秘技與道途認證</button>' +
@@ -4143,6 +4143,23 @@ window.XianApp = window.XianApp || {};
         swordTemperHtml +
         markTransferHtml +
         setEngraveHtml +
+        (function () {
+          var tInv = w.talismans || {};
+          var totHerbsT = (w.herbs || []).reduce(function (a, b) { return a + (b || 0); }, 0);
+          return '<div class="profile-section"><h4>仙家戰符繪製坊（鬥法奇招消耗品 · 庫存靈草合計 ' + totHerbsT + ' 株 · 器魂石 ' + dustHave + ' 顆）</h4>' +
+            '<div class="item-grid">' + (app.TALISMANS || []).map(function (tf) {
+              var holdT = tInv[tf.id] || 0;
+              var can1 = w.money >= tf.costMoney && dustHave >= tf.costDust && (!tf.needHerb || totHerbsT >= 1);
+              return '<div class="item-card" style="border-left:3px solid ' + tf.color + ';">' +
+                '<div class="item-card-top"><strong style="color:' + tf.color + ';">' + escHtml(tf.name) + '</strong><span class="abode-lv-badge">持 ' + holdT + ' 張</span></div>' +
+                '<div class="item-card-desc">' + escHtml(tf.desc) + '</div>' +
+                '<div style="font-size:11.5px;" class="muted">耗材：' + tf.costMoney + '靈石 + 器魂石×' + tf.costDust + (tf.needHerb ? ' + 任意靈草×1' : '') + '</div>' +
+                '<div class="item-card-actions">' +
+                  '<button type="button" class="btn btn-gold btn-sm" data-craft-talisman="' + tf.id + ':1"' + (!can1 ? " disabled" : "") + '>繪製 1 張</button>' +
+                  '<button type="button" class="btn btn-outline btn-sm" data-craft-talisman="' + tf.id + ':3">連繪 3 張</button>' +
+                "</div></div>";
+            }).join("") + "</div></div>";
+        })() +
         '<div class="profile-section"><h4>消耗靈材鍛造全新法寶</h4><div class="item-grid">' + app.FORGE_RECIPES.map(function (rec) {
           var canForge = w.money >= rec.money;
           var oreHtml = rec.ores.map(function (req) {
@@ -4350,6 +4367,32 @@ window.XianApp = window.XianApp || {};
             '<div class="muted">廣邀正室、側君、親眷與交好同道共度四時佳節，三選一論道／調和後院／幽處私語！</div></div>' +
             '<button type="button" id="btn-seasonal-gather" class="btn btn-gold btn-sm"' + (!canSeasA ? " disabled" : "") + '>' + (canSeasA ? "籌辦本季雅集 (220靈石)" : "本季已雅集") + "</button>" +
           "</div>";
+        })() +
+        (function () {
+          var curQS = w.year * 4 + Math.floor((w.month - 1) / 3);
+          var canSalon = w.lastSalonQuarter !== curQS && !w.protagonist.fly;
+          return '<div class="stat-card" style="margin-bottom:12px;border-left:3px solid #90CDF4;">' +
+            '<div class="stat-row"><strong class="accent-gold">萬仙雅集 · 道途特邀私宴（每季一次 · 結識隱世高修名流）</strong><span class="muted">' + (canSalon ? "本季可設宴" : "本季已邀宴") + '</span></div>' +
+            '<div class="muted" style="margin-top:4px;margin-bottom:8px;">擇一道途雅集主題發帖邀宴（每次 450 靈石），優先引薦素未謀面之高階劍修、丹師、富商或名流前來結緣：</div>' +
+            '<div style="display:flex;gap:6px;flex-wrap:wrap;">' + (app.DAO_SALONS || []).map(function (sl) {
+              return '<button type="button" class="btn btn-outline btn-xs" style="border-color:' + sl.color + ';color:' + sl.color + ';" data-host-salon="' + sl.id + '"' + (!canSalon ? " disabled" : "") + ' title="' + escHtml(sl.desc) + '">' + escHtml(sl.name) + " (450石)</button>";
+            }).join("") + "</div></div>";
+        })() +
+        (function () {
+          var curHA = w.year * 2 + (w.month >= 7 ? 1 : 0);
+          var canWors = w.lastAncestorWorshipHalfYear !== curHA;
+          var tablets = E.getAncestralShrineList ? E.getAncestralShrineList(w) : [];
+          return '<div class="stat-card" style="margin-bottom:12px;border-left:3px solid #f6df87;">' +
+            '<div class="stat-row"><strong class="accent-gold">家族祖祠 · 歷代先祖與先師靈位（共供奉 ' + tablets.length + ' 尊 · 每半年祭拜一次）</strong>' +
+              (w.ancestorTribBuff ? '<span class="rel-pill rel-pill-spouse">先祖護劫庇佑生效中（突破+4%/致死-5%）</span>' : '<span class="muted">' + (canWors ? "本半年可祭拜" : "本半年已上香") + "</span>") + "</div>" +
+            '<div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 8px;">' + tablets.slice(0, 8).map(function (tb) {
+              return '<span class="mini-pill">' + escHtml(tb.name) + '（' + escHtml(tb.title) + "）</span>";
+            }).join("") + "</div>" +
+            '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+              '<button type="button" class="btn btn-gold btn-xs" data-worship-anc="tribulation"' + (!canWors ? " disabled" : "") + '>祈先祖護劫 (220石 · 下次破境+4%/致死-5%)</button>' +
+              '<button type="button" class="btn btn-outline btn-xs" data-worship-anc="lineage"' + (!canWors ? " disabled" : "") + '>祈血脈福澤 (220石 · 全部後輩修為+25%)</button>' +
+              '<button type="button" class="btn btn-pink btn-xs" data-worship-anc="enlightenment"' + (!canWors ? " disabled" : "") + '>參先祖道韻 (220石 · 頓悟靈氣+道心+魂石)</button>' +
+            "</div></div>";
         })() +
         (function () {
           var canSensM = w.lastSensualEncMonth !== (w.year * 12 + w.month) && !(w.protagonist && w.protagonist.postpartumDays > 0);
@@ -4869,6 +4912,44 @@ window.XianApp = window.XianApp || {};
               '<select id="sel-trade-sect" style="flex:1;min-width:220px;">' + tradeOpts + "</select>" +
               '<button type="button" id="btn-open-trade-route" class="btn btn-gold btn-sm"' + (curRoutes.length >= 2 ? " disabled" : "") + '>開通跨宗商路 (800靈石)</button>' +
             "</div></div>";
+        })() +
+        (function () {
+          if (!w.customSectName || !w.customSect || protagH.fami !== 100) return "";
+          var offMap = w.customSect.officers || {};
+          var builtW = w.customSect.wonders || [];
+          var myTerrC = (w.sectTerritories && w.sectTerritories[100]) || 2;
+          var offCands = E.getAllPersons().filter(function (x) {
+            return !x.isProtagonist && x.live && !x.fly && !x.isCauldron && !E.isNpcAbducted(x) &&
+              (x.partnerId === 0 || x.isConsortOfProtag || x.masterId === 0 || x.fami === 100 || (x.love || 0) >= 70);
+          });
+          var officerCards = Object.keys(app.SECT_OFFICER_SEATS || {}).map(function (sk) {
+            var seat = app.SECT_OFFICER_SEATS[sk];
+            var curId = offMap[sk] || 0;
+            var curObj = curId ? E.getPerson(curId) : null;
+            var optsO = '<option value="0">暫缺此職（撤除任命）</option>' + offCands.map(function (c) {
+              return '<option value="' + c.id + '"' + (curId === c.id ? " selected" : "") + '>' + escHtml(c.name) + '（' + app.getRealmText(c.levelL, c.levelS) + ' · 好感' + Math.floor(c.love || 0) + '）</option>';
+            }).join("");
+            return '<div class="abode-card" style="border-left:3px solid ' + seat.color + ';">' +
+              '<div><div class="stat-row"><strong style="color:' + seat.color + ';">' + escHtml(seat.name) + '</strong><span class="abode-lv-badge">' + (curObj && curObj.live ? escHtml(curObj.name) : "空缺") + "</span></div>" +
+              '<div class="item-card-desc" style="margin-top:4px;">' + escHtml(seat.desc) + '</div>' +
+              '<div style="margin-top:6px;"><select id="sel-officer-' + sk + '" style="width:100%;">' + optsO + "</select></div></div>" +
+              '<div class="item-card-actions"><button type="button" class="btn btn-gold btn-sm" data-assign-officer="' + sk + '">確認授職</button></div>' +
+            "</div>";
+          }).join("");
+          var wonderCards = (app.SECT_WONDERS || []).map(function (wd) {
+            var isDoneW = builtW.indexOf(wd.id) !== -1;
+            var terrMet = myTerrC >= wd.minTerr;
+            return '<div class="abode-card" style="border-left:3px solid ' + wd.color + ';">' +
+              '<div><div class="stat-row"><strong style="color:' + wd.color + ';">' + escHtml(wd.name) + '</strong><span class="abode-lv-badge">' + (isDoneW ? "已落成" : ("需版圖 " + wd.minTerr + " 脈")) + "</span></div>" +
+              '<div class="item-card-desc" style="margin-top:4px;">' + escHtml(wd.desc) + "</div></div>" +
+              '<div class="item-card-actions">' +
+                (isDoneW
+                  ? '<span class="accent-jade" style="font-size:12px;">奇觀鎮宗生效中</span>'
+                  : '<button type="button" class="btn btn-gold btn-sm" data-build-wonder="' + wd.id + '"' + (!terrMet ? " disabled" : "") + '>' + (!terrMet ? ("本宗版圖不足 (" + myTerrC + "/" + wd.minTerr + ")") : ("興建奇觀 (" + wd.costMoney + "石+" + wd.costDust + "魂)")) + "</button>") +
+              "</div></div>";
+          }).join("");
+          return '<div class="profile-section"><h4>自創仙宗重職 · 左右護法與傳功大長老</h4><div class="abode-grid">' + officerCards + "</div></div>" +
+            '<div class="profile-section"><h4>自創仙宗奇觀建築（當前本宗版圖 ' + myTerrC + ' 脈）</h4><div class="abode-grid">' + wonderCards + "</div></div>";
         })() +
         ownSectSection;
     }
@@ -5794,6 +5875,17 @@ window.XianApp = window.XianApp || {};
             "<span>" + escHtml(descDisp) + "</span>" +
           "</button>";
         }).join("") + "</div>" +
+        (function () {
+          var tInvD = w.talismans || {};
+          var usedT = d.talismansUsed || 0;
+          return '<div class="stat-card" style="margin:8px 0;padding:8px 10px;">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><strong class="accent-gold" style="font-size:12.5px;">隨身仙家戰符（本場已祭出 ' + usedT + '/2 張 · 血遁符不計次）</strong><span class="muted" style="font-size:11.5px;">可於洞府鑄器工坊繪製</span></div>' +
+            '<div style="display:flex;gap:6px;flex-wrap:wrap;">' + (app.TALISMANS || []).map(function (tf) {
+              var cntT = tInvD[tf.id] || 0;
+              var disT = cntT < 1 || (usedT >= 2 && tf.id !== "void_escape");
+              return '<button type="button" class="btn btn-outline btn-xs" style="border-color:' + tf.color + ';color:' + tf.color + ';" data-duel-talisman="' + tf.id + '"' + (disT ? " disabled" : "") + ' title="' + escHtml(tf.desc) + '">祭出「' + escHtml(tf.name) + '」(' + cntT + ')</button>';
+            }).join("") + "</div></div>";
+        })() +
         '<div style="display:flex;justify-content:flex-end;margin-bottom:10px;"><button type="button" class="btn btn-outline btn-sm" id="btn-duel-auto">一鍵策略快算結算</button></div>';
 
     var html =
@@ -5805,7 +5897,7 @@ window.XianApp = window.XianApp || {};
         "</div>" +
         '<div style="text-align:center;">' +
           '<div class="accent-gold" style="font-family:var(--font-serif);font-size:15px;font-weight:700;">第 ' + d.round + " / " + d.maxRounds + " 合</div>" +
-          (!d.finished ? '<div class="duel-intent-pill" style="margin-top:6px;">敵方蓄勢意圖：<br/><strong>' + escHtml(intentObj.name) + "</strong></div>" : '<div class="rel-pill" style="margin-top:6px;">' + (d.won ? "大獲全勝" : "惜敗退走") + "</div>") +
+          (!d.finished ? '<div class="duel-intent-pill" style="margin-top:6px;">敵方蓄勢意圖：<br/><strong>' + escHtml(intentObj.name) + "</strong></div>" : '<div class="rel-pill" style="margin-top:6px;">' + (d.escapedByTalisman ? "血遁脫險" : (d.won ? "大獲全勝" : "惜敗退走")) + "</div>") +
         "</div>" +
         '<div class="duel-fighter">' +
           '<div class="duel-fighter-head"><img src="' + app.getPortraitSrc(enemy) + '" alt="" /><div><strong>' + escHtml(enemy.name) + '</strong><div class="muted">武力 ' + app.formatNum(enemy.atk) + "</div></div></div>" +
@@ -7604,6 +7696,39 @@ window.XianApp = window.XianApp || {};
       }
       if (ev.target.id === "btn-sect-siege") {
         if (E.triggerSectArraySiege(true) && currentSheetMode === "abode") closeSheet();
+        return;
+      }
+      var craftTf = ev.target.closest("[data-craft-talisman]");
+      if (craftTf) {
+        var tfP = craftTf.getAttribute("data-craft-talisman").split(":");
+        if (E.craftTalisman(tfP[0], parseInt(tfP[1], 10) || 1) && currentSheetMode === "abode") openAbodeModal();
+        return;
+      }
+      var duelTf = ev.target.closest("[data-duel-talisman]");
+      if (duelTf) {
+        E.useDuelTalisman(duelTf.getAttribute("data-duel-talisman"));
+        return;
+      }
+      var hostSl = ev.target.closest("[data-host-salon]");
+      if (hostSl) {
+        if (E.hostDaoSalon(hostSl.getAttribute("data-host-salon")) && currentSheetMode === "abode") openAbodeModal();
+        return;
+      }
+      var asgnOff = ev.target.closest("[data-assign-officer]");
+      if (asgnOff) {
+        var skA = asgnOff.getAttribute("data-assign-officer");
+        var selO = $("sel-officer-" + skA);
+        if (E.assignSectOfficer(skA, selO ? selO.value : 0) && currentSheetMode === "abode") openAbodeModal();
+        return;
+      }
+      var bldWd = ev.target.closest("[data-build-wonder]");
+      if (bldWd) {
+        if (E.buildSectWonder(bldWd.getAttribute("data-build-wonder")) && currentSheetMode === "abode") openAbodeModal();
+        return;
+      }
+      var worAnc = ev.target.closest("[data-worship-anc]");
+      if (worAnc) {
+        if (E.worshipAncestors(worAnc.getAttribute("data-worship-anc")) && currentSheetMode === "abode") openAbodeModal();
         return;
       }
       if (ev.target.id === "btn-attend-fest") {

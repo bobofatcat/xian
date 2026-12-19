@@ -533,7 +533,11 @@ window.XianApp = window.XianApp || {};
     { id: "avatar_three_pure",    name: "一氣化三清", desc: "於元嬰期後凝練「身外化身」，並進階至二階以上或累計派遣化身收穫達 3 次",     reward: { money: 2600, dust: 6, yang: 2 }, rewardText: "2600 靈石、器魂石 +6、陽氣 +2" },
     { id: "spirit_codex_master",  name: "萬物圖錄",   desc: "「九州靈物志」累計收錄異火、神獸、法寶器靈與上古套裝達 8 種以上",           reward: { money: 2400, dust: 5, realmKeys: 1 }, rewardText: "2400 靈石、器魂石 +5、上古秘鑰 ×1" },
     { id: "sect_array_bulwark",   name: "萬世山門",   desc: "將本宗護山大陣加固至 Lv.3 以上，或於護山大陣攻防戰擊退敵宗反奪領土",        reward: { money: 2200, dust: 4, yang: 2 }, rewardText: "2200 靈石、器魂石 +4、陽氣 +2" },
-    { id: "flame_dual_ecstasy",   name: "焰火雙修",   desc: "身懷天地異火或「萬法歸一」圓融道基之境，與摯愛完成靈焰陰陽雙修",            reward: { money: 1800, yang: 3 }, rewardText: "1800 靈石、陽氣 +3" }
+    { id: "flame_dual_ecstasy",   name: "焰火雙修",   desc: "身懷天地異火或「萬法歸一」圓融道基之境，與摯愛完成靈焰陰陽雙修",            reward: { money: 1800, yang: 3 }, rewardText: "1800 靈石、陽氣 +3" },
+    { id: "talisman_savant",      name: "神符制勝",   desc: "親手繪製 3 張以上仙家戰符，並於三回合策略鬥法中祭出靈符扭轉戰局",           reward: { money: 1800, dust: 4 }, rewardText: "1800 靈石、器魂石 +4" },
+    { id: "salon_maestro",        name: "萬仙名流",   desc: "於洞府主持「萬仙雅集 · 道途特邀私宴」累計達 2 次，廣交九州高修名士",        reward: { money: 2000, yang: 2 }, rewardText: "2000 靈石、陽氣 +2" },
+    { id: "sect_wonder_founder",  name: "不朽奇觀",   desc: "於自創仙宗任命滿 3 位護法／傳功長老，或建成任一座「宗門奇觀建築」",          reward: { money: 3200, dust: 6, realmKeys: 1 }, rewardText: "3200 靈石、器魂石 +6、上古秘鑰 ×1" },
+    { id: "ancestral_blessing",   name: "香火長明",   desc: "於洞府「家族祖祠」祭拜歷代先祖或開派先師靈位累計達 2 次，承接道韻庇佑",      reward: { money: 1600, dust: 3, danId: 10, danQty: 1 }, rewardText: "1600 靈石、器魂石 +3、洗髓丹 ×1" }
   ];
 
   // 10-Sect Affinity Perks (3 tiers based on total love sum across living known members of each sect)
@@ -4015,6 +4019,125 @@ window.XianApp = window.XianApp || {};
   app.SECT_TERRITORY_INIT = {
     0: 3, 1: 4, 2: 3, 3: 3, 4: 4, 5: 3, 6: 3, 7: 3, 8: 3, 20: 4
   };
+
+  // v51 System 1: Craftable Tactical Duel Talismans (仙家戰符繪製與鬥法靈符消耗)
+  app.TALISMANS = [
+    {
+      id: "break_armor",
+      name: "破甲天雷符",
+      color: "#FC8181",
+      costMoney: 180,
+      costDust: 1,
+      needHerb: true,
+      desc: "鬥法中祭出：召喚九霄破甲雷轟擊敵手，造成 1.95 倍無視防禦雷傷並打斷敵勢（我方受擊 -35%）。"
+    },
+    {
+      id: "vajra_shield",
+      name: "金剛不壞符",
+      color: "#F6DF87",
+      costMoney: 160,
+      costDust: 1,
+      needHerb: true,
+      desc: "鬥法中祭出：展開佛門金剛光罩抵消本合 75% 敵方傷害，同時回復 22% 最大氣血並反震敵手。"
+    },
+    {
+      id: "soul_bind",
+      name: "攝魂定身符",
+      color: "#D6BCFA",
+      costMoney: 200,
+      costDust: 1,
+      needHerb: true,
+      desc: "鬥法中祭出：以神識符文定住敵修三息，令對方本合攻勢徹底落空（我方 0 損傷）並造成 1.30 倍神識創傷。"
+    },
+    {
+      id: "void_escape",
+      name: "太虛血遁符",
+      color: "#90CDF4",
+      costMoney: 240,
+      costDust: 2,
+      needHerb: false,
+      desc: "鬥法中祭出：撕裂虛空即刻保命血遁退場！免除戰敗暗傷、被擄與扣財懲罰，危局保命奇符。"
+    }
+  ];
+
+  // v51 System 2: Kyushu Dao-Path Grand Salons (萬仙雅集 · 道途特邀私宴)
+  app.DAO_SALONS = [
+    {
+      id: "sword_tea",
+      name: "論劍聽雪茶會",
+      color: "#90CDF4",
+      costMoney: 450,
+      targetSects: [4, 1, 5],
+      desc: "專邀萬劍山、凌霄宗與當世天驕同品靈茶論劍：結識未曾謀面之高階劍修、全場好感提升、獲鑄劍靈材與修為感悟。"
+    },
+    {
+      id: "alchemy_banquet",
+      name: "丹道品茶評藥會",
+      color: "#68D391",
+      costMoney: 450,
+      targetSects: [2, 5, 6],
+      desc: "廣邀藥王谷、星機閣與大自在殿高人品評奇草丹經：結識高修丹師、獲高階靈草 ×2 與突破感悟 +3%。"
+    },
+    {
+      id: "merchant_auction",
+      name: "九州商聖私人密拍",
+      color: "#F6DF87",
+      costMoney: 450,
+      targetSects: [8, 9, 0],
+      desc: "邀世家大賈與四海名流共赴私密珍寶會：結識隱世宿老，並獲贈器魂石 +3 與高機率收購「上古秘鑰」或靈紋法寶！"
+    },
+    {
+      id: "romance_pavilion",
+      name: "紅塵絲竹風月雅集",
+      color: "#F687B3",
+      costMoney: 450,
+      targetSects: [0, 3, 7, 20],
+      desc: "邀合歡宗、妙音門與各方風華絕代之未婚俊傑聽曲飲釀：好感與心動雙升、後院和諧 +6，有機率賓客主動請求留府小住！"
+    }
+  ];
+
+  // v51 System 3: Custom Sect Supreme Officers & Sect Wonders (自創仙宗護法長老與宗門奇觀)
+  app.SECT_OFFICER_SEATS = {
+    leftGuard:  { id: "leftGuard",  name: "左護法",     color: "#FC8181", atkPct: 6,  siegeAdd: 12, desc: "宗主總武力永久 +6% · 護山大陣攻防勝率 +12%" },
+    rightGuard: { id: "rightGuard", name: "右護法",     color: "#90CDF4", expPct: 6,  campAdd: 15,  desc: "宗主每日修煉靈氣 +6% · 遠征奪脈戰力 +15%" },
+    teachElder: { id: "teachElder", name: "傳功大長老", color: "#68D391", lvupAdd: 3, heirExpPct: 18, desc: "宗主突破率 +3% · 全洞府子孫與弟子修煉速度 +18%" }
+  };
+
+  app.SECT_WONDERS = [
+    {
+      id: "sword_monument",
+      name: "萬古問劍碑",
+      color: "#90CDF4",
+      minTerr: 2,
+      costMoney: 1800,
+      costDust: 6,
+      atkPct: 8,
+      monthlyDust: 2,
+      desc: "需本宗版圖 ≥ 2 脈：全宗與宗主總武力永久 +8%，每月初自劍碑聚靈產出器魂石 +2。"
+    },
+    {
+      id: "alchemy_pagoda",
+      name: "九重天丹閣",
+      color: "#68D391",
+      minTerr: 3,
+      costMoney: 2400,
+      costDust: 8,
+      alcDouble: 10,
+      monthlyHerbs: 2,
+      desc: "需本宗版圖 ≥ 3 脈：洞府煉丹雙丹率永久 +10%，每月初丹閣進貢當階靈草 ×2。"
+    },
+    {
+      id: "celestial_bridge",
+      name: "通天飛仙台",
+      color: "#F6DF87",
+      minTerr: 4,
+      costMoney: 3600,
+      costDust: 12,
+      lvupAdd: 4,
+      deathSub: 6,
+      desc: "需本宗版圖 ≥ 4 脈：宗主突破率永久 +4%、大境界渡劫致死率 -6%，助本宗代代飛升。"
+    }
+  ];
 
   // Format large numbers cleanly
   app.formatNum = function (n) {
