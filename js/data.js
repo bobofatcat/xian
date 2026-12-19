@@ -525,7 +525,11 @@ window.XianApp = window.XianApp || {};
     { id: "fate_contender",       name: "截天奪運",   desc: "與當世「氣運之子」正道問劍取勝，或暗中截胡其天命機緣得手",   reward: { money: 2000, dust: 4, realmKeys: 1 }, rewardText: "2000 靈石、器魂石 +4、上古秘鑰 ×1" },
     { id: "artifact_spirit_lord", name: "萬寶生靈",   desc: "將穿戴中且達 +5 通靈生紋之法寶成功點化覺醒「法寶器靈」",     reward: { money: 2200, dust: 6 }, rewardText: "2200 靈石、器魂石 +6" },
     { id: "sect_hegemon_trade",   name: "仙道商脈",   desc: "以宗主身分遣隊遠征奪下九州靈脈，或同時開通 2 條跨宗商路",    reward: { money: 2600, yang: 2 }, rewardText: "2600 靈石、陽氣 +2" },
-    { id: "tender_prenatal",      name: "舐犢情深",   desc: "於懷孕期間與伴侶累計完成 2 次以上「溫情伴孕 · 胎教小傳」",   reward: { danId: 14, danQty: 3, money: 1200 }, rewardText: "安胎靈丹 ×3、1200 靈石" }
+    { id: "tender_prenatal",      name: "舐犢情深",   desc: "於懷孕期間與伴侶累計完成 2 次以上「溫情伴孕 · 胎教小傳」",   reward: { danId: 14, danQty: 3, money: 1200 }, rewardText: "安胎靈丹 ×3、1200 靈石" },
+    { id: "rogue_syndicate",      name: "江湖散盟",   desc: "以散修身分透過「黑市坊會與散盟」接暗榜、以物易物或組隊探廢墟累計達 2 次", reward: { money: 1600, dust: 4, realmKeys: 1 }, rewardText: "1600 靈石、器魂石 +4、上古秘鑰 ×1" },
+    { id: "flame_sovereign",      name: "焚天火帝",   desc: "收服九州「天地靈火」並將異火溫養至二階以上，或完成「雙火融合」",         reward: { money: 2400, dust: 5, yang: 2 }, rewardText: "2400 靈石、器魂石 +5、陽氣 +2" },
+    { id: "myriad_arts_one",      name: "萬法歸一",   desc: "兼修陰陽正邪對立之宗門絕學並成功調和功法相沖，修成圓融道基",             reward: { money: 2200, danId: 10, danQty: 2 }, rewardText: "2200 靈石、洗髓丹 ×2" },
+    { id: "illustrious_heir",     name: "麒麟跨灶",   desc: "為成年愛子覺醒血脈天賦，並使其於九州青年大比揚威或攜侶歸寧團圓",           reward: { money: 1800, yang: 2, dust: 3 }, rewardText: "1800 靈石、陽氣 +2、器魂石 +3" }
   ];
 
   // 10-Sect Affinity Perks (3 tiers based on total love sum across living known members of each sect)
@@ -3791,6 +3795,194 @@ window.XianApp = window.XianApp || {};
     7:  { gold: 350, bonusDesc: "靈石 +350 · 當階靈草 ×2 · 器魂石 +1", kind: "beast_mat" },
     8:  { gold: 540, bonusDesc: "靈石 +540（世家金脈暴利商道）", kind: "gold_heavy" },
     20: { gold: 480, bonusDesc: "靈石 +480 · 器魂石 +2（黑市血脈貨源）", kind: "demon_cargo" }
+  };
+
+  // v49 System 2: Kyushu Heavenly Flames Registry (九州天地異火榜 · 收服、溫養與雙火融合)
+  app.HEAVENLY_FLAMES = [
+    {
+      id: "azure_lotus_fire",
+      rank: 6,
+      name: "青蓮地心火",
+      color: "#68D391",
+      minRealm: 1,
+      huntCost: 600,
+      baseRate: 0.64,
+      expPct: 6, perLvExpPct: 3,
+      atkPct: 4, perLvAtkPct: 2,
+      alcDouble: 8, perLvAlcDouble: 4,
+      lvupAdd: 0, perLvLvupAdd: 0,
+      deathSub: 0, perLvDeathSub: 0,
+      dualPct: 0, perLvDualPct: 0,
+      monthlyHdSub: 1,
+      duelProcName: "青蓮焚星焰",
+      duelProcBonus: 0.14,
+      originPlace: "十萬大山火山地脈深淵",
+      desc: "生於大地火脈十萬載之青蓮神火：大幅提升洞府煉丹雙丹率與日常吐納，入門即可嘗試收服。"
+    },
+    {
+      id: "cold_bone_fire",
+      rank: 5,
+      name: "骨靈冷火",
+      color: "#90CDF4",
+      minRealm: 2,
+      huntCost: 1100,
+      baseRate: 0.56,
+      expPct: 4, perLvExpPct: 2,
+      atkPct: 8, perLvAtkPct: 3,
+      alcDouble: 12, perLvAlcDouble: 5,
+      lvupAdd: 2, perLvLvupAdd: 1,
+      deathSub: 0, perLvDeathSub: 0,
+      dualPct: 0, perLvDualPct: 0,
+      monthlyHdSub: 2,
+      duelProcName: "玄冰骨焰裂",
+      duelProcBonus: 0.18,
+      originPlace: "星機極北寒潭幽骨崖",
+      desc: "極寒與極熱並存之森白異火：煉丹雙丹率與破境悟性齊飛，鬥法中可冰封並焚灼敵方真元。"
+    },
+    {
+      id: "fallen_heart_fire",
+      rank: 4,
+      name: "隕落心炎",
+      color: "#F6AD55",
+      minRealm: 2,
+      huntCost: 1350,
+      baseRate: 0.52,
+      expPct: 12, perLvExpPct: 5,
+      atkPct: 5, perLvAtkPct: 2,
+      alcDouble: 6, perLvAlcDouble: 3,
+      lvupAdd: 1, perLvLvupAdd: 1,
+      deathSub: 0, perLvDeathSub: 0,
+      dualPct: 8, perLvDualPct: 3,
+      monthlyHdSub: 3,
+      duelProcName: "心火煉魂燒",
+      duelProcBonus: 0.16,
+      originPlace: "太虛古塔鎮火地宮",
+      desc: "號稱修煉外掛之無形心火：日夜自體內自動淬煉靈氣與雙修效率，並持續焚除雜念心魔。"
+    },
+    {
+      id: "three_thousand_star_fire",
+      rank: 3,
+      name: "三千焱炎火",
+      color: "#D6BCFA",
+      minRealm: 3,
+      huntCost: 2200,
+      baseRate: 0.46,
+      expPct: 9, perLvExpPct: 4,
+      atkPct: 11, perLvAtkPct: 4,
+      alcDouble: 8, perLvAlcDouble: 3,
+      lvupAdd: 2, perLvLvupAdd: 1,
+      deathSub: 4, perLvDeathSub: 2,
+      dualPct: 0, perLvDualPct: 0,
+      monthlyHdSub: 2,
+      duelProcName: "星海焱雷墜",
+      duelProcBonus: 0.22,
+      originPlace: "星海秘境紫微碎星帶",
+      desc: "成形於域外星辰之紫黑星火：賦予強橫護體星芒以減免渡劫致死風險，戰力與靈氣兼備。"
+    },
+    {
+      id: "purifying_lotus_fire",
+      rank: 2,
+      name: "淨蓮妖火",
+      color: "#F687B3",
+      minRealm: 4,
+      huntCost: 3400,
+      baseRate: 0.40,
+      expPct: 10, perLvExpPct: 4,
+      atkPct: 14, perLvAtkPct: 5,
+      alcDouble: 16, perLvAlcDouble: 6,
+      lvupAdd: 3, perLvLvupAdd: 1,
+      deathSub: 3, perLvDeathSub: 1,
+      dualPct: 12, perLvDualPct: 4,
+      monthlyHdSub: 4,
+      duelProcName: "淨蓮夢魘焚",
+      duelProcBonus: 0.26,
+      originPlace: "古修紅塵妖蓮殘界",
+      desc: "淨化世間萬物之乳白妖蓮神火：極致強化煉丹、雙修與鬥法爆發，每月大幅滌淨心魔。"
+    },
+    {
+      id: "void_devour_fire",
+      rank: 1,
+      name: "虛無吞炎",
+      color: "#FC8181",
+      minRealm: 5,
+      huntCost: 5200,
+      baseRate: 0.34,
+      expPct: 15, perLvExpPct: 5,
+      atkPct: 18, perLvAtkPct: 6,
+      alcDouble: 12, perLvAlcDouble: 4,
+      lvupAdd: 4, perLvLvupAdd: 2,
+      deathSub: 6, perLvDeathSub: 2,
+      dualPct: 6, perLvDualPct: 2,
+      monthlyHdSub: 4,
+      duelProcName: "虛無黑炎噬",
+      duelProcBonus: 0.30,
+      originPlace: "太古虛空裂縫盡頭",
+      desc: "九州異火榜首之太古黑炎：吞天噬地、無物不焚，為化神渡劫衝擊飛昇之至高神火。"
+    }
+  ];
+
+  // v49 System 3: Sect Inheritance Art Polarity Matrix (宗門傳承絕學陰陽正邪屬性 · 功法相沖與萬法歸一)
+  app.SECT_ART_POLARITIES = {
+    art_lingxiao: { polarity: "yang_order", label: "玄門正陽" },
+    art_yaowang:  { polarity: "yang_order", label: "玄門正陽" },
+    art_wanjian:  { polarity: "yang_order", label: "剛烈正劍" },
+    art_xingji:   { polarity: "yang_order", label: "清正星軌" },
+    art_buddha:   { polarity: "yang_order", label: "佛門大悲" },
+    art_hehuan:   { polarity: "yin_chaos",  label: "合歡陰柔" },
+    art_miaoyin:  { polarity: "yin_chaos",  label: "紅塵惑音" },
+    art_beast:    { polarity: "yin_chaos",  label: "蠻荒煞契" },
+    art_demon:    { polarity: "yin_chaos",  label: "血淵魔道" },
+    art_clan:     { polarity: "neutral",    label: "中正世家" },
+    art_rogue:    { polarity: "neutral",    label: "自在無拘" }
+  };
+
+  // v49 System 4: Adult Heir Awakened Bloodline Talents (成年愛子血脈天賦覺醒)
+  app.HEIR_TALENTS = {
+    sword_prodigy: {
+      id: "sword_prodigy",
+      name: "天生劍胎",
+      color: "#90CDF4",
+      atkPct: 20,
+      expPct: 8,
+      tourneyAdd: 14,
+      desc: "愛子覺醒無雙劍骨：武力上限永久 +20%，九州青年大比勝算大增。"
+    },
+    alchemy_sage: {
+      id: "alchemy_sage",
+      name: "藥靈道體",
+      color: "#68D391",
+      atkPct: 6,
+      expPct: 16,
+      tourneyAdd: 8,
+      desc: "愛子天生親和百草丹火：修煉靈氣 +16%，歸寧探親時必獻珍稀丹藥與高階靈草。"
+    },
+    jade_charm: {
+      id: "jade_charm",
+      name: "絕世靈姿",
+      color: "#F687B3",
+      atkPct: 10,
+      expPct: 14,
+      tourneyAdd: 10,
+      desc: "愛子承繼風華絕代之貌：容貌悟性出眾，極受各大宗門青年俊傑仰慕。"
+    },
+    star_oracle: {
+      id: "star_oracle",
+      name: "紫微星眸",
+      color: "#F6DF87",
+      atkPct: 12,
+      expPct: 18,
+      tourneyAdd: 12,
+      desc: "愛子目蘊星圖推演天機：破境敏捷、修煉 +18%，歸寧常帶回器魂石與秘境線索。"
+    },
+    dragon_blood: {
+      id: "dragon_blood",
+      name: "太古龍魄",
+      color: "#FC8181",
+      atkPct: 24,
+      expPct: 12,
+      tourneyAdd: 16,
+      desc: "愛子血脈返祖蘊含真龍威壓：武力 +24% 且在大比面對氣運之子時氣勢不落半分。"
+    }
   };
 
   // Format large numbers cleanly
