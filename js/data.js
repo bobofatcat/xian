@@ -490,8 +490,16 @@ window.XianApp = window.XianApp || {};
     { id: "clear_demon",   name: "慧劍斬魔",   desc: "於心魔幻境中憑道心斬滅心魔或淨化魔染",           reward: { money: 900, yang: 2 },  rewardText: "900 靈石、陽氣 +2" },
     { id: "realm_3stage",  name: "秘境探幽",   desc: "完成一次三層互動式秘境探索滿載而歸",             reward: { money: 800, yang: 1 },  rewardText: "800 靈石、陽氣 +1" },
     { id: "steal_lover",   name: "橫刀奪愛",   desc: "成功拆散他人道侶或大鬧婚典搶親得手",             reward: { money: 1200, yang: 4 }, rewardText: "1200 靈石、陽氣 +4" },
-    { id: "secret_cabinet",name: "紅塵秘閣",   desc: "收藏至少 4 款紅塵秘閣仙家情趣靈器",              reward: { money: 1500, yang: 3 }, rewardText: "1500 靈石、陽氣 +3" },
-    { id: "tourney_champ", name: "九州魁首",   desc: "於三輪實戰九州宗門大比連戰奪得冠軍",             reward: { money: 2200, yang: 5 }, rewardText: "2200 靈石、陽氣 +5" }
+    { id: "secret_cabinet",      name: "紅塵秘閣",   desc: "收藏至少 4 款紅塵秘閣仙家情趣靈器",              reward: { money: 1500, yang: 3 }, rewardText: "1500 靈石、陽氣 +3" },
+    { id: "tourney_champ",       name: "九州魁首",   desc: "於三輪實戰九州宗門大比連戰奪得冠軍",             reward: { money: 2200, yang: 5 }, rewardText: "2200 靈石、陽氣 +5" },
+    { id: "zone_master_1",       name: "靈軀初綻",   desc: "主角任一敏感帶開發達 90 昇華為「極樂名器」",       reward: { money: 1200, elixirId: "hehuan_incense", elixirQty: 2 }, rewardText: "1200 靈石、九轉合歡催情散 ×2" },
+    { id: "zone_master_all",     name: "渾身名器",   desc: "主角全部 5 處敏感帶皆開發達 60「敏感濕軟」以上",    reward: { yang: 4, money: 2500 }, rewardText: "陽氣 +4、2500 靈石" },
+    { id: "carnal_mark_engrave", name: "小腹仙紋",   desc: "主角於小腹丹田成功烙印任一款「合歡靈紋」",         reward: { money: 1000, elixirId: "jade_lube", elixirQty: 2 }, rewardText: "1000 靈石、冰火潤穴靈膏 ×2" },
+    { id: "emperor_mark_crown",  name: "極樂無雙",   desc: "主角成功烙印最高階「極樂無雙仙紋」",              reward: { yang: 5, elixirId: "lock_essence", elixirQty: 2 }, rewardText: "陽氣 +5、鎖精固元仙露 ×2" },
+    { id: "secret_cabinet_full", name: "秘閣大藏家", desc: "集齊全部 12 款紅塵秘閣仙家情趣靈器",              reward: { yang: 6, money: 4000 }, rewardText: "陽氣 +6、4000 靈石" },
+    { id: "cauldron_tamer",      name: "馴鼎宗師",   desc: "完成至少 3 次靜室爐鼎深度調教課程",               reward: { money: 1800, elixirId: "lactation_dew", elixirQty: 2 }, rewardText: "1800 靈石、靈泉催乳玉露 ×2" },
+    { id: "sensual_legend",      name: "紅塵風月客", desc: "累計歷經 3 次紅塵秘閣風月奇遇或後宮偷歡夜事",      reward: { yang: 3, elixirId: "drunk_flower_wine", elixirQty: 2 }, rewardText: "陽氣 +3、百媚醉仙春釀 ×2" },
+    { id: "dual_30",             name: "百花叢中過", desc: "累計完成 30 次以上親密雙修或多人合歡共修",         reward: { yang: 5, money: 3000 }, rewardText: "陽氣 +5、3000 靈石" }
   ];
 
   // 10-Sect Affinity Perks (3 tiers based on total love sum across living known members of each sect)
@@ -1837,7 +1845,7 @@ window.XianApp = window.XianApp || {};
       title: "帳外醋波 · 共修順序爭鋒",
       body: "聽聞你近日靈海飽滿正欲尋找高階伴侶雙修助益破境，{A}與{B}不約而同前來叩門毛遂自薦。兩人一個清冷克制卻寸步不讓，一個熱烈直白緊盯著你的衣帶，顯然誰都想拔得今夜頭籌。",
       choices: [
-        { label: "乾脆開闢周天合歡大陣，邀兩人一同留步共修", desc: "後宮和睦 +16 · 雙方好感 +7 · 默契 +8", harmony: 16, loveA: 7, lustA: 6, loveB: 7, lustB: 6, sday: 8, reply: "{A}與{B}對視片刻，在對你的共同眷戀下終於達成微妙同盟，滿室春意與靈氣共鳴更勝以往！" },
+        { label: "乾脆開闢周天合歡大陣，邀兩人一同留步共修", desc: "立即展開 3P 共修長篇（若體位契合且非產後）· 後宮和睦 +16 · 雙方好感 +7 · 默契 +8", harmony: 16, loveA: 7, lustA: 6, loveB: 7, lustB: 6, sday: 8, triggerHarem3P: true, reply: "{A}與{B}對視片刻，在對你的共同眷戀下終於達成微妙同盟，三人相擁踏入合歡大陣展開徹夜共修！" },
         { label: "安撫二人抽籤決定單雙日排期，明訂洞府規矩", desc: "後宮和睦 +11 · 雙方好感 +5 · 獨佔欲微降", harmony: 11, loveA: 5, lustA: -3, loveB: 5, lustB: -3, reply: "公允分明的排期令兩人再無話可說，反而覺得你治府有方，各自乖乖領命回房準備。" },
         { label: "暗中傳音點名{A}獨留今夜，令{B}先行退下", desc: "後宮和睦 -12 · {A}好感 +10 · {B}好感 -6 / 獨佔欲 +14", harmony: -12, loveA: 10, lustA: 6, loveB: -6, lustB: 14, reply: "{A}喜形於色反手落下靜室禁制；{B}站在月色石階下久久未離，偏執醋意悄然滋長。" }
       ]
@@ -1869,7 +1877,7 @@ window.XianApp = window.XianApp || {};
       choices: [
         { label: "起身將失控的{B}擁入懷中柔聲安撫，並讓{A}一同解開誤會", desc: "後宮和睦 +12 · 雙方好感 +6 · 心魔 -6", harmony: 12, loveA: 6, lustA: 3, loveB: 7, lustB: -4, heartDemon: -6, reply: "在你溫熱擁抱與耐心寬慰下，{B}緊繃的肩背終於軟化下來，與{A}各退一步握手言和。" },
         { label: "冷聲斥責{B}夜闖無禮，強勢維護今夜規矩", desc: "後宮和睦 -14 · {A}好感 +8 · {B}好感 -10 / 獨佔欲 +16（易生後宮失和！）", harmony: -14, loveA: 8, lustA: 5, loveB: -10, lustB: 16, heartDemon: 5, reply: "{B}臉色慘白轉身掠入夜色，此後數日洞府內氣氛凝重如冰，隱患暗生。" },
-        { label: "索性反鎖雕門，笑著要兩人今夜用雙修比個高下", desc: "後宮和睦 +14 · 雙方獨佔欲 +9 · 默契 +8 · 靈氣 +360", harmony: 14, loveA: 6, lustA: 9, loveB: 6, lustB: 9, sday: 8, exp: 360, reply: "原本劍拔弩張的醋意在滿室旖旎中盡數化為纏綿熱火，荒唐一夜後二人反倒格外融洽。" }
+        { label: "索性反鎖雕門，笑著要兩人今夜用雙修比個高下", desc: "立即展開 3P 較勁共修長篇（若體位契合且非產後）· 後宮和睦 +14 · 雙方獨佔欲 +9 · 默契 +8 · 靈氣 +360", harmony: 14, loveA: 6, lustA: 9, loveB: 6, lustB: 9, sday: 8, exp: 360, triggerHarem3P: true, reply: "原本劍拔弩張的醋意在滿室旖旎中徹底化作灼熱較勁，三人反鎖雕門在紅紗帳內展開一場酣暢淋漓的徹夜共歡！" }
       ]
     },
     {
@@ -2615,6 +2623,59 @@ window.XianApp = window.XianApp || {};
       desc: "本場艷名 +8、好感 +5、獨佔欲 +8、靈氣 +18%，醉意徹底卸下高冷防線，引出反差極大的軟語浪叫與貼身糾纏！",
       sceneText: "甘烈醇美的「百媚醉仙春釀」才下咽喉，雙頰與眼尾便暈開一片勾魂醉紅；清甜酒液順著唇角與雪白頸項滑落胸膛，被對方滾燙唇舌一路舔舐殆盡，平日再高冷自持的傲骨此刻也全化作醉醺醺的主動討吻與直白浪叫。"
     }
+  ];
+
+  // v41: Cave Abode Cauldron Taming / Corruption Stages & 4 Deep Training Courses
+  app.CAULDRON_STAGES = [
+    { stage: 0, minOb: 0,  name: "傲骨未馴", color: "#FC8181", desc: "滿懷羞憤抗拒，緊咬牙關絕不屈服，若疏於看管極易叛逃。", stageNote: "尚存傲骨的爐鼎眼眶泛紅死命咬緊下唇抗拒，卻在鎖靈禁紋的灼熱催逼下不住發抖。" },
+    { stage: 1, minOb: 35, name: "防線動搖", color: "#F6AD55", desc: "身軀逐漸被禁紋與情潮記住快感，嘴硬卻已難以克制喘息與濕軟。", stageNote: "歷經多番調教的身軀早已悄悄背叛理智，嘴上雖仍含淚強撐矜持，內壁卻已誠實得濕軟發燙、主動吸咬。" },
+    { stage: 2, minOb: 65, name: "身心沉淪", color: "#F687B3", desc: "已漸習慣靜室調教的極樂節奏，每逢鎖靈紋發熱便羞恥發軟討歡。", stageNote: "身心已近乎沉淪於極樂記憶之中，鎖靈禁紋才剛泛起粉光，他便眼波迷離地微微分開長腿迎合主人的指掌與滾燙佔有。" },
+    { stage: 3, minOb: 85, name: "極樂死忠", color: "#ED64A6", desc: "徹頭徹尾沉淪於靜室歡愛，甘願侍奉身側（好感達 70 可由恨轉愛冊封側君）。", stageNote: "徹底馴服沉淪的極品爐鼎雙眸滿是迷醉與癡戀，甚至不再需要鎖鏈壓制便主動攀上主人肩頭，放浪泣喚著求對方更深更重地將自己徹底填滿。" }
+  ];
+
+  app.getCauldronStage = function (npc) {
+    var ob = Math.floor((npc && npc.cauldronObedience) || 0);
+    var list = app.CAULDRON_STAGES;
+    for (var i = list.length - 1; i >= 0; i--) {
+      if (ob >= list[i].minOb) return list[i];
+    }
+    return list[0];
+  };
+
+  app.CAULDRON_TRAINING_COURSES = [
+    {
+      id: "rope_suspend", name: "紅繩懸吊 · 靈絲調教", cost: 80, isGroup: false,
+      style: "prop_rope", obeyAdd: 18, affAdd: 12, loveAdd: 5, lewdAdd: 10, expPct: 0.17, allureAdd: 5, focusZone: "waist",
+      desc: "以赤色靈蠶紅繩將爐鼎懸吊於暖玉榻上反覆挑逗深頂：順從 +18、契合 +12、腰眼／幽穴大幅開發、淫蕩 +10。",
+      prelude: "數道柔軟卻絲毫掙不斷的赤色捆仙紅繩自梁柱垂落，將{BOT}修長白皙的雙腕與纖細腰腿精巧懸吊於半空之中，令挺立泛紅的胸膛與毫無防備的幽口全然展露在暖紅燭火之下。{STAGE}"
+    },
+    {
+      id: "mirror_shame", name: "玄陰銅鏡 · 觀身羞辱調教", cost: 100, isGroup: false,
+      style: "dominant", obeyAdd: 16, affAdd: 14, loveAdd: 6, lewdAdd: 11, expPct: 0.18, allureAdd: 8, focusZone: "earNeck",
+      desc: "將爐鼎押至整面澄澈玄陰大銅鏡前貼耳羞辱並強迫睜眼目睹交合全貌：順從 +16、艷名 +8、耳骨／幽穴開發大增。",
+      prelude: "{TOP}扣住{BOT}汗濕下顎，將他整個人反按在一面一人高的澄澈玄陰銅鏡前，強迫那雙水霧迷離的眼眸直視鏡中自己衣衫盡褪、紅腫穴口反覆吞吐粗碩火熱的靡麗全貌，並貼著他滾燙耳骨低啞細數每一聲失控泣吟。{STAGE}"
+    },
+    {
+      id: "milk_harvest", name: "靈泉催乳 · 胸前採乳調教", cost: 150, isGroup: false,
+      style: "prop_incense", obeyAdd: 15, affAdd: 15, loveAdd: 7, lewdAdd: 11, expPct: 0.21, allureAdd: 7, focusZone: "chest", triggerLactationDays: 60,
+      desc: "以靈泉催乳藥霧令爐鼎開啟 60 日甘乳豐盈期（避開產後禁房期），邊揉擠吸吮靈乳邊深頂採補：順從 +15、修為 +21%、主角精氣回補！",
+      prelude: "靜室藥霧嫋嫋化作甘甜催乳靈露浸透肌理，{BOT}精瘦白皙的胸膛漸漸泛起滾燙桃粉，兩點紅潤茱萸飽滿微腫得一捏便滲出清甜乳白甘液。{TOP}一手端著白玉小盞慢條斯理揉擠承接溢流的溫熱靈乳、俯身重重含吮拉扯，下身更抵進濕軟幽口同步深鑿，前後雙重羞恥快感直逼得{BOT}淚如雨下！{STAGE}"
+    },
+    {
+      id: "public_display_np", name: "秘閣示眾 · 多人合歡調教", cost: 200, isGroup: true,
+      style: "prop_rope", obeyAdd: 20, affAdd: 16, loveAdd: 5, lewdAdd: 14, expPct: 0.24, allureAdd: 12, focusZone: "rear",
+      desc: "召齊靜室其他爐鼎或洞府高好感知己共聚紅紗大榻，展開 3P–6P 示眾輪番調教長篇（3000 字+）：順從 +20、淫蕩 +14、靈氣暴漲！",
+      prelude: "靜室紅紗高高挽起，數十盞琉璃宮燈將寬闊赤金大榻照得亮如白晝！{TOP}特意喚來洞府內其他同道與爐鼎圍立榻畔共賞這場示眾調教，在眾目睽睽與數雙滾燙大掌的前後圍伺之下，{BOT}最後一絲清高矜持徹底崩碎於連綿水聲與高亢叫床聲中。{STAGE}"
+    }
+  ];
+
+  // v41: Progressive Permanent Carnal Cultivation Titles (情慾稱號 · 依敏感帶／靈紋／雙修次數／秘閣收藏自動晉升！)
+  app.CARNAL_TITLES = [
+    { id: "ct_0", name: "青澀初涉",   minScore: 0,   color: "#90CDF4", dualPct: 0,  allurePct: 0,  feelReduce: 0, desc: "初入紅塵情海，尚在摸索雙修之妙。" },
+    { id: "ct_1", name: "紅塵風流客", minScore: 25,  color: "#FBB6CE", dualPct: 4,  allurePct: 8,  feelReduce: 1, desc: "風流韻事漸傳坊間：雙修效率 +4%、艷名收穫 +8%、雙修門檻 -1。" },
+    { id: "ct_2", name: "合歡秘閣主", minScore: 55,  color: "#F687B3", dualPct: 8,  allurePct: 14, feelReduce: 2, desc: "深諳房中秘術與靈器之妙：雙修效率 +8%、艷名收穫 +14%、雙修門檻 -2。" },
+    { id: "ct_3", name: "極樂仙紋尊", minScore: 95,  color: "#ED64A6", dualPct: 12, allurePct: 20, feelReduce: 3, desc: "靈軀開發近乎圓滿、仙紋耀世：雙修效率 +12%、艷名收穫 +20%、雙修門檻 -3。" },
+    { id: "ct_4", name: "萬界魅骨情帝", minScore: 145, color: "#FC8181", dualPct: 18, allurePct: 30, feelReduce: 5, desc: "紅塵大道登峰造極，一顰一笑皆教仙魔俯首：雙修效率 +18%、艷名收穫 +30%、雙修門檻 -5！" }
   ];
 
   // v16: Starting Destiny Difficulty & Playstyle Challenge Modes (開局天命模式)

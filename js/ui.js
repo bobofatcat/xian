@@ -436,6 +436,24 @@ window.XianApp = window.XianApp || {};
         legEl.classList.add("hidden");
       }
     }
+    var talEl = $("start-talent-banner");
+    if (talEl && E.getReincarnationTalentState && E.getReincarnationBonuses) {
+      var tst = E.getReincarnationTalentState();
+      var tb = E.getReincarnationBonuses();
+      var tParts = [];
+      if (tb.expPct) tParts.push("修煉 +" + tb.expPct + "%");
+      if (tb.atkPct) tParts.push("武力 +" + tb.atkPct + "%");
+      if (tb.dualPct) tParts.push("雙修 +" + tb.dualPct + "%");
+      if (tb.lvupAdd) tParts.push("突破 +" + tb.lvupAdd + "%");
+      if (tb.sellPct) tParts.push("售賣 +" + tb.sellPct + "%");
+      if (tb.startMoney) tParts.push("開局靈石 +" + tb.startMoney);
+      if (tb.startYang) tParts.push("開局陽氣 +" + tb.startYang);
+      if (tb.startKeys) tParts.push("開局秘境玉鑰 +" + tb.startKeys);
+      if (tb.startDust) tParts.push("開局器魂石 +" + tb.startDust);
+      talEl.innerHTML = '<strong>【輪迴道果天賦 · 已點 ' + tst.spentPoints + " / " + tst.totalPoints + " 點（餘 " + tst.availablePoints + " 點可配）】</strong> " +
+        (tParts.length ? tParts.join(" · ") : "進入遊戲後可於「記憶冊 → 輪迴道果」永久分配跨世加成！");
+      talEl.classList.remove("hidden");
+    }
   }
 
   function updateStartPreview() {
@@ -623,6 +641,12 @@ window.XianApp = window.XianApp || {};
     else pb.push('<span class="rel-pill">後穴已破</span>');
     if (p.fertilityBuff > 0) pb.push('<span class="rel-pill rel-pill-preg">送子香 ×' + p.fertilityBuff + "</span>");
     if (p.contraceptiveBuff > 0) pb.push('<span class="rel-pill">避子茶 ×' + p.contraceptiveBuff + "</span>");
+    if (E.getProtagCarnalTitle) {
+      var pCtHud = E.getProtagCarnalTitle(w);
+      if (pCtHud && pCtHud.id !== "ct_0") {
+        pb.push('<span class="rel-pill rel-pill-const" style="border-color:' + pCtHud.color + ';color:' + pCtHud.color + ';" title="' + escHtml(pCtHud.desc) + '（情慾評分 ' + pCtHud.score + '）">情慾稱號 · ' + escHtml(pCtHud.name) + "</span>");
+      }
+    }
     var pbEl = $("hud-protag-badges");
     if (pbEl) pbEl.innerHTML = pb.join("");
 
@@ -1806,7 +1830,12 @@ window.XianApp = window.XianApp || {};
               var lactPill = (p.lactationDays && p.lactationDays > 0 && !(p.postpartumDays > 0))
                 ? (' <span class="rel-pill rel-pill-spouse">甘乳豐盈 · 餘 ' + p.lactationDays + ' 日</span>') : "";
               var mkPill = mkObj ? (' <span class="rel-pill rel-pill-const" style="border-color:' + mkObj.color + ';color:' + mkObj.color + ';">靈紋 · ' + escHtml(mkObj.name) + '</span>') : "";
-              return '<div style="grid-column:1 / -1;"><span class="muted">淫蕩程度：</span><strong style="color:' + ltObj.color + '">' + lvVal + "/100（" + escHtml(ltObj.name) + '）</strong>' + mkPill + lactPill + ' <span class="muted">' + escHtml(ltObj.desc) + "</span></div>";
+              var ctHtml = "";
+              if (p.isProtagonist && E.getProtagCarnalTitle) {
+                var pCt = E.getProtagCarnalTitle(w);
+                ctHtml = '<div style="grid-column:1 / -1;"><span class="muted">情慾稱號：</span><strong style="color:' + pCt.color + ';">' + escHtml(pCt.name) + '</strong> <span class="muted">（評分 ' + pCt.score + (pCt.nextTitle ? (' · 距下階「' + escHtml(pCt.nextTitle.name) + '」需 ' + pCt.nextTitle.minScore) : ' · 已登極境') + ' · ' + escHtml(pCt.desc) + '）</span></div>';
+              }
+              return '<div style="grid-column:1 / -1;"><span class="muted">淫蕩程度：</span><strong style="color:' + ltObj.color + '">' + lvVal + "/100（" + escHtml(ltObj.name) + '）</strong>' + mkPill + lactPill + ' <span class="muted">' + escHtml(ltObj.desc) + "</span></div>" + ctHtml;
             })() +
             (!p.isProtagonist ? '<div><span class="muted">對你好感：</span><strong style="color:' + heart.color + '">' + Math.floor(p.love) + "/100 (" + heart.label + ")</strong></div>" : "") +
             (!p.isProtagonist ? '<div><span class="muted">獨佔欲：</span><strong>' + Math.floor(p.lust) + "/100</strong></div>" : "") +
@@ -3828,15 +3857,21 @@ window.XianApp = window.XianApp || {};
               var ob = Math.floor(c.cauldronObedience || 0);
               var af = Math.floor(c.cauldronAffinity || 0);
               var cConst = c.constitution && app.CONSTITUTIONS && app.CONSTITUTIONS[c.constitution];
+              var cStage = app.getCauldronStage ? app.getCauldronStage(c) : { stage: 0, name: "傲骨未馴", color: "#FC8181", desc: "" };
               var canThaw = ob >= 85 && c.love >= 70;
+              var trainCoursesHtml = (app.CAULDRON_TRAINING_COURSES || []).map(function (tc) {
+                return '<button type="button" class="btn btn-outline btn-xs" data-cauld-train="' + c.id + ":" + tc.id + '" title="' + escHtml(tc.desc) + '" style="border-color:rgba(214,188,250,0.45);color:#e9d8fd;">' + escHtml(tc.name) + " (" + tc.cost + "靈石)</button>";
+              }).join("");
               return '<div class="cauldron-card">' +
                 '<div class="cauldron-card-head">' +
                   '<img src="' + app.getPortraitSrc(c) + '" style="filter:' + app.getPortraitFilter(c) + '" data-open-person="' + c.id + '" alt="' + escHtml(c.name) + '" />' +
                   '<div style="flex:1;min-width:0;">' +
                     '<div class="npc-name-row"><span class="p-link" data-pid="' + c.id + '">' + escHtml(c.name) + "</span> " + roleBadgeHtml(c.role) +
+                      ' <span class="rel-pill" style="border-color:' + cStage.color + ';color:' + cStage.color + ';" title="' + escHtml(cStage.desc) + '">' + escHtml(cStage.name) + "</span>" +
                       (cConst ? ' <span class="rel-pill rel-pill-const">' + escHtml(cConst.name) + "</span>" : "") + "</div>" +
                     '<div class="npc-sub">' + escHtml(E.getSectJobText(c)) + " · " + app.getRealmText(c.levelL, c.levelS) + "</div>" +
                     '<div class="muted">精氣 ' + app.formatNum(c.exp1) + "/" + app.formatNum(E.getMaxExp1(c)) + " · 好感 " + Math.floor(c.love) + " · 壽元餘 " + Math.max(0, E.getMaxAge(c) - c.age) + "年</div>" +
+                    '<div class="muted" style="font-size:11.5px;color:' + cStage.color + ';">調教階段：' + escHtml(cStage.desc) + "</div>" +
                   "</div>" +
                 "</div>" +
                 '<div class="cauldron-bars">' +
@@ -3852,6 +3887,10 @@ window.XianApp = window.XianApp || {};
                   '<button type="button" class="btn btn-danger btn-sm" data-cauld-np-ruthless="' + c.id + '">靜室多人霸道群採（NP · 3000字）</button>' +
                   (canThaw ? '<button type="button" class="btn btn-gold btn-sm" data-cauld-convert="' + c.id + '">由恨轉愛 · 解紋封側君</button>' : "") +
                   '<button type="button" class="btn btn-ghost btn-sm" data-cauld-release="' + c.id + '">解禁釋放</button>' +
+                "</div>" +
+                '<div style="margin-top:8px;padding-top:8px;border-top:1px dashed rgba(214,188,250,0.22);">' +
+                  '<div class="muted" style="font-size:11.5px;margin-bottom:5px;">靜室深度調教課程（專屬墮落階段劇情 ＋ 香艷長篇 ＋ 敏感帶／泌乳開發）：</div>' +
+                  '<div style="display:flex;gap:5px;flex-wrap:wrap;">' + trainCoursesHtml + "</div>" +
                 "</div>" +
               "</div>";
             }).join("") + "</div>");
@@ -3974,6 +4013,25 @@ window.XianApp = window.XianApp || {};
             '<div style="display:flex;gap:6px;flex-wrap:wrap;">' + encMeta.map(function (em) {
               var cnt = E.getSensualEncounterCandidates ? E.getSensualEncounterCandidates(em.id).length : 0;
               return '<button type="button" class="btn btn-pink btn-xs" data-sensual-enc="' + em.id + '"' + ((!canSensM || cnt === 0) ? " disabled" : "") + '>' + escHtml(em.label) + " (" + cnt + "人可遇)</button>";
+            }).join("") + "</div></div>";
+        })() +
+        (function () {
+          var isPureH = E.getDestinyConfig && E.getDestinyConfig(w).pureLoveOnly;
+          var compatHarem = haremCands.filter(function (hc) {
+            return !(hc.postpartumDays > 0) && E.evaluatePairRoles(w.protagonist, hc, false).allowed;
+          });
+          var canNightH = !isPureH && w.lastHaremNightMonth !== (w.year * 12 + w.month) && !(w.protagonist && w.protagonist.postpartumDays > 0) && compatHarem.length >= 2;
+          var nightMeta = [
+            { id: "screen_stealth",      label: "屏風後偷歡 · 隔帳驚魂（2P／撞破 3P）" },
+            { id: "bed_ambush_np",       label: "深宵夜襲暖玉榻 · 爭寵侍寢（NP長篇）" },
+            { id: "rival_reconcile_3p",  label: "雙修較勁 · 帳中爭鋒（3P長篇）" }
+          ];
+          var statusLbl = isPureH ? "純愛單線停用" : (compatHarem.length < 2 ? ("需 ≥2 位契合心上人（現 " + compatHarem.length + "）") : (w.lastHaremNightMonth === (w.year * 12 + w.month) ? "本月已歷" : "本月可開啟"));
+          return '<div class="stat-card" style="margin-bottom:12px;border-color:rgba(183,148,244,0.45);">' +
+            '<div class="stat-row"><strong style="color:#d6bcfa;">後宮夜事 · 偷歡與爭寵修羅場（每月一次 · 2P / 3P–6P 實打實長篇）</strong><span class="muted">' + statusLbl + '</span></div>' +
+            '<div class="muted" style="margin-top:4px;margin-bottom:8px;">後宮俊彥滿堂時可主動開啟隔帳偷歡、深宵摸黑夜襲暖玉榻或雙修較勁，直接銜接完整長篇香艷劇情！</div>' +
+            '<div style="display:flex;gap:6px;flex-wrap:wrap;">' + nightMeta.map(function (nm) {
+              return '<button type="button" class="btn btn-outline btn-xs" style="border-color:rgba(214,188,250,0.5);color:#e9d8fd;" data-harem-night="' + nm.id + '"' + (!canNightH ? " disabled" : "") + '>' + escHtml(nm.label) + "</button>";
             }).join("") + "</div></div>";
         })() +
         '<div class="profile-section" style="margin-top:0;border-top:none;padding-top:0;"><h4>洞府常駐與小住名冊（' + residentsAll.length + ' 人 · 常駐僅限正室／側君／弟子／未婚愛子／爐鼎／靈伴，小住期滿自動返宗）</h4>' +
@@ -6690,12 +6748,21 @@ window.XianApp = window.XianApp || {};
       }
       var cauldGentle = ev.target.closest("[data-cauld-gentle]");
       if (cauldGentle) {
-        if (E.extractCauldron(parseInt(cauldGentle.getAttribute("data-cauld-gentle"), 10), "gentle")) openAbodeModal();
+        if (E.extractCauldron(parseInt(cauldGentle.getAttribute("data-cauld-gentle"), 10), "gentle")) { $("modal-sheet").classList.add("hidden"); currentSheetMode = null; }
         return;
       }
       var cauldRuth = ev.target.closest("[data-cauld-ruthless]");
       if (cauldRuth) {
-        if (E.extractCauldron(parseInt(cauldRuth.getAttribute("data-cauld-ruthless"), 10), "ruthless")) openAbodeModal();
+        if (E.extractCauldron(parseInt(cauldRuth.getAttribute("data-cauld-ruthless"), 10), "ruthless")) { $("modal-sheet").classList.add("hidden"); currentSheetMode = null; }
+        return;
+      }
+      var cauldTrain = ev.target.closest("[data-cauld-train]");
+      if (cauldTrain) {
+        var ctParts = cauldTrain.getAttribute("data-cauld-train").split(":");
+        if (E.trainCauldronCourse && E.trainCauldronCourse(parseInt(ctParts[0], 10), ctParts[1])) {
+          $("modal-sheet").classList.add("hidden");
+          currentSheetMode = null;
+        }
         return;
       }
       var cauldConv = ev.target.closest("[data-cauld-convert]");
@@ -7057,6 +7124,11 @@ window.XianApp = window.XianApp || {};
       var sensEnc = ev.target.closest("[data-sensual-enc]");
       if (sensEnc) {
         if (E.triggerSensualEncounter && E.triggerSensualEncounter(sensEnc.getAttribute("data-sensual-enc"))) closeSheet();
+        return;
+      }
+      var haremNightBtn = ev.target.closest("[data-harem-night]");
+      if (haremNightBtn) {
+        if (E.triggerHaremNightEvent && E.triggerHaremNightEvent(haremNightBtn.getAttribute("data-harem-night"))) closeSheet();
         return;
       }
       var eqArt = ev.target.closest("[data-equip-art]");
