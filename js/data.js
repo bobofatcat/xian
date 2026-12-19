@@ -330,7 +330,9 @@ window.XianApp = window.XianApp || {};
     { id: 11, danId: 7,  minFurnace: 4, money: 800,  herbs: [{ id: 6, qty: 2 }, { id: 7, qty: 1 }] },
     { id: 12, danId: 8,  minFurnace: 4, money: 1200, herbs: [{ id: 6, qty: 3 }, { id: 7, qty: 2 }] },
     { id: 13, danId: 13, minFurnace: 4, money: 800,  herbs: [{ id: 5, qty: 2 }, { id: 7, qty: 2 }] },
-    { id: 14, danId: 9,  minFurnace: 5, money: 2000, herbs: [{ id: 7, qty: 4 }] }
+    { id: 14, danId: 9,  minFurnace: 5, money: 2000, herbs: [{ id: 7, qty: 4 }] },
+    { id: 15, danId: 11, minFurnace: 3, money: 260,  herbs: [{ id: 3, qty: 2 }, { id: 4, qty: 2 }] },
+    { id: 16, danId: 12, minFurnace: 5, money: 1600, herbs: [{ id: 6, qty: 3 }, { id: 7, qty: 3 }] }
   ];
 
   // Equipment forging recipes from surplus ores
@@ -2446,6 +2448,19 @@ window.XianApp = window.XianApp || {};
     sword:   { id: "sword",   name: "劍修主戰", atkPct: 18, expPct: 6,  desc: "專精攻伐劍道：弟子武力上限 +18%，山門防衛、外派斬妖與代師出征宗門大比勝率大增。" },
     alchemy: { id: "alchemy", name: "丹道輔佐", atkPct: 4,  expPct: 10, desc: "精研丹藥符陣：弟子月度孝敬與外派歷練額外獻上珍稀丹藥，靈石回報 +25% 並助師尊療傷。" },
     dual:    { id: "dual",    name: "陰陽雙修", atkPct: 8,  expPct: 22, desc: "參悟陰陽交融：弟子修煉速率 +22%，與師尊切磋或共修時精氣與好感收穫更豐。" }
+  };
+
+  // v31: Spirit Companion Evolution Tiers (劍靈／龍君／鳳君 靈紋進階覺醒 一階→三階)
+  app.SPIRIT_EVOLUTION_TIERS = {
+    1: { tier: 1, label: "一階 · 初化靈身", atkMult: 1.00, exp1Mult: 1.00, nextDust: 4, nextYang: 2, minProtagL: 2 },
+    2: { tier: 2, label: "二階 · 靈紋覺醒", atkMult: 1.25, exp1Mult: 1.30, nextDust: 8, nextYang: 4, minProtagL: 3 },
+    3: { tier: 3, label: "三階 · 太古真靈", atkMult: 1.55, exp1Mult: 1.60, nextDust: 0, nextYang: 0, minProtagL: 9 }
+  };
+
+  app.SPIRIT_APEX_TITLES = {
+    sword:   "太虛劍尊",
+    dragon:  "九霄祖龍",
+    phoenix: "焚天仙鳳"
   };
 
   // Format large numbers cleanly

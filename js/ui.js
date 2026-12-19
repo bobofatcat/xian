@@ -1610,6 +1610,23 @@ window.XianApp = window.XianApp || {};
               '<span class="muted" style="font-size:12px;">培養路線：</span>' + trackBtnsHtml + passArtHtml +
             "</div></div>";
         }
+        if (p.live && !p.fly && p.specialType) {
+          var spTierNum = p.spiritTier || 1;
+          var spTierObj = (app.SPIRIT_EVOLUTION_TIERS && app.SPIRIT_EVOLUTION_TIERS[spTierNum]) || { label: "一階 · 初化靈身", nextDust: 4, nextYang: 2, minProtagL: 2 };
+          var spRest = p.spiritRestDays && p.spiritRestDays > 0;
+          var spCurM = w.year * 12 + w.month;
+          var spPatrolled = p.lastSpiritPatrolMonth === spCurM;
+          actionsBar += '<div class="master-action-bar">' +
+            '<h4>靈伴覺醒與破界巡遊 · ' + escHtml(p.name) + '（' + escHtml(spTierObj.label) + '）</h4>' +
+            '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">' +
+              (spTierNum < 3
+                ? '<button type="button" class="btn btn-gold btn-sm" data-evolve-spirit="' + p.id + '"' + (spRest ? " disabled" : "") + '>靈紋進階覺醒（' + spTierObj.nextDust + '器魂石 + ' + spTierObj.nextYang + '陽氣 · 需' + app.REALMS[spTierObj.minProtagL].name + '）</button>'
+                : '<span class="rel-pill rel-pill-spouse">已覺醒太古真靈極境</span>') +
+              '<button type="button" class="btn btn-outline btn-sm" data-patrol-spirit="' + p.id + '"' + (spRest || spPatrolled ? " disabled" : "") + '>' +
+                (spRest ? ("休養中餘 " + p.spiritRestDays + " 日") : (spPatrolled ? "本月已外出巡遊" : "遣靈伴破界巡遊尋寶（每月一次）")) +
+              "</button>" +
+            "</div></div>";
+        }
         if (p.live && !p.fly && p.age >= 16 && p.partnerId !== null && p.partnerId !== 0 && !p.specialType && !isBloodKinP && !isAbd && !p.isCauldron) {
           var curSp = E.getPerson(p.partnerId);
           actionsBar += '<div class="steal-action-bar">' +
@@ -3262,19 +3279,29 @@ window.XianApp = window.XianApp || {};
         "</div>";
     } else if (abodeTab === "alchemy") {
       var fLv2 = ab.furnaceLv || 1;
-      var ywAlch = E.getSectPerkVal ? E.getSectPerkVal(2, w) : 0;
-      body = '<div style="margin-bottom:10px;">九轉丹爐：<strong>Lv.' + fLv2 + '</strong>（雙丹率 <strong class="accent-pink">' + Math.round(app.ABODE_UPGRADES.furnace.bonusYieldChance[fLv2 - 1] * 100) + '%</strong>' + (ywAlch > 0 ? " · 藥王谷加持 +" + ywAlch + "%" : "") + ' · 高階丹方存有炸爐損材風險，升級丹爐可穩固成丹率） · 持有靈石 <strong class="accent-gold">' + app.formatNum(w.money) + "</strong></div>" +
+      var alcSt = E.getAlchemyStats ? E.getAlchemyStats(w) : { rankName: "初入丹道", totalCrafted: 0, profSucc: 0, alcDiscCnt: 0, hasYwArt: false, ywPct: 0, doubleChance: 0.05, extraSucc: 0 };
+      var synNotes = [];
+      if (alcSt.ywPct > 0) synNotes.push("藥王谷 +" + alcSt.ywPct + "%");
+      if (alcSt.alcDiscCnt > 0) synNotes.push("丹道弟子×" + alcSt.alcDiscCnt + "（成丹+" + (alcSt.alcDiscCnt * 8) + "%/雙丹+" + (alcSt.alcDiscCnt * 10) + "%）");
+      if (alcSt.hasYwArt) synNotes.push("百草聖典（成丹+10%/雙丹+12%）");
+      if (alcSt.profSucc > 0) synNotes.push("丹師熟練 +" + alcSt.profSucc + "%");
+      body = '<div class="stat-card" style="margin-bottom:10px;">' +
+          '<div class="stat-row"><span>九轉丹爐 <strong>Lv.' + fLv2 + '</strong> · 丹師品階 <strong class="accent-gold">' + escHtml(alcSt.rankName) + '</strong>（已煉 ' + alcSt.totalCrafted + ' 枚）</span>' +
+          '<span>雙丹率 <strong class="accent-pink">' + Math.round(alcSt.doubleChance * 100) + '%</strong> · 靈石 <strong class="accent-gold">' + app.formatNum(w.money) + "</strong></span></div>" +
+          '<div class="muted" style="margin-top:4px;">' + (synNotes.length ? ("當前加持：" + synNotes.join(" · ")) : "升級丹爐、交好藥王谷、培養丹道弟子或領悟《百草回春聖典》可大幅提高成丹率與雙丹奇蹟！") + "</div>" +
+        "</div>" +
         '<div class="item-grid">' + app.ALCHEMY_RECIPES.map(function (rec) {
           var dan = app.DANS[rec.danId];
           var unlocked = fLv2 >= rec.minFurnace;
           var canCraft = unlocked && w.money >= rec.money;
+          var estSucc = Math.round(Math.max(0.58, Math.min(0.98, 0.84 + (fLv2 - rec.minFurnace) * 0.05 + alcSt.extraSucc - (rec.minFurnace - 1) * 0.05)) * 100);
           var ingHtml = rec.herbs.map(function (req) {
             var have = w.herbs[req.id] || 0;
             if (have < req.qty) canCraft = false;
             return '<span style="color:' + (have >= req.qty ? "#68d391" : "#fc8181") + '">' + app.HERBS[req.id].name + " " + have + "/" + req.qty + "</span>";
           }).join(" + ") + (rec.money > 0 ? ' + <span style="color:' + (w.money >= rec.money ? "#f6df87" : "#fc8181") + '">' + rec.money + "靈石</span>" : "");
           return '<div class="item-card">' +
-            '<div class="item-card-top"><strong>' + dan.name + '</strong><span class="muted">持 ' + (w.dans[rec.danId] || 0) + "</span></div>" +
+            '<div class="item-card-top"><strong>' + dan.name + '</strong><span class="muted">持 ' + (w.dans[rec.danId] || 0) + (unlocked ? (" · 成丹 " + estSucc + "%") : "") + "</span></div>" +
             '<div class="item-card-desc">' + dan.desc + "</div>" +
             '<div style="font-size:11.5px;">材料：' + ingHtml + "</div>" +
             '<div class="item-card-actions">' +
@@ -3745,6 +3772,7 @@ window.XianApp = window.XianApp || {};
         '<button type="button" class="tab-btn' + (memoryTab === "birth" ? " active" : "") + '" data-mtab="birth">愛子誕生</button>' +
         '<button type="button" class="tab-btn' + (memoryTab === "wedding" ? " active" : "") + '" data-mtab="wedding">道侶與冊封</button>' +
         '<button type="button" class="tab-btn' + (memoryTab === "milestone" ? " active" : "") + '" data-mtab="milestone">成長與傳承</button>' +
+        '<button type="button" class="tab-btn' + (memoryTab === "chronicle" ? " active" : "") + '" data-mtab="chronicle">生平編年史</button>' +
         '<button type="button" class="tab-btn' + (memoryTab === "gallery" ? " active" : "") + '" data-mtab="gallery">紅塵畫卷圖鑑 (' + galStats.collected + '/' + galStats.total + ')</button>' +
         '<button type="button" class="tab-btn' + (memoryTab === "achievements" ? " active" : "") + '" data-mtab="achievements">仙途成就 (' + unlockedCount + '/' + (app.ACHIEVEMENTS || []).length + ')</button>' +
         '<button type="button" class="tab-btn' + (memoryTab === "endings" ? " active" : "") + '" data-mtab="endings">輪迴結局圖鑑 (' + endingCount + '/' + (app.ENDINGS_CATALOG || []).length + ')</button>' +
@@ -3834,6 +3862,29 @@ window.XianApp = window.XianApp || {};
             "</div>" +
           "</div>";
         }).join("") + "</div>";
+    } else if (memoryTab === "chronicle") {
+      var tlGroups = E.getChronicleTimeline ? E.getChronicleTimeline(w) : [];
+      body = '<div class="bulk-qol-bar" style="margin-bottom:12px;">' +
+          '<span class="muted">按修煉年份編排主角重要人生里程碑，支援一鍵匯出為章回體離線《浮生仙途傳記》TXT。</span>' +
+          '<button type="button" id="btn-export-bio" class="btn btn-gold btn-sm">匯出《浮生仙途傳記》(.txt)</button>' +
+        "</div>" +
+        (tlGroups.length === 0
+          ? '<div class="empty-state">尚無編年史事件紀錄，隨著破境、拜師、結緣與傳承將自動按年份收錄。</div>'
+          : tlGroups.map(function (grp) {
+              return '<div class="profile-section" style="margin-top:8px;">' +
+                '<h4>第 ' + grp.year + ' 年（共 ' + grp.items.length + ' 樁大事）</h4>' +
+                '<div style="display:flex;flex-direction:column;gap:8px;">' +
+                  grp.items.map(function (it) {
+                    return '<div class="log-entry hl-gold" style="cursor:pointer;" data-open-memory="' + it.memId + '">' +
+                      '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;">' +
+                        '<strong>' + escHtml(it.title) + '</strong>' +
+                        '<span class="log-date">' + escHtml(it.date) + "</span>" +
+                      "</div>" +
+                      (it.summary ? '<div class="muted" style="margin-top:4px;">' + escHtml(it.summary.slice(0, 120)) + (it.summary.length > 120 ? "……" : "") + "</div>" : "") +
+                    "</div>";
+                  }).join("") +
+                "</div></div>";
+            }).join(""));
     } else if (memoryTab === "achievements") {
       E.checkAchievements();
       achs = w.achievements || {};
@@ -4533,6 +4584,45 @@ window.XianApp = window.XianApp || {};
         '<button type="button" class="btn btn-sm ' + (cfg.notifyOnSlip !== false ? "btn-gold" : "btn-ghost") + '" id="cfg-notify-slip">' + (cfg.notifyOnSlip !== false ? "開" : "關") + "</button></div>" +
 
       (function () {
+        var wr = w.worldRules || { pregnancyRate: 0.15, eventFreq: 1.0, allowProtagCauldron: true, lifespanScale: 1.0 };
+        return '<div class="profile-section"><h4>修仙世界自訂規則（即時生效 · 隨存檔保存）</h4>' +
+          '<div class="config-row"><div><strong>親密內射基礎懷孕機率</strong></div>' +
+            '<select id="cfg-rule-preg" style="width:170px;">' +
+              [
+                { v: "0", label: "0%（絕育純戀）" },
+                { v: "0.15", label: "15%（標準設定）" },
+                { v: "0.3", label: "30%（易孕體質）" },
+                { v: "0.5", label: "50%（多子多福）" }
+              ].map(function (o) {
+                return '<option value="' + o.v + '"' + (Math.abs((wr.pregnancyRate !== undefined ? wr.pregnancyRate : 0.15) - parseFloat(o.v)) < 0.01 ? " selected" : "") + ">" + o.label + "</option>";
+              }).join("") +
+            "</select></div>" +
+          '<div class="config-row"><div><strong>隨機風波與修羅場頻率</strong></div>' +
+            '<select id="cfg-rule-freq" style="width:170px;">' +
+              [
+                { v: "0.6", label: "清幽種田（0.6倍）" },
+                { v: "1", label: "標準節奏（1.0倍）" },
+                { v: "1.5", label: "風波頻起（1.5倍）" }
+              ].map(function (o) {
+                return '<option value="' + o.v + '"' + (Math.abs((wr.eventFreq || 1.0) - parseFloat(o.v)) < 0.05 ? " selected" : "") + ">" + o.label + "</option>";
+              }).join("") +
+            "</select></div>" +
+          '<div class="config-row"><div><strong>壽元總長倍率（調整全界壽限）</strong></div>' +
+            '<select id="cfg-rule-life" style="width:170px;">' +
+              [
+                { v: "1.6", label: "長生悠閒（×1.6 壽元）" },
+                { v: "1", label: "標準壽元（×1.0）" },
+                { v: "0.7", label: "緊湊輪迴（×0.7 壽元）" }
+              ].map(function (o) {
+                return '<option value="' + o.v + '"' + (Math.abs((wr.lifespanScale || 1.0) - parseFloat(o.v)) < 0.05 ? " selected" : "") + ">" + o.label + "</option>";
+              }).join("") +
+            "</select></div>" +
+          '<div class="config-row"><div><strong>高危機制：允許主角戰敗遭強擄淪為爐鼎</strong></div>' +
+            '<button type="button" class="btn btn-sm ' + (wr.allowProtagCauldron !== false ? "btn-gold" : "btn-ghost") + '" id="cfg-rule-cauld">' + (wr.allowProtagCauldron !== false ? "開啟（真實高危）" : "關閉（免淪爐鼎）") + "</button></div>" +
+        "</div>";
+      })() +
+
+      (function () {
         var heirs = E.getEligibleHeirs();
         if (!heirs.length) return "";
         return '<div class="profile-section"><h4>薪火相傳 · 子嗣繼承衣缽（當前第 ' + (w.generation || 1) + ' 代）</h4>' +
@@ -4641,6 +4731,32 @@ window.XianApp = window.XianApp || {};
       $("cfg-notify-slip").addEventListener("click", function () {
         cfg.notifyOnSlip = cfg.notifyOnSlip === false ? true : false;
         E.saveGame(true);
+        openConfigModal();
+      });
+    }
+    if ($("cfg-rule-preg")) {
+      $("cfg-rule-preg").addEventListener("change", function (ev) {
+        E.setWorldRule("pregnancyRate", parseFloat(ev.target.value));
+        showToast("已調整內射基礎懷孕率至 " + Math.round(parseFloat(ev.target.value) * 100) + "%！");
+      });
+    }
+    if ($("cfg-rule-freq")) {
+      $("cfg-rule-freq").addEventListener("change", function (ev) {
+        E.setWorldRule("eventFreq", parseFloat(ev.target.value));
+        showToast("已調整隨機事件與風波頻率！");
+      });
+    }
+    if ($("cfg-rule-life")) {
+      $("cfg-rule-life").addEventListener("change", function (ev) {
+        E.setWorldRule("lifespanScale", parseFloat(ev.target.value));
+        showToast("已調整全界修真壽元倍率！");
+      });
+    }
+    if ($("cfg-rule-cauld")) {
+      $("cfg-rule-cauld").addEventListener("click", function () {
+        var curC = !(w.worldRules && w.worldRules.allowProtagCauldron === false);
+        E.setWorldRule("allowProtagCauldron", !curC);
+        showToast(!curC ? "已開啟主角遭強擄淪為爐鼎高危機制！" : "已關閉主角淪為爐鼎（戰敗將觸發保命玉佩遁走）！");
         openConfigModal();
       });
     }
@@ -5896,6 +6012,26 @@ window.XianApp = window.XianApp || {};
       }
       if (ev.target.closest("[data-fellow-act]")) {
         E.interactFellowDisciple();
+        return;
+      }
+      var evoBtn = ev.target.closest("[data-evolve-spirit]");
+      if (evoBtn) {
+        var evoPid = parseInt(evoBtn.getAttribute("data-evolve-spirit"), 10);
+        if (E.evolveSpiritCompanion(evoPid) && currentSheetMode === "person") openPersonModal(evoPid);
+        return;
+      }
+      var patBtn = ev.target.closest("[data-patrol-spirit]");
+      if (patBtn) {
+        var patPid = parseInt(patBtn.getAttribute("data-patrol-spirit"), 10);
+        if (E.patrolSpiritCompanion(patPid) && currentSheetMode === "person") openPersonModal(patPid);
+        return;
+      }
+      if (ev.target.id === "btn-export-bio") {
+        var bioTxt = E.buildBiographyText ? E.buildBiographyText(E.world) : "";
+        if (bioTxt) {
+          downloadTextFile("浮生仙途傳記_" + (E.world.protagonist.name || "主角") + "_第" + E.world.year + "年.txt", bioTxt);
+          showToast("已匯出章回體《浮生仙途傳記》(.txt)！");
+        }
         return;
       }
       if (ev.target.id === "btn-purify-hd") {
