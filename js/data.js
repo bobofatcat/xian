@@ -4507,6 +4507,62 @@ window.XianApp = window.XianApp || {};
     }
   };
 
+  // v59 System 1: Tianbao Spirit Bank Era Futures (天寶靈莊 · 紀元商行期貨標的)
+  app.SPIRIT_BANK_FUTURES = [
+    {
+      id: "dan_guild",
+      name: "百草丹行期貨",
+      color: "#68D391",
+      bullEras: ["qi_drought", "spirit_tide"],
+      bearEras: ["demon_tide"],
+      bullHint: "靈氣枯竭／靈氣潮汐",
+      bearHint: "魔潮湧動",
+      desc: "看準【靈氣枯竭】或【百年靈氣潮汐】買入百草丹行期票，次月結算暴賺 +45%～+70%；遇【魔潮湧動】商道受阻則恐損 -18%～-28%！"
+    },
+    {
+      id: "sword_forge",
+      name: "萬劍兵閣期貨",
+      color: "#90CDF4",
+      bullEras: ["demon_tide", "void_rift"],
+      bearEras: ["flower_banquet"],
+      bullHint: "魔潮湧動／古域天裂",
+      bearHint: "合歡花朝盛會",
+      desc: "看準【魔潮湧動】或【古域天裂】押注軍資神兵期票，次月結算暴賺 +48%～+75%；若逢【花朝盛會】刀劍滯銷則恐承壓 -18%～-28%！"
+    },
+    {
+      id: "silk_pavilion",
+      name: "紅塵珍寶閣期貨",
+      color: "#F687B3",
+      bullEras: ["flower_banquet", "blood_moon"],
+      bearEras: ["qi_drought"],
+      bullHint: "花朝盛會／紅鸞血月",
+      bearHint: "靈氣枯竭",
+      desc: "看準【合歡花朝盛會】或【紅鸞血月】加倉紅塵奇珍期票，次月結算暴賺 +45%～+72%；若遇【靈氣枯竭】市氣緊縮則恐虧 -20%～-32%！"
+    }
+  ];
+
+  // v59 System 2: Inter-Sect Alliance Joint Expedition Realms (跨宗聯盟 · 聯手共探太古界)
+  app.ALLIANCE_REALMS = [
+    {
+      id: "primordial_palace",
+      name: "太古仙墟 · 鎮魔主殿",
+      color: "#F6DF87",
+      desc: "聯手盟宗強者合陣直破上古殿禁，必獲高階靈紋法寶、上古殘圖與宗門貢獻！"
+    },
+    {
+      id: "abyss_vein",
+      name: "九淵玄冥古礦脈",
+      color: "#90CDF4",
+      desc: "與盟宗分路包抄清剿礦煞，收繳海量靈石、器魂石與稀世鑄劍靈材！"
+    },
+    {
+      id: "astral_archive",
+      name: "星河太古傳承殿",
+      color: "#D6BCFA",
+      desc: "共參星斗古碑殘文，大幅淬鍊修為靈氣、破境悟性並增進盟宗領隊生死交情！"
+    }
+  ];
+
   // Format large numbers cleanly
   app.formatNum = function (n) {
     if (n === undefined || n === null || isNaN(n)) return "0";

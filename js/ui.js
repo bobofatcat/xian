@@ -1459,6 +1459,52 @@ window.XianApp = window.XianApp || {};
         '<button type="button" id="btn-reset-pfilters" class="btn btn-ghost btn-xs" style="margin-left:4px;">一鍵重置篩選</button>' +
         '<span class="muted" style="margin-left:auto;align-self:center;">符合條件：' + list.length + " 人</span>" +
       "</div>" +
+      (peopleState.tab === "bloodline" && E.getBloodlineTreeData ? (function () {
+        var tree = E.getBloodlineTreeData(w);
+        var ancHtml = tree.ancestors.length > 0
+          ? tree.ancestors.map(function (a) {
+              return '<span class="mini-pill" style="border-color:rgba(246,223,135,0.5);color:#F6DF87;">' + escHtml(a.title || "先祖") + " · " + escHtml(a.name) + (a.ascended ? "（飛升）" : "") + "</span>";
+            }).join("")
+          : '<span class="muted" style="font-size:12px;">開山首代 · 尚無前代祖碑（開枝散葉後可於家族祠堂承繼香火）</span>';
+        var spHtml = tree.spouses.length > 0
+          ? tree.spouses.map(function (s) {
+              return '<button type="button" class="btn btn-ghost btn-xs" data-open-person="' + s.id + '">' +
+                escHtml(s.name) + "（" + (s.partnerId === 0 ? "正室" : "側君") + (!s.live ? " · 已逝" : "") + "）</button>";
+            }).join("")
+          : '<span class="muted" style="font-size:12px;">尚無結緣正室或側君</span>';
+        var chHtml = tree.children.length > 0
+          ? '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin-top:6px;">' + tree.children.map(function (node) {
+              var c = node.person;
+              var sp = node.spouse;
+              var tBadge = (c.heirTalent && app.HEIR_TALENTS && app.HEIR_TALENTS[c.heirTalent])
+                ? (' <span class="rel-pill rel-pill-const">' + escHtml(app.HEIR_TALENTS[c.heirTalent].name) + "</span>") : "";
+              var gcHtml = node.offspring.length > 0
+                ? '<div style="margin-top:5px;padding-top:5px;border-top:1px dashed var(--border-subtle);font-size:12px;">' +
+                    '<span class="muted">孫輩：</span>' + node.offspring.map(function (gc) {
+                      return '<span class="p-link" data-open-person="' + gc.id + '" style="margin-right:6px;">' + escHtml(gc.name) + "（" + escHtml(app.getRealmText(gc.levelL, gc.levelS)) + "）</span>";
+                    }).join("") +
+                  "</div>"
+                : "";
+              return '<div style="padding:7px 9px;border:1px solid var(--border-subtle);border-radius:8px;background:rgba(255,255,255,0.02);">' +
+                '<div style="display:flex;justify-content:space-between;align-items:center;gap:4px;flex-wrap:wrap;">' +
+                  '<strong class="p-link" data-open-person="' + c.id + '">' + escHtml(c.name) + "</strong>" +
+                  '<span class="muted" style="font-size:11.5px;">' + escHtml(app.getRealmText(c.levelL, c.levelS)) + (!c.live ? " · 已隕" : "") + "</span>" +
+                "</div>" +
+                '<div style="margin-top:3px;font-size:12px;">' + tBadge + (sp ? (' <span class="muted">道侶：</span><span class="p-link" data-open-person="' + sp.id + '">' + escHtml(sp.name) + "</span>") : '<span class="muted">未婚</span>') + "</div>" +
+                gcHtml +
+              "</div>";
+            }).join("") + "</div>"
+          : '<div class="muted" style="font-size:12px;margin-top:4px;">膝下尚未誕育血脈子嗣。</div>';
+        return '<div id="bloodline-tree-card" class="stat-card" style="margin-bottom:12px;border-left:3px solid #F6DF87;">' +
+          '<div class="stat-row" style="margin-bottom:8px;"><strong class="accent-gold">多世代家族血脈族譜樹（第 ' + tree.generation + ' 代宗脈）</strong>' +
+            '<span class="abode-lv-badge">先祖 ' + tree.ancestors.length + ' · 伴侶 ' + tree.spouses.length + ' · 子嗣 ' + tree.children.length + ' · 孫輩 ' + tree.grandchildrenCount + '</span></div>' +
+          '<div style="margin-bottom:6px;"><span class="muted" style="font-size:12px;margin-right:6px;">【第一代 · 歷代先祖】</span>' + ancHtml + "</div>" +
+          '<div style="margin-bottom:6px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;"><span class="muted" style="font-size:12px;">【當代家主】</span>' +
+            '<span class="mini-pill" style="border-color:rgba(246,135,179,0.55);">' + escHtml(tree.protag.name) + "（" + escHtml(app.getRealmText(tree.protag.levelL, tree.protag.levelS)) + "）</span>" +
+            '<span class="muted" style="font-size:12px;">× 伴侶：</span>' + spHtml + "</div>" +
+          '<div><span class="muted" style="font-size:12px;">【後世枝葉 · 親生愛子與孫輩】</span>' + chHtml + "</div>" +
+        "</div>";
+      })() : "") +
       '<div class="people-grid">' +
       (list.length === 0 ? '<div class="empty-state">查無符合條件的人物</div>' : list.map(function (p) {
         var isFoe = (p.enemyIds && p.enemyIds.indexOf(0) !== -1);
@@ -3634,7 +3680,42 @@ window.XianApp = window.XianApp || {};
         '</div>' +
       '</div>';
 
-      body = v54WorldOpsCard + v57GrandOpsCard + heartDemonCard + caravanCard + karmaCard + ghostCard + assassinCard + treasureCard + divineCard + arenaCard;
+      var bankDep = Math.floor(w.spiritBankDeposit || 0);
+      var bankRatePct = Math.round((E.getSpiritBankInterestRate ? E.getSpiritBankInterestRate(w) : 0.03) * 1000) / 10;
+      var curFut = w.spiritBankFutures || null;
+      var curFutMeta = curFut && app.SPIRIT_BANK_FUTURES ? app.SPIRIT_BANK_FUTURES.find(function (f) { return f.id === curFut.id; }) : null;
+      var spiritBankCard = '<div id="spirit-bank-card" class="stat-card" style="margin-bottom:12px;border-left:3px solid #F6DF87;">' +
+        '<div class="stat-row"><strong class="accent-gold">天寶靈莊 · 存靈生息與紀元商行期貨（每月初滾息交割）</strong>' +
+          '<span class="abode-lv-badge">存銀 ' + app.formatNum(bankDep) + ' 石 · 月息 ' + bankRatePct + '%</span></div>' +
+        '<div class="muted" style="margin-top:4px;">將閒置靈石存入九州天寶靈莊按月複利滾存（聚寶靈商家訓或商道認證月息升至 4.5%），亦可順應當下天地大勢「' + escHtml(eraCurObj.name) + '」押注跨宗商行期貨！</div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center;">' +
+          '<button type="button" class="btn btn-gold btn-sm" data-bank-dep="500"' + (w.money < 500 ? " disabled" : "") + '>存入 500 靈石</button>' +
+          '<button type="button" class="btn btn-gold btn-sm" data-bank-dep="2000"' + (w.money < 2000 ? " disabled" : "") + '>存入 2000 靈石</button>' +
+          '<button type="button" id="btn-bank-withdraw" class="btn btn-outline btn-sm"' + (bankDep <= 0 ? " disabled" : "") + '>全額支取 (' + app.formatNum(bankDep) + '石)</button>' +
+        '</div>' +
+        (curFut && curFutMeta
+          ? '<div style="margin-top:10px;padding:8px 10px;border:1px solid rgba(246,223,135,0.45);border-radius:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
+              '<div><strong style="color:' + curFutMeta.color + ';">持倉期票：' + escHtml(curFutMeta.name) + '</strong>' +
+                '<div class="muted" style="font-size:12px;">投入本金 ' + app.formatNum(curFut.stake) + ' 靈石（第 ' + curFut.buyYear + ' 年 ' + curFut.buyMonth + ' 月建倉 · 下月 1 日自動依天地大勢交割，亦可立即平倉）</div></div>' +
+              '<button type="button" id="btn-settle-future" class="btn btn-pink btn-sm">立即平倉交割</button>' +
+            '</div>'
+          : '<div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">' +
+              '<span class="muted" style="font-size:12px;">商行期貨下注籌碼：</span>' +
+              '<select id="sel-future-stake" style="width:auto;min-width:130px;"><option value="300">買入 300 靈石</option><option value="600">買入 600 靈石</option><option value="1200">買入 1200 靈石</option></select>' +
+            '</div>' +
+            '<div class="abode-grid" style="margin-top:8px;">' + (app.SPIRIT_BANK_FUTURES || []).map(function (ft) {
+              var isBullNow = ft.bullEras && ft.bullEras.indexOf(w.worldEra || "normal") !== -1;
+              var isBearNow = ft.bearEras && ft.bearEras.indexOf(w.worldEra || "normal") !== -1;
+              var trendBadge = isBullNow ? '<span class="rel-pill rel-pill-near">當前利多大漲</span>' : (isBearNow ? '<span class="rel-pill rel-pill-hostile">當前逆風承壓</span>' : '<span class="rel-pill">平年小幅浮動</span>');
+              return '<div class="abode-card" style="border-left:3px solid ' + ft.color + ';">' +
+                '<div><div class="stat-row"><strong style="color:' + ft.color + ';">' + escHtml(ft.name) + '</strong>' + trendBadge + '</div>' +
+                '<div class="item-card-desc" style="margin-top:4px;">' + escHtml(ft.desc) + '</div></div>' +
+                '<div class="item-card-actions"><button type="button" class="btn btn-gold btn-sm" data-bank-future="' + ft.id + '"' + (w.money < 300 ? " disabled" : "") + '>' + (w.money < 300 ? "靈石不足" : "買入此商行期票") + '</button></div>' +
+              '</div>';
+            }).join("") + '</div>') +
+      '</div>';
+
+      body = v54WorldOpsCard + v57GrandOpsCard + spiritBankCard + heartDemonCard + caravanCard + karmaCard + ghostCard + assassinCard + treasureCard + divineCard + arenaCard;
     }
 
     openSheet("秘境歷練與暗林算計", tabs + body, "expedition");
@@ -5185,7 +5266,26 @@ window.XianApp = window.XianApp || {};
                 '<div class="item-card-actions">' +
                   '<button type="button" id="btn-preach-custom-art" class="btn btn-pink btn-sm"' + (!canPreachH ? " disabled" : "") + '>' + (!hasArtLv2 ? "需自創絕學 Lv.2+" : (w.lastCustomPreachYear === w.year ? "本年已開壇傳功" : "舉辦開宗傳功大典")) + "</button>" +
                 "</div>" +
-              "</div>";
+              "</div>" +
+              (function () {
+                var allyListH = E.getEligibleAllianceSects ? E.getEligibleAllianceSects(w) : [];
+                var canRaidH = protagH.levelL >= 1 && allyListH.length > 0 && w.lastAllianceRaidYear !== w.year;
+                var allyOptsH = allyListH.map(function (al) {
+                  return '<option value="' + al.sectId + '">' + escHtml(al.name) + "（" + escHtml(al.relationLabel) + "）</option>";
+                }).join("");
+                return '<div class="abode-card">' +
+                  '<div>' +
+                    '<div class="stat-row"><strong class="accent-gold">跨宗聯盟 · 聯手共探太古界</strong><span class="abode-lv-badge">築基期 · 每年一次</span></div>' +
+                    '<div class="item-card-desc" style="margin-top:6px;">號召正式盟宗或親善達 Lv.2 以上之友宗精銳共探太古仙墟、九淵古礦或星河傳承殿，奪取高階靈紋法寶、殘圖與巨額靈石！</div>' +
+                    (allyListH.length > 0
+                      ? '<div style="margin-top:6px;"><select id="sel-alliance-sect" style="width:100%;">' + allyOptsH + "</select></div>"
+                      : '<div class="muted" style="margin-top:6px;">尚無正式盟宗或親善 Lv.2+ 友宗（可締盟或廣結他宗修士提升親善）</div>') +
+                  "</div>" +
+                  '<div class="item-card-actions">' +
+                    '<button type="button" id="btn-alliance-raid" class="btn btn-gold btn-sm"' + (!canRaidH ? " disabled" : "") + '>' + (protagH.levelL < 1 ? "需築基期以上" : (allyListH.length === 0 ? "尚無可邀盟宗" : (w.lastAllianceRaidYear === w.year ? "本年已聯探開荒" : "邀盟宗共探太古界"))) + "</button>" +
+                  "</div>" +
+                "</div>";
+              })();
             })();
           })() +
         "</div>")) +
@@ -6228,11 +6328,15 @@ window.XianApp = window.XianApp || {};
     }).join("");
     var curAllyObj = d.allyId ? E.getPerson(d.allyId) : null;
     var curSyn = (curAllyObj && E.getPartnerSynergyInfo) ? E.getPartnerSynergyInfo(curAllyObj) : null;
-    var synPillHtml = curSyn
+    var canLoverSave = !!(curAllyObj && ((curAllyObj.love || 0) >= 80 || (curAllyObj.sday || 0) >= 100 || curAllyObj.partnerId === 0 || curAllyObj.isConsortOfProtag || !!curAllyObj.specialType));
+    var saveNoteHtml = canLoverSave
+      ? '<div style="font-size:11.5px;margin-top:4px;color:' + (d.usedLoverSave ? "#A0AEC0" : "#F687B3") + ';">' + (d.usedLoverSave ? "【同心護主】本戰已替你捨身擋下一次致命劫擊" : "【同心護主就緒】主角瀕危時將自動飛身擋下致命一擊保住 25% 氣血並反震敵方！") + "</div>"
+      : "";
+    var synPillHtml = (curSyn
       ? (curSyn.tier >= 1
           ? '<div class="synergy-pill"><strong>已解鎖默契 ' + curSyn.tier + ' 階奧義 · ' + escHtml(curSyn.art.name) + '</strong>（默契 ' + Math.floor(curSyn.sday) + '）：' + escHtml(curSyn.art.desc) + "</div>"
           : '<div class="muted" style="font-size:11.5px;margin-top:4px;">當前助戰伴侶默契 ' + Math.floor(curSyn.sday) + '/100（雙修達 100／250／500 解鎖宗門連攜奧義「' + escHtml(curSyn.art.name) + '」）</div>')
-      : "";
+      : "") + saveNoteHtml;
     var allyBarHtml = !d.finished
       ? '<div class="duel-ally-bar" style="flex-direction:column;align-items:stretch;">' +
           '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
@@ -8329,6 +8433,35 @@ window.XianApp = window.XianApp || {};
       }
       if (ev.target.id === "btn-preach-custom-art") {
         if (E.preachCustomArtToLineage && E.preachCustomArtToLineage() && currentSheetMode === "abode") openAbodeModal();
+        return;
+      }
+      // v59 Delegated Controls: Tianbao Spirit Bank, Era Futures & Inter-Sect Alliance Expedition
+      var bankDepBtn = ev.target.closest("[data-bank-dep]");
+      if (bankDepBtn) {
+        var bAmt = parseInt(bankDepBtn.getAttribute("data-bank-dep"), 10) || 500;
+        if (E.bankDepositOrWithdraw && E.bankDepositOrWithdraw("deposit", bAmt) && currentSheetMode === "expedition") openExpeditionModal();
+        return;
+      }
+      if (ev.target.id === "btn-bank-withdraw") {
+        if (E.bankDepositOrWithdraw && E.bankDepositOrWithdraw("withdraw", 0) && currentSheetMode === "expedition") openExpeditionModal();
+        return;
+      }
+      var bankFutBtn = ev.target.closest("[data-bank-future]");
+      if (bankFutBtn) {
+        var fId = bankFutBtn.getAttribute("data-bank-future");
+        var fSel = $("sel-future-stake");
+        var fStake = fSel ? (parseInt(fSel.value, 10) || 300) : 300;
+        if (E.investBankFuture && E.investBankFuture(fId, fStake) && currentSheetMode === "expedition") openExpeditionModal();
+        return;
+      }
+      if (ev.target.id === "btn-settle-future") {
+        if (E.settleBankFuture && E.settleBankFuture(false) && currentSheetMode === "expedition") openExpeditionModal();
+        return;
+      }
+      if (ev.target.id === "btn-alliance-raid") {
+        var alSel = $("sel-alliance-sect");
+        var alSectId = alSel ? parseInt(alSel.value, 10) : null;
+        if (E.launchAllianceExpedition && E.launchAllianceExpedition(alSectId)) closeSheet();
         return;
       }
       if (ev.target.id === "btn-attend-fest") {

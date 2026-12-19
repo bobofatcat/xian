@@ -2229,6 +2229,9 @@ window.XianApp = window.XianApp || {};
         daoDebateChampionUntilDay: 0,
         lastImpeachmentYear: -99,
         lastCustomPreachYear: -99,
+        spiritBankDeposit: 0,
+        spiritBankFutures: null,
+        lastAllianceRaidYear: -99,
         legacyLineageIds: [],
         sectTasks: [],
         sectTaskRefreshMonth: -99,
@@ -3314,6 +3317,9 @@ window.XianApp = window.XianApp || {};
       w.daoDebateChampionUntilDay = 0;
       w.lastImpeachmentYear = -99;
       w.lastCustomPreachYear = -99;
+      w.spiritBankDeposit = Math.floor((w.spiritBankDeposit || 0) * 0.6);
+      w.spiritBankFutures = null;
+      w.lastAllianceRaidYear = -99;
       // Preserve half of prior generation's devoured soul foundation & mortal dao enlightenment as ancestral heritage
       w.soulDevourCount = Math.floor((w.soulDevourCount || 0) / 2);
       w.mortalDaoFruits = Math.floor((w.mortalDaoFruits || 0) / 2);
@@ -4493,16 +4499,19 @@ window.XianApp = window.XianApp || {};
       var destinyGroupBonus = (w.destinyMode === "harem_bloom") ? 0.40 : (w.destinyMode === "shura" ? 0.15 : 0);
       var artGroupBonus = artObjG ? ((artObjG.dualExpPct || 0) / 100 + ((artObjG.id === "spirit_bell" || artObjG.id === "dual_jade_dragon") ? 0.20 : 0)) : 0;
       var markZoneGroupBonus = ((pMarkBG.groupPct || 0) + (pZoneBG.groupPct || 0) + (elixirObjG ? (elixirObjG.dualPct || 0) : 0)) / 100;
-      var synergyMult = 1 + (partners.length - 1) * 0.14 + (style === "prop_jade" ? 0.15 : 0) + harmonyBonus + destinyGroupBonus + artGroupBonus + markZoneGroupBonus;
+      var venueCfgG = (app.INTIMATE_VENUES || []).find(function (v) { return v.id === venue; });
+      var venueGroupBonus = (venueCfgG && venueCfgG.dualBonusPct) ? (venueCfgG.dualBonusPct / 100) : 0;
+      if (venueCfgG && venueCfgG.daoWillAdd) this.adjustDaoWill(venueCfgG.daoWillAdd);
+      var synergyMult = 1 + (partners.length - 1) * 0.14 + (style === "prop_jade" ? 0.15 : 0) + harmonyBonus + destinyGroupBonus + artGroupBonus + markZoneGroupBonus + venueGroupBonus;
 
       var yangGained = 0;
       var totalExpGain = 0;
       var jadeSdayG = (w.abode && app.ABODE_UPGRADES && app.ABODE_UPGRADES.jadeBed)
         ? (app.ABODE_UPGRADES.jadeBed.sdayBonus[clamp((w.abode.jadeBedLv || 1) - 1, 0, 4)] || 0) : 0;
       var harmonySday = (w.haremHarmony || 50) >= 70 ? 5 : 0;
-      var sdayAdd = 10 + jadeSdayG + harmonySday + (style === "prop_incense" ? 6 : 0) + (artObjG ? (artObjG.sdayBonus || 0) : 0) + (elixirObjG ? (elixirObjG.sdayAdd || 0) : 0) + (pMarkBG.sdayAdd || 0) + (pZoneBG.sdayAdd || 0);
+      var sdayAdd = 10 + jadeSdayG + harmonySday + (style === "prop_incense" ? 6 : 0) + (artObjG ? (artObjG.sdayBonus || 0) : 0) + (elixirObjG ? (elixirObjG.sdayAdd || 0) : 0) + (pMarkBG.sdayAdd || 0) + (pZoneBG.sdayAdd || 0) + ((venueCfgG && venueCfgG.sdayBonus) || 0);
       if (w.worldEra === "blood_moon") sdayAdd = Math.round(sdayAdd * 1.5);
-      var loveAdd = 4 + (style === "tender" ? 3 : (style === "prop_rope" ? 2 : 0)) + (w.worldEra === "flower_banquet" ? 2 : 0) + (artObjG ? (artObjG.loveBonus || 0) : 0) + (elixirObjG ? (elixirObjG.loveAdd || 0) : 0) + (pZoneBG.loveAdd || 0);
+      var loveAdd = 4 + (style === "tender" ? 3 : (style === "prop_rope" ? 2 : 0)) + (w.worldEra === "flower_banquet" ? 2 : 0) + (artObjG ? (artObjG.loveBonus || 0) : 0) + (elixirObjG ? (elixirObjG.loveAdd || 0) : 0) + (pZoneBG.loveAdd || 0) + ((venueCfgG && venueCfgG.loveAdd) || 0);
       if (w.destinyMode === "harem_bloom") loveAdd = Math.round(loveAdd * 1.15);
       var lustAdd = 7 + (style === "dominant" ? 6 : (style === "prop_rope" ? 4 : (style === "prop_incense" ? 3 : 0))) + (artObjG && artObjG.id === "crimson_rope" ? 8 : 0) + (elixirObjG ? (elixirObjG.lustAdd || 0) : 0) + (pZoneBG.lustAdd || 0);
       if (artObjG && artObjG.id === "dragon_censer") w.haremHarmony = clamp((w.haremHarmony || 50) + 3, 0, 100);
@@ -4595,6 +4604,12 @@ window.XianApp = window.XianApp || {};
         w.stats.groupCount = (w.stats.groupCount || 0) + 1;
         w.stats.maxGroupSize = Math.max(w.stats.maxGroupSize || 0, totalCount);
       }
+      // v59 Fix: Group dual cultivation also purges accumulated pill toxicity (boosted by healer/spirit partners & venue)
+      if ((w.pillToxicity || 0) > 0) {
+        var hasDetoxPartner = partners.some(function (npD) { return npD.fami === 2 || !!npD.constitution; });
+        var grpDetox = (hasDetoxPartner ? 22 : 14) + ((venueCfgG && venueCfgG.detoxAmt) || 0);
+        w.pillToxicity = Math.max(0, Math.round((w.pillToxicity - grpDetox) * 10) / 10);
+      }
 
       var topLinks = tops.map(function (x) { return app.pLink(x); }).join("、");
       var botLinks = bottoms.map(function (x) { return app.pLink(x); }).join("、");
@@ -4632,8 +4647,8 @@ window.XianApp = window.XianApp || {};
       for (var i = 0; i < partnerIds.length; i++) {
         var npc = this.getPerson(partnerIds[i]);
         if (!npc) continue;
-        if (choice.love) npc.love = clamp(npc.love + choice.love, 0, 100);
-        if (choice.lust) npc.lust = clamp(npc.lust + choice.lust, 0, 100);
+        if (choice.love) this.adjustLove(npc, choice.love);
+        if (choice.lust) this.adjustLust(npc, choice.lust);
         if (choice.sday) npc.sday = (npc.sday || 0) + choice.sday;
       }
       if (choice.exp) w.protagonist.exp = Math.min(this.getMaxExp(w.protagonist), w.protagonist.exp + choice.exp);
@@ -4648,8 +4663,8 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var npc = this.getPerson(npcId);
       if (!npc || !choice) return;
-      if (choice.love) npc.love = clamp(npc.love + choice.love, 0, 100);
-      if (choice.lust) npc.lust = clamp(npc.lust + choice.lust, 0, 100);
+      if (choice.love) this.adjustLove(npc, choice.love);
+      if (choice.lust) this.adjustLust(npc, choice.lust);
       if (choice.sday) npc.sday = (npc.sday || 0) + choice.sday;
       if (choice.exp) w.protagonist.exp = Math.min(this.getMaxExp(w.protagonist), w.protagonist.exp + choice.exp);
       this.addLog("【枕邊私語】" + app.pLink(w.protagonist) + "與" + app.pLink(npc) + "事後溫存相依，情意更深。", {
@@ -13888,6 +13903,7 @@ window.XianApp = window.XianApp || {};
         usedAlly: false,
         usedUltimate: false,
         usedBeast: false,
+        usedLoverSave: false,
         log: ["戰鼓鳴響！" + protag.name + "（武力 " + app.formatNum(protag.atk) + "）與" + enemy.name + "（武力 " + app.formatNum(enemy.atk) + "）展開三回合仙家鬥法！"],
         finished: false,
         won: false
@@ -13990,7 +14006,7 @@ window.XianApp = window.XianApp || {};
         }
         if (ally) {
           var syn = this.getPartnerSynergyInfo(ally);
-          ally.love = clamp(ally.love + (syn && syn.key === "harmony" ? 8 : 5), 0, 100);
+          var allyLg = this.adjustLove(ally, syn && syn.key === "harmony" ? 8 : 5);
           var pureMult = (dCfgDuel.pureLoveOnly && ally.partnerId === 0) ? 1.6 : 1.0;
           if (syn && syn.tier >= 1) {
             var sArt = syn.art;
@@ -14020,7 +14036,7 @@ window.XianApp = window.XianApp || {};
           } else {
             pDmg = Math.round((basePDmg * 1.42 + ally.atk * 0.40) * pureMult);
             eDmg = Math.round(baseEDmg * 0.48);
-            note = ally.name + "瞬息掠至你身側雙劍合璧" + (pureMult > 1 ? "（一生一世純愛合擊威力 ×1.6！）" : "") + "，同時替你擋下大半反震劍氣（" + ally.name + "好感 +5 · 默契達 100 可解鎖宗門奧義）！";
+            note = ally.name + "瞬息掠至你身側雙劍合璧" + (pureMult > 1 ? "（一生一世純愛合擊威力 ×1.6！）" : "") + "，同時替你擋下大半反震劍氣（" + ally.name + "好感 +" + allyLg + " · 默契達 100 可解鎖宗門奧義）！";
           }
         } else {
           pDmg = Math.round(basePDmg * 1.35);
@@ -14208,6 +14224,24 @@ window.XianApp = window.XianApp || {};
       d.eHp = Math.max(0, d.eHp - pDmg);
       d.pHp = Math.max(0, d.pHp - eDmg);
       d.log.push("【第 " + d.round + " 合】你使出「" + moveCfg.name + "」對陣「" + eCfg.name + "」：" + note + "（敵 -" + app.formatNum(pDmg) + " / 我 -" + app.formatNum(eDmg) + "）");
+
+      // v59 System 3: Devoted Partner Emergency Shield-Save & Counter-Shock when protagonist faces lethal blow
+      if (d.pHp <= 0 && d.eHp > 0 && !d.usedLoverSave && d.allyId) {
+        var saveAlly = this.getPerson(d.allyId);
+        var isDevotedSave = !!(saveAlly && saveAlly.live && ((saveAlly.love || 0) >= 80 || (saveAlly.sday || 0) >= 100 || saveAlly.partnerId === 0 || saveAlly.isConsortOfProtag || !!saveAlly.specialType));
+        if (isDevotedSave) {
+          d.usedLoverSave = true;
+          var savedHp = Math.max(1, Math.round(d.pMaxHp * 0.25));
+          var counterDmg = Math.round(Math.max(35, saveAlly.atk * 0.48));
+          d.pHp = savedHp;
+          d.eHp = Math.max(0, d.eHp - counterDmg);
+          this.adjustLove(saveAlly, 6);
+          d.log.push("【同心護主 · 捨身擋劫】千鈞一髮之際，" + saveAlly.name + "悍然飛身擋在你身前以本命真元硬接必殺一擊，保住你 " + app.formatNum(savedHp) + " 點真元並反震敵方 -" + app.formatNum(counterDmg) + "！");
+          this.addLog("【生死同心護主】" + app.pLink(protag) + "與" + app.pLink(enemy) + "死鬥瀕危之刻，" + app.pLink(saveAlly) + "奮不顧身替你擋下致命一擊並反震強敵！", {
+            aboutProtag: true, highlight: "pink", personIds: [0, saveAlly.id, enemy.id]
+          });
+        }
+      }
 
       if (d.eHp <= 0 || d.pHp <= 0 || d.round >= d.maxRounds) {
         d.finished = true;
@@ -26580,10 +26614,11 @@ window.XianApp = window.XianApp || {};
       }
       this.syncSeenPortraits(w);
 
-      // Monthly sect-wide relationship pulse, Kyushu Market refresh, Secret Realm Phenomena, Spirit Veins & v34 Big-World Grand Events
+      // Monthly sect-wide relationship pulse, Kyushu Market refresh, Secret Realm Phenomena, Spirit Veins, Spirit Bank & v34 Big-World Grand Events
       this.refreshMarketPrices();
       this.refreshRealmPhenomenon();
       this.tickSpiritVeinsMonthly();
+      if (this.tickSpiritBankMonthly) this.tickSpiritBankMonthly();
       this.runAutonomousWorldEvent();
       if (Math.random() < 0.50) {
         this.triggerWorldGrandEvent(false);
@@ -34346,7 +34381,7 @@ window.XianApp = window.XianApp || {};
           if (ch && ch.act === "feast") {
             Engine.addReputation("allure", 10);
             Engine.addReputation("righteous", 6);
-            if (admirer && admirer.live) admirer.love = clamp(admirer.love + 8, 0, 100);
+            if (admirer && admirer.live) Engine.adjustLove(admirer, 8);
             Engine.addLog("【揭榜酬宴】" + app.pLink(protag) + "於玉京台擺開仙釀長席與同道把酒論道，聲名與艷名更盛！", {
               aboutProtag: true, highlight: "gold", personIds: admirer ? [0, admirer.id] : [0]
             });
@@ -34373,6 +34408,332 @@ window.XianApp = window.XianApp || {};
       this.emit("toast", dataUrl ? ("已為 " + p.name + " 套用本機自訂立繪（已離線存入存檔）！") : ("已還原 " + p.name + " 預設仙途立繪！"));
       this.emit("tick", this.world);
       return true;
+    },
+
+    // --- v59 System 1: Tianbao Spirit Bank Deposits & Era Futures Investment ---
+    getSpiritBankInterestRate: function (world) {
+      var w = world || this.world;
+      if (!w) return 0.03;
+      var hasMerchantPerk = (w.clanDoctrine === "merchant_clan") || (w.daoCerts && (w.daoCerts.merchant || 0) >= 1);
+      return hasMerchantPerk ? 0.045 : 0.03;
+    },
+
+    bankDepositOrWithdraw: function (mode, amount) {
+      var w = this.world;
+      if (!w || !w.protagonist) return false;
+      var curDep = Math.max(0, Math.floor(w.spiritBankDeposit || 0));
+      if (mode === "deposit") {
+        var amtD = Math.floor(amount || 0);
+        if (amtD < 200) {
+          this.emit("toast", "天寶靈莊起存額為 200 靈石！");
+          return false;
+        }
+        if (w.money < amtD) {
+          this.emit("toast", "隨身靈石不足（需 " + amtD + " 靈石）！");
+          return false;
+        }
+        w.money -= amtD;
+        w.spiritBankDeposit = curDep + amtD;
+        this.addLog("【天寶靈莊存儲】" + app.pLink(w.protagonist) + "將 " + amtD + " 靈石存入天寶靈莊生息（當前本金 " + app.formatNum(w.spiritBankDeposit) + " 靈石，月息 " + Math.round(this.getSpiritBankInterestRate(w) * 1000) / 10 + "%）。", {
+          aboutProtag: true, highlight: "gold", personIds: [0]
+        });
+        this.emit("toast", "成功存入 " + amtD + " 靈石至天寶靈莊！");
+        app.Audio.chime();
+        this.emit("tick", w);
+        return true;
+      }
+      if (curDep <= 0) {
+        this.emit("toast", "天寶靈莊目前並無存銀可供支取！");
+        return false;
+      }
+      var amtW = amount ? Math.min(curDep, Math.max(1, Math.floor(amount))) : curDep;
+      w.spiritBankDeposit = curDep - amtW;
+      w.money += amtW;
+      this.addLog("【天寶靈莊提款】" + app.pLink(w.protagonist) + "自天寶靈莊提取 " + app.formatNum(amtW) + " 靈石入囊（莊內尚餘 " + app.formatNum(w.spiritBankDeposit) + " 靈石）。", {
+        aboutProtag: true, highlight: "gold", personIds: [0]
+      });
+      this.emit("toast", "已自天寶靈莊提取 " + app.formatNum(amtW) + " 靈石！");
+      app.Audio.click();
+      this.emit("tick", w);
+      return true;
+    },
+
+    investBankFuture: function (futureId, stake) {
+      var w = this.world;
+      if (!w || !w.protagonist) return false;
+      if (w.spiritBankFutures) {
+        this.emit("toast", "目前已有未結算的商行期貨持倉，請待次月自動結算或先手動平倉！");
+        return false;
+      }
+      var cfg = (app.SPIRIT_BANK_FUTURES || []).find(function (f) { return f.id === futureId; });
+      if (!cfg) return false;
+      var amt = Math.max(300, Math.floor(stake || 300));
+      if (w.money < amt) {
+        this.emit("toast", "隨身靈石不足（下單需 " + amt + " 靈石）！");
+        return false;
+      }
+      w.money -= amt;
+      w.spiritBankFutures = {
+        id: cfg.id,
+        stake: amt,
+        buyYear: w.year,
+        buyMonth: w.month
+      };
+      this.addLog("【天寶期貨建倉】" + app.pLink(w.protagonist) + "斥資 " + amt + " 靈石買入「" + cfg.name + "」期票，靜待下月初依天地大勢交割盈虧！", {
+        aboutProtag: true, highlight: "gold", personIds: [0]
+      });
+      this.emit("toast", "已買入「" + cfg.name + "」" + amt + " 靈石期貨！");
+      app.Audio.chime();
+      this.emit("tick", w);
+      return true;
+    },
+
+    settleBankFuture: function (isAuto) {
+      var w = this.world;
+      if (!w || !w.protagonist || !w.spiritBankFutures) return null;
+      var pos = w.spiritBankFutures;
+      var cfg = (app.SPIRIT_BANK_FUTURES || []).find(function (f) { return f.id === pos.id; }) || (app.SPIRIT_BANK_FUTURES && app.SPIRIT_BANK_FUTURES[0]);
+      if (!cfg) { w.spiritBankFutures = null; return null; }
+      var eraId = w.worldEra || "normal";
+      var eraMeta = (app.WORLD_ERAS && app.WORLD_ERAS[eraId]) || { name: "仙界安瀾" };
+      var ratePct = 0;
+      if (cfg.bullEras && cfg.bullEras.indexOf(eraId) !== -1) {
+        ratePct = randInt(45, 72);
+      } else if (cfg.bearEras && cfg.bearEras.indexOf(eraId) !== -1) {
+        ratePct = -randInt(18, 30);
+      } else {
+        ratePct = randInt(-8, 24);
+      }
+      var payout = Math.max(0, Math.round(pos.stake * (1 + ratePct / 100)));
+      var profit = payout - pos.stake;
+      w.money += payout;
+      w.spiritBankFutures = null;
+      this.addLog("【天寶期貨交割 · " + cfg.name + "】受當下「" + eraMeta.name + "」行市牽動，期票報收 " + (ratePct >= 0 ? "+" : "") + ratePct + "%，交割回籠 " + app.formatNum(payout) + " 靈石（淨" + (profit >= 0 ? ("盈 +" + app.formatNum(profit)) : ("虧 " + app.formatNum(profit))) + " 靈石）！", {
+        aboutProtag: true, highlight: profit >= 0 ? "gold" : "danger", personIds: [0]
+      });
+      if (!isAuto) {
+        this.emit("toast", cfg.name + " 平倉交割：" + (profit >= 0 ? ("淨盈 +" + profit) : ("淨虧 " + profit)) + " 靈石！");
+        app.Audio.chime();
+        this.emit("tick", w);
+      }
+      return { ok: true, profit: profit, payout: payout, ratePct: ratePct, futureName: cfg.name, eraName: eraMeta.name };
+    },
+
+    tickSpiritBankMonthly: function () {
+      var w = this.world;
+      if (!w || !w.protagonist) return;
+      var dep = Math.floor(w.spiritBankDeposit || 0);
+      if (dep >= 200) {
+        var rate = this.getSpiritBankInterestRate(w);
+        var interest = Math.max(6, Math.round(dep * rate));
+        w.spiritBankDeposit = dep + interest;
+        this.addLog("【天寶靈莊月息】靈莊本金自動滾存月息（" + (Math.round(rate * 1000) / 10) + "%），獲利 +" + app.formatNum(interest) + " 靈石（累計本金 " + app.formatNum(w.spiritBankDeposit) + " 石）！", {
+          aboutProtag: true, highlight: "gold", personIds: [0]
+        });
+      }
+      if (w.spiritBankFutures) {
+        var boughtM = w.spiritBankFutures.buyYear * 12 + w.spiritBankFutures.buyMonth;
+        var curM = w.year * 12 + w.month;
+        if (curM > boughtM) {
+          this.settleBankFuture(true);
+        }
+      }
+    },
+
+    // --- v59 System 2: Inter-Sect Alliance Joint Expedition to Primordial Realms ---
+    getEligibleAllianceSects: function (world) {
+      var w = world || this.world;
+      var protag = w && w.protagonist;
+      if (!w || !protag || protag.fami === 9) return [];
+      var mySect = protag.fami;
+      var mapSeen = {};
+      var res = [];
+      var dips = w.sectDiplomacy || [];
+      for (var i = 0; i < dips.length; i++) {
+        var d = dips[i];
+        if (d.type !== "alliance") continue;
+        var other = (d.sectA === mySect) ? d.sectB : (d.sectB === mySect ? d.sectA : null);
+        if (other !== null && other !== 9 && app.SECTS[other] && !mapSeen[other]) {
+          mapSeen[other] = true;
+          res.push({ sectId: other, name: app.SECTS[other].name, relationLabel: "正式盟宗" });
+        }
+      }
+      var listS = app.SECT_LIST || [];
+      for (var j = 0; j < listS.length; j++) {
+        var fid = listS[j];
+        if (fid === mySect || fid === 9 || mapSeen[fid] || !app.SECTS[fid]) continue;
+        var af = this.getSectAffinity ? this.getSectAffinity(fid, w) : { tier: 0 };
+        if (af && af.tier >= 2) {
+          mapSeen[fid] = true;
+          res.push({ sectId: fid, name: app.SECTS[fid].name, relationLabel: "親善友宗 Lv." + af.tier });
+        }
+      }
+      return res;
+    },
+
+    launchAllianceExpedition: function (targetSectId) {
+      var w = this.world;
+      var protag = w && w.protagonist;
+      if (!w || !protag) return false;
+      if (this.isProtagRestricted(w)) {
+        this.emit("toast", "身受囚禁或爐鼎禁制，暫無法率眾共探太古界！");
+        return false;
+      }
+      if (protag.fami === 9) {
+        this.emit("toast", "散修尚無宗門盟約，請先拜入仙門或開山立派！");
+        return false;
+      }
+      if (protag.levelL < 1) {
+        this.emit("toast", "跨宗聯手開荒太古界極為兇險，需達築基期以上方可參與！");
+        return false;
+      }
+      if (w.lastAllianceRaidYear === w.year) {
+        this.emit("toast", "本年度已發起過跨宗聯盟太古開荒，請待來年休整再行！");
+        return false;
+      }
+      var allies = this.getEligibleAllianceSects(w);
+      if (allies.length === 0) {
+        this.emit("toast", "本宗目前尚無正式盟宗，亦無親善達 Lv.2 以上之友好仙門可邀同行！");
+        return false;
+      }
+      var chosenAlly = allies.find(function (a) { return a.sectId === targetSectId; }) || allies[0];
+      var allySectId = chosenAlly.sectId;
+      var allySectName = chosenAlly.name;
+      var mySectName = this.getProtagSectName(w);
+      var realmMeta = pick(app.ALLIANCE_REALMS || [{ id: "primordial_palace", name: "太古仙墟 · 鎮魔主殿", desc: "太古遺殿禁制重重。" }]);
+      var leaderCands = this.getAllPersons().filter(function (x) {
+        return !x.isProtagonist && x.live && !x.fly && x.fami === allySectId && x.age >= 18 && !x.isCauldron && !this.isNpcAbducted(x);
+      }.bind(this)).sort(function (a, b) { return b.levelL - a.levelL || (b.job || 0) - (a.job || 0); });
+      var allyLead = leaderCands.length ? leaderCands[0] : null;
+      if (allyLead && !allyLead.known) {
+        allyLead.known = true;
+      }
+      w.lastAllianceRaidYear = w.year;
+
+      var tierR = Math.max(1, protag.levelL);
+      var goldHaul = 450 + tierR * 190;
+      var expHaul = Math.round(this.getMaxExp(protag) * 0.14);
+      var choices = [
+        { label: "合陣直破主殿（正道聯手）", desc: "必獲高階靈紋法寶 ×1 · 上古殘圖 +1 · 宗門貢獻 +180 · 盟宗領隊好感大增", act: "assault" },
+        { label: "分路包抄清剿古礦（大舉聚財）", desc: "奪靈石 +" + goldHaul + " · 器魂石 +4 · 隨機鑄劍靈材 ×2（25%遭礦煞輕傷）", act: "mine" },
+        { label: "趁亂暗截太古秘匣（險中獨吞）", desc: "獨吞雙倍靈石 +" + Math.round(goldHaul * 1.65) + " · 破甲天雷符 +1 · 魔威 +8（35%遭盟宗撞破反目）", act: "skim" }
+      ];
+
+      this.queueModal({
+        type: "choices",
+        dedupKey: "alliance_raid_" + w.year,
+        bypassCooldown: true,
+        title: "跨宗聯盟開荒 · " + mySectName + " × " + allySectName + " 共探【" + realmMeta.name + "】",
+        body: "你以" + mySectName + "代表身份發出傳訊令符，邀得" + chosenAlly.relationLabel + "「" + allySectName + "」" +
+          (allyLead ? ("由強者「" + allyLead.name + "」（" + app.getRealmText(allyLead.levelL, allyLead.levelS) + "）親率精銳") : "派出宗門精銳") +
+          "會師於【" + realmMeta.name + "】外圍。\n\n" + realmMeta.desc + "\n\n眼前古陣禁制已現一絲縫隙，雙方正待你定奪本次聯手開荒之策：",
+        choices: choices,
+        onChoice: function (ch) {
+          if (ch && ch.act === "assault") {
+            var eq = app.createRandomEquipment(clamp(protag.levelL + 1, 2, 7));
+            w.equips.push(eq);
+            w.treasureMapShards = (w.treasureMapShards || 0) + 1;
+            w.sectContribution = (w.sectContribution || 0) + 180;
+            protag.exp = Math.min(Engine.getMaxExp(protag), protag.exp + expHaul);
+            if (allyLead && allyLead.live) {
+              Engine.adjustLove(allyLead, 12);
+              allyLead.sday = (allyLead.sday || 0) + 15;
+            }
+            Engine.addReputation("righteous", 6);
+            Engine.addLog("【跨宗聯探大捷】" + app.pLink(protag) + "率隊與" + allySectName + (allyLead ? ("強者" + app.pLink(allyLead)) : "") + "合陣攻克「" + realmMeta.name + "」，奪得法寶「" + eq.name + "」、上古殘圖 +1 與貢獻 +180！", {
+              aboutProtag: true, highlight: "gold", personIds: allyLead ? [0, allyLead.id] : [0]
+            });
+          } else if (ch && ch.act === "mine") {
+            w.money += goldHaul;
+            w.spiritDust = (w.spiritDust || 0) + 4;
+            var oreIdx = randInt(0, Math.max(0, (app.ORES || []).length - 1));
+            if (w.ores && w.ores[oreIdx] !== undefined) w.ores[oreIdx] += 2;
+            var injuredM = Math.random() < 0.25;
+            if (injuredM) {
+              protag.atk = Math.max(10, Math.round(protag.atk * 0.85));
+            }
+            if (allyLead && allyLead.live) Engine.adjustLove(allyLead, 6);
+            Engine.addLog("【跨宗聯探掃礦】" + app.pLink(protag) + "與" + allySectName + "分路抄掠「" + realmMeta.name + "」，滿載靈石 +" + goldHaul + "、器魂石 +4 與靈材歸返" + (injuredM ? "（突圍時遭礦煞震傷少許真元）" : "") + "！", {
+              aboutProtag: true, highlight: "gold", personIds: allyLead ? [0, allyLead.id] : [0]
+            });
+          } else {
+            var bigGold = Math.round(goldHaul * 1.65);
+            w.money += bigGold;
+            if (!w.talismans) w.talismans = { break_armor: 0, vajra_shield: 0, soul_bind: 0, void_escape: 0 };
+            w.talismans.break_armor = (w.talismans.break_armor || 0) + 1;
+            Engine.addReputation("demonic", 8);
+            var caughtS = Math.random() < 0.35;
+            if (caughtS && allyLead && allyLead.live) {
+              Engine.adjustLove(allyLead, -24);
+              if (allyLead.enemyIds.indexOf(0) === -1) allyLead.enemyIds.push(0);
+              Engine.addLog("【跨宗暗截敗露】" + app.pLink(protag) + "於「" + realmMeta.name + "」趁亂獨吞靈石 +" + bigGold + " 與破甲天雷符，卻不慎被" + app.pLink(allyLead) + "當場撞破，雙方翻臉結怨！", {
+                aboutProtag: true, highlight: "danger", personIds: [0, allyLead.id]
+              });
+            } else {
+              Engine.addLog("【跨宗暗截得手】" + app.pLink(protag) + "於「" + realmMeta.name + "」混戰中不動聲色將秘匣收入私囊，獨吞靈石 +" + bigGold + " 與破甲天雷符 +1，神不知鬼不覺！", {
+                aboutProtag: true, highlight: "gold", personIds: [0]
+              });
+            }
+          }
+          app.Audio.chime();
+          Engine.emit("tick", w);
+        }
+      });
+      return true;
+    },
+
+    // --- v59 System 4: Multi-Generation Clan Bloodline Tree Data Builder ---
+    getBloodlineTreeData: function (world) {
+      var w = world || this.world;
+      var protag = w && w.protagonist;
+      if (!w || !protag) return { ancestors: [], protag: null, spouses: [], children: [], grandchildrenCount: 0 };
+      var all = this.getAllPersons();
+      var spouses = [];
+      for (var i = 0; i < all.length; i++) {
+        var sp = all[i];
+        if (!sp.isProtagonist && (sp.partnerId === 0 || sp.isConsortOfProtag)) {
+          spouses.push(sp);
+        }
+      }
+      spouses.sort(function (a, b) {
+        return (b.partnerId === 0 ? 1 : 0) - (a.partnerId === 0 ? 1 : 0) || (b.love || 0) - (a.love || 0);
+      });
+
+      var childIds = {};
+      var childrenNodes = [];
+      for (var j = 0; j < all.length; j++) {
+        var c = all[j];
+        if (!c.isProtagonist && c.parents && c.parents.indexOf(0) !== -1) {
+          childIds[c.id] = true;
+          var cSpouse = (c.partnerId !== null && c.partnerId !== undefined && c.partnerId !== 0) ? this.getPerson(c.partnerId) : null;
+          childrenNodes.push({
+            person: c,
+            spouse: cSpouse,
+            offspring: []
+          });
+        }
+      }
+      var gcCount = 0;
+      for (var g = 0; g < all.length; g++) {
+        var gc = all[g];
+        if (!gc.isProtagonist && gc.parents && gc.parents.length && !childIds[gc.id]) {
+          for (var cn = 0; cn < childrenNodes.length; cn++) {
+            if (gc.parents.indexOf(childrenNodes[cn].person.id) !== -1) {
+              childrenNodes[cn].offspring.push(gc);
+              gcCount++;
+              break;
+            }
+          }
+        }
+      }
+      return {
+        generation: w.generation || 1,
+        ancestors: (w.ancestors || []).slice(),
+        protag: protag,
+        spouses: spouses,
+        children: childrenNodes,
+        grandchildrenCount: gcCount
+      };
     },
 
     // --- Offline Multi-Slot Save / Load / Export / Import ---
@@ -34757,6 +35118,9 @@ window.XianApp = window.XianApp || {};
       if (parsed.daoDebateChampionUntilDay === undefined) parsed.daoDebateChampionUntilDay = 0;
       if (parsed.lastImpeachmentYear === undefined) parsed.lastImpeachmentYear = -99;
       if (parsed.lastCustomPreachYear === undefined) parsed.lastCustomPreachYear = -99;
+      if (parsed.spiritBankDeposit === undefined) parsed.spiritBankDeposit = 0;
+      if (parsed.spiritBankFutures === undefined) parsed.spiritBankFutures = null;
+      if (parsed.lastAllianceRaidYear === undefined) parsed.lastAllianceRaidYear = -99;
       if (parsed.sword && parsed.sword.thunderRank === undefined) parsed.sword.thunderRank = 0;
       if (parsed.stats) {
         if (parsed.stats.eraCalamityCount === undefined) parsed.stats.eraCalamityCount = 0;
