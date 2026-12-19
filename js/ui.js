@@ -1582,12 +1582,8 @@ window.XianApp = window.XianApp || {};
         var canInviteAbode = p.live && !p.fly && p.age >= 16 && !isPermRes && !isGuestRes && !p.isCauldron && !isAbd && !(E.isMarriedToOther && E.isMarriedToOther(p)) && !isFoeOfProtag;
         var canSpar = p.live && !p.fly && p.age >= 16 && !p.isCauldron && !isAbd && !isFoeOfProtag;
         var canReqIntro = p.live && !p.fly && p.age >= 16 && !p.specialType && !p.isCauldron && !isAbd && !isFoeOfProtag && p.love >= 75;
-        var activeProtagDiscs = E.getActiveDisciples ? E.getActiveDisciples(w.protagonist, w) : [];
-        var activeNpcDiscs = E.getActiveDisciples ? E.getActiveDisciples(p, w) : [];
-        var canRecruit = p.live && !p.fly && w.protagonist.levelL >= 1 && activeProtagDiscs.length < 4 &&
-          p.masterId === null && p.id !== w.protagonist.masterId && p.job < 2 && activeNpcDiscs.length === 0 &&
-          !(E.isMarriedToOther && E.isMarriedToOther(p)) && p.levelL < w.protagonist.levelL && p.partnerId !== 0 && !p.isConsortOfProtag &&
-          !p.isCauldron && !isAbd && !p.specialType && !isBloodKinP && !isFoeOfProtag && p.love >= 40;
+        var recElig = E.canRecruitDisciple ? E.canRecruitDisciple(p, w) : { ok: false };
+        var canRecruit = !!(recElig && recElig.ok);
         var appElig = E.canApprenticeTarget ? E.canApprenticeTarget(p, w) : { ok: false };
         var canApprentice = !!(appElig && appElig.ok);
         var appBd = (canApprentice && E.getApprenticeBreakdown) ? E.getApprenticeBreakdown(p, w) : { chance: 0, notes: [] };
@@ -4376,10 +4372,17 @@ window.XianApp = window.XianApp || {};
           "</div>"
         : "";
 
+      var curHalfYH = w.year * 2 + (w.month >= 7 ? 1 : 0);
+      var canFestH = w.lastSectFestHalfYear !== curHalfYH;
+      var curSeasonH = w.year * 4 + Math.floor((w.month - 1) / 3);
       var myActiveDiscsH = E.getActiveDisciples ? E.getActiveDisciples(protagH, w) : [];
+      var canDiscShurabaH = myActiveDiscsH.length > 0 && w.lastDiscipleShurabaQuarter !== curSeasonH;
       var disciplesHallCard = myActiveDiscsH.length > 0
         ? '<div class="master-action-bar" style="margin-bottom:12px;">' +
-            '<h4>座下門徒閣 · 親傳弟子（' + myActiveDiscsH.length + '/4 位）</h4>' +
+            '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:6px;">' +
+              '<h4 style="margin:0;">座下門徒閣 · 親傳弟子（' + myActiveDiscsH.length + '/4 位）</h4>' +
+              '<button type="button" id="btn-disciple-shuraba" class="btn btn-pink btn-xs"' + (!canDiscShurabaH ? " disabled" : "") + '>' + (canDiscShurabaH ? "召集門徒夜話檢閱（每季）" : "本季已夜話檢閱") + "</button>" +
+            "</div>" +
             '<div style="display:flex;flex-direction:column;gap:6px;">' +
               myActiveDiscsH.map(function (d) {
                 var canGD = d.levelL >= 1 && (d.levelL >= protagH.levelL || d.levelL >= 3);
@@ -4390,7 +4393,7 @@ window.XianApp = window.XianApp || {};
                   '<div><span class="p-link" data-pid="' + d.id + '">' + escHtml(d.name) + '</span> <span class="muted">· ' + app.getRealmText(d.levelL, d.levelS) + escHtml(trNameH) + ' · 好感 ' + Math.floor(d.love) + '</span></div>' +
                   '<div style="display:flex;flex-wrap:wrap;gap:5px;">' +
                     '<button type="button" class="btn btn-gold btn-xs" data-mentor-disc="impart:' + d.id + '">傳功 (100靈石)</button>' +
-                    '<button type="button" class="btn btn-outline btn-xs" data-mentor-disc="errand:' + d.id + '">派徒歷練</button>' +
+                    '<button type="button" class="btn btn-outline btn-xs" data-mentor-disc="errand:' + d.id + '">差遣歷練／代務</button>' +
                     (unArtObj ? '<button type="button" class="btn btn-gold btn-xs" data-pass-art="' + unArtObj.id + ":" + d.id + '">傳授絕學</button>' : "") +
                     (canGD ? '<button type="button" class="btn btn-secondary btn-xs" data-grad-disc="' + d.id + '">主持出師</button>' : "") +
                   "</div></div>";
@@ -4398,9 +4401,18 @@ window.XianApp = window.XianApp || {};
             "</div></div>"
         : "";
 
-      var curHalfYH = w.year * 2 + (w.month >= 7 ? 1 : 0);
-      var canFestH = w.lastSectFestHalfYear !== curHalfYH;
-      var curSeasonH = w.year * 4 + Math.floor((w.month - 1) / 3);
+      var legacyContactsH = (w.generation >= 2 && w.legacyLineageIds && w.legacyLineageIds.length > 0)
+        ? w.legacyLineageIds.map(function (lid) { return E.getPerson(lid); }).filter(function (lp) { return lp && lp.live && !lp.fly; })
+        : [];
+      var legacyStripHtml = legacyContactsH.length > 0
+        ? '<div class="stat-card" style="margin-bottom:12px;border-color:rgba(246,223,135,0.45);">' +
+            '<strong class="accent-gold">先親門派遺脈故舊（第 ' + w.generation + ' 代承脈護道）</strong>' +
+            '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;">' +
+              legacyContactsH.map(function (lp) {
+                return '<span class="mini-pill"><span class="p-link" data-pid="' + lp.id + '">' + escHtml(lp.name) + '</span>（' + escHtml(E.getSectJobText(lp)) + ' · 好感 ' + Math.floor(lp.love || 0) + '）</span>';
+              }).join("") +
+            "</div></div>"
+        : "";
       var rogueCardsHtml = "";
       if (isRogueH) {
         var canBmH = w.lastRogueBmMonth !== curMonthH;
@@ -4462,6 +4474,7 @@ window.XianApp = window.XianApp || {};
           '<div class="muted" style="margin-top:4px;">晉升路徑：於「宗門任務堂 → 職位晉升」累積任務與貢獻，依序晉升長老（解鎖開壇講道）→ 核心長老（高階歲俸）→ 宗主（執掌政令）；亦可拜師大能、改投他宗、歸隱散修或開山建宗！</div>' +
         "</div>" +
         daoStatusBar +
+        legacyStripHtml +
         masterQuickCard +
         disciplesHallCard +
         (isRogueH ? rogueCardsHtml : (
@@ -4500,6 +4513,45 @@ window.XianApp = window.XianApp || {};
               '<button type="button" id="btn-decree-crusade" class="btn btn-danger btn-sm"' + (!canDecree ? " disabled" : "") + '>' + (isDemonH ? "頒布血海征伐令" : "頒布魔域討伐令") + '</button>' +
             "</div>" +
           "</div>" +
+
+          (function () {
+            var isCoreH = (protagH.job || 0) >= 2;
+            var canTribH = isCoreH && w.lastTribunalQuarter !== curSeasonH;
+            var canQuotaH = isCoreH && w.lastQuotaHalfYear !== curHalfYH;
+            var canCalH = protagH.levelL >= 3 && (w.year - (w.lastCalamityYear || -99)) >= 3;
+            return '<div class="abode-card">' +
+              '<div>' +
+                '<div class="stat-row"><strong class="accent-gold">執法堂升堂審判</strong><span class="abode-lv-badge">核心長老以上 · 每季一次</span></div>' +
+                '<div class="item-card-desc" style="margin-top:6px;">審理門內違紀大案：可秉公嚴辦樹威、暗中罰沒私吞、收心培植派系、嫁禍政敵或秘密納為私鼎！</div>' +
+                (!isCoreH ? '<div class="muted" style="margin-top:6px;">尚未解鎖（需晉升核心長老或宗主）</div>' : "") +
+              "</div>" +
+              '<div class="item-card-actions">' +
+                '<button type="button" id="btn-sect-tribunal" class="btn btn-gold btn-sm"' + (!canTribH ? " disabled" : "") + '>' + (!isCoreH ? "需核心長老以上" : (canTribH ? "升堂主持審判" : "本季已審結")) + "</button>" +
+              "</div>" +
+            "</div>" +
+
+            '<div class="abode-card">' +
+              '<div>' +
+                '<div class="stat-row"><strong class="accent-jade">靈脈配額核發</strong><span class="abode-lv-badge">核心長老以上 · 每半年一次</span></div>' +
+                '<div class="item-card-desc" style="margin-top:6px;">拍板山門半年靈脈分紅：公允分派廣收門心、傾斜道侶與門徒助其暴漲，或暗截三成靈髓中飽私囊！</div>' +
+                (!isCoreH ? '<div class="muted" style="margin-top:6px;">尚未解鎖（需晉升核心長老或宗主）</div>' : "") +
+              "</div>" +
+              '<div class="item-card-actions">' +
+                '<button type="button" id="btn-sect-quota" class="btn btn-gold btn-sm"' + (!canQuotaH ? " disabled" : "") + '>' + (!isCoreH ? "需核心長老以上" : (canQuotaH ? "主持配額分配" : "本半年已核發")) + "</button>" +
+              "</div>" +
+            "</div>" +
+
+            '<div class="abode-card">' +
+              '<div>' +
+                '<div class="stat-row"><strong class="accent-red">山門長生大劫</strong><span class="abode-lv-badge">元嬰期以上 · 每3年一次</span></div>' +
+                '<div class="item-card-desc" style="margin-top:6px;">感應魔軍圍山、妖潮叩關或上界強徵血貢：親祭大陣死戰護宗、重金斡旋消災，或趁亂捲庫叛逃！</div>' +
+                (protagH.levelL < 3 ? '<div class="muted" style="margin-top:6px;">尚未解鎖（需修至元嬰期以上）</div>' : "") +
+              "</div>" +
+              '<div class="item-card-actions">' +
+                '<button type="button" id="btn-sect-calamity" class="btn btn-danger btn-sm"' + (!canCalH ? " disabled" : "") + '>' + (protagH.levelL < 3 ? "需元嬰期以上" : (canCalH ? "探察並應對山門大劫" : "劫數平息冷卻中")) + "</button>" +
+              "</div>" +
+            "</div>";
+          })() +
         "</div>")) +
         festSectionHtml +
         '<div class="profile-section"><h4>改換門庭 · 申請轉投他宗或歸隱散修</h4>' +
@@ -6695,6 +6747,26 @@ window.XianApp = window.XianApp || {};
         return;
       }
 
+      if (ev.target.id === "btn-sect-tribunal") {
+        if (E.triggerSectTribunal && E.triggerSectTribunal()) closeSheet();
+        return;
+      }
+
+      if (ev.target.id === "btn-sect-quota") {
+        if (E.allocateSectQuota && E.allocateSectQuota()) closeSheet();
+        return;
+      }
+
+      if (ev.target.id === "btn-sect-calamity") {
+        if (E.triggerSectCalamity && E.triggerSectCalamity(true)) closeSheet();
+        return;
+      }
+
+      if (ev.target.id === "btn-disciple-shuraba") {
+        if (E.triggerDiscipleShuraba && E.triggerDiscipleShuraba(true)) closeSheet();
+        return;
+      }
+
       // 9. v9 Delegated Controls: Kyushu Map, Manuals, Refine/Salvage, Tactical Duel, Live Auction, Reading Theme, Family Filter
       var mapNode = ev.target.closest("[data-map-sect]");
       if (mapNode) {
@@ -7052,7 +7124,8 @@ window.XianApp = window.XianApp || {};
       if (mDisc) {
         var mdParts = mDisc.getAttribute("data-mentor-disc").split(":");
         E.mentorDisciple(parseInt(mdParts[1], 10), mdParts[0]);
-        if (currentSheetMode === "person") openPersonModal(currentSheetArg);
+        if (E.world && E.world.pendingModals && E.world.pendingModals.length > 0) closeSheet();
+        else if (currentSheetMode === "person") openPersonModal(currentSheetArg);
         else if (currentSheetMode === "abode") openAbodeModal();
         return;
       }

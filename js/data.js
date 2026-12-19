@@ -505,7 +505,11 @@ window.XianApp = window.XianApp || {};
     { id: "cheat_death_once",    name: "向天奪壽",   desc: "完成燃燒壽元衝關、古窟奪壽或如期償清天道血契",      reward: { money: 1200, danId: 13, danQty: 1 }, rewardText: "1200 靈石、仙靈延壽丹 ×1" },
     { id: "story_cg_collector",  name: "浮世仙途卷", desc: "收錄或鑑賞全部 6 張原創修仙劇情 CG 畫卷",          reward: { yang: 2, money: 1000 }, rewardText: "陽氣 +2、1000 靈石" },
     { id: "sect_sovereign",      name: "登臨宗首",   desc: "憑宗門晉升大典、問劍奪權或開山立派榮登一宗之主大位", reward: { yang: 3, money: 2200 }, rewardText: "陽氣 +3、2200 靈石" },
-    { id: "grand_lineage",       name: "薪火相傳",   desc: "完成一次「青出於藍」出師大典，且親手將座下弟子培養出師", reward: { money: 1800, dust: 5 }, rewardText: "1800 靈石、器魂石 +5" }
+    { id: "grand_lineage",       name: "薪火相傳",   desc: "完成一次「青出於藍」出師大典，且親手將座下弟子培養出師", reward: { money: 1800, dust: 5 }, rewardText: "1800 靈石、器魂石 +5" },
+    { id: "tribunal_arbiter",    name: "執法鐵面",   desc: "身居核心長老或宗主高位，於執法堂親自主持審判達 3 次", reward: { money: 1600, dust: 4 }, rewardText: "1600 靈石、器魂石 +4" },
+    { id: "calamity_savior",     name: "護宗砥柱",   desc: "於長生劫難或宗門浩劫中親祭護山大陣浴血護宗力挽狂瀾", reward: { yang: 2, money: 2600 }, rewardText: "陽氣 +2、2600 靈石" },
+    { id: "disciple_dynasty",    name: "桃李成林",   desc: "累計遣派座下親傳弟子代師執務或下山歷練達 5 次", reward: { money: 1500, dust: 3 }, rewardText: "1500 靈石、器魂石 +3" },
+    { id: "lineage_legacy",      name: "薪火長傳",   desc: "於輪迴繼承中承接先親師門故舊遺澤，延續不朽仙脈", reward: { yang: 2, money: 1800 }, rewardText: "陽氣 +2、1800 靈石" }
   ];
 
   // 10-Sect Affinity Perks (3 tiers based on total love sum across living known members of each sect)
