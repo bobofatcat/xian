@@ -48,8 +48,9 @@ window.XianApp = window.XianApp || {};
 
     switch (fami) {
       case 0: { // Hehuan Sect
+        var hhPeer = (protag && protag.fami === 0) ? "同門" : "合歡宗友人";
         var hh = [
-          { text: pn + "與同門" + nn + "徹夜品茗閒談，交流修仙界美男榜排位與雙修心得，相處甚歡", love: 5, lust: 3 },
+          { text: pn + "與" + hhPeer + nn + "徹夜品茗閒談，交流修仙界美男榜排位與雙修心得，相處甚歡", love: 5, lust: 3 },
           { text: nn + "向" + pn + "借閱了幾本頗為精妙的雙修秘錄，兩人挨肩品評，氣氛漸趨曖昧", love: 6, lust: 5 },
           { text: nn + "帶" + pn + "前往花燈畫舫同遊，夜色水波裡指尖相觸，令" + nn + "眼底多了幾分眷戀", love: 7, lust: 6 },
           { text: nn + "將一枚新煉的合歡薰香贈予" + pn + "，笑言下次修煉時可點在帳中助興", love: 5, lust: 5 }
@@ -145,19 +146,26 @@ window.XianApp = window.XianApp || {};
     }
   };
 
-  // Disciple / child teaching event templates (act5)
+  // Disciple / child teaching event templates (act5) — strictly non-romantic for minors & protagonist's blood kin!
   app.getTeachEvent = function (protag, disciple) {
     var pn = app.pLink(protag);
     var dn = app.pLink(disciple);
-    var pool = [
-      { text: pn + "細心教導" + dn + "修煉心法，對方悟性極佳，靈氣精進不少", love: 5, lust: 2, exp: 320 },
-      { text: pn + "在演武場指點" + dn + "練習海潮劍法，一招一式頗具章法", love: 4, lust: 2, exp: 260 },
-      { text: pn + "帶著" + dn + "下山逛街買了不少靈點心，" + dn + "吃得雙眼發亮，一路緊緊牽著衣袖不肯鬆開", love: 7, lust: 4, exp: 120 },
+    var isChildOrMinor = !disciple || disciple.age < 16 ||
+      (app.Engine && app.Engine.isBloodKin ? app.Engine.isBloodKin(protag, disciple) : (disciple.parents && disciple.parents.indexOf(0) !== -1));
+    var innocentPool = [
+      { text: pn + "細心教導" + dn + "修煉心法，對方悟性極佳，靈氣精進不少", love: 5, lust: 0, exp: 320 },
+      { text: pn + "在演武場指點" + dn + "練習海潮劍法，一招一式頗具章法", love: 4, lust: 0, exp: 260 },
+      { text: pn + "帶著" + dn + "下山逛街買了不少靈點心，" + dn + "吃得雙眼發亮，一路滿心歡喜地跟著身旁", love: 7, lust: 0, exp: 120 },
+      { text: pn + "考核了" + dn + "近日修為，見其進境神速不禁頷首嘉獎，" + dn + "頓時幹勁十足", love: 5, lust: 0, exp: 380 }
+    ];
+    if (isChildOrMinor) {
+      return innocentPool[Math.floor(Math.random() * innocentPool.length)];
+    }
+    var pool = innocentPool.concat([
       { text: pn + "察覺" + dn + "神色低落，溫言寬慰開導許久；其實" + dn + "暗暗盼著師尊的溫柔能永遠只屬於自己", love: 7, lust: 6, exp: 140 },
       { text: dn + "小心翼翼地問" + pn + "是否永遠都不會離開自己，聽見肯定的答覆後欣喜得整夜難眠", love: 8, lust: 7, exp: 180 },
-      { text: pn + "支使" + dn + "幫忙整理珍藏畫冊，" + dn + "翻開幾頁便紅透了耳根，卻仍乖乖收好", love: 6, lust: 5, exp: 100 },
-      { text: pn + "考核了" + dn + "近日修為，見其進境神速不禁頷首嘉獎，" + dn + "頓時幹勁十足", love: 5, lust: 2, exp: 380 }
-    ];
+      { text: pn + "支使" + dn + "幫忙整理珍藏畫冊，" + dn + "翻開幾頁便紅透了耳根，卻仍乖乖收好", love: 6, lust: 5, exp: 100 }
+    ]);
     return pool[Math.floor(Math.random() * pool.length)];
   };
 
@@ -234,7 +242,10 @@ window.XianApp = window.XianApp || {};
     var voice = app.getArchetypeVoice(npc, protag);
     var sectName = app.SECTS[npc.fami] ? app.SECTS[npc.fami].name : "仙門";
     var otherLovers = app.Engine.getStarredPersons().filter(function (x) {
-      return x.id !== npc.id && x.live && !x.fly && x.love >= 45;
+      return x.id !== npc.id && x.live && !x.fly && x.age >= 16 && x.love >= 45 &&
+        !x.isCauldron && !(app.Engine.isNpcAbducted && app.Engine.isNpcAbducted(x)) &&
+        !(app.Engine.isMarriedToOther && app.Engine.isMarriedToOther(x)) && !x.blessedMarriage &&
+        !(app.Engine.isBloodKin && app.Engine.isBloodKin(protag, x));
     });
     var pool = [];
 
@@ -287,7 +298,7 @@ window.XianApp = window.XianApp || {};
             label: "坦誠相告修仙本重情緣，卻願待他真誠",
             desc: "好感 +7 · 獨佔欲 -4",
             love: 7, lust: -4, exp: 100,
-            reply: "你未曾敷衍遮掩，平靜道出自己心意與合歡宗之道。" + nn + "凝視你許久，眼底的戾氣漸漸散作無奈與縱容，輕歎一聲替你理好衣領：「罷了，" + call + "只要肯時常回來見我便好。」"
+            reply: "你未曾敷衍遮掩，平靜道出自己心意與" + (protag.fami === 0 ? "合歡宗之道" : "自身修道之念") + "。" + nn + "凝視你許久，眼底的戾氣漸漸散作無奈與縱容，輕歎一聲替你理好衣領：「罷了，" + call + "只要肯時常回來見我便好。」"
           }
         ]
       });
@@ -398,7 +409,7 @@ window.XianApp = window.XianApp || {};
   }
 
   // Build interactive post-intimacy pillow-talk choices (incorporating archetype voice & custom nickname)
-  function buildPillowChoices(topPerson, bottomPerson, didCreampie, brokeRearVirgin) {
+  function buildPillowChoices(topPerson, bottomPerson, didCreampie, brokeRearVirgin, wasAlreadyPregnant) {
     var partner = topPerson.isProtagonist ? bottomPerson : topPerson;
     var protag = topPerson.isProtagonist ? topPerson : bottomPerson;
     var pName = partner.name;
@@ -423,14 +434,18 @@ window.XianApp = window.XianApp || {};
       {
         label: brokeRearVirgin
           ? "緊緊抱住彼此平復微顫，許諾永遠銘記今夜初承之情"
-          : (didCreampie ? "掌心覆上微熱小腹，柔聲期盼今夜能否結出兩人血脈" : "依偎著聽他急促心跳，靜靜調息運轉方才交融的靈氣"),
+          : (wasAlreadyPregnant
+            ? "掌心輕覆溫熱孕腹，柔聲渡入安神靈氣呵護腹中胎兒"
+            : (didCreampie ? "掌心覆上微熱小腹，柔聲期盼今夜能否結出兩人血脈" : "依偎著聽他急促心跳，靜靜調息運轉方才交融的靈氣")),
         desc: "好感 +3 · 靈氣額外精進",
         love: 3, lust: 3, exp: 260,
         reply: brokeRearVirgin
           ? pName + "聞言身軀微微一僵，旋即用力回抱住你，額頭抵著你的肩窩久久不語，唯有溫熱吐息與緊扣的十指訴說著此生難忘的悸動。"
-          : (didCreampie
-            ? pName + "眸光驟然變得極為深沉柔和，寬大溫熱的掌心覆在你的手背上，一同輕撫著尚存滾燙精元的小腹，低語道：「" + call + "若真能有屬於你我的孩子，我必傾盡畢生修為護你們父子周全。」"
-            : pName + "含笑收緊懷抱，配合著你的呼吸節奏引導殘餘靈息歸入丹田，靜謐帳中餘韻綿長，令人神思俱醉。")
+          : (wasAlreadyPregnant
+            ? pName + "神色溫柔如水，輕輕將滾燙掌心覆在溫熱孕腹上緩緩渡去安神靈氣，低語道：「" + call + "胎息安穩得很，快安心睡一覺吧。」"
+            : (didCreampie
+              ? pName + "眸光驟然變得極為深沉柔和，寬大溫熱的掌心覆在你的手背上，一同輕撫著尚存滾燙精元的小腹，低語道：「" + call + "若真能有屬於你我的孩子，我必傾盡畢生修為護你們父子周全。」"
+              : pName + "含笑收緊懷抱，配合著你的呼吸節奏引導殘餘靈息歸入丹田，靜謐帳中餘韻綿長，令人神思俱醉。"))
       }
     ];
   }
@@ -1073,7 +1088,8 @@ window.XianApp = window.XianApp || {};
       becamePregnant: becamePregnant,
       brokeRearVirgin: brokeRearVirgin,
       isLongMode: true,
-      pillowChoices: buildPillowChoices(topPerson, bottomPerson, didCreampie, brokeRearVirgin)
+      isForcedScene: !!(isForcedCaptive || isImprisoned || contextTag === "forced_sacrifice" || contextTag === "cauldron_extract"),
+      pillowChoices: (isForcedCaptive || isImprisoned || contextTag === "forced_sacrifice" || contextTag === "cauldron_extract") ? null : buildPillowChoices(topPerson, bottomPerson, didCreampie, brokeRearVirgin, alreadyPregnant)
     };
   }
 
@@ -1267,7 +1283,8 @@ window.XianApp = window.XianApp || {};
       becamePregnant: becamePregnant,
       brokeRearVirgin: brokeRearVirgin,
       isLongMode: false,
-      pillowChoices: buildPillowChoices(topPerson, bottomPerson, didCreampie, brokeRearVirgin)
+      isForcedScene: !!(isImprisoned || opts.contextTag === "cauldron_captive" || opts.contextTag === "cauldron_extract" || opts.contextTag === "forced_sacrifice"),
+      pillowChoices: (isImprisoned || opts.contextTag === "cauldron_captive" || opts.contextTag === "cauldron_extract" || opts.contextTag === "forced_sacrifice") ? null : buildPillowChoices(topPerson, bottomPerson, didCreampie, brokeRearVirgin, alreadyPregnant)
     };
   };
 
@@ -1573,7 +1590,8 @@ window.XianApp = window.XianApp || {};
       brokeRearVirgin: brokeRearList && brokeRearList.length > 0,
       isLongMode: true,
       isGroup: true,
-      pillowChoices: groupPillowChoices
+      isForcedScene: !!isForcedNp,
+      pillowChoices: isForcedNp ? null : groupPillowChoices
     };
   };
 })(window.XianApp);

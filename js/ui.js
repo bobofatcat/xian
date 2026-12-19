@@ -1435,14 +1435,20 @@ window.XianApp = window.XianApp || {};
     var isPermRes = !p.isProtagonist && E.isAbodePermanentResident && E.isAbodePermanentResident(p, w);
     var isGuestRes = !p.isProtagonist && E.isAbodeGuest && E.isAbodeGuest(p, w);
     var guestDaysLeft = isGuestRes ? (p.guestUntilDay - curDaysTotal + 1) : 0;
-    var locText = isPermRes
-      ? "主角洞府 · 常駐"
-      : (isGuestRes ? ("主角洞府 · 受邀小住（餘 " + guestDaysLeft + " 日）") : E.getLocationName(curLoc));
+    var isAbd = !p.isProtagonist && !!(E.isNpcAbducted && E.isNpcAbducted(p));
+    var isBloodKinP = !p.isProtagonist && !!(E.isBloodKin && E.isBloodKin(w.protagonist, p));
+    var locText = isAbd
+      ? "遭強敵擄走囚禁（密室受困中）"
+      : (p.fly
+        ? "太虛仙域（已飛升）"
+        : (isPermRes
+          ? "主角洞府 · 常駐"
+          : (isGuestRes ? ("主角洞府 · 受邀小住（餘 " + guestDaysLeft + " 日）") : E.getLocationName(curLoc))));
     var isFoeOfProtag = !p.isProtagonist && ((p.enemyIds && p.enemyIds.indexOf(0) !== -1) || (w.protagonist.enemyIds && w.protagonist.enemyIds.indexOf(p.id) !== -1));
     var isWantedDemon = !p.isProtagonist && p.wantedBounty > 0;
 
     var equipHtml = app.EQUIP_SLOTS.map(function (sl) {
-      var eq = p.equipped[sl.id];
+      var eq = p.equipped ? p.equipped[sl.id] : null;
       if (!eq) {
         return '<div class="equip-slot-card"><div class="muted">' + sl.name + '</div><div>空缺</div></div>';
       }
@@ -1469,46 +1475,54 @@ window.XianApp = window.XianApp || {};
             : '<strong>【素昧平生 · 尚未結識】</strong>你與此人尚無相逢之緣，無法直接關注、拜訪、送禮或增進感情。<br/>請透過「<strong>遊歷</strong>」或前往頂部「<strong>歷練 → 五大秘境</strong>」探索結識對方！') +
         "</div>";
       } else {
-        var canPropose = p.live && !p.fly && p.age >= 16 && p.partnerId === null && w.protagonist.partnerId === null && p.love >= 85 && !p.isCauldron;
-        var canConsort = p.live && !p.fly && p.age >= 16 && p.partnerId === null && !p.isConsortOfProtag && p.love >= 75 && !p.isCauldron;
-        var canMatchmake = p.live && !p.fly && p.age >= 16 && p.partnerId === null && p.parents && p.parents.indexOf(0) !== -1;
-        var canInviteAbode = p.live && !p.fly && p.age >= 16 && !isPermRes && !isGuestRes && !(E.isMarriedToOther && E.isMarriedToOther(p)) && !isFoeOfProtag;
-        var canSpar = p.live && !p.fly && p.age >= 16 && !isFoeOfProtag;
-        var canReqIntro = p.live && !p.fly && p.age >= 16 && !p.specialType && !isFoeOfProtag && p.love >= 75;
+        var canPropose = p.live && !p.fly && p.age >= 16 && p.partnerId === null && w.protagonist.partnerId === null && p.love >= 85 && !p.isCauldron && !isAbd && !isBloodKinP;
+        var canConsort = p.live && !p.fly && p.age >= 16 && p.partnerId === null && !p.isConsortOfProtag && p.love >= 75 && !p.isCauldron && !isAbd && !isBloodKinP;
+        var canMatchmake = p.live && !p.fly && p.age >= 16 && p.partnerId === null && !p.isCauldron && !isAbd && p.parents && p.parents.indexOf(0) !== -1;
+        var canInviteAbode = p.live && !p.fly && p.age >= 16 && !isPermRes && !isGuestRes && !p.isCauldron && !isAbd && !(E.isMarriedToOther && E.isMarriedToOther(p)) && !isFoeOfProtag;
+        var canSpar = p.live && !p.fly && p.age >= 16 && !p.isCauldron && !isAbd && !isFoeOfProtag;
+        var canReqIntro = p.live && !p.fly && p.age >= 16 && !p.specialType && !p.isCauldron && !isAbd && !isFoeOfProtag && p.love >= 75;
         var canRecruit = p.live && !p.fly && w.protagonist.levelL >= 1 && (w.protagonist.discipleIds || []).length < 4 &&
-          p.masterId === null && p.levelL < w.protagonist.levelL && p.partnerId !== 0 && !p.isConsortOfProtag &&
-          !p.specialType && (!p.parents || p.parents.indexOf(0) === -1) && !isFoeOfProtag && p.love >= 40;
-        var canApprentice = p.live && !p.fly && (w.protagonist.masterId === null || w.protagonist.masterId === undefined) &&
-          !p.isCauldron && !isFoeOfProtag && (p.levelL > w.protagonist.levelL || p.job >= 1) &&
+          p.masterId === null && p.id !== w.protagonist.masterId && p.levelL < w.protagonist.levelL && p.partnerId !== 0 && !p.isConsortOfProtag &&
+          !p.isCauldron && !isAbd && !p.specialType && !isBloodKinP && !isFoeOfProtag && p.love >= 40;
+        var canApprentice = p.live && !p.fly && p.age >= 18 && !p.specialType && (w.protagonist.masterId === null || w.protagonist.masterId === undefined) &&
+          !p.isCauldron && !isAbd && !isFoeOfProtag && (p.levelL > w.protagonist.levelL || p.job >= 1) &&
           (w.protagonist.discipleIds || []).indexOf(p.id) === -1 && (w.protagonist.childrenIds || []).indexOf(p.id) === -1;
-        var isProtagMaster = p.live && !p.fly && w.protagonist.masterId === p.id;
+        var isProtagMaster = p.live && !p.fly && !isAbd && w.protagonist.masterId === p.id;
         var atkLabel = isWantedDemon ? ("誅魔領賞 (" + p.wantedBounty + "靈石)") : (isFoeOfProtag ? "血仇襲擊" : "襲擊奪寶");
-        actionsBar = '<div class="profile-section" style="display:flex;flex-wrap:wrap;gap:8px;">' +
-          '<button type="button" class="btn ' + (p.starred ? "btn-gold" : "btn-outline") + '" data-toggle-star="' + p.id + '">' + (p.starred ? "已關注（點擊取消）" : "加入關注列表") + "</button>" +
-          '<button type="button" class="btn btn-pink" data-open-bond="' + p.id + '">專屬羈絆大事記</button>' +
-          '<button type="button" class="btn btn-outline" data-npc-web="' + p.id + '">查看此人關係星圖</button>' +
-          '<button type="button" class="btn btn-outline" data-open-phistory="' + p.id + '">個人生平履歷</button>' +
-          (p.live && !p.fly ? (
-            '<button type="button" class="btn btn-outline" data-open-gift="' + p.id + '">送禮</button>' +
-            '<button type="button" class="btn btn-outline" data-npc-act="visit" data-nid="' + p.id + '">拜訪</button>' +
+        var ppWaitLeft = (p.postpartumDays > 0 && p.lastPostpartumCareDay) ? Math.max(0, (p.lastPostpartumCareDay + 5) - curDaysTotal) : 0;
+        var statusActHtml = "";
+        if (p.live && !p.fly) {
+          statusActHtml =
+            (!isAbd ? '<button type="button" class="btn btn-outline" data-open-gift="' + p.id + '">送禮</button>' : "") +
+            (!isAbd ? '<button type="button" class="btn btn-outline" data-npc-act="visit" data-nid="' + p.id + '">拜訪</button>' : "") +
             (canSpar ? '<button type="button" class="btn btn-outline" data-npc-act="spar" data-nid="' + p.id + '">友好切磋</button>' : "") +
             (canReqIntro ? '<button type="button" class="btn btn-secondary" data-req-intro="' + p.id + '">請他引薦同門</button>' : "") +
             (canInviteAbode ? '<button type="button" class="btn btn-secondary" data-invite-abode="' + p.id + '">飛鴿邀至洞府小住</button>' : "") +
             (canApprentice ? '<button type="button" class="btn btn-gold" data-apprentice="' + p.id + '">行禮拜師求藝</button>' : "") +
             (canRecruit ? '<button type="button" class="btn btn-gold" data-recruit-disciple="' + p.id + '">收為親傳弟子</button>' : "") +
-            (p.age >= 16 ? '<button type="button" class="btn btn-pink" data-npc-act="intimate" data-nid="' + p.id + '">親密雙修 / 多人共修</button>' : "") +
-            (p.pregnant ? '<button type="button" class="btn btn-pink" data-npc-act="prenatal" data-nid="' + p.id + '">撫腹安胎</button>' : "") +
-            (p.postpartumDays > 0 ? '<button type="button" class="btn btn-secondary" data-npc-act="postpartum" data-nid="' + p.id + '">產後溫補照料</button>' : "") +
+            (p.age >= 16 && !isAbd && !isBloodKinP ? '<button type="button" class="btn btn-pink" data-npc-act="intimate" data-nid="' + p.id + '">親密雙修 / 多人共修</button>' : "") +
+            (p.pregnant && !isAbd ? '<button type="button" class="btn btn-pink" data-npc-act="prenatal" data-nid="' + p.id + '">撫腹安胎</button>' : "") +
+            (p.postpartumDays > 0 && !isAbd ? '<button type="button" class="btn btn-secondary" data-npc-act="postpartum" data-nid="' + p.id + '"' + (ppWaitLeft > 0 ? " disabled" : "") + '>' + (ppWaitLeft > 0 ? ("產後溫補（冷卻 " + ppWaitLeft + " 日）") : "產後溫補照料") + "</button>" : "") +
             (canPropose ? '<button type="button" class="btn btn-gold" data-propose-npc="' + p.id + '">' + (p.isConsortOfProtag ? "扶正為正室道侶" : "主動求婚結契") + "</button>" : "") +
             (canConsort ? '<button type="button" class="btn btn-secondary" data-bestow-consort="' + p.id + '">冊封側君道伴</button>' : "") +
             (p.isConsortOfProtag ? '<button type="button" class="btn btn-ghost" data-revoke-consort="' + p.id + '">解除側君名分</button>' : "") +
             (canMatchmake ? '<button type="button" class="btn btn-gold" data-open-matchmake="' + p.id + '">為愛子撮合道侶</button>' : "") +
-            '<button type="button" class="btn btn-outline" data-start-duel="' + p.id + '">三回合策略鬥法</button>' +
-            '<button type="button" class="btn btn-danger" data-npc-act="attack" data-nid="' + p.id + '">' + atkLabel + "</button>"
-          ) : (
+            (!isAbd ? '<button type="button" class="btn btn-outline" data-start-duel="' + p.id + '">三回合策略鬥法</button>' : "") +
+            (!isAbd ? '<button type="button" class="btn btn-danger" data-npc-act="attack" data-nid="' + p.id + '">' + atkLabel + "</button>" : "");
+        } else if (p.live && p.fly) {
+          statusActHtml = '<span class="mini-pill" style="border-color:rgba(246,223,135,0.5);color:#f6df87;">已破界飛升 · 太虛仙域真仙</span>' +
+            (w.inImmortalRealm && p.age >= 16 && !isBloodKinP ? '<button type="button" class="btn btn-pink" data-npc-act="intimate" data-nid="' + p.id + '">仙域重逢雙修</button>' : "");
+        } else {
+          statusActHtml =
             '<button type="button" class="btn btn-gold" data-revive="' + p.id + '">九轉還魂丹復活 (持' + w.dans[12] + ")</button>" +
-            '<button type="button" class="btn btn-secondary" data-extend-life="' + p.id + '">仙靈延壽丹 +100年 (持' + w.dans[13] + ")</button>"
-          )) +
+            '<button type="button" class="btn btn-secondary" data-extend-life="' + p.id + '">仙靈延壽丹 +100年 (持' + w.dans[13] + ")</button>";
+        }
+        actionsBar = '<div class="profile-section" style="display:flex;flex-wrap:wrap;gap:8px;">' +
+          '<button type="button" class="btn ' + (p.starred ? "btn-gold" : "btn-outline") + '" data-toggle-star="' + p.id + '">' + (p.starred ? "已關注（點擊取消）" : "加入關注列表") + "</button>" +
+          '<button type="button" class="btn btn-pink" data-open-bond="' + p.id + '">專屬羈絆大事記</button>' +
+          '<button type="button" class="btn btn-outline" data-npc-web="' + p.id + '">查看此人關係星圖</button>' +
+          '<button type="button" class="btn btn-outline" data-open-phistory="' + p.id + '">個人生平履歷</button>' +
+          statusActHtml +
         "</div>";
         if (isProtagMaster) {
           actionsBar += '<div class="master-action-bar">' +
@@ -1516,11 +1530,11 @@ window.XianApp = window.XianApp || {};
             '<div style="display:flex;flex-wrap:wrap;gap:8px;">' +
               '<button type="button" class="btn btn-gold btn-sm" data-master-act="guidance">求師傳功點撥</button>' +
               '<button type="button" class="btn btn-outline btn-sm" data-master-act="exam">' + (w.protagonist.levelL >= p.levelL ? "參加出師大典" : "接受師門考校") + "</button>" +
-              '<button type="button" class="btn btn-pink btn-sm" data-master-act="taboo">師徒越界禁忌試探（好感≥60）</button>' +
+              (!isBloodKinP && !(E.isMarriedToOther && E.isMarriedToOther(p)) ? '<button type="button" class="btn btn-pink btn-sm" data-master-act="taboo">師徒越界禁忌試探（好感≥60）</button>' : "") +
               '<button type="button" class="btn btn-danger btn-sm" data-master-act="betray">欺師叛門（奪財結血仇）</button>' +
             "</div></div>";
         }
-        if (p.live && !p.fly && p.partnerId !== null && p.partnerId !== 0 && !p.specialType) {
+        if (p.live && !p.fly && p.age >= 16 && p.partnerId !== null && p.partnerId !== 0 && !p.specialType && !isBloodKinP && !isAbd && !p.isCauldron) {
           var curSp = E.getPerson(p.partnerId);
           actionsBar += '<div class="steal-action-bar">' +
             '<h4>橫刀奪愛 · 此人現為 ' + (curSp ? escHtml(curSp.name) : "他人") + ' 之道侶（高風險主動截胡手段）</h4>' +
@@ -2696,9 +2710,10 @@ window.XianApp = window.XianApp || {};
     var sz = (E.world && E.world.config && E.world.config.storyFontSize) || "md";
     var rth = (E.world && E.world.config && E.world.config.readingTheme) || "dark";
     var totalChars = (scene.paragraphs || []).join("").length;
-    var isProtagCaptive = !!(E.world && E.world.cauldronMasterId !== null);
+    var isProtagCaptive = !!(E.world && E.isProtagRestricted && E.isProtagRestricted(E.world));
+    var hideTenderExtras = isProtagCaptive || !!scene.isForcedScene;
     var pillowHtml = "";
-    if (!isProtagCaptive && scene.pillowChoices && scene.pillowChoices.length) {
+    if (!hideTenderExtras && scene.pillowChoices && scene.pillowChoices.length) {
       pillowHtml = '<div id="pillow-talk-box" class="pillow-choices-box">' +
         '<div class="accent-pink" style="font-weight:700;font-size:13px;">枕邊私語 · 事後互動抉擇</div>' +
         '<div class="choice-stack">' +
@@ -2733,7 +2748,7 @@ window.XianApp = window.XianApp || {};
       "</div>" +
       pillowHtml +
       '<div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px;">' +
-        (!isProtagCaptive ? '<button type="button" class="btn btn-outline" id="btn-intimate-again">再續前緣</button>' : "") +
+        (!hideTenderExtras ? '<button type="button" class="btn btn-outline" id="btn-intimate-again">再續前緣</button>' : "") +
         '<button type="button" class="btn btn-gold" id="btn-intimate-done">' + (isProtagCaptive ? "咬牙忍辱退回暗室" : "收整衣衫") + "</button>" +
       "</div>";
 
@@ -2963,9 +2978,9 @@ window.XianApp = window.XianApp || {};
     if (!child) return;
     var allCands = E.getAllPersons().filter(function (x) {
       return !x.isProtagonist && x.id !== child.id && x.known && x.live && !x.fly &&
-        x.age >= 16 && x.partnerId === null && !x.isConsortOfProtag &&
+        x.age >= 16 && x.partnerId === null && !x.isConsortOfProtag && !x.specialType &&
         !x.isCauldron && !E.isNpcAbducted(x) &&
-        (!x.parents || x.parents.indexOf(0) === -1) &&
+        !(E.isBloodKin && E.isBloodKin(child, x)) &&
         E.areRolesNaturalPair(child.role, x.role);
     }).sort(function (a, b) { return (b.levelL * 10 + b.levelS) - (a.levelL * 10 + a.levelS); });
 

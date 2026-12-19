@@ -760,6 +760,18 @@ window.XianApp = window.XianApp || {};
       return !!(p && !p.isProtagonist && p.abductedBy !== null && p.abductedBy !== undefined);
     },
 
+    // Unified blood-kin check (parent-child in either direction, or shared biological parent for siblings across generations)
+    isBloodKin: function (a, b) {
+      if (!a || !b || a.id === b.id) return false;
+      var pa = a.parents || [];
+      var pb = b.parents || [];
+      if (pb.indexOf(a.id) !== -1 || pa.indexOf(b.id) !== -1) return true;
+      for (var i = 0; i < pa.length; i++) {
+        if (pa[i] !== null && pa[i] !== undefined && pb.indexOf(pa[i]) !== -1) return true;
+      }
+      return false;
+    },
+
     hasOfficialHarem: function (world) {
       var w = world || this.world;
       var protag = w && w.protagonist;
@@ -1759,7 +1771,7 @@ window.XianApp = window.XianApp || {};
       if ((w.month === 4 || w.month === 10) && w.day === 15 && !this.isProtagRestricted(w) && !this.isPostpartum(protag)) {
         this.triggerSectFestival();
       }
-      if (w.month === 6 && w.day === 15 && w.year % 3 === 0 && !this.isProtagRestricted(w)) {
+      if (w.month === 6 && w.day === 15 && w.year % 3 === 0 && !this.isProtagRestricted(w) && !this.isPostpartum(protag)) {
         this.triggerSectTournament();
       }
       if (w.month === 11 && w.day === 15 && w.year % 2 === 0 && !this.isProtagRestricted(w)) {
@@ -1985,7 +1997,7 @@ window.XianApp = window.XianApp || {};
       var out = [];
       for (var i = 0; i < ids.length; i++) {
         var c = this.getPerson(ids[i]);
-        if (c && c.live && !c.fly && c.age >= 15) out.push(c);
+        if (c && c.live && !c.fly && c.age >= 15 && !c.isCauldron && !this.isNpcAbducted(c)) out.push(c);
       }
       return out;
     },
@@ -1994,8 +2006,8 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var oldProtag = w.protagonist;
       var heir = this.getPerson(childId);
-      if (!heir || !heir.live || heir.fly || heir.age < 15) {
-        this.emit("toast", "該子嗣尚未成年或無法繼承衣缽（需在世且年滿 15 歲）。");
+      if (!heir || !heir.live || heir.fly || heir.age < 15 || heir.isCauldron || this.isNpcAbducted(heir)) {
+        this.emit("toast", "該子嗣尚未成年、正遭囚禁或無法繼承衣缽（需在世、自由之身且年滿 15 歲）。");
         return false;
       }
 
@@ -2037,6 +2049,9 @@ window.XianApp = window.XianApp || {};
         if (p.firstRearBreakerId !== null && p.firstRearBreakerId !== undefined) {
           p.firstRearBreakerId = remap(p.firstRearBreakerId);
         }
+        if (p.abductedBy !== null && p.abductedBy !== undefined) {
+          p.abductedBy = remap(p.abductedBy);
+        }
         if (p.pregnant && p.pregnant.fatherId !== undefined) {
           p.pregnant.fatherId = remap(p.pregnant.fatherId);
         }
@@ -2049,12 +2064,26 @@ window.XianApp = window.XianApp || {};
         }
       }
 
-      // Remap logs, memories & world pointers
+      // Remap logs, memories, rescues, jade slips & world pointers
       for (var li = 0; li < w.logs.length; li++) {
         w.logs[li].text = remapTextLinks(w.logs[li].text);
+        if (w.logs[li].personIds) w.logs[li].personIds = remapArr(w.logs[li].personIds);
       }
       for (var mi = 0; mi < (w.memories || []).length; mi++) {
         w.memories[mi].personIds = remapArr(w.memories[mi].personIds);
+      }
+      if (w.activeRescues && w.activeRescues.length) {
+        for (var ri = 0; ri < w.activeRescues.length; ri++) {
+          w.activeRescues[ri].victimId = remap(w.activeRescues[ri].victimId);
+          w.activeRescues[ri].captorId = remap(w.activeRescues[ri].captorId);
+        }
+        w.activeRescues = w.activeRescues.filter(function (r) { return r.victimId !== 0; });
+      }
+      if (w.jadeSlips && w.jadeSlips.length) {
+        w.jadeSlips = w.jadeSlips.filter(function (sl) { return sl && sl.senderId !== heirOldId; });
+        for (var si = 0; si < w.jadeSlips.length; si++) {
+          if (w.jadeSlips[si].senderId !== undefined) w.jadeSlips[si].senderId = remap(w.jadeSlips[si].senderId);
+        }
       }
       if (w.sword.spiritId !== null) w.sword.spiritId = remap(w.sword.spiritId);
       if (w.egg.petId !== null) w.egg.petId = remap(w.egg.petId);
@@ -2068,6 +2097,7 @@ window.XianApp = window.XianApp || {};
       // Update map & protagonist slot
       delete w.persons[heirOldId];
       oldProtag.isProtagonist = false;
+      oldProtag.concubineIds = [];
       oldProtag.known = true;
       oldProtag.starred = true;
       oldProtag.love = 95;
@@ -2076,8 +2106,17 @@ window.XianApp = window.XianApp || {};
       heir.isProtagonist = true;
       heir.known = true;
       heir.starred = false;
-      heir.concubineIds = heir.concubineIds || [];
+      heir.abductedBy = null;
+      heir.longTermCaptive = false;
+      heir.isCauldron = false;
+      heir.concubineIds = [];
       w.protagonist = heir;
+      w.inImmortalRealm = false;
+      w.exLoverIds = [];
+      w.formerMasterIds = [];
+      w.cauldronVigilance = 0;
+      w.originFateDone = true;
+      if (heir.originId) w.originId = heir.originId;
 
       // Also star heir's other parent & partner (if any) for immediate family continuity
       for (var pi = 0; pi < heir.parents.length; pi++) {
@@ -2168,6 +2207,18 @@ window.XianApp = window.XianApp || {};
         }
       } else {
         p.live = false;
+        p.abductedBy = null;
+        p.longTermCaptive = false;
+        if (w.activeRescues) w.activeRescues = w.activeRescues.filter(function (r) { return r.victimId !== p.id && r.captorId !== p.id; });
+        if (w.imprisonedBy === p.id || w.cauldronMasterId === p.id) {
+          w.imprisonedBy = null;
+          w.cauldronMasterId = null;
+          w.cauldronVigilance = 0;
+          this.setAction("journey");
+          this.addLog("【鎖陣崩解】囚禁你的" + app.pLink(p) + "壽元耗盡坐化，密室禁制隨之瓦解，" + app.pLink(w.protagonist) + "重獲自由！", {
+            aboutProtag: true, highlight: "gold", personIds: [0, p.id]
+          });
+        }
         if (p.known) {
           this.addLog(app.pLink(p) + "壽元已盡，安然坐化。（可在個人資訊頁以仙靈延壽丹喚醒）", {
             aboutProtag: p.starred || p.partnerId === 0,
@@ -2549,8 +2600,9 @@ window.XianApp = window.XianApp || {};
       if (this.isProtagRestricted(w) || Math.random() >= 0.18) return;
       var curDayC = this.getTotalDays(w);
       var rivals = this.getStarredPersons().filter(function (x) {
-        return x.id !== partner.id && x.live && !x.fly && x.love >= 55 && !x.specialType &&
-          !this.isNpcAbducted(x) && !x.isCauldron && !this.isMarriedToOther(x) && !x.blessedMarriage &&
+        return x.id !== partner.id && x.live && !x.fly && x.age >= 16 && x.love >= 55 && !x.specialType &&
+          !this.isBloodKin(protag, x) && !this.isNpcAbducted(x) && !x.isCauldron &&
+          !this.isMarriedToOther(x) && !x.blessedMarriage &&
           curDayC >= (x.resentmentUntilDay || 0);
       }.bind(this));
       if (rivals.length === 0) return;
@@ -2635,6 +2687,10 @@ window.XianApp = window.XianApp || {};
       if (this.isNpcAbducted(npc)) {
         var abCapD = this.getPerson(npc.abductedBy);
         this.emit("toast", npc.name + " 正遭 " + (abCapD ? abCapD.name : "強敵") + " 擄走囚禁採補中，須先破陣營救方可雙修！");
+        return null;
+      }
+      if (npc.age < 16 || this.isBloodKin(protag, npc)) {
+        this.emit("toast", "不可與未成年人或血脈至親進行親密雙修！");
         return null;
       }
 
@@ -2833,12 +2889,16 @@ window.XianApp = window.XianApp || {};
       }
       for (var i = 0; i < partnerIds.length; i++) {
         var p = this.getPerson(partnerIds[i]);
-        if (!p || !p.live || p.fly || p.isProtagonist) {
+        if (!p || !p.live || (p.fly && !w.inImmortalRealm) || p.isProtagonist) {
           this.emit("toast", "所選同修夥伴中有人無法參與雙修。");
           return null;
         }
         if (this.isNpcAbducted(p)) {
           this.emit("toast", p.name + " 正遭擄走囚禁採補中，須先破陣營救方可共修！");
+          return null;
+        }
+        if (p.isCauldron) {
+          this.emit("toast", p.name + " 為靜室爐鼎，請前往洞府爐鼎閣進行多人群採！");
           return null;
         }
         if (this.isPostpartum(p)) {
@@ -2849,8 +2909,8 @@ window.XianApp = window.XianApp || {};
           this.emit("toast", "你與 " + p.name + " 素昧平生，無法邀約共修！");
           return null;
         }
-        if (p.age < 16) {
-          this.emit("toast", p.name + " 尚未成年，無法參與雙修。");
+        if (p.age < 16 || this.isBloodKin(protag, p)) {
+          this.emit("toast", p.name + " 尚未成年或為血脈至親，無法參與雙修。");
           return null;
         }
         var sect = app.SECTS[p.fami];
@@ -2937,9 +2997,11 @@ window.XianApp = window.XianApp || {};
       this.addReputation("allure", 5);
 
       var lianliLvG = this.getManualLevel("lianli", w);
+      protag.lostYang = true;
       for (var k = 0; k < partners.length; k++) {
         var np = partners[k];
         if (!np.lostYang) yangGained += this.extractYuanYang(protag, np);
+        np.lostYang = true;
         var eff = (this.getDualEfficiency(protag, np, w) / 100) * synergyMult;
         var drain = Math.min(np.exp1, Math.max(35, this.getMaxExp1(np) * 0.20));
         np.exp1 = Math.max(0, np.exp1 - drain);
@@ -3161,13 +3223,13 @@ window.XianApp = window.XianApp || {};
         var father = this.getPerson(bearer.pregnant.fatherId);
         var isProtagRelated = bearer.isProtagonist || (father && father.isProtagonist);
 
-        // Month 2 (day 60): Multi-lover "Whose child is it?" pregnancy jealousy Shuraba! (Strictly exclude children, abducted, cauldrons & married-to-others)
+        // Month 2 (day 60): Multi-lover "Whose child is it?" pregnancy jealousy Shuraba! (Strictly exclude blood kin, abducted, cauldrons & married-to-others)
         if (bearer.pregnant.days === 60 && bearer.isProtagonist && !this.isProtagRestricted(this.world)) {
           var otherLovers = this.getStarredPersons().filter(function (x) {
             return x.id !== bearer.pregnant.fatherId && x.live && !x.fly && x.age >= 16 && x.love >= 65 &&
               !x.specialType && !this.isNpcAbducted(x) && !x.isCauldron &&
               !this.isMarriedToOther(x) && !x.blessedMarriage &&
-              (!x.parents || x.parents.indexOf(0) === -1);
+              !this.isBloodKin(bearer, x);
           }.bind(this));
           if (otherLovers.length > 0) {
             var suspect = pick(otherLovers);
@@ -3198,47 +3260,43 @@ window.XianApp = window.XianApp || {};
           this.triggerPregnancyEvent(bearer, 3);
         }
         // Month 3 (day 90): Morning sickness & father checks pulse
-        if (bearer.pregnant.days === 90 && isProtagRelated) {
-          var other3 = bearer.isProtagonist ? father : bearer;
-          if (other3 && other3.live) {
-            this.addLog(
-              app.pLink(bearer) + "有孕已滿三月，偶感孕吐倦怠，" + app.pLink(other3) + "親自替其把脈梳理靈息，並熬製溫潤靈粥照料。",
-              { aboutProtag: true, highlight: "pregnant", personIds: [bearer.id, other3.id] }
-            );
-          }
+        var partnerCo = bearer.isProtagonist ? father : this.world.protagonist;
+        var canCareSide = partnerCo && partnerCo.live && !partnerCo.fly &&
+          !this.isProtagRestricted(this.world) && !this.isNpcAbducted(bearer) && !bearer.isCauldron &&
+          !this.isNpcAbducted(partnerCo) && !partnerCo.isCauldron;
+        if (bearer.pregnant.days === 90 && isProtagRelated && canCareSide) {
+          this.addLog(
+            app.pLink(bearer) + "有孕已滿三月，偶感孕吐倦怠，" + app.pLink(partnerCo) + "親自替其把脈梳理靈息，並熬製溫潤靈粥照料。",
+            { aboutProtag: true, highlight: "pregnant", personIds: [bearer.id, partnerCo.id] }
+          );
         }
 
         // Month 5 (day 150): Twins pulse discovery! (雙脈並跳)
         if (bearer.pregnant.days === 150 && bearer.pregnant.isTwins && isProtagRelated) {
-          var other5 = bearer.isProtagonist ? father : bearer;
+          var co5 = canCareSide ? partnerCo : null;
           this.addLog(
-            "【雙脈並跳 · 雙生麟兒】懷胎五月把脈之時，竟探得" + app.pLink(bearer) + "腹中靈息一分為二、雙脈齊鳴——原來懷的竟是一對罕見的雙胞胎男嬰！" + (other5 ? app.pLink(other5) + "聞訊激動得眼眶泛熱。" : ""),
-            { aboutProtag: true, highlight: "pregnant", personIds: [bearer.id].concat(other5 ? [other5.id] : []) }
+            "【雙脈並跳 · 雙生麟兒】懷胎五月把脈之時，竟探得" + app.pLink(bearer) + "腹中靈息一分為二、雙脈齊鳴——原來懷的竟是一對罕見的雙胞胎男嬰！" + (co5 ? app.pLink(co5) + "聞訊激動得眼眶泛熱。" : ""),
+            { aboutProtag: true, highlight: "pregnant", personIds: [bearer.id].concat(co5 ? [co5.id] : []) }
           );
           app.Audio.chime();
         }
 
         // Month 6 (day 180): First fetal movement (胎動初現)
-        if (bearer.pregnant.days === 180 && isProtagRelated) {
-          var other6 = bearer.isProtagonist ? father : bearer;
-          if (other6 && other6.live) {
-            other6.love = clamp(other6.love + 4, 0, 100);
-            this.addLog(
-              "【胎動初現】" + app.pLink(bearer) + "懷胎六月小腹微隆，忽感腹中傳來輕微胎動，" + app.pLink(other6) + "伏在暖腹前靜靜傾聽，向來沉穩的眉眼瞬間柔和如水。",
-              { aboutProtag: true, highlight: "pregnant", personIds: [bearer.id, other6.id] }
-            );
-          }
+        if (bearer.pregnant.days === 180 && isProtagRelated && canCareSide) {
+          var npcBond6 = bearer.isProtagonist ? partnerCo : bearer;
+          if (npcBond6 && !npcBond6.isProtagonist) npcBond6.love = clamp(npcBond6.love + 4, 0, 100);
+          this.addLog(
+            "【胎動初現】" + app.pLink(bearer) + "懷胎六月小腹微隆，忽感腹中傳來輕微胎動，" + app.pLink(partnerCo) + "伏在暖腹前靜靜傾聽，向來沉穩的眉眼瞬間柔和如水。",
+            { aboutProtag: true, highlight: "pregnant", personIds: [bearer.id, partnerCo.id] }
+          );
         }
 
         // Month 8 (day 240): Preparing baby talisman & cradle
-        if (bearer.pregnant.days === 240 && isProtagRelated) {
-          var other8 = bearer.isProtagonist ? father : bearer;
-          if (other8 && other8.live) {
-            this.addLog(
-              app.pLink(bearer) + "臨盆將近，" + app.pLink(other8) + "早已親手備妥軟玉護身鎖與靈絲襁褓，寸步不離守在院中待產。",
-              { aboutProtag: true, highlight: "pregnant", personIds: [bearer.id, other8.id] }
-            );
-          }
+        if (bearer.pregnant.days === 240 && isProtagRelated && canCareSide) {
+          this.addLog(
+            app.pLink(bearer) + "臨盆將近，" + app.pLink(partnerCo) + "早已親手備妥軟玉護身鎖與靈絲襁褓，寸步不離守在院中待產。",
+            { aboutProtag: true, highlight: "pregnant", personIds: [bearer.id, partnerCo.id] }
+          );
         }
 
         if (bearer.pregnant.days >= bearer.pregnant.totalDays) {
@@ -3547,7 +3605,7 @@ window.XianApp = window.XianApp || {};
         this.emit("toast", "本月已舉辦過靈峰溫泉夜宴，待下月再聚吧！");
         return false;
       }
-      var residents = this.getAbodeResidents().filter(function (r) { return r.person.age >= 16 && (r.person.enemyIds || []).indexOf(0) === -1; });
+      var residents = this.getAbodeResidents().filter(function (r) { return r.person.age >= 16 && !r.person.isCauldron && (r.person.enemyIds || []).indexOf(0) === -1; });
       if (residents.length === 0) {
         this.emit("toast", "洞府內目前暫無成年居客，請先「飛鴿邀至洞府小住」或冊封側君！");
         return false;
@@ -3600,6 +3658,10 @@ window.XianApp = window.XianApp || {};
       }
       if (this.isPostpartum(protag) || this.isPostpartum(npc)) {
         this.emit("toast", "一方正處於產後靜養期，暫不宜動武切磋！");
+        return false;
+      }
+      if (this.isNpcAbducted(npc) || npc.isCauldron) {
+        this.emit("toast", npc.name + " 目前身陷囚禁或爐鼎之中，無法相約演武切磋！");
         return false;
       }
       if (npc.enemyIds && npc.enemyIds.indexOf(0) !== -1) {
@@ -3664,7 +3726,7 @@ window.XianApp = window.XianApp || {};
         this.emit("toast", "欲收為徒須對方境界低於你（對方 " + app.REALMS[npc.levelL].name + "，你為 " + app.REALMS[protag.levelL].name + "）。");
         return false;
       }
-      if (npc.partnerId === 0 || npc.isConsortOfProtag || npc.specialType || (npc.parents && npc.parents.indexOf(0) !== -1)) {
+      if (npc.partnerId === 0 || npc.isConsortOfProtag || npc.specialType || npc.id === protag.masterId || this.isBloodKin(protag, npc)) {
         this.emit("toast", "對方身份不宜再行拜師之禮。");
         return false;
       }
@@ -3677,12 +3739,12 @@ window.XianApp = window.XianApp || {};
         return false;
       }
       npc.masterId = 0;
-      npc.locFami = 0;
+      npc.locFami = this.getHomeLocFami(w);
       protag.discipleIds.push(npc.id);
       npc.love = clamp(npc.love + 12, 0, 100);
       npc.starred = npc.starred || this.getStarredPersons().length < ((w.config && w.config.maxStarred) || 10);
       this.addReputation("righteous", 5);
-      this.addLog("【廣開山門 · 主動收徒】" + app.pLink(protag) + "惜才愛才，正式將" + app.pLink(npc) + "收入座下成為親傳弟子，從此同住合歡靈峰朝夕指點修行！", {
+      this.addLog("【廣開山門 · 主動收徒】" + app.pLink(protag) + "惜才愛才，正式將" + app.pLink(npc) + "收入座下成為親傳弟子，從此同住" + this.getProtagSectName(w) + "靈峰朝夕指點修行！", {
         aboutProtag: true, highlight: "gold", personIds: [0, npc.id]
       });
       this.addMemory({
@@ -3771,17 +3833,19 @@ window.XianApp = window.XianApp || {};
         }
       } else if (nextEra === "flower_banquet" && !this.isProtagRestricted(w)) {
         var curDay = this.getTotalDays(w);
+        var homeLocFB = this.getHomeLocFami(w);
         this.queueModal({
           type: "confirm",
-          title: "天下大勢 · 合歡花朝盛會",
-          body: "百年一遇的合歡花朝夜宴於本宗主峰盛大開啟！十方仙門俊傑紛紛遞帖赴宴。\n是否盛裝出席花朝盛會？（可邀最多 5 位他宗紅心男修順道留宿洞府小住 15 日，並結識新男修與提升艷名！）",
+          title: "天下大勢 · 九州花朝盛會",
+          body: "百年一遇的九州花朝夜宴於仙門主峰盛大開啟！十方俊傑紛紛遞帖赴宴。\n是否盛裝出席花朝盛會？（可邀最多 5 位他宗紅心男修順道留宿洞府小住 15 日，並結識新男修與提升艷名！）",
           yesText: "盛裝赴宴",
           noText: "靜修閉門",
           onYes: function () {
             var farLovers = Engine.getAllPersons().filter(function (x) {
               return !x.isProtagonist && x.live && !x.fly && x.known && x.age >= 16 && x.love >= 45 &&
-                !Engine.isNpcAbducted(x) && !x.isCauldron && !Engine.isMarriedToOther(x) &&
-                Engine.getPersonLocation(x, w) !== 0;
+                !Engine.isNpcAbducted(x) && !x.isCauldron && !Engine.isMarriedToOther(x) && !x.blessedMarriage &&
+                !Engine.isBloodKin(protag, x) && !Engine.isAbodePermanentResident(x, w) &&
+                Engine.getPersonLocation(x, w) !== homeLocFB;
             }).sort(function (a, b) { return b.love - a.love; }).slice(0, 5);
             for (var fi = 0; fi < farLovers.length; fi++) {
               farLovers[fi].guestUntilDay = Math.max(farLovers[fi].guestUntilDay || 0, curDay + 14);
@@ -3792,7 +3856,9 @@ window.XianApp = window.XianApp || {};
             if (newAcq) {
               newAcq.known = true;
               newAcq.love = clamp(newAcq.love + 18, 0, 100);
-              newAcq.guestUntilDay = curDay + 14;
+              if (!Engine.isMarriedToOther(newAcq) && !Engine.isNpcAbducted(newAcq) && !newAcq.isCauldron && !Engine.isAbodePermanentResident(newAcq, w)) {
+                newAcq.guestUntilDay = curDay + 14;
+              }
               newMsg = "並於花燈下邂逅了" + app.pLink(newAcq) + "（" + Engine.getSectJobText(newAcq) + "）";
             }
             Engine.addReputation("allure", 10);
@@ -3820,8 +3886,16 @@ window.XianApp = window.XianApp || {};
         this.emit("toast", this.getProtagRestrictedMsg("主持愛子聯姻", w));
         return false;
       }
-      if (this.isNpcAbducted(spouse) || spouse.isCauldron) {
-        this.emit("toast", spouse.name + " 目前身陷囚禁或爐鼎之中，無法主持聯姻！");
+      if (this.isNpcAbducted(child) || child.isCauldron) {
+        this.emit("toast", child.name + " 目前身陷囚禁或爐鼎之中，無法主持聯姻！");
+        return false;
+      }
+      if (this.isNpcAbducted(spouse) || spouse.isCauldron || spouse.specialType) {
+        this.emit("toast", spouse.name + " 狀態或身份不適宜主持宗門聯姻！");
+        return false;
+      }
+      if (spouse.id === child.id || this.isBloodKin(child, spouse)) {
+        this.emit("toast", "不可撮合血脈至親（生父或手足）結為道侶！");
         return false;
       }
       if (!this.areRolesNaturalPair(child.role, spouse.role)) {
@@ -5220,7 +5294,7 @@ window.XianApp = window.XianApp || {};
         beastNpc.savedAsBeast = true;
         beastNpc.guestUntilDay = curDay + 19;
         w.persons[beastNpc.id] = beastNpc;
-        this.addLog(pn + "昔日在山林中順手救治過的一隻" + sp.young + "終於成功化形，名為" + app.pLink(beastNpc) + "，滿懷激動地尋上合歡宗洞府小住二十日報答救命之恩！", {
+        this.addLog(pn + "昔日在山林中順手救治過的一隻" + sp.young + "終於成功化形，名為" + app.pLink(beastNpc) + "，滿懷激動地尋上" + this.getProtagSectName(w) + "洞府小住二十日報答救命之恩！", {
           aboutProtag: true, highlight: "pink", personIds: [0, beastNpc.id]
         });
         return 7;
@@ -5728,11 +5802,14 @@ window.XianApp = window.XianApp || {};
             body: "驟雨之中，身負輕傷的" + this.getSectJobText(fug) + "「" + fug.name + "」（" + app.ROLES[fug.role].name + "）闖入破廟，神色焦急地向你證實自己乃遭奸人構陷而背上 " + fakeBounty + " 靈石通緝令，懇請你幫他藏身避過追兵！",
             choices: [
               {
-                label: "仗義庇護，帶回自己合歡宗洞府小住避禍 20 日",
+                label: "仗義庇護，帶回自己" + this.getProtagSectName(w) + "洞府小住避禍 20 日",
                 desc: "結識對方 · 好感 +25 · 直接小住洞府 20 日 · 清譽 +6",
                 onPick: function () {
                   fug.known = true; fug.wantedBounty = 0; fug.love = clamp(fug.love + 25, 0, 100);
-                  fug.guestUntilDay = curDay + 19; fug.lastContactDay = curDay;
+                  if (!Engine.isMarriedToOther(fug) && !Engine.isAbodePermanentResident(fug, w)) {
+                    fug.guestUntilDay = curDay + 19;
+                  }
+                  fug.lastContactDay = curDay;
                   Engine.addReputation("righteous", 6);
                   Engine.addLog("【雪中送炭】" + pn + "查明冤情後毅然庇護" + app.pLink(fug) + "並帶回洞府小住二十日避禍，對方感激涕零（好感 +25）！", { aboutProtag: true, highlight: "pink", personIds: [0, fug.id] });
                 }
@@ -6531,7 +6608,8 @@ window.XianApp = window.XianApp || {};
     triggerLovePoisonRescue: function (victim) {
       var w = this.world;
       var protag = w.protagonist;
-      if (!victim || !victim.live || victim.fly) return;
+      if (!victim || !victim.live || victim.fly || victim.age < 16) return;
+      if (this.isProtagRestricted(w) || this.isNpcAbducted(victim) || victim.isCauldron || this.isBloodKin(protag, victim)) return;
       if (this.isPostpartum(protag) || this.isPostpartum(victim)) return;
       victim.known = true;
       var pn = app.pLink(protag);
@@ -6542,7 +6620,7 @@ window.XianApp = window.XianApp || {};
       this.queueModal({
         type: "confirm",
         title: scenario.title,
-        body: "你在秘境深處遇見了" + this.getSectJobText(victim) + "「" + victim.name + "」（" + app.ROLES[victim.role].name + "），他" + scenario.promptText + "\n是否以合歡宗心法捨身為他雙修化險？（危急迷亂間攻受將隨機決定，且內射交融時受方有 15% 機率懷孕）",
+        body: "你在秘境深處遇見了" + this.getSectJobText(victim) + "「" + victim.name + "」（" + app.ROLES[victim.role].name + "），他" + scenario.promptText + "\n是否以" + (protag.fami === 0 ? "合歡宗心法" : "陰陽雙修心法") + "捨身為他雙修化險？（危急迷亂間攻受將隨機決定，且內射交融時受方有 15% 機率懷孕）",
         yesText: "捨身雙修相救",
         noText: "猶豫離開",
         onYes: function () {
@@ -6551,9 +6629,13 @@ window.XianApp = window.XianApp || {};
             ? { top: protag, bottom: victim }
             : { top: victim, bottom: protag };
           var isFirst = !victim.lostYang;
+          var botHadYangR = !pos.bottom.lostYang;
+          var botLewdBeforeR = Math.floor(pos.bottom.lewdness || 0);
           var wasPreg = !!pos.bottom.pregnant;
           var yangGain = 0;
           if (isFirst) yangGain = Engine.extractYuanYang(protag, victim);
+          protag.lostYang = true;
+          victim.lostYang = true;
 
           victim.love = clamp(victim.love + 28, 0, 100);
           victim.lust = clamp(victim.lust + 18, 0, 100);
@@ -6585,6 +6667,8 @@ window.XianApp = window.XianApp || {};
 
           var scene = app.buildIntimateScene(w, pos.top, pos.bottom, true, preg, yangGain, gain, isFirst, {
             brokeRearVirgin: brokeV,
+            hadUnbrokenYang: botHadYangR,
+            lewdBefore: botLewdBeforeR,
             wasAlreadyPregnant: wasPreg,
             effectiveRate: effRate,
             blockedByTea: blockedTea,
@@ -6615,15 +6699,15 @@ window.XianApp = window.XianApp || {};
           } else if (victim.fami === 8 || victim.fami === 1) {
             w.money += 250 * (protag.levelL + 1);
             reactMsg = "，事後對方神色鄭重奉上靈石謝禮並許諾必將對今夜之事負責" + backlashMsg;
-          } else if (!Engine.isMarriedToOther(victim)) {
+          } else if (!Engine.isMarriedToOther(victim) && !Engine.isAbodePermanentResident(victim, w)) {
             victim.guestUntilDay = Math.max(victim.guestUntilDay || 0, Engine.getTotalDays(w) + 14);
-            reactMsg = "，事後對方對你情根深種，索性隨你返回合歡宗洞府小住十五日" + backlashMsg;
+            reactMsg = "，事後對方對你情根深種，索性隨你返回" + Engine.getProtagSectName(w) + "洞府小住十五日" + backlashMsg;
           } else {
             reactMsg = "，事後對方神色複雜地拱手致謝，留下隨身丹藥便匆匆御劍歸宗" + backlashMsg;
           }
 
           Engine.addLog(
-            "【" + scenario.causeTag + " · 捨身相救】" + pn + "捨身以合歡宗心法助" + app.pLink(victim) + "度過危局（隨機體位：" + app.pLink(pos.top) + "為攻、" + app.pLink(pos.bottom) + "為受）" +
+            "【" + scenario.causeTag + " · 捨身相救】" + pn + "捨身以雙修心法助" + app.pLink(victim) + "度過危局（隨機體位：" + app.pLink(pos.top) + "為攻、" + app.pLink(pos.bottom) + "為受）" +
             (brokeV ? "，初破" + app.pLink(pos.bottom) + "後穴處男膜" : "") + reactMsg +
             (preg ? "，且" + app.pLink(pos.bottom) + "因此身懷有孕！" : "。"),
             { aboutProtag: true, highlight: preg ? "pregnant" : "pink", personIds: [0, victim.id] }
@@ -6820,14 +6904,18 @@ window.XianApp = window.XianApp || {};
       var w = this.world;
       var protag = w.protagonist;
       var ev = app.getTeachEvent(protag, disc);
+      var isKinOrMinor = disc.age < 16 || this.isBloodKin(protag, disc);
       disc.love = clamp(disc.love + ev.love, 0, 100);
-      disc.lust = clamp(disc.lust + ev.lust, 0, 100);
+      if (!isKinOrMinor && ev.lust) disc.lust = clamp(disc.lust + ev.lust, 0, 100);
       disc.exp = Math.min(this.getMaxExp(disc), disc.exp + ev.exp);
       this.addLog(ev.text + "。", { aboutProtag: true, personIds: [0, disc.id] });
 
-      // Grown disciple asks to dual cultivate with master (respect rejection cooldown!)
+      // Grown non-kin disciple asks to dual cultivate with master (respect role pair, freedom, postpartum & rejection cooldown!)
       var curDayT = this.getTotalDays(w);
-      if (disc.age >= 18 && disc.love >= 75 && !this.isMarriedToOther(disc) && curDayT >= (disc.dualAskCooldownDay || 0) && Math.random() < 0.2) {
+      if (!isKinOrMinor && disc.age >= 18 && disc.love >= 75 && !this.isProtagRestricted(w) &&
+          !this.isNpcAbducted(disc) && !disc.isCauldron && !this.isMarriedToOther(disc) && !disc.blessedMarriage &&
+          !this.isPostpartum(protag) && !this.isPostpartum(disc) && this.areRolesNaturalPair(protag.role, disc.role) &&
+          curDayT >= (disc.dualAskCooldownDay || 0) && Math.random() < 0.2) {
         this.queueModal({
           type: "confirm",
           dedupKey: "disc_dual_" + disc.id,
@@ -6986,8 +7074,8 @@ window.XianApp = window.XianApp || {};
         this.emit("toast", npc.name + " 目前身陷囚禁或爐鼎之中，須先重獲自由方可結契道侶！");
         return false;
       }
-      if (npc.parents && npc.parents.indexOf(0) !== -1) {
-        this.emit("toast", "親生子嗣不可結為道侶！");
+      if (this.isBloodKin(protag, npc)) {
+        this.emit("toast", "血脈至親不可結為道侶！");
         return false;
       }
       if (npc.age < 16) {
@@ -7063,8 +7151,8 @@ window.XianApp = window.XianApp || {};
         this.emit("toast", npc.name + " 目前身陷囚禁或爐鼎之中，須先重獲自由方可冊封側君！");
         return false;
       }
-      if (npc.parents && npc.parents.indexOf(0) !== -1) {
-        this.emit("toast", "親生子嗣不可冊封為側君！");
+      if (this.isBloodKin(protag, npc)) {
+        this.emit("toast", "血脈至親不可冊封為側君！");
         return false;
       }
       if (!protag.concubineIds) protag.concubineIds = [];
@@ -7111,7 +7199,7 @@ window.XianApp = window.XianApp || {};
         type: "wedding",
         title: "冊封側君 · " + npc.name,
         subtitle: "後宮納君 · 同居靈峰",
-        paragraphs: ["你親手將刻有合歡宗暗紋的側君玉牌遞入" + npc.name + "掌中。" + npc.name + "指腹輕撫溫熱玉面，眼底流露出既矜持又掩飾不住的歡喜，輕聲應下從此伴你左右、不問風塵。"],
+        paragraphs: ["你親手將刻有" + this.getProtagSectName(w) + "暗紋的側君玉牌遞入" + npc.name + "掌中。" + npc.name + "指腹輕撫溫熱玉面，眼底流露出既矜持又掩飾不住的歡喜，輕聲應下從此伴你左右、不問風塵。"],
         results: ["獲得「側君道伴」名分", "好感 +8 · 獨佔欲 +6 · 雙修效率永久 +20%"],
         personIds: [0, npc.id]
       });
@@ -11039,11 +11127,11 @@ window.XianApp = window.XianApp || {};
       }
       if (moneyTotal > 0) w.money += moneyTotal;
 
-      // Strictly exclude NPCs married to others (especially blessed marriages) and protagonist's children from romantic birthday-night choices!
+      // Strictly exclude NPCs married to others (especially blessed marriages) and protagonist's blood kin from romantic birthday-night choices!
       var nightEligible = topGuests.filter(function (x) {
         if (x.age < 16) return false;
         if (this.isMarriedToOther(x) || x.blessedMarriage) return false;
-        if (x.parents && x.parents.indexOf(0) !== -1) return false;
+        if (this.isBloodKin(protag, x)) return false;
         return true;
       }.bind(this));
       var nightChoices = nightEligible.slice(0, 4).map(function (g) {
@@ -11053,9 +11141,12 @@ window.XianApp = window.XianApp || {};
           gid: g.id
         };
       });
+      var canDrunkIntimate = nightEligible.length > 0 && !this.isPostpartum(protag);
       nightChoices.push({
         label: "與眾位親友同醉花廳至天明",
-        desc: "在場賓客全員好感 +5 · 艷名 +6 · 酒酣耳熱後觸發「醉酒花廳親密長篇」（依在場適齡心上人自動展開 2P 或 NP 合歡）",
+        desc: canDrunkIntimate
+          ? "在場賓客全員好感 +5 · 艷名 +6 · 酒酣耳熱後觸發「醉酒花廳親密長篇」（依在場適齡心上人自動展開 2P 或 NP 合歡）"
+          : "在場賓客全員好感 +5 · 艷名 +6 · 推杯換盞談笑同歡至天明",
         gid: null
       });
 
@@ -11118,7 +11209,7 @@ window.XianApp = window.XianApp || {};
       if (!w || !protag || !protag.live || this.isPostpartum(protag)) return null;
       var pool = (eligibleGuests || []).filter(function (x) {
         return x && x.live && !x.fly && x.age >= 16 && !this.isMarriedToOther(x) && !x.blessedMarriage &&
-          !this.isNpcAbducted(x) && !this.isPostpartum(x) && (!x.parents || x.parents.indexOf(0) === -1);
+          !this.isNpcAbducted(x) && !x.isCauldron && !this.isPostpartum(x) && !this.isBloodKin(protag, x);
       }.bind(this));
       if (!pool.length) return null;
 
@@ -11175,11 +11266,10 @@ window.XianApp = window.XianApp || {};
             brokeList.push({ top: leadT, bottom: bObj });
             if (leadT.isProtagonist) yangG += 2;
           }
-          for (var ti = 0; ti < tops.length; ti++) {
-            if (bObj.pregnant) break;
-            if (this.checkCreampiePregnancy(tops[ti], bObj, true, true)) {
-              pregRes.push({ top: tops[ti], bottom: bObj, isTwins: !!(bObj.pregnant && bObj.pregnant.isTwins) });
-              break;
+          if (!bObj.pregnant) {
+            var dadCand = pick(tops);
+            if (this.checkCreampiePregnancy(dadCand, bObj, true, true)) {
+              pregRes.push({ top: dadCand, bottom: bObj, isTwins: !!(bObj.pregnant && bObj.pregnant.isTwins) });
             }
           }
         }
@@ -11982,8 +12072,8 @@ window.XianApp = window.XianApp || {};
       if (extras.length < 2) {
         var abodeAllies = this.getAbodeResidents().map(function (r) { return r.person; }).filter(function (x) {
           return x && x.id !== primary.id && !x.isCauldron && x.live && !x.fly && x.age >= 16 &&
-            x.love >= 60 && !this.isPostpartum(x) && (!x.parents || x.parents.indexOf(0) === -1) &&
-            extras.indexOf(x) === -1;
+            x.love >= 60 && !this.isPostpartum(x) && !this.isMarriedToOther(x) && !x.blessedMarriage &&
+            !this.isBloodKin(protag, x) && extras.indexOf(x) === -1;
         }.bind(this));
         for (var j = 0; j < abodeAllies.length && extras.length < 3; j++) extras.push(abodeAllies[j]);
       }
@@ -12065,11 +12155,10 @@ window.XianApp = window.XianApp || {};
           brokeRearList.push({ top: leadT, bottom: bObj });
           if (leadT.isProtagonist) yangGained += 2;
         }
-        for (var ti = 0; ti < tops.length; ti++) {
-          if (bObj.pregnant) break;
-          if (this.checkCreampiePregnancy(tops[ti], bObj, true, true)) {
-            pregnantResults.push({ top: tops[ti], bottom: bObj, isTwins: !!(bObj.pregnant && bObj.pregnant.isTwins) });
-            break;
+        if (!bObj.pregnant) {
+          var dadCauld = pick(tops);
+          if (this.checkCreampiePregnancy(dadCauld, bObj, true, true)) {
+            pregnantResults.push({ top: dadCauld, bottom: bObj, isTwins: !!(bObj.pregnant && bObj.pregnant.isTwins) });
           }
         }
       }
@@ -12113,7 +12202,7 @@ window.XianApp = window.XianApp || {};
       });
       this.checkAchievements();
       app.Audio.heart();
-      this.emit("openIntimateStory", { partnerId: primary.id, scene: sceneG });
+      this.emit("openIntimateStory", { partnerId: allP.slice(1).map(function (x) { return x.id; }), scene: sceneG });
       this.emit("tick", w);
       return sceneG;
     },
@@ -12603,9 +12692,16 @@ window.XianApp = window.XianApp || {};
           w.cauldronNextEscapeDay = nowDay + 15;
           protag.atk = Math.max(1, Math.round(protag.atk * 0.70));
           protag.meridianInjuryDays = Math.max(protag.meridianInjuryDays || 0, 15);
-          this.runCaptiveProtagExtraction(master, "punish", false);
+          if (!this.isPostpartum(protag)) {
+            this.runCaptiveProtagExtraction(master, "punish", false);
+            this.emit("toast", "破陣失敗！戒備升至 " + w.cauldronVigilance + "%、鎖鏈加固封禁 15 日並遭押回強行採補！");
+          } else {
+            this.addLog("【破陣受挫】" + pn + "產後元氣未復衝陣失利，遭" + mn + "重新封回靜室並加固禁制 15 日（所幸對方忌憚產後氣虛未加行採補）。", {
+              aboutProtag: true, highlight: "danger", personIds: [0, master.id]
+            });
+            this.emit("toast", "破陣失敗！戒備升至 " + w.cauldronVigilance + "%、鎖鏈加固封禁 15 日！");
+          }
           app.Audio.alert();
-          this.emit("toast", "破陣失敗！戒備升至 " + w.cauldronVigilance + "%、鎖鏈加固封禁 15 日並遭押回強行採補！");
           this.emit("tick", w);
           return false;
         }
@@ -12708,9 +12804,11 @@ window.XianApp = window.XianApp || {};
                   w.cauldronVigilance = 0;
                   Engine.removeMutualEnemy(protag, master);
                   master.love = clamp(master.love + 12, 0, 100);
-                  master.guestUntilDay = Engine.getTotalDays(w) + 30;
+                  if (!Engine.isMarriedToOther(master) && !Engine.isAbodePermanentResident(master, w)) {
+                    master.guestUntilDay = Engine.getTotalDays(w) + 30;
+                  }
                   Engine.setAction("journey");
-                  Engine.addLog("【反客為主 · 破籠收心】" + pn + "徹底攻陷昔日囚禁者" + mn + "的道心！對方親手解鏈化敵為愛，隨你同返合歡洞府小住三十日！", {
+                  Engine.addLog("【反客為主 · 破籠收心】" + pn + "徹底攻陷昔日囚禁者" + mn + "的道心！對方親手解鏈化敵為愛，隨你同返" + Engine.getProtagSectName(w) + "洞府小住三十日！", {
                     aboutProtag: true, highlight: "pink", personIds: [0, master.id]
                   });
                   app.Audio.chime();
@@ -12819,24 +12917,28 @@ window.XianApp = window.XianApp || {};
     triggerForcedSelfSacrifice: function (forceScenarioId) {
       var w = this.world;
       var protag = w && w.protagonist;
-      if (!w || !protag || !protag.live || protag.fly || w.cauldronMasterId !== null) return false;
+      if (!w || !protag || !protag.live || protag.fly || this.isProtagRestricted(w) || this.isPostpartum(protag)) return false;
       var scens = app.FORCED_RESCUE_SCENARIOS || [];
       if (!scens.length) return false;
       var scen = forceScenarioId ? (scens.find(function (s) { return s.id === forceScenarioId; }) || scens[0]) : pick(scens);
 
-      // Pick a formidable coercer NPC (prefers higher or comparable realm, hostile/demon/prideful)
+      // Pick a formidable coercer NPC (prefers higher or comparable realm, hostile/demon/prideful; exclude abducted & blood kin!)
       var foePool = this.getAllPersons().filter(function (x) {
-        return !x.isProtagonist && x.live && !x.fly && x.age >= 18 && !x.specialType && !x.isCauldron && x.partnerId !== 0 && x.levelL >= protag.levelL;
-      });
-      var foe = foePool.length ? pick(foePool) : this.getAllPersons().find(function (x) { return !x.isProtagonist && x.live && !x.fly && x.age >= 18; });
+        return !x.isProtagonist && x.live && !x.fly && x.age >= 18 && !x.specialType && !x.isCauldron &&
+          !this.isNpcAbducted(x) && !this.isBloodKin(protag, x) && x.partnerId !== 0 && x.levelL >= protag.levelL;
+      }.bind(this));
+      var foe = foePool.length ? pick(foePool) : this.getAllPersons().find(function (x) {
+        return !x.isProtagonist && x.live && !x.fly && x.age >= 18 && !x.isCauldron && !this.isNpcAbducted(x) && !this.isBloodKin(protag, x);
+      }.bind(this));
       if (!foe) return false;
       foe.known = true;
 
       var hostage = null;
       if (scen.id === "hostage_ransom") {
         var kin = this.getAllPersons().filter(function (x) {
-          return !x.isProtagonist && x.id !== foe.id && x.live && !x.fly && x.known && x.love >= 15;
-        });
+          return !x.isProtagonist && x.id !== foe.id && x.live && !x.fly && x.known && x.love >= 15 &&
+            !x.isCauldron && !this.isNpcAbducted(x);
+        }.bind(this));
         hostage = kin.length ? pick(kin) : null;
         if (!hostage) scen = scens[1] || scens[0]; // Fallback to sealed_array if no hostage target
       }
@@ -12854,8 +12956,12 @@ window.XianApp = window.XianApp || {};
           ? { top: protag, bottom: foe }
           : (protag.role === "shou" ? { top: foe, bottom: protag } : (Math.random() < 0.5 ? { top: foe, bottom: protag } : { top: protag, bottom: foe }));
         var isFirst = !foe.lostYang;
+        var botHadYangF = !pos.bottom.lostYang;
+        var botLewdBeforeF = Math.floor(pos.bottom.lewdness || 0);
         var wasPreg = !!pos.bottom.pregnant;
         var yangG = isFirst ? Engine.extractYuanYang(protag, foe) : 0;
+        protag.lostYang = true;
+        foe.lostYang = true;
         var brokeV = Engine.breakRearVirginity(pos.top, pos.bottom, true);
         var preg = Engine.checkCreampiePregnancy(pos.top, pos.bottom, true, true);
         foe.lust = clamp((foe.lust || 0) + 22, 0, 100);
@@ -12879,6 +12985,8 @@ window.XianApp = window.XianApp || {};
           (preg ? " 令人心神巨震的是，事後" + pos.bottom.name + "竟因此意外懷上了對方血脈！" : "");
         var scene = app.buildIntimateScene(w, pos.top, pos.bottom, true, preg, yangG, 0, isFirst, {
           brokeRearVirgin: brokeV,
+          hadUnbrokenYang: botHadYangF,
+          lewdBefore: botLewdBeforeF,
           wasAlreadyPregnant: wasPreg,
           effectiveRate: effRateF,
           blockedByTea: blockedTeaF,
@@ -13041,8 +13149,9 @@ window.XianApp = window.XianApp || {};
     checkHaremCollapse: function () {
       var w = this.world;
       var protag = w && w.protagonist;
-      if (!w || !protag || (w.haremHarmony || 50) > 25 || w.cauldronMasterId !== null || !this.hasOfficialHarem(w)) return false;
-      var consorts = (protag.concubineIds || []).map(function (id) { return this.getPerson(id); }.bind(this)).filter(function (x) { return x && x.live && !x.fly; });
+      if (!w || !protag || (w.haremHarmony || 50) > 25 || this.isProtagRestricted(w) || !this.hasOfficialHarem(w)) return false;
+      var consorts = (protag.concubineIds || []).map(function (id) { return this.getPerson(id); }.bind(this))
+        .filter(function (x) { return x && x.live && !x.fly && !this.isNpcAbducted(x) && !x.isCauldron; }.bind(this));
       if (consorts.length > 0) {
         var quitter = pick(consorts);
         protag.concubineIds = protag.concubineIds.filter(function (id) { return id !== quitter.id; });
@@ -13056,9 +13165,9 @@ window.XianApp = window.XianApp || {};
         app.Audio.alert();
         return true;
       }
-      if (protag.partnerId !== null) {
+      if (protag.partnerId !== null && !this.isPostpartum(protag)) {
         var dp = this.getPerson(protag.partnerId);
-        if (dp && dp.live && !dp.fly && dp.lust >= 75) {
+        if (dp && dp.live && !dp.fly && !this.isNpcAbducted(dp) && !dp.isCauldron && dp.lust >= 75) {
           this.captureProtagAsCauldron(dp, "後宮失和引爆偏執道侶心魔反噬");
           return true;
         }
@@ -13420,14 +13529,14 @@ window.XianApp = window.XianApp || {};
             }
           },
           {
-            label: allyGuard ? ("傳訊急召「" + allyGuard.name + "」與宗門護法聯手逼退舊主") : "引動合歡宗護山大陣求助長老逼退舊主",
+            label: allyGuard ? ("傳訊急召「" + allyGuard.name + "」與宗門護法聯手逼退舊主") : ("引動" + this.getProtagSectName(w) + "護山大陣求助長老逼退舊主"),
             desc: hasStrongBackup ? "憑藉靠山與人脈逼退魔修（78% 成功逼退並重創舊主；22% 遭偷襲暗傷 14 日）" : "人微言輕（48% 獲長老順手相助逼退；52% 求援不及反遭舊主擊傷暗傷 18 日）",
             onPick: function () {
               var helpChance = hasStrongBackup ? 0.78 : 0.48;
               if (Math.random() < helpChance) {
                 foe.atk = Math.max(1, Math.round(foe.atk * 0.55));
                 if (allyGuard) allyGuard.love = clamp(allyGuard.love + 8, 0, 100);
-                Engine.addLog("【強援逼退舊主】關鍵時刻" + (allyGuard ? (app.pLink(allyGuard) + "殺氣騰騰御空而至") : "合歡宗護山大陣靈光轟然降臨") + "，將企圖索鼎的" + app.pLink(foe) + "震傷逼退！", {
+                Engine.addLog("【強援逼退舊主】關鍵時刻" + (allyGuard ? (app.pLink(allyGuard) + "殺氣騰騰御空而至") : (Engine.getProtagSectName(w) + "護山大陣靈光轟然降臨")) + "，將企圖索鼎的" + app.pLink(foe) + "震傷逼退！", {
                   aboutProtag: true, highlight: "pink", personIds: allyGuard ? [0, allyGuard.id, foe.id] : [0, foe.id]
                 });
                 app.Audio.chime();
@@ -13979,18 +14088,21 @@ window.XianApp = window.XianApp || {};
       var protag = w && w.protagonist;
       if (!w || !protag || !protag.live || protag.fly || !w.customSectName || protag.fami !== 100) return false;
       if (!w.customSect) w.customSect = { arrayLv: 1, veinLv: 1, hallLv: 1, discipleIds: [], lastRecruitMonth: -99, lastTourneyYear: -99, lastRaidYear: -99 };
-      if (!force && (w.year - (w.customSect.lastRaidYear || -99) < 2 || w.cauldronMasterId !== null || w.imprisonedBy !== null || this.modalPaused)) return false;
+      if (!force && (w.year - (w.customSect.lastRaidYear || -99) < 2 || this.isProtagRestricted(w) || this.isPostpartum(protag) || this.modalPaused)) return false;
       w.customSect.lastRaidYear = w.year;
 
       var raiders = this.getAllPersons().filter(function (x) {
-        return !x.isProtagonist && x.live && !x.fly && !x.specialType && x.fami !== 100 && x.partnerId !== 0 && !x.isConsortOfProtag && (x.fami === 20 || x.levelL >= Math.max(3, protag.levelL - 1));
-      });
+        return !x.isProtagonist && x.live && !x.fly && x.age >= 18 && !x.specialType && !x.isCauldron &&
+          !this.isNpcAbducted(x) && x.fami !== 100 && x.partnerId !== 0 && !x.isConsortOfProtag &&
+          (x.fami === 20 || x.levelL >= Math.max(3, protag.levelL - 1));
+      }.bind(this));
       var boss = raiders.length ? pick(raiders) : null;
       if (!boss) return false;
       boss.known = true;
       var arrayLv = w.customSect.arrayLv || 1;
       var arrayDef = (app.CUSTOM_SECT_UPGRADES && app.CUSTOM_SECT_UPGRADES.array.defBonus[clamp(arrayLv - 1, 0, 4)]) || 100;
-      var elders = (w.customSectElders || []).map(function (id) { return Engine.getPerson(id); }).filter(function (x) { return x && x.live && !x.fly; });
+      var elders = (w.customSectElders || []).map(function (id) { return Engine.getPerson(id); })
+        .filter(function (x) { return x && x.live && !x.fly && !Engine.isNpcAbducted(x) && !x.isCauldron; });
       var elderAtk = 0;
       for (var ei = 0; ei < elders.length; ei++) elderAtk += elders[ei].atk * 0.45;
       var myPower = Math.round(protag.atk + elderAtk + arrayDef * (protag.levelL + 1));
@@ -14097,6 +14209,10 @@ window.XianApp = window.XianApp || {};
         this.emit("toast", "對方與你勢同水火或身陷爐鼎，無法拜其為師！");
         return false;
       }
+      if (npc.specialType || npc.age < 18) {
+        this.emit("toast", "僅可向成年修仙前輩行拜師入門之禮！");
+        return false;
+      }
       if ((protag.discipleIds || []).indexOf(npc.id) !== -1 || (protag.childrenIds || []).indexOf(npc.id) !== -1) {
         this.emit("toast", "不可拜自己弟子或親生子嗣為師！");
         return false;
@@ -14190,6 +14306,10 @@ window.XianApp = window.XianApp || {};
         app.Audio.chime();
         this.emit("toast", "獲師尊傳功點撥！靈氣 +" + app.formatNum(expG) + "！");
       } else if (kind === "exam") {
+        if (this.isPostpartum(protag)) {
+          this.emit("toast", "產後靜養保護期內暫不宜參加動武性質的師門考校！");
+          return false;
+        }
         w.lastMasterActionMonth = curM;
         var canGraduate = protag.levelL >= mst.levelL;
         var passRate = clamp(0.45 + (protag.atk / Math.max(1, mst.atk * 0.65)) * 0.35 + (protag.lvupBonus > 0 ? 0.08 : 0), 0.25, 0.92);
@@ -14227,6 +14347,10 @@ window.XianApp = window.XianApp || {};
           this.emit("toast", "師門考校未過遭罰面壁，添暗傷 10 日、好感 -8！");
         }
       } else if (kind === "taboo") {
+        if (mst.isCauldron || this.isMarriedToOther(mst) || mst.blessedMarriage || this.isBloodKin(protag, mst)) {
+          this.emit("toast", "師尊當前狀態或血親名分不宜進行越界試探！");
+          return false;
+        }
         if (mst.love < 60) {
           this.emit("toast", "需與師尊好感達 60 以上方可試探師徒越界禁忌！");
           return false;
@@ -14430,13 +14554,14 @@ window.XianApp = window.XianApp || {};
       var protag = w && w.protagonist;
       if (!w || !protag || !protag.live || protag.fly) return false;
       var curM = w.year * 12 + w.month;
-      if (!force && (((w.protagWanted || 0) < 40 && !((w.reputation.demonic || 0) >= 55 && (w.reputation.righteous || 0) < 15)) || w.lastWantedAmbushMonth === curM || w.cauldronMasterId !== null || w.imprisonedBy !== null || this.modalPaused)) {
+      if (!force && (((w.protagWanted || 0) < 40 && !((w.reputation.demonic || 0) >= 55 && (w.reputation.righteous || 0) < 15)) || w.lastWantedAmbushMonth === curM || this.isProtagRestricted(w) || this.isPostpartum(protag) || this.modalPaused)) {
         return false;
       }
       w.lastWantedAmbushMonth = curM;
       var hunters = this.getAllPersons().filter(function (x) {
-        return !x.isProtagonist && x.live && !x.fly && !x.specialType && x.partnerId !== 0 && !x.isConsortOfProtag && !x.isCauldron && x.levelL >= protag.levelL;
-      });
+        return !x.isProtagonist && x.live && !x.fly && x.age >= 18 && !x.specialType && x.partnerId !== 0 &&
+          !x.isConsortOfProtag && !x.isCauldron && !this.isNpcAbducted(x) && !this.isBloodKin(protag, x) && x.levelL >= protag.levelL;
+      }.bind(this));
       var hunter = hunters.length ? pick(hunters) : null;
       if (!hunter) return false;
       hunter.known = true;
@@ -15341,12 +15466,25 @@ window.XianApp = window.XianApp || {};
         this.emit("toast", target.name + " 目前身陷囚禁或爐鼎之中，無法暗中約出撩撥！");
         return false;
       }
+      if (target.age < 16 || this.isBloodKin(protag, target)) {
+        this.emit("toast", "不可對未成年人或血脈至親行暗中撩撥之舉！");
+        return false;
+      }
+      if (target.blessedMarriage) {
+        this.emit("toast", "你已親口祝福過這段良緣，若執意介入須先改行挑撥離間！");
+        return false;
+      }
+      var curMonthSed = w.year * 12 + w.month;
+      if (target.lastSeduceMonth === curMonthSed) {
+        this.emit("toast", "本月已暗中約出撩撥過 " + target.name + "，行事過頻恐打草驚蛇，請待下月！");
+        return false;
+      }
+      target.lastSeduceMonth = curMonthSed;
       var allureBonus = Math.min(0.22, ((w.reputation && w.reputation.allure) || 0) * 0.002);
       var sucRate = clamp(0.30 + (target.love / 100) * 0.36 + allureBonus + (protag.constitution === "meigu" ? 0.14 : 0), 0.18, 0.88);
       if (Math.random() < sucRate) {
         target.love = clamp(target.love + 14, 0, 100);
         target.lust = clamp((target.lust || 0) + 16, 0, 100);
-        target.guestUntilDay = Math.max(target.guestUntilDay || 0, this.getTotalDays(w) + 12);
         this.addReputation("allure", 8);
         this.addLog(
           "【暗中撩撥 · 動搖道心】" + app.pLink(protag) + "趁" + (spouse ? app.pLink(spouse) : "其道侶") + "閉關之隙悄悄約出" + app.pLink(target) + "貼耳低語撩撥，令其心防動搖並答應暗中往來（好感 +14、獨佔欲 +16）！",
@@ -15393,20 +15531,29 @@ window.XianApp = window.XianApp || {};
         this.emit("toast", target.name + " 目前身陷囚禁或爐鼎之中，無法行離間之計！");
         return false;
       }
+      if (target.age < 16 || this.isBloodKin(protag, target)) {
+        this.emit("toast", "不可拆散血脈至親或未成年人之姻緣！");
+        return false;
+      }
       if (target.partnerId === null || target.partnerId === 0) {
         this.emit("toast", target.name + " 目前沒有其他道侶可離間！");
+        return false;
+      }
+      var spouse = this.getPerson(target.partnerId);
+      if (spouse && (this.isNpcAbducted(spouse) || spouse.isCauldron)) {
+        this.emit("toast", "對方道侶目前身陷囚禁或爐鼎，無從施計離間！");
         return false;
       }
       if (w.money < 220) {
         this.emit("toast", "收買茶肆說書人與偽造傳音玉簡離間需 220 靈石！");
         return false;
       }
-      var spouse = this.getPerson(target.partnerId);
       w.money -= 220;
       var sucRate = clamp(0.28 + (target.love / 100) * 0.35 + ((w.reputation.demonic || 0) * 0.002) + ((w.reputation.allure || 0) * 0.002), 0.20, 0.85);
       if (Math.random() < sucRate) {
         target.partnerId = null;
-        if (spouse) spouse.partnerId = null;
+        target.blessedMarriage = false;
+        if (spouse) { spouse.partnerId = null; spouse.blessedMarriage = false; }
         if (spouse) this.addMutualEnemy(target, spouse);
         target.love = clamp(target.love + 16, 0, 100);
         target.guestUntilDay = Math.max(target.guestUntilDay || 0, this.getTotalDays(w) + 20);
@@ -15608,7 +15755,7 @@ window.XianApp = window.XianApp || {};
         if (couples.length > 0) {
           var dev = pick(couples);
           var mate = this.getPerson(dev.partnerId);
-          if (mate && mate.live && !mate.fly) {
+          if (mate && mate.live && !mate.fly && !this.isNpcAbducted(mate) && !mate.isCauldron) {
             mate.atk = this.getMaxAtk(mate, w);
             mate.lvupBonus += 6;
             dev.atk = Math.max(1, Math.round(dev.atk * 0.88));
@@ -15623,8 +15770,9 @@ window.XianApp = window.XianApp || {};
       // New v8 Autonomous Storyline B: Sect Defection (叛宗改投)
       if (forceSubType === "defect_sect" || (!forceSubType && r >= 0.055 && r < 0.09)) {
         var defectors = alive.filter(function (x) {
-          return x.job === 0 && x.fami !== 0 && !x.specialType && x.partnerId !== 0 && !x.isConsortOfProtag && x.age >= 18;
-        });
+          return x.job === 0 && x.fami !== 0 && x.fami !== 100 && x.masterId !== 0 && !x.specialType &&
+            x.partnerId !== 0 && !x.isConsortOfProtag && !this.isBloodKin(protag, x) && x.age >= 18;
+        }.bind(this));
         if (defectors.length > 0) {
           var df = pick(defectors);
           var oldSect = app.SECTS[df.fami] ? app.SECTS[df.fami].name : "原宗";
@@ -15679,7 +15827,7 @@ window.XianApp = window.XianApp || {};
         var adults3 = alive.filter(function (x) { return x.age >= 18 && !x.specialType; });
         if (adults3.length >= 3) {
           var muse = pick(adults3);
-          var suitors = adults3.filter(function (x) { return x.id !== muse.id && x.partnerId !== muse.id; });
+          var suitors = adults3.filter(function (x) { return x.id !== muse.id && x.partnerId !== muse.id && !this.isBloodKin(muse, x); }.bind(this));
           if (suitors.length >= 2) {
             var s1 = pick(suitors);
             var s2 = pick(suitors.filter(function (x) { return x.id !== s1.id; }));
@@ -15696,12 +15844,13 @@ window.XianApp = window.XianApp || {};
 
       // 1. Autonomous NPC Master-Disciple Apprenticeship (名師收徒)
       if (r < 0.29) {
-        var masters = alive.filter(function (x) { return x.levelL >= 2 && (x.discipleIds || []).length < 3 && !x.specialType; });
+        var masters = alive.filter(function (x) { return x.levelL >= 2 && x.fami !== 9 && x.fami !== 100 && (x.discipleIds || []).length < 3 && !x.specialType; });
         if (masters.length > 0) {
           var mst = pick(masters);
           var juniors = alive.filter(function (x) {
-            return x.id !== mst.id && x.fami === mst.fami && x.masterId === null && x.levelL < mst.levelL && !x.specialType && x.partnerId !== mst.id;
-          });
+            return x.id !== mst.id && x.fami === mst.fami && x.masterId === null && x.levelL < mst.levelL &&
+              !x.specialType && x.partnerId !== mst.id && !this.isBloodKin(mst, x);
+          }.bind(this));
           if (juniors.length > 0) {
             var disc = pick(juniors);
             disc.masterId = mst.id;
@@ -15722,7 +15871,7 @@ window.XianApp = window.XianApp || {};
         if (singles.length >= 2) {
           var p1 = pick(singles);
           var compat = singles.filter(function (x) {
-            return x.id !== p1.id && this.areRolesNaturalPair(p1.role, x.role) &&
+            return x.id !== p1.id && this.areRolesNaturalPair(p1.role, x.role) && !this.isBloodKin(p1, x) &&
               (p1.enemyIds || []).indexOf(x.id) === -1 && p1.masterId !== x.id && x.masterId !== p1.id;
           }.bind(this));
           if (compat.length > 0) {
@@ -15751,7 +15900,7 @@ window.XianApp = window.XianApp || {};
         if (married.length > 0) {
           var spA = pick(married);
           var spB = this.getPerson(spA.partnerId);
-          if (spB && spB.live && !spB.isProtagonist) {
+          if (spB && spB.live && !spB.isProtagonist && !this.isNpcAbducted(spB) && !spB.isCauldron) {
             spA.partnerId = null;
             spB.partnerId = null;
             spA.blessedMarriage = false;
@@ -15782,12 +15931,12 @@ window.XianApp = window.XianApp || {};
       // 5. Autonomous NPC Blood-Feud Duel (宿敵死鬥)
       if (r < 0.56) {
         var feudists = alive.filter(function (x) {
-          return x.enemyIds && x.enemyIds.some(function (eid) { var e = this.getPerson(eid); return e && !e.isProtagonist && e.live && !e.fly; }.bind(this));
+          return x.enemyIds && x.enemyIds.some(function (eid) { var e = this.getPerson(eid); return e && !e.isProtagonist && e.live && !e.fly && !this.isNpcAbducted(e) && !e.isCauldron; }.bind(this));
         }.bind(this));
         if (feudists.length > 0) {
           var f1 = pick(feudists);
           var livingFoes = f1.enemyIds.map(function (eid) { return this.getPerson(eid); }.bind(this))
-            .filter(function (e) { return e && !e.isProtagonist && e.live && !e.fly; });
+            .filter(function (e) { return e && !e.isProtagonist && e.live && !e.fly && !this.isNpcAbducted(e) && !e.isCauldron; }.bind(this));
           if (livingFoes.length > 0) {
             var f2 = pick(livingFoes);
             var win = f1.atk >= f2.atk ? f1 : f2;
@@ -15818,9 +15967,9 @@ window.XianApp = window.XianApp || {};
         }
       }
 
-      // 6. Autonomous Sect Promotion to Elder (宗門晉升)
+      // 6. Autonomous Sect Promotion to Elder (宗門晉升 — formal sects only, exclude rogues & protagonist custom sect!)
       if (r < 0.61) {
-        var promCands = alive.filter(function (x) { return x.job === 0 && x.levelL >= 3 && !x.specialType; });
+        var promCands = alive.filter(function (x) { return x.job === 0 && x.levelL >= 3 && x.fami !== 9 && x.fami !== 100 && !x.specialType; });
         if (promCands.length > 0) {
           var pm = pick(promCands);
           pm.job = 1;
@@ -15862,7 +16011,7 @@ window.XianApp = window.XianApp || {};
               this.addLog("玉墜邪魂突然發難，" + an + "毫無防備竟被上古老怪奪舍，性情自此大變。", { personIds: [a.id] });
             }
           }
-        } else if (a.fami !== 20 && !a.specialType && a.partnerId !== 0) {
+        } else if (a.fami !== 20 && a.fami !== 100 && a.job < 3 && !a.specialType && a.partnerId !== 0 && !a.isConsortOfProtag && a.masterId !== 0 && protag.masterId !== a.id) {
           // Fall to Demon Path & Post Wanted Bounty!
           a.fami = 20;
           a.locFami = 20;
@@ -15931,15 +16080,16 @@ window.XianApp = window.XianApp || {};
           } else if (foe.atk >= protag.atk * 0.72) {
             // Late-pregnancy & postpartum protection: defer hostile ambush cleanly!
             if (this.isLatePregnant(protag) || this.isPostpartum(protag)) {
-              this.addLog("【孕產護峰】宿敵" + app.pLink(foe) + "原欲伺機來犯，卻被合歡宗護山大陣與守候靈峰的親友氣勢逼退，待你孕產靜養圓滿後再作計較。", {
+              this.addLog("【孕產護峰】宿敵" + app.pLink(foe) + "原欲伺機來犯，卻被" + this.getProtagSectName(w) + "護山大陣與守候靈峰的親友氣勢逼退，待你孕產靜養圓滿後再作計較。", {
                 aboutProtag: true, highlight: "pregnant", personIds: [0, foe.id]
               });
               return;
             }
             // Strong/equal enemy ambushes protagonist (4 varied scenes + peaceful settlement option!)
             var guardian = (protag.partnerId !== null ? this.getPerson(protag.partnerId) : null);
-            if (!guardian || !guardian.live || guardian.fly) {
-              var sps = [w.sword.spiritId, w.egg.petId].map(function (id) { return id ? this.getPerson(id) : null; }.bind(this)).filter(function (s) { return s && s.live; });
+            if (!guardian || !guardian.live || guardian.fly || this.isNpcAbducted(guardian) || guardian.isCauldron || this.isPostpartum(guardian)) {
+              var sps = [w.sword.spiritId, w.egg.petId].map(function (id) { return id ? this.getPerson(id) : null; }.bind(this))
+                .filter(function (s) { return s && s.live && !(s.spiritRestDays && s.spiritRestDays > 0); });
               guardian = sps.length ? sps[0] : null;
             }
             var settleCost = 260 * (protag.levelL + 1);
@@ -16016,12 +16166,12 @@ window.XianApp = window.XianApp || {};
         }
       }
 
-      // 9. Proactive Friendly NPC Actions toward Protagonist (Exclude abducted, cauldrons, resentful, and NPCs married to others!)
+      // 9. Proactive Friendly NPC Actions toward Protagonist (Exclude abducted, cauldrons, resentful, blood kin & NPCs married to others!)
       if (r < 0.88) {
         var curDayNow = this.getTotalDays(w);
         var admirers = alive.filter(function (x) {
           return x.known && x.age >= 16 && x.love >= 35 && (x.enemyIds || []).indexOf(0) === -1 &&
-            !x.specialType && !this.isMarriedToOther(x) && !x.blessedMarriage &&
+            !x.specialType && !this.isBloodKin(protag, x) && !this.isMarriedToOther(x) && !x.blessedMarriage &&
             !this.isNpcAbducted(x) && !x.isCauldron && curDayNow >= (x.resentmentUntilDay || 0);
         }.bind(this));
         if (admirers.length > 0) {
@@ -16098,13 +16248,13 @@ window.XianApp = window.XianApp || {};
             }
           }
         }
-      } else if (r < 0.95 && protag.partnerId !== null && !this.isProtagRestricted(w)) {
+      } else if (r < 0.95 && protag.partnerId !== null && !this.isProtagRestricted(w) && !this.isLatePregnant(protag) && !this.isPostpartum(protag)) {
         var demonLovers = this.getStarredPersons().filter(function (x) {
           return x.fami === 20 && x.id !== protag.partnerId && x.live && !x.fly && x.love >= 65 && x.lust >= 75 &&
-            !this.isMarriedToOther(x) && !x.blessedMarriage && !this.isNpcAbducted(x) && !x.isCauldron;
+            !this.isMarriedToOther(x) && !x.blessedMarriage && !this.isNpcAbducted(x) && !x.isCauldron && !this.isBloodKin(protag, x);
         }.bind(this));
         var curPartner = this.getPerson(protag.partnerId);
-        if (demonLovers.length > 0 && curPartner && curPartner.live) {
+        if (demonLovers.length > 0 && curPartner && curPartner.live && !this.isNpcAbducted(curPartner) && !curPartner.isCauldron) {
           var dLord = pick(demonLovers);
           if (curPartner.atk >= dLord.atk) {
             dLord.atk = Math.max(1, Math.round(dLord.atk * 0.65));
@@ -16142,14 +16292,17 @@ window.XianApp = window.XianApp || {};
               body: "夜色微涼，" + pA.name + "（" + (pA.partnerId === 0 ? "正室道侶" : "側君") + "）與側君「" + pB.name + "」同時端著安神靈湯來到你的寢殿外，四目相接間隱隱飄起火藥味，兩人皆望向你等你發話。",
               choices: [
                 {
-                  label: "笑邀兩人一同入帳共修，大被同眠",
-                  desc: "兩人好感 +5 · 獨佔欲 +6 · 雙修靈氣大增",
+                  label: (this.isPostpartum(protag) || this.isPostpartum(pA) || this.isPostpartum(pB)) ? "笑邀兩人一同入室圍爐品湯、擁被長談" : "笑邀兩人一同入帳共修，大被同眠",
+                  desc: "兩人好感 +5 · 獨佔欲 +6 · 靈氣大增",
                   onPick: function () {
                     pA.love = clamp(pA.love + 5, 0, 100); pB.love = clamp(pB.love + 5, 0, 100);
                     pA.lust = clamp(pA.lust + 6, 0, 100); pB.lust = clamp(pB.lust + 6, 0, 100);
                     pA.sday = (pA.sday || 0) + 6; pB.sday = (pB.sday || 0) + 6;
                     protag.exp = Math.min(Engine.getMaxExp(protag), protag.exp + Math.round(Engine.getMaxExp(protag) * 0.12));
-                    Engine.addLog("【後宮同歡】" + app.pLink(protag) + "豪氣將" + app.pLink(pA) + "與" + app.pLink(pB) + "一併拉入紅羅帳中共修一夜，三人靈息交織、荒唐卻又默契異常！", {
+                    var ppNight = Engine.isPostpartum(protag) || Engine.isPostpartum(pA) || Engine.isPostpartum(pB);
+                    Engine.addLog(ppNight
+                      ? ("【後宮溫情】因尚在產後靜養期，" + app.pLink(protag) + "笑著將" + app.pLink(pA) + "與" + app.pLink(pB) + "一併留於寢殿共品靈湯談笑至深夜，醋意盡消！")
+                      : ("【後宮同歡】" + app.pLink(protag) + "豪氣將" + app.pLink(pA) + "與" + app.pLink(pB) + "一併拉入紅羅帳中共修一夜，三人靈息交織、荒唐卻又默契異常！"), {
                       aboutProtag: true, highlight: "pink", personIds: [0, pA.id, pB.id]
                     });
                   }
@@ -16185,11 +16338,11 @@ window.XianApp = window.XianApp || {};
           return;
         }
         var totalDaysNow = this.getTotalDays(w);
-        // Exclude married Dao Partner (partnerId === 0), Consorts, permanent Abode residents, abducted, cauldrons & resentful NPCs!
+        // Exclude married Dao Partner (partnerId === 0), Consorts, permanent Abode residents, blood kin, abducted, cauldrons & resentful NPCs!
         var neglected = this.getStarredPersons().filter(function (x) {
-          return x.live && !x.fly && x.love >= 65 && (totalDaysNow - (x.lastContactDay || 0)) >= 45 &&
+          return x.live && !x.fly && x.age >= 16 && x.love >= 65 && (totalDaysNow - (x.lastContactDay || 0)) >= 45 &&
             x.partnerId !== 0 && !x.isConsortOfProtag && !this.isAbodePermanentResident(x, w) &&
-            !x.specialType && !this.isMarriedToOther(x) && !x.blessedMarriage &&
+            !x.specialType && !this.isBloodKin(protag, x) && !this.isMarriedToOther(x) && !x.blessedMarriage &&
             !this.isNpcAbducted(x) && !x.isCauldron &&
             totalDaysNow >= (x.neglectCooldownDay || 0) && totalDaysNow >= (x.resentmentUntilDay || 0);
         }.bind(this));
@@ -16243,7 +16396,7 @@ window.XianApp = window.XianApp || {};
           return;
         }
         var starred = this.getStarredPersons().filter(function (x) {
-          return x.live && !x.fly && x.love >= 40 && !this.isMarriedToOther(x) && !x.blessedMarriage && !this.isNpcAbducted(x);
+          return x.live && !x.fly && x.love >= 40 && !this.isMarriedToOther(x) && !x.blessedMarriage && !this.isNpcAbducted(x) && !x.isCauldron;
         }.bind(this));
         if (starred.length > 0 && Math.random() < 0.55) {
           var writer = pick(starred);
@@ -16285,8 +16438,9 @@ window.XianApp = window.XianApp || {};
         if (!Object.prototype.hasOwnProperty.call(w.persons, k)) continue;
         var a = w.persons[k];
         if (!a.live || a.fly || !a.partnerId || a.partnerId === 0 || visited[a.id]) continue;
+        if (this.isNpcAbducted(a) || a.isCauldron || this.isPostpartum(a)) continue;
         var b = this.getPerson(a.partnerId);
-        if (!b || !b.live || b.fly) continue;
+        if (!b || !b.live || b.fly || this.isNpcAbducted(b) || b.isCauldron || this.isPostpartum(b)) continue;
         visited[a.id] = true;
         visited[b.id] = true;
 
@@ -16306,7 +16460,8 @@ window.XianApp = window.XianApp || {};
       for (var rk in w.persons) {
         if (!Object.prototype.hasOwnProperty.call(w.persons, rk)) continue;
         var rp = w.persons[rk];
-        if (!rp.live || rp.fly || rp.age < 16 || rp.specialType || rp.partnerId === 0 || rp.isConsortOfProtag || this.isNpcAbducted(rp)) continue;
+        if (!rp.live || rp.fly || rp.age < 16 || rp.specialType || rp.partnerId === 0 || rp.isConsortOfProtag ||
+            rp.isCauldron || this.isNpcAbducted(rp) || this.isAbodePermanentResident(rp, w)) continue;
         if (rp.guestUntilDay && rp.guestUntilDay >= curDayM) continue;
         roamPool.push(rp);
       }
@@ -16702,6 +16857,8 @@ window.XianApp = window.XianApp || {};
         if (p.guestUntilDay === undefined) p.guestUntilDay = 0;
         if (p.wantedBounty === undefined) p.wantedBounty = 0;
         if (p.postpartumDays === undefined) p.postpartumDays = 0;
+        if (p.lastPostpartumCareDay === undefined) p.lastPostpartumCareDay = 0;
+        if (p.lastSeduceMonth === undefined) p.lastSeduceMonth = -99;
         if (p.lactationDays === undefined) p.lactationDays = 0;
         if (p.lastTutorYear === undefined) p.lastTutorYear = 0;
         if (p.customPortrait === undefined) p.customPortrait = "";
@@ -16764,7 +16921,7 @@ window.XianApp = window.XianApp || {};
           }
         }
       }
-      // Repair existing married NPC couples: ensure proper consummation (lostYang & rearVirgin) and clear invalid guest stays
+      // Repair existing married NPC couples: ensure proper consummation (lostYang & rearVirgin), clear invalid guest stays & sync consort slots
       var repairedPairs = {};
       for (var mk in parsed.persons) {
         if (!Object.prototype.hasOwnProperty.call(parsed.persons, mk)) continue;
@@ -16779,6 +16936,16 @@ window.XianApp = window.XianApp || {};
             this.consummateNpcMarriage(mp, mate);
           }
         }
+      }
+      if (parsed.protagonist && Array.isArray(parsed.protagonist.concubineIds)) {
+        var seenC = {};
+        parsed.protagonist.concubineIds = parsed.protagonist.concubineIds.filter(function (cid) {
+          if (seenC[cid]) return false;
+          var cp = parsed.persons && parsed.persons[cid];
+          if (!cp || !cp.isConsortOfProtag || cp.partnerId === 0 || (cp.partnerId !== null && cp.partnerId !== undefined)) return false;
+          seenC[cid] = true;
+          return true;
+        });
       }
       this.syncCustomSectRegistry(parsed);
       return parsed;
