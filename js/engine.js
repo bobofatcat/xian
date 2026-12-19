@@ -174,6 +174,7 @@ window.XianApp = window.XianApp || {};
       protagHelpedRescue: false,
       wantedBounty: (fami === 20 && !opts.isProtagonist && Math.random() < 0.35) ? (400 * (levelL + 1)) : 0,
       postpartumDays: 0,
+      lastBirthFatherId: null,
       lastSparMonth: -99,
       milestonesDone: {},
       romanceTitle: "",
@@ -969,9 +970,14 @@ window.XianApp = window.XianApp || {};
         if (c.check === "guest") return npc.guestUntilDay && npc.guestUntilDay >= curDay;
         if (c.check === "highRealm") return protag.levelL >= 2;
         if (c.check === "bloodMoon") return w.worldEra === "blood_moon";
-        if (c.check === "pregnant") return !!(protag.pregnant || npc.pregnant);
+        if (c.check === "pregnant") {
+          var protagEligibleC = !!(protag.pregnant && (protag.pregnant.fatherId === npc.id ||
+            (!this.isMarriedToOther(npc) && !npc.blessedMarriage && (npc.partnerId === 0 || npc.isConsortOfProtag))));
+          var npcEligibleC = !!(npc.pregnant && this.isProtagPrenatalEligible(npc, w));
+          return protagEligibleC || npcEligibleC;
+        }
         return false;
-      });
+      }.bind(this));
       return cands.length > 0 ? pick(cands) : null;
     },
 
@@ -981,6 +987,108 @@ window.XianApp = window.XianApp || {};
 
     isPostpartum: function (p) {
       return !!(p && (p.postpartumDays || 0) > 0);
+    },
+
+    // v76: Unified eligibility check for protagonist prenatal warmth, bonding, and care
+    isProtagPrenatalEligible: function (bearer, targetWorld) {
+      var w = targetWorld || this.world;
+      var protag = w && w.protagonist;
+      if (!w || !protag || !bearer || !bearer.live || !bearer.pregnant) return false;
+      if (bearer.isProtagonist) return true;
+      if (Boolean(bearer.fly) !== Boolean(w.inImmortalRealm)) return false;
+      if (bearer.isCauldron || this.isNpcAbducted(bearer)) return false;
+      if (this.isBloodKin(protag, bearer)) return false;
+      if ((bearer.enemyIds && bearer.enemyIds.indexOf(0) !== -1) ||
+          (protag.enemyIds && protag.enemyIds.indexOf(bearer.id) !== -1)) return false;
+      var isProtagChild = (bearer.pregnant.fatherId === 0);
+      var isSpouseOrConsort = !this.isMarriedToOther(bearer) && !bearer.blessedMarriage &&
+        (bearer.partnerId === 0 || !!bearer.isConsortOfProtag);
+      return isProtagChild || isSpouseOrConsort;
+    },
+
+    // v76: Unified eligibility check for protagonist postpartum care
+    isProtagPostpartumEligible: function (bearer, targetWorld) {
+      var w = targetWorld || this.world;
+      var protag = w && w.protagonist;
+      if (!w || !protag || !bearer || !bearer.live || !this.isPostpartum(bearer)) return false;
+      if (bearer.isProtagonist) return true;
+      if (Boolean(bearer.fly) !== Boolean(w.inImmortalRealm)) return false;
+      if (bearer.isCauldron || this.isNpcAbducted(bearer)) return false;
+      if (this.isBloodKin(protag, bearer)) return false;
+      if ((bearer.enemyIds && bearer.enemyIds.indexOf(0) !== -1) ||
+          (protag.enemyIds && protag.enemyIds.indexOf(bearer.id) !== -1)) return false;
+      var isProtagChild = (bearer.lastBirthFatherId === 0);
+      if (!isProtagChild && (bearer.lastBirthFatherId === null || bearer.lastBirthFatherId === undefined) &&
+          bearer.childrenIds && bearer.childrenIds.length) {
+        var lastCh = this.getPerson(bearer.childrenIds[bearer.childrenIds.length - 1]);
+        if (lastCh && lastCh.parents && lastCh.parents.indexOf(0) !== -1) isProtagChild = true;
+      }
+      var isSpouseOrConsort = !this.isMarriedToOther(bearer) && !bearer.blessedMarriage &&
+        (bearer.partnerId === 0 || !!bearer.isConsortOfProtag);
+      return isProtagChild || isSpouseOrConsort;
+    },
+
+    // v76: Unified eligibility check for pregnancy/lactation sensual encounters on an NPC
+    isProtagLactationEligible: function (bearer, targetWorld) {
+      var w = targetWorld || this.world;
+      var protag = w && w.protagonist;
+      if (!w || !protag || !bearer || !bearer.live || bearer.isProtagonist) return false;
+      if (Boolean(bearer.fly) !== Boolean(w.inImmortalRealm)) return false;
+      if (bearer.isCauldron || this.isNpcAbducted(bearer) || this.isPostpartum(bearer)) return false;
+      if (this.isBloodKin(protag, bearer)) return false;
+      if (bearer.pregnant && bearer.pregnant.days >= 120) {
+        return this.isProtagPrenatalEligible(bearer, w);
+      }
+      if (bearer.lactationDays && bearer.lactationDays > 0) {
+        if (this.isMarriedToOther(bearer) || bearer.blessedMarriage) return false;
+        var isSpouseOrConsortL = (bearer.partnerId === 0 || !!bearer.isConsortOfProtag);
+        if (isSpouseOrConsortL) return true;
+        if (bearer.lastBirthFatherId !== null && bearer.lastBirthFatherId !== undefined) {
+          return bearer.lastBirthFatherId === 0;
+        }
+        // Elixir-induced lactation with no recent birth by another father is eligible
+        return true;
+      }
+      return false;
+    },
+
+    // v76: Unified cleaner for stale, resolved, duplicate, or invalid activeRescues entries
+    pruneStaleRescues: function (targetWorld) {
+      var w = targetWorld || this.world;
+      if (!w || !Array.isArray(w.activeRescues) || !w.activeRescues.length) return 0;
+      var persons = w.persons || {};
+      var getP = function (id) { return (id !== null && id !== undefined) ? (persons[id] || null) : null; };
+      var inImmortal = !!(w.inImmortalRealm || (w.protagonist && w.protagonist.fly));
+      var seenVictim = {};
+      var kept = [];
+      var removed = 0;
+      for (var i = 0; i < w.activeRescues.length; i++) {
+        var r = w.activeRescues[i];
+        if (!r) { removed++; continue; }
+        var v = getP(r.victimId);
+        var c = getP(r.captorId);
+        var captorInvalid = !c || !c.live || !!c.fly || !!c.isCauldron;
+        var victimInvalid = !v || !v.live || !!v.fly || !!v.isCauldron;
+        var expired = (r.daysLeft !== undefined && r.daysLeft <= 0);
+        var mismatch = !victimInvalid && (v.abductedBy === null || v.abductedBy === undefined || v.abductedBy !== r.captorId);
+        if (inImmortal || victimInvalid || captorInvalid || expired || mismatch || seenVictim[r.victimId]) {
+          removed++;
+          if (v && captorInvalid && v.abductedBy === r.captorId) {
+            v.abductedBy = null;
+            v.longTermCaptive = false;
+            v.abductedDays = 0;
+            v.protagHelpedRescue = false;
+          }
+          if (v && (captorInvalid || victimInvalid || mismatch) && w === this.world && this.resolveAbductionSlips) {
+            this.resolveAbductionSlips(v.id, "【已結案歸檔】此筆營救事件已完結或當事人已脫困。");
+          }
+          continue;
+        }
+        seenVictim[r.victimId] = true;
+        kept.push(r);
+      }
+      if (removed > 0) w.activeRescues = kept;
+      return removed;
     },
 
     getDailyExp: function (p) {
@@ -3198,6 +3306,7 @@ window.XianApp = window.XianApp || {};
         }
       } else if (p.lactationDays && p.lactationDays > 0) {
         p.lactationDays--;
+        if (p.lactationDays === 0) p.lastBirthFatherId = null;
       }
       if (p.spiritRestDays && p.spiritRestDays > 0) {
         p.spiritRestDays--;
@@ -3444,6 +3553,9 @@ window.XianApp = window.XianApp || {};
         if (p.pregnant && p.pregnant.fatherId !== undefined) {
           p.pregnant.fatherId = remap(p.pregnant.fatherId);
         }
+        if (p.lastBirthFatherId !== null && p.lastBirthFatherId !== undefined) {
+          p.lastBirthFatherId = remap(p.lastBirthFatherId);
+        }
         if (p.cauldronOwnerId !== null && p.cauldronOwnerId !== undefined) {
           p.cauldronOwnerId = remap(p.cauldronOwnerId);
         }
@@ -3485,6 +3597,7 @@ window.XianApp = window.XianApp || {};
           w.activeRescues[ri].captorId = remap(w.activeRescues[ri].captorId);
         }
         w.activeRescues = w.activeRescues.filter(function (r) { return r.victimId !== 0; });
+        this.pruneStaleRescues(w);
       }
       if (w.jadeSlips && w.jadeSlips.length) {
         w.jadeSlips = w.jadeSlips.filter(function (sl) { return sl && sl.senderId !== heirOldId; });
@@ -3963,6 +4076,10 @@ window.XianApp = window.XianApp || {};
         if (!vic || vic.isProtagonist || vic.abductedBy !== p.id) continue;
         vic.abductedBy = null;
         vic.longTermCaptive = false;
+        vic.abductedDays = 0;
+        if (w.activeRescues) {
+          w.activeRescues = w.activeRescues.filter(function (r) { return r.victimId !== vic.id && r.captorId !== p.id; });
+        }
         if (vic.live && !vic.fly && !vic.isCauldron) {
           vic.locFami = this.isAbodePermanentResident(vic, w) ? homeFallback : vic.fami;
           if (this.resolveAbductionSlips) {
@@ -3974,6 +4091,9 @@ window.XianApp = window.XianApp || {};
             });
           }
         }
+      }
+      if (w.activeRescues && w.activeRescues.length) {
+        w.activeRescues = w.activeRescues.filter(function (r) { return r.captorId !== p.id && r.victimId !== p.id; });
       }
 
       // 2. Release protagonist if imprisoned or held as cauldron by this exiting NPC
@@ -5237,13 +5357,14 @@ window.XianApp = window.XianApp || {};
         }
 
         // Interactive pregnancy trimester events (early / mid / late)
-        if (bearer.pregnant.days === 75 && isProtagRelated && !this.modalPaused) {
+        var canTriggerPregModal = isProtagRelated && this.isProtagPrenatalEligible(bearer, this.world) && !this.modalPaused;
+        if (bearer.pregnant.days === 75 && canTriggerPregModal) {
           this.triggerPregnancyEvent(bearer, 1);
         }
-        if (bearer.pregnant.days === 165 && isProtagRelated && !this.modalPaused) {
+        if (bearer.pregnant.days === 165 && canTriggerPregModal) {
           this.triggerPregnancyEvent(bearer, 2);
         }
-        if (bearer.pregnant.days === 255 && isProtagRelated && !this.modalPaused) {
+        if (bearer.pregnant.days === 255 && canTriggerPregModal) {
           this.triggerPregnancyEvent(bearer, 3);
         }
         // Month 3 (day 90): Morning sickness & father checks pulse
@@ -5391,6 +5512,7 @@ window.XianApp = window.XianApp || {};
       // Enter mandatory 30-day postpartum rest & recovery protection, followed by 150-day lactation phase
       bearer.postpartumDays = 30;
       bearer.lactationDays = 150;
+      bearer.lastBirthFatherId = (preg.fatherId !== undefined && preg.fatherId !== null) ? preg.fatherId : null;
       if (isProtagParent) {
         this.addLog("【產後靜養 30 日】" + app.pLink(bearer) + "初產消耗甚鉅，自動進入 30 日產後靜養保護期，期間暫緩雙修與劇烈爭鬥以利元氣恢復。", {
           aboutProtag: true, highlight: "pregnant", personIds: [bearer.id]
@@ -5464,6 +5586,10 @@ window.XianApp = window.XianApp || {};
         this.emit("toast", target.name + " 正遭強敵擄走囚禁，請先破陣營救方可安胎照料！");
         return false;
       }
+      if (!target.isProtagonist && !this.isProtagPrenatalEligible(target, w)) {
+        this.emit("toast", target.name + " 與你既無正室／側君名分，腹中亦非你的骨肉，不便越禮撫腹安胎！");
+        return false;
+      }
       var curMonth = w.year * 12 + w.month;
       if (target.lastPrenatalMonth === curMonth) {
         this.emit("toast", "本月已為 " + target.name + " 進行過安胎調理，待下月再來溫存吧。");
@@ -5527,6 +5653,10 @@ window.XianApp = window.XianApp || {};
         this.emit("toast", target.name + " 正遭強敵擄走囚禁，請先破陣營救方可溫補照料！");
         return false;
       }
+      if (!target.isProtagonist && !this.isProtagPostpartumEligible(target, w)) {
+        this.emit("toast", target.name + " 與你既無正室／側君名分，所生亦非你的子嗣，不便越禮入室照料產後！");
+        return false;
+      }
       var nowDayPP = this.getTotalDays(w);
       if (target.lastPostpartumCareDay && nowDayPP < target.lastPostpartumCareDay + 5) {
         var waitPP = (target.lastPostpartumCareDay + 5) - nowDayPP;
@@ -5543,10 +5673,18 @@ window.XianApp = window.XianApp || {};
           aboutProtag: true, highlight: "pregnant", personIds: [0, target.id]
         });
       } else {
-        var ppCaretaker = this.getAllPersons().find(function (x) {
-          return !x.isProtagonist && x.live && !x.fly && !x.isCauldron && !this.isNpcAbducted(x) &&
-            !(x.enemyIds && x.enemyIds.indexOf(0) !== -1) && (x.partnerId === 0 || x.isConsortOfProtag || (x.love >= 65 && !this.isBloodKin(protag, x)));
+        var ppCands = this.getAllPersons().filter(function (x) {
+          return !x.isProtagonist && x.live && (Boolean(x.fly) === Boolean(w.inImmortalRealm)) && !x.isCauldron && !this.isNpcAbducted(x) &&
+            !this.isMarriedToOther(x) && !x.blessedMarriage &&
+            !(x.enemyIds && x.enemyIds.indexOf(0) !== -1) &&
+            (x.partnerId === 0 || x.isConsortOfProtag || (x.love >= 65 && !this.isBloodKin(protag, x)));
         }.bind(this));
+        ppCands.sort(function (a, b) {
+          var pa = (a.partnerId === 0 ? 2 : (a.isConsortOfProtag ? 1 : 0));
+          var pb = (b.partnerId === 0 ? 2 : (b.isConsortOfProtag ? 1 : 0));
+          return pb !== pa ? (pb - pa) : ((b.love || 0) - (a.love || 0));
+        });
+        var ppCaretaker = ppCands[0] || null;
         if (ppCaretaker && !this.isProtagRestricted(w)) {
           this.adjustLove(ppCaretaker, 4);
           this.addLog("【產後溫補 · 摯愛陪護】" + app.pLink(ppCaretaker) + "端來親手慢燉的雪蓮靈湯細心餵" + app.pLink(protag) + "服下，並守在榻畔哄睡稚兒，令你倍感安暖（靜養期縮短 5 日）。", {
@@ -5578,6 +5716,10 @@ window.XianApp = window.XianApp || {};
         if (forceManual) this.emit("toast", "受困或對方遭擄期間暫無法進行溫情伴孕互動！");
         return false;
       }
+      if (!bearer.isProtagonist && !this.isProtagPrenatalEligible(bearer, w)) {
+        if (forceManual) this.emit("toast", bearer.name + " 與你既無正室／側君名分，腹中亦非你的骨肉，不便越禮共度溫情胎教！");
+        return false;
+      }
       var curM = w.year * 12 + w.month;
       if (bearer.lastPrenatalStoryMonth === curM) {
         if (forceManual) this.emit("toast", "本月已與 " + bearer.name + " 共度過溫情胎教時光，待下月再相伴吧！");
@@ -5589,14 +5731,21 @@ window.XianApp = window.XianApp || {};
       if (bearer.isProtagonist) {
         var fObj = this.getPerson(bearer.pregnant.fatherId);
         var fEnemy = !!(fObj && ((fObj.enemyIds && fObj.enemyIds.indexOf(0) !== -1) || (protag.enemyIds && protag.enemyIds.indexOf(fObj.id) !== -1)));
-        if (fObj && fObj.live && !fObj.fly && !this.isNpcAbducted(fObj) && !fObj.isCauldron && !fEnemy && (fObj.love >= 25 || fObj.partnerId === 0)) {
+        if (fObj && fObj.live && (Boolean(fObj.fly) === Boolean(w.inImmortalRealm)) && !this.isNpcAbducted(fObj) && !fObj.isCauldron && !fEnemy && (fObj.love >= 25 || fObj.partnerId === 0)) {
           companion = fObj;
         } else if (!this.isProtagRestricted(w)) {
-          companion = this.getAllPersons().find(function (x) {
-            return !x.isProtagonist && x.live && !x.fly && !x.isCauldron && !this.isNpcAbducted(x) &&
+          var compCands = this.getAllPersons().filter(function (x) {
+            return !x.isProtagonist && x.live && (Boolean(x.fly) === Boolean(w.inImmortalRealm)) && !x.isCauldron && !this.isNpcAbducted(x) &&
+              !this.isMarriedToOther(x) && !x.blessedMarriage &&
               !(x.enemyIds && x.enemyIds.indexOf(0) !== -1) && !this.isBloodKin(protag, x) &&
               (x.partnerId === 0 || x.isConsortOfProtag || x.love >= 60);
-          }.bind(this)) || null;
+          }.bind(this));
+          compCands.sort(function (a, b) {
+            var pa = (a.partnerId === 0 ? 2 : (a.isConsortOfProtag ? 1 : 0));
+            var pb = (b.partnerId === 0 ? 2 : (b.isConsortOfProtag ? 1 : 0));
+            return pb !== pa ? (pb - pa) : ((b.love || 0) - (a.love || 0));
+          });
+          companion = compCands[0] || null;
         }
       } else {
         companion = bearer;
@@ -5625,6 +5774,7 @@ window.XianApp = window.XianApp || {};
             label: "【靈氣共鳴胎教】雙掌相貼引純正靈氣溫養腹中胎息",
             desc: "大幅強化腹中胎兒先天靈根與體質遺傳（胎教 +1）、孕期推進 12 日、雙方靈氣精進與好感升溫",
             onPick: function () {
+              if (!bearer.pregnant) return;
               bearer.pregnant.days = Math.min(bearer.pregnant.totalDays - 1, bearer.pregnant.days + 12);
               bearer.pregnant.prenatalBoost = (bearer.pregnant.prenatalBoost || 0) + 1;
               var expAddP = Math.round(Engine.getMaxExp(protag) * 0.05);
@@ -5652,6 +5802,7 @@ window.XianApp = window.XianApp || {};
             label: "【親燉安胎靈膳】相擁細餵溫補靈湯、傾聽胎動笑語",
             desc: "完全恢復氣血與精氣、滌除輕微暗傷、孕期推進 10 日，好感細膩升溫並增後院和諧 +3",
             onPick: function () {
+              if (!bearer.pregnant) return;
               bearer.pregnant.days = Math.min(bearer.pregnant.totalDays - 1, bearer.pregnant.days + 10);
               bearer.atk = Engine.getMaxAtk(bearer, w);
               bearer.exp1 = Engine.getMaxExp1(bearer);
@@ -5671,6 +5822,7 @@ window.XianApp = window.XianApp || {};
             label: "【燈下議名期許】為未出世的麟兒細選小名、互許白首",
             desc: "孕期推進 8 日、心魔淨化 -4、好感與獨佔欲溫柔升溫，並獲突破悟性 +2%",
             onPick: function () {
+              if (!bearer.pregnant) return;
               bearer.pregnant.days = Math.min(bearer.pregnant.totalDays - 1, bearer.pregnant.days + 8);
               protag.lvupBonus = (protag.lvupBonus || 0) + 2;
               Engine.adjustHeartDemon(-4);
@@ -12596,8 +12748,13 @@ window.XianApp = window.XianApp || {};
         npc.known = true;
         npc.abductedBy = null;
         npc.longTermCaptive = false;
+        npc.abductedDays = 0;
         npc.isCauldron = false;
         npc.cauldronOwnerId = null;
+        this.pruneStaleRescues(w);
+        if (this.resolveAbductionSlips) {
+          this.resolveAbductionSlips(npc.id, "【還魂復生 · 已結案】" + npc.name + "已服下九轉還魂丹重返人間。");
+        }
         npc.meridianInjuryDays = 0;
         npc.postpartumDays = 0;
         npc.guestUntilDay = 0;
@@ -16632,8 +16789,9 @@ window.XianApp = window.XianApp || {};
       if (!cat) {
         var isKinSender = this.isBloodKin(protag, sender);
         var isChildOrDisc = (sender.masterId === 0) || isKinSender;
-        var isSpouseOrConsort = !isKinSender && ((sender.partnerId === 0) || sender.isConsortOfProtag || !!sender.pregnant);
         var marriedOther = this.isMarriedToOther(sender) || !!sender.blessedMarriage;
+        var isSpouseOrConsort = !isKinSender && !marriedOther &&
+          ((sender.partnerId === 0) || sender.isConsortOfProtag || !!(sender.pregnant && sender.pregnant.fatherId === 0));
         var isEnemyS = (sender.enemyIds && sender.enemyIds.indexOf(0) !== -1) || sender.love <= -10;
         var isMortalSenderToImmortal = !!(w.inImmortalRealm || protag.fly) && !sender.fly;
         var canPoach = !isMortalSenderToImmortal && !isKinSender && !isSpouseOrConsort && !isChildOrDisc && protag.fami !== 9 && protag.levelL >= 1 && sender.fami !== protag.fami && sender.love < 45;
@@ -16759,6 +16917,7 @@ window.XianApp = window.XianApp || {};
         slip.replyText = (!npc || !npc.live)
           ? "【已結案歸檔】該名修士已不在人世，此封血書已歸檔。"
           : "【已結案歸檔】" + npc.name + "目前已經脫困重獲自由，無須再行營救。";
+        this.pruneStaleRescues(w);
         this.emit("toast", slip.replyText);
         this.emit("tick", w);
         return { ok: true, reply: slip.replyText };
@@ -17093,6 +17252,7 @@ window.XianApp = window.XianApp || {};
       if (spAscNames.length > 0) {
         partnerNote += "本命真靈「" + spAscNames.join("、") + "」感應主僕魂契，化作長虹隨你破界共飛上界！";
       }
+      this.pruneStaleRescues(w);
 
       this.addLog("【踏入太虛仙域】" + app.pLink(protag) + "駕馭九天仙霞步入上界「太虛仙域」，開啟不朽仙君新篇！" + partnerNote + "（點擊頂部「仙域」可召見飛升道侶、接引下界摯愛或降仙光庇佑宗族！）", {
         aboutProtag: true, highlight: "gold", personIds: [0]
@@ -23680,6 +23840,7 @@ window.XianApp = window.XianApp || {};
     triggerPregnancyEvent: function (bearer, forceTrimester) {
       var w = this.world;
       if (!w || !bearer || !bearer.live || !bearer.pregnant) return false;
+      if (!this.isProtagPrenatalEligible(bearer, w)) return false;
       var tri = forceTrimester || (bearer.pregnant.days < 100 ? 1 : (bearer.pregnant.days < 200 ? 2 : 3));
       var pool = (app.PREGNANCY_EVENTS || []).filter(function (e) { return e.trimester === tri; });
       if (!pool.length) pool = app.PREGNANCY_EVENTS || [];
@@ -23850,19 +24011,21 @@ window.XianApp = window.XianApp || {};
     tickActiveRescues: function () {
       var w = this.world;
       if (!w || !w.activeRescues || !w.activeRescues.length) return;
+      this.pruneStaleRescues(w);
+      if (!w.activeRescues.length) return;
       var remain = [];
       for (var i = 0; i < w.activeRescues.length; i++) {
         var r = w.activeRescues[i];
         var v = this.getPerson(r.victimId);
         var c = this.getPerson(r.captorId);
-        if (!v || !v.live || !c || !c.live || c.fly) {
-          if (v) {
+        if (!v || !v.live || v.fly || !c || !c.live || c.fly || c.isCauldron) {
+          if (v && v.abductedBy === r.captorId) {
             v.abductedBy = null; v.longTermCaptive = false; v.abductedDays = 0; v.protagHelpedRescue = false;
-            this.resolveAbductionSlips(v.id, "【鎖鏈瓦解 · 自動結案】囚禁者已不在人世，" + v.name + "已自行脫困。");
+            this.resolveAbductionSlips(v.id, "【鎖鏈瓦解 · 自動結案】囚禁者已無力維繫禁制，" + v.name + "已自行脫困。");
           }
           continue;
         }
-        if (!this.isNpcAbducted(v)) continue;
+        if (!this.isNpcAbducted(v) || v.abductedBy !== c.id) continue;
         r.daysLeft--;
         if (r.daysLeft <= 0) {
           v.longTermCaptive = true;
@@ -24095,14 +24258,29 @@ window.XianApp = window.XianApp || {};
         this.emit("toast", "產後靜養保護期內暫不可動武強闖敵巢營救！");
         return false;
       }
+      // v76: Prune any already-resolved or invalid rescues first so stale alerts vanish immediately
+      this.pruneStaleRescues(w);
       var idx = (w.activeRescues || []).findIndex(function (r) { return r.id === rescueId; });
-      if (idx === -1) return false;
+      if (idx === -1) {
+        this.emit("toast", "該筆營救事件已結案或目標已脫困，限時警報已自動清除。");
+        this.emit("tick", w);
+        return true;
+      }
       var mission = w.activeRescues[idx];
       var victim = this.getPerson(mission.victimId);
       var captor = this.getPerson(mission.captorId);
-      if (!victim || !captor || !captor.live) {
+      if (!victim || !victim.live || victim.fly || !captor || !captor.live || captor.fly || captor.isCauldron ||
+          !this.isNpcAbducted(victim) || victim.abductedBy !== captor.id) {
         w.activeRescues.splice(idx, 1);
-        if (victim) victim.abductedBy = null;
+        if (victim && (!captor || !captor.live || captor.fly || captor.isCauldron) && victim.abductedBy === mission.captorId) {
+          victim.abductedBy = null;
+          victim.longTermCaptive = false;
+          victim.abductedDays = 0;
+        }
+        if (victim && this.resolveAbductionSlips) {
+          this.resolveAbductionSlips(victim.id, "【已結案歸檔】" + victim.name + "已非遭擄受困狀態，營救警報自動解除。");
+        }
+        this.emit("toast", "目標已脫困或敵手無力維繫囚禁，此項營救警報已自動清除。");
         this.emit("tick", w);
         return true;
       }
@@ -26550,8 +26728,8 @@ window.XianApp = window.XianApp || {};
           return all.filter(function (x) { return x.love >= 45; }).sort(function (a, b) { return b.love - a.love; });
         }
         return all.filter(function (x) {
-          return x.love >= 45 && ((x.pregnant && x.pregnant.days >= 120) || (x.lactationDays && x.lactationDays > 0));
-        }).sort(function (a, b) { return b.love - a.love; });
+          return x.love >= 45 && this.isProtagLactationEligible(x, w);
+        }.bind(this)).sort(function (a, b) { return b.love - a.love; });
       }
       return all;
     },
@@ -26578,9 +26756,12 @@ window.XianApp = window.XianApp || {};
       var target = forceTargetId ? cands.find(function (c) { return c.id === forceTargetId; }) : (cands.length ? cands[0] : null);
       if (!target && forceTargetId) {
         var forcedCand = this.getPerson(forceTargetId);
+        var protagReadyF = (protag.pregnant && protag.pregnant.days >= 120) || (protag.lactationDays && protag.lactationDays > 0);
+        var lactOkF = (kind !== "lactation_care_play") || protagReadyF || this.isProtagLactationEligible(forcedCand, w);
         if (forcedCand && !forcedCand.isProtagonist && forcedCand.live && Boolean(forcedCand.fly) === Boolean(w.inImmortalRealm) &&
             !this.isNpcAbducted(forcedCand) && !forcedCand.isCauldron && !this.isPostpartum(forcedCand) &&
-            !this.isBloodKin(protag, forcedCand) && forcedCand.age >= 16 && this.evaluatePairRoles(protag, forcedCand, false).allowed) {
+            !this.isBloodKin(protag, forcedCand) && forcedCand.age >= 16 && lactOkF &&
+            this.evaluatePairRoles(protag, forcedCand, false).allowed) {
           target = forcedCand;
         }
       }
@@ -28236,8 +28417,7 @@ window.XianApp = window.XianApp || {};
           pregTarget = w.protagonist;
         } else {
           pregTarget = this.getAllPersons().find(function (x) {
-            return !x.isProtagonist && x.live && !x.fly && x.pregnant && !x.isCauldron && !this.isNpcAbducted(x) &&
-              (x.partnerId === 0 || x.isConsortOfProtag || x.love >= 60);
+            return !x.isProtagonist && this.isProtagPrenatalEligible(x, w);
           }.bind(this)) || null;
         }
         if (pregTarget) {
@@ -32993,6 +33173,7 @@ window.XianApp = window.XianApp || {};
       sp.abductedBy = null;
       sp.longTermCaptive = false;
       sp.isCauldron = false;
+      this.pruneStaleRescues(w);
       sp.levelL = 9;
       sp.levelS = 0;
       sp.exp1 = this.getMaxExp1(sp);
@@ -38121,6 +38302,7 @@ window.XianApp = window.XianApp || {};
         if (p.meridianInjuryDays === undefined) p.meridianInjuryDays = 0;
         if (p.spiritRestDays === undefined) p.spiritRestDays = 0;
         if (p.abductedBy === undefined) p.abductedBy = null;
+        if (p.lastBirthFatherId === undefined) p.lastBirthFatherId = null;
         if (p.blessedMarriage === undefined) p.blessedMarriage = false;
         if (p.carnalMark === undefined) p.carnalMark = "";
         if (!p.erogenous || typeof p.erogenous !== "object") {
@@ -38322,6 +38504,8 @@ window.XianApp = window.XianApp || {};
       }
       this.ensureFatedProdigies(parsed);
       // Repair any legacy urgent_rescue blood-letter slips from older saves so reply buttons appear cleanly!
+      // v76: Prune any stale, resolved, or expired activeRescues on load so old stuck alerts vanish immediately
+      this.pruneStaleRescues(parsed);
       if (parsed.jadeSlips && parsed.jadeSlips.length) {
         for (var si = 0; si < parsed.jadeSlips.length; si++) {
           var sl = parsed.jadeSlips[si];

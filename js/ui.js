@@ -18,10 +18,10 @@ window.XianApp = window.XianApp || {};
 
   // UI view state
   var lastRenderedLogId = -1;
-  var lastSkillsSig = "";
-  var lastRescueSig = "";
-  var lastUrgentSig = "";
-  var lastRealmQuestSig = "";
+  var lastSkillsSig = null;
+  var lastRescueSig = null;
+  var lastUrgentSig = null;
+  var lastRealmQuestSig = null;
   var isPointerDown = false;
   var pointerResetTimer = null;
   var currentSheetMode = null; // 'people' | 'person' | 'items' | 'abode' | 'ranking' | 'config' | 'logs' | 'gift' | 'personHistory' | 'memories' | 'memoryDetail' | 'saveSlots' | 'worldMap' | 'gazette' | 'duel' | 'auction'
@@ -494,10 +494,10 @@ window.XianApp = window.XianApp || {};
     $("screen-start").classList.remove("active");
     $("screen-game").classList.add("active");
     lastRenderedLogId = -1;
-    lastSkillsSig = "";
-    lastRescueSig = "";
-    lastUrgentSig = "";
-    lastRealmQuestSig = "";
+    lastSkillsSig = null;
+    lastRescueSig = null;
+    lastUrgentSig = null;
+    lastRealmQuestSig = null;
     renderAll();
     E.startLoop();
   }
@@ -511,6 +511,25 @@ window.XianApp = window.XianApp || {};
   }
 
   // ================= MAIN HUD RENDERING =================
+
+  // v76: Return only genuinely active, unresolved rescues and prune stale entries on the fly
+  function getValidActiveRescues(w) {
+    if (!w || !Array.isArray(w.activeRescues) || !w.activeRescues.length) return [];
+    if (E.pruneStaleRescues) E.pruneStaleRescues(w);
+    if (w.inImmortalRealm || (w.protagonist && w.protagonist.fly)) return [];
+    var out = [];
+    for (var i = 0; i < w.activeRescues.length; i++) {
+      var r = w.activeRescues[i];
+      if (!r || (r.daysLeft !== undefined && r.daysLeft <= 0)) continue;
+      var vic = E.getPerson(r.victimId);
+      var cap = E.getPerson(r.captorId);
+      if (!vic || !vic.live || vic.fly || vic.isCauldron) continue;
+      if (!cap || !cap.live || cap.fly || cap.isCauldron) continue;
+      if (!E.isNpcAbducted || !E.isNpcAbducted(vic) || vic.abductedBy !== cap.id) continue;
+      out.push(r);
+    }
+    return out;
+  }
 
   function renderAll() {
     if (!E.world) return;
@@ -597,7 +616,7 @@ window.XianApp = window.XianApp || {};
     if (mobBt) mobBt.classList.toggle("hidden", !canBt);
     var mobBadge = $("mob-center-badge");
     if (mobBadge) {
-      var hasUrgent = (w.imprisonedBy !== null) || (w.cauldronMasterId !== null) || ((w.activeRescues || []).length > 0);
+      var hasUrgent = (w.imprisonedBy !== null) || (w.cauldronMasterId !== null) || (getValidActiveRescues(w).length > 0);
       mobBadge.classList.toggle("hidden", !hasUrgent);
     }
 
@@ -701,7 +720,7 @@ window.XianApp = window.XianApp || {};
 
     // Mobile & Quick Urgent Bar (shows active rescue / imprisonment / cauldron captivity right inside Left Panel so phone players never miss it!)
     var urgBar = $("mobile-urgent-bar");
-    if (urgBar && !isPointerDown) {
+    if (urgBar) {
       var urgParts = [];
       var urgSigParts = [];
       if (w.cauldronMasterId !== null) {
@@ -728,7 +747,7 @@ window.XianApp = window.XianApp || {};
           );
         }
       }
-      var resListU = w.activeRescues || [];
+      var resListU = getValidActiveRescues(w);
       for (var riU = 0; riU < resListU.length; riU++) {
         var rItemU = resListU[riU];
         var vicU = E.getPerson(rItemU.victimId);
@@ -743,7 +762,8 @@ window.XianApp = window.XianApp || {};
         );
       }
       var nextUrgSig = urgSigParts.join("|");
-      if (nextUrgSig !== lastUrgentSig) {
+      var staleVisibleU = (urgParts.length === 0) && (!urgBar.classList.contains("hidden") || urgBar.innerHTML !== "");
+      if (staleVisibleU || (!isPointerDown && nextUrgSig !== lastUrgentSig)) {
         lastUrgentSig = nextUrgSig;
         if (urgParts.length > 0) {
           urgBar.classList.remove("hidden");
@@ -1056,13 +1076,14 @@ window.XianApp = window.XianApp || {};
 
     // Urgent 30-Day NPC Rescue Alerts (cached by signature & guarded by isPointerDown so mobile taps never get swallowed mid-tick!)
     var rescueBox = $("rescue-alert-list");
-    if (rescueBox && !isPointerDown) {
-      var rescues = w.activeRescues || [];
+    if (rescueBox) {
+      var rescues = getValidActiveRescues(w);
       var rSig = rescues.map(function (r) {
         var capR = E.getPerson(r.captorId);
         return r.id + ":" + r.daysLeft + ":" + (capR ? Math.round(capR.atk) : 0);
       }).join("|") + "@" + Math.round(protag.atk);
-      if (rSig !== lastRescueSig) {
+      var staleVisibleR = (rescues.length === 0) && (!rescueBox.classList.contains("hidden") || rescueBox.innerHTML !== "");
+      if (staleVisibleR || (!isPointerDown && rSig !== lastRescueSig)) {
         lastRescueSig = rSig;
         if (rescues.length > 0) {
           rescueBox.classList.remove("hidden");
@@ -1240,16 +1261,16 @@ window.XianApp = window.XianApp || {};
               '<button type="button" class="btn btn-outline" data-npc-act="act1" data-nid="' + npc.id + '">增進感情</button>' +
               (npc.age >= 16 && !isBloodKinFocus ? '<button type="button" class="btn ' + (canDualNow ? "btn-pink" : "btn-ghost") + '" data-npc-act="intimate" data-nid="' + npc.id + '">親密雙修</button>' : "") +
               '<button type="button" class="btn btn-ghost" data-npc-act="visit" data-nid="' + npc.id + '"' + (!canVisit ? " disabled" : "") + '>' + (canVisit ? "拜訪" : (!sameRealmFocus ? "隔界難訪" : "本月已訪")) + "</button>" +
-              (sameRealmFocus && npc.pregnant ? '<button type="button" class="btn btn-pink" data-npc-act="prenatal" data-nid="' + npc.id + '">撫腹安胎</button>' : "") +
-              (sameRealmFocus && npc.postpartumDays > 0 ? '<button type="button" class="btn btn-secondary" data-npc-act="postpartum" data-nid="' + npc.id + '">溫補照料</button>' : "") +
+              (sameRealmFocus && (E.isProtagPrenatalEligible ? E.isProtagPrenatalEligible(npc, w) : !!npc.pregnant) ? '<button type="button" class="btn btn-pink" data-npc-act="prenatal" data-nid="' + npc.id + '">撫腹安胎</button>' : "") +
+              (sameRealmFocus && (E.isProtagPostpartumEligible ? E.isProtagPostpartumEligible(npc, w) : (npc.postpartumDays > 0)) ? '<button type="button" class="btn btn-secondary" data-npc-act="postpartum" data-nid="' + npc.id + '">溫補照料</button>' : "") +
               (sameRealmFocus && isChildOrDisciple ? '<button type="button" class="btn btn-secondary" data-npc-act="act5" data-nid="' + npc.id + '">教導</button>' : "") +
               (npc.partnerId === 0 ? '<button type="button" class="btn btn-danger" data-npc-act="divorce" data-nid="' + npc.id + '">離婚</button>' : "")
             )
           ) : (npc.live && npc.fly && w.inImmortalRealm ? (
             (npc.age >= 16 && !isBloodKinFocus ? '<button type="button" class="btn btn-pink" data-npc-act="intimate" data-nid="' + npc.id + '">仙域雙修</button>' : "") +
             '<button type="button" class="btn btn-ghost" data-npc-act="visit" data-nid="' + npc.id + '"' + (!canVisit ? " disabled" : "") + '>' + (canVisit ? "仙府拜訪" : "本月已訪") + "</button>" +
-            (npc.pregnant ? '<button type="button" class="btn btn-pink" data-npc-act="prenatal" data-nid="' + npc.id + '">撫腹安胎</button>' : "") +
-            (npc.postpartumDays > 0 ? '<button type="button" class="btn btn-secondary" data-npc-act="postpartum" data-nid="' + npc.id + '">溫補照料</button>' : "") +
+            ((E.isProtagPrenatalEligible ? E.isProtagPrenatalEligible(npc, w) : !!npc.pregnant) ? '<button type="button" class="btn btn-pink" data-npc-act="prenatal" data-nid="' + npc.id + '">撫腹安胎</button>' : "") +
+            ((E.isProtagPostpartumEligible ? E.isProtagPostpartumEligible(npc, w) : (npc.postpartumDays > 0)) ? '<button type="button" class="btn btn-secondary" data-npc-act="postpartum" data-nid="' + npc.id + '">溫補照料</button>' : "") +
             '<button type="button" class="btn btn-outline" data-open-person="' + npc.id + '">查看上界履歷</button>'
           ) : (
             '<button type="button" class="btn btn-outline" data-open-person="' + npc.id + '">查看生平／復活延壽</button>'
@@ -1738,9 +1759,9 @@ window.XianApp = window.XianApp || {};
             (canApprentice ? '<button type="button" class="btn btn-gold" data-apprentice="' + p.id + '" title="' + escHtml(appTitleTip) + '">行禮拜師求藝（基礎 ' + appPct + '%）</button>' : "") +
             (canRecruit ? '<button type="button" class="btn btn-gold" data-recruit-disciple="' + p.id + '">收為親傳弟子</button>' : "") +
             (p.age >= 16 && !isAbd && !isBloodKinP ? '<button type="button" class="btn btn-pink" data-npc-act="intimate" data-nid="' + p.id + '">親密雙修 / 多人共修</button>' : "") +
-            (p.pregnant && !isAbd ? '<button type="button" class="btn btn-pink" data-npc-act="prenatal" data-nid="' + p.id + '">撫腹安胎</button><button type="button" class="btn btn-outline" data-prenatal-story="' + p.id + '">溫情伴孕小傳</button>' : "") +
+            ((E.isProtagPrenatalEligible ? E.isProtagPrenatalEligible(p, w) : (p.pregnant && !isAbd)) ? '<button type="button" class="btn btn-pink" data-npc-act="prenatal" data-nid="' + p.id + '">撫腹安胎</button><button type="button" class="btn btn-outline" data-prenatal-story="' + p.id + '">溫情伴孕小傳</button>' : "") +
             (p.isFatedProdigy && !isAbd && !p.isCauldron ? '<button type="button" class="btn btn-gold" data-prodigy-act="' + p.id + ':befriend">天驕論道</button><button type="button" class="btn btn-danger" data-prodigy-act="' + p.id + ':snatch">截胡氣運機緣</button>' : "") +
-            (p.postpartumDays > 0 && !isAbd ? '<button type="button" class="btn btn-secondary" data-npc-act="postpartum" data-nid="' + p.id + '"' + (ppWaitLeft > 0 ? " disabled" : "") + '>' + (ppWaitLeft > 0 ? ("產後溫補（冷卻 " + ppWaitLeft + " 日）") : "產後溫補照料") + "</button>" : "") +
+            ((E.isProtagPostpartumEligible ? E.isProtagPostpartumEligible(p, w) : (p.postpartumDays > 0 && !isAbd)) ? '<button type="button" class="btn btn-secondary" data-npc-act="postpartum" data-nid="' + p.id + '"' + (ppWaitLeft > 0 ? " disabled" : "") + '>' + (ppWaitLeft > 0 ? ("產後溫補（冷卻 " + ppWaitLeft + " 日）") : "產後溫補照料") + "</button>" : "") +
             (canPropose ? '<button type="button" class="btn btn-gold" data-propose-npc="' + p.id + '">' + (p.isConsortOfProtag ? "扶正為正室道侶" : "主動求婚結契") + "</button>" : "") +
             (p.partnerId === 0 && w.protagonist.partnerId === p.id && w.weddingCeremonyDoneForId !== p.id ? '<button type="button" class="btn btn-pink" data-wedding-ceremony="' + p.id + '">籌辦本命道侶合籍大典</button>' : "") +
             (canConsort ? '<button type="button" class="btn btn-secondary" data-bestow-consort="' + p.id + '">冊封側君道伴</button>' : "") +
@@ -1760,8 +1781,8 @@ window.XianApp = window.XianApp || {};
             (w.inImmortalRealm ? '<button type="button" class="btn btn-outline" data-npc-act="visit" data-nid="' + p.id + '">仙府拜訪</button>' : "") +
             (w.inImmortalRealm && p.age >= 16 && !isFoeOfProtag ? '<button type="button" class="btn btn-outline" data-npc-act="spar" data-nid="' + p.id + '">仙域切磋</button>' : "") +
             (canImmRecDual ? '<button type="button" class="btn btn-pink" data-npc-act="intimate" data-nid="' + p.id + '">仙域重逢雙修</button>' : "") +
-            (w.inImmortalRealm && p.pregnant ? '<button type="button" class="btn btn-pink" data-npc-act="prenatal" data-nid="' + p.id + '">撫腹安胎</button>' : "") +
-            (w.inImmortalRealm && p.postpartumDays > 0 ? '<button type="button" class="btn btn-secondary" data-npc-act="postpartum" data-nid="' + p.id + '"' + (ppWaitLeft > 0 ? " disabled" : "") + '>' + (ppWaitLeft > 0 ? ("產後溫補（冷卻 " + ppWaitLeft + " 日）") : "產後溫補照料") + "</button>" : "");
+            (w.inImmortalRealm && (E.isProtagPrenatalEligible ? E.isProtagPrenatalEligible(p, w) : !!p.pregnant) ? '<button type="button" class="btn btn-pink" data-npc-act="prenatal" data-nid="' + p.id + '">撫腹安胎</button>' : "") +
+            (w.inImmortalRealm && (E.isProtagPostpartumEligible ? E.isProtagPostpartumEligible(p, w) : (p.postpartumDays > 0)) ? '<button type="button" class="btn btn-secondary" data-npc-act="postpartum" data-nid="' + p.id + '"' + (ppWaitLeft > 0 ? " disabled" : "") + '>' + (ppWaitLeft > 0 ? ("產後溫補（冷卻 " + ppWaitLeft + " 日）") : "產後溫補照料") + "</button>" : "");
         } else {
           statusActHtml =
             '<button type="button" class="btn btn-gold" data-revive="' + p.id + '">九轉還魂丹復活 (持' + w.dans[12] + ")</button>";
@@ -7623,23 +7644,33 @@ window.XianApp = window.XianApp || {};
       // 0b. Urgent NPC Rescue Mission trigger & Long-Term Captive Rescue & Realm Quest Reward Claim
       var rescBtn = ev.target.closest("[data-attempt-rescue]");
       if (rescBtn) {
-        lastRescueSig = "";
-        lastUrgentSig = "";
+        isPointerDown = false;
+        if (pointerResetTimer) { clearTimeout(pointerResetTimer); pointerResetTimer = null; }
+        lastRescueSig = null;
+        lastUrgentSig = null;
         E.attemptRescueNpc(parseInt(rescBtn.getAttribute("data-attempt-rescue"), 10));
+        renderTopbar();
+        renderLeftPanel();
+        renderCenterPanel();
         return;
       }
       var rescCapBtn = ev.target.closest("[data-rescue-captive]");
       if (rescCapBtn) {
-        lastRescueSig = "";
-        lastUrgentSig = "";
+        isPointerDown = false;
+        if (pointerResetTimer) { clearTimeout(pointerResetTimer); pointerResetTimer = null; }
+        lastRescueSig = null;
+        lastUrgentSig = null;
         var rcPid = parseInt(rescCapBtn.getAttribute("data-rescue-captive"), 10);
         E.rescueLongTermCaptive(rcPid);
+        renderTopbar();
+        renderLeftPanel();
+        renderCenterPanel();
         if (currentSheetMode === "person") openPersonModal(rcPid);
         return;
       }
       var claimRqBtn = ev.target.closest("[data-claim-rq]");
       if (claimRqBtn) {
-        lastRealmQuestSig = "";
+        lastRealmQuestSig = null;
         E.claimRealmQuestReward(claimRqBtn.getAttribute("data-claim-rq"));
         return;
       }
@@ -9522,10 +9553,10 @@ window.XianApp = window.XianApp || {};
         renderTopbar();
       }
       else if (type === "worldInit") {
-        lastRescueSig = "";
-        lastUrgentSig = "";
-        lastSkillsSig = "";
-        lastRealmQuestSig = "";
+        lastRescueSig = null;
+        lastUrgentSig = null;
+        lastSkillsSig = null;
+        lastRealmQuestSig = null;
         applyUiFontSize();
         applyAmbientBg();
         renderAll();
