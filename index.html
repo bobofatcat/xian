@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0d131a" />
+  <title>修煉手札 · 浮生仙途（全男離線版）</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="css/style.css?v=93" />
+</head>
+<body>
+  <!-- Subtle ambient backdrop & gentle falling petals canvas -->
+  <div class="ambient-bg" aria-hidden="true"></div>
+  <canvas id="petal-canvas" class="petal-canvas" aria-hidden="true"></canvas>
+
+  <!-- ================= START / CHARACTER CREATION SCREEN ================= -->
+  <div id="screen-start" class="screen active">
+    <div class="start-shell">
+      <div class="start-header">
+        <div class="brand-crest">仙途手札 · 全男修仙養成離線版 v93</div>
+        <h1>修煉手札</h1>
+        <p class="start-sub">全男修真大千世界 · 分設攻受定位 · 親密內射 15% 懷孕誕子 · 離線單機永久暢玩</p>
+      </div>
+
+      <div class="start-grid">
+        <!-- Left: Portrait selector -->
+        <div class="start-portrait-col">
+          <div class="portrait-stage">
+            <img id="start-preview-img" src="assets/portraits/protag_1.jpg" alt="主角容貌預覽" />
+            <div class="portrait-frame-corner tl"></div>
+            <div class="portrait-frame-corner tr"></div>
+            <div class="portrait-frame-corner bl"></div>
+            <div class="portrait-frame-corner br"></div>
+            <div id="start-role-pill" class="floating-role-pill role-shou">主受</div>
+          </div>
+
+          <div class="selector-block">
+            <label class="field-label">主角專屬容貌（4 款絕世美男）</label>
+            <div id="start-portrait-list" class="portrait-thumbs"></div>
+          </div>
+        </div>
+
+        <!-- Right: Basic info setup -->
+        <div class="start-form-col">
+          <div class="form-group">
+            <label class="field-label" for="input-name">主角姓名</label>
+            <input id="input-name" type="text" maxlength="10" value="徐寶寶" placeholder="請輸入姓名" />
+          </div>
+
+          <div class="form-group">
+            <label class="field-label">攻受定位</label>
+            <div id="start-role-selector" class="role-cards">
+              <button type="button" class="role-card" data-role="gong">
+                <span class="role-title" style="color:#5FA8D3">攻（主攻）</span>
+                <span class="role-desc">雙修主導，內射受方時令對方有 15% 機率懷孕</span>
+              </button>
+              <button type="button" class="role-card active" data-role="shou">
+                <span class="role-title" style="color:#E07A9A">受（主受）</span>
+                <span class="role-desc">承接元陽，被內射時自身有 15% 機率懷孕誕子</span>
+              </button>
+              <button type="button" class="role-card" data-role="hu">
+                <span class="role-title" style="color:#B794F4">互攻（可攻可受）</span>
+                <span class="role-desc">攻守皆宜，雙修時自由切換體位與內射對象</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="form-row-3">
+            <div class="form-group">
+              <label class="field-label" for="input-age">初始年齡</label>
+              <input id="input-age" type="number" min="16" max="30" value="18" />
+            </div>
+            <div class="form-group">
+              <label class="field-label" for="input-bmonth">生辰（月）</label>
+              <select id="input-bmonth"></select>
+            </div>
+            <div class="form-group">
+              <label class="field-label" for="input-bday">生辰（日）</label>
+              <select id="input-bday"></select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="field-label">初始靈根</label>
+            <div class="linggen-roll-box">
+              <div>
+                <div id="start-linggen-name" class="linggen-value">水天靈根</div>
+                <div id="start-linggen-desc" class="linggen-sub">修煉速度倍率 ×2.10 · 武力倍率 ×1.25</div>
+              </div>
+              <button type="button" id="btn-roll-linggen" class="btn btn-outline">重塑靈根</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <div class="origin-header-row">
+              <label class="field-label" style="margin-bottom:0;">開局出身背景（28 種 · 上等／中等／寒微 · NPC 亦通用）</label>
+              <button type="button" id="btn-roll-origin" class="btn btn-outline btn-xs">隨機抽籤出身</button>
+            </div>
+            <div id="start-origin-tier-bar" class="origin-tier-bar">
+              <button type="button" class="filter-chip active" data-otier="all">全部 (28)</button>
+              <button type="button" class="filter-chip" data-otier="good">上等吉命 (9)</button>
+              <button type="button" class="filter-chip" data-otier="medium">中等凡命 (9)</button>
+              <button type="button" class="filter-chip" data-otier="poor">下等寒微 (10)</button>
+            </div>
+            <div id="start-origin-selected" class="origin-selected-strip"></div>
+            <div id="start-origin-list" class="origin-grid"></div>
+          </div>
+
+          <div class="form-group">
+            <label class="field-label">開局天命模式（4 種核心難度與路線規則）</label>
+            <div id="start-destiny-list" class="destiny-grid"></div>
+          </div>
+
+          <div id="start-legacy-banner" class="legacy-banner hidden"></div>
+          <div id="start-talent-banner" class="legacy-banner hidden" style="border-color:rgba(183,148,244,0.45);background:rgba(183,148,244,0.10);margin-top:6px;"></div>
+
+          <div class="start-actions">
+            <button type="button" id="btn-start-new" class="btn btn-gold btn-lg">踏入仙途（開始新輪迴）</button>
+            <button type="button" id="btn-continue-save" class="btn btn-secondary btn-lg hidden">繼續前緣（選擇離線存檔槽）</button>
+            <button type="button" id="btn-start-import" class="btn btn-ghost">匯入本機存檔 (.json)</button>
+            <input id="file-import-start" type="file" accept=".json" class="hidden" />
+            <input id="inp-custom-portrait-file" type="file" accept="image/*" class="hidden" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MAIN GAMEPLAY SCREEN ================= -->
+  <div id="screen-game" class="screen">
+    <!-- Top Header / Controls (v86: Semantic color-coded nav groups on desktop + slim thumb-friendly bar on mobile) -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <span class="game-title desktop-only">修煉手札</span>
+        <span class="pill-muted" style="font-size:11px;opacity:0.85;" title="當前已載入版本（若低於最新可至設定點強制更新版本）">v93</span>
+        <span id="hud-reincarnation" class="pill-muted desktop-only">第 1 世</span>
+        <div class="date-box">
+          <span id="hud-date">第1年1月1日</span>
+        </div>
+        <span id="hud-era-badge" class="era-pill desktop-only" title="當前修真界大勢天象">仙界安瀾</span>
+        <span id="hud-destiny-badge" class="era-pill desktop-only hidden" title="本世天命模式"></span>
+        <span id="hud-ui-paused" class="pause-pill hidden" title="開啟視窗期間世界時間已自動凍結，絕不相撞">時間靜止</span>
+        <div class="time-controls">
+          <button type="button" id="btn-pause" class="btn-icon" title="暫停/繼續">暫停</button>
+          <button type="button" class="btn-speed" data-speed="2">慢</button>
+          <button type="button" class="btn-speed active" data-speed="1">普</button>
+          <button type="button" class="btn-speed" data-speed="0">快</button>
+          <button type="button" class="btn-speed" data-speed="-1">極快</button>
+          <button type="button" id="btn-skip-10" class="btn-mini" title="快速前進10日">+10日</button>
+          <button type="button" id="btn-skip-30" class="btn-mini" title="快速前進1月">+1月</button>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <button type="button" id="hud-bt-alert" class="btn-bt-alert hidden" title="靈氣已圓滿，點擊立刻突破！">靈氣圓滿 · 可突破</button>
+        <div class="resource-chip" title="修真界通用貨幣，可在道具坊市購買丹藥與法寶">
+          <span class="res-label">靈石</span>
+          <strong id="hud-money">400</strong>
+        </div>
+        <div class="resource-chip res-yang" id="btn-help-yang" title="與未失元陽的男修初次雙修獲得，可用於升功法、加突破率或延壽">
+          <span class="res-label">陽氣</span>
+          <strong id="hud-yang">3</strong>
+        </div>
+        <button type="button" id="btn-mob-top-slips" class="btn-nav nav-social mobile-only has-dot" title="開啟紅塵傳訊玉簡">玉簡<span id="mob-top-slip-badge" class="nav-count-badge hidden">0</span></button>
+        <button type="button" id="btn-mob-top-hub" class="btn-nav nav-core mobile-only has-dot" title="開啟全功能分類目錄">總覽<span id="mob-top-hub-dot" class="nav-dot hidden"></span></button>
+        <nav class="sys-nav" aria-label="主要功能選單">
+          <span class="nav-group">
+            <button type="button" id="nav-abode" class="btn-nav nav-core has-dot" title="靈脈洞府、煉丹煉器、靈伴、爐鼎">洞府<span id="dot-abode" class="nav-dot hidden"></span></button>
+            <button type="button" id="nav-expedition" class="btn-nav nav-core" title="秘境探索、九霄試煉塔、九州懸賞">歷練</button>
+            <button type="button" id="nav-sect-tasks" class="btn-nav nav-core has-dot" title="宗門任務、職階晉升、收徒與強制法旨">宗門堂署<span id="dot-sect-tasks" class="nav-dot hidden"></span></button>
+            <button type="button" id="nav-items" class="btn-nav nav-core" title="儲物袋、丹藥法寶、坊市交易">道具</button>
+            <button type="button" id="nav-immortal" class="btn-nav nav-core hidden" style="border-color:var(--gold-bright);color:var(--gold-bright);">仙域</button>
+          </span>
+          <span class="nav-group">
+            <button type="button" id="nav-people" class="btn-nav nav-social" title="全修真界人物搜尋與關注">人物</button>
+            <button type="button" id="nav-slips" class="btn-nav nav-social has-dot" title="紅塵私信與十萬火急血書營救">玉簡<span id="badge-slips" class="nav-count-badge hidden">0</span></button>
+          </span>
+          <span class="nav-group">
+            <button type="button" id="nav-map" class="btn-nav nav-world" title="九州宗門版圖、外交與行商">九州圖</button>
+            <button type="button" id="nav-gazette" class="btn-nav nav-world has-dot" title="九州每月秘聞、奇遇與機緣">月報<span id="dot-gazette" class="nav-dot hidden"></span></button>
+            <button type="button" id="nav-ranking" class="btn-nav nav-world" title="九州修為、武力與勢力榜單">榜單</button>
+          </span>
+          <span class="nav-group">
+            <button type="button" id="nav-memories" class="btn-nav nav-sys" title="雙修長篇回顧與生平里程碑">記憶冊</button>
+            <button type="button" id="nav-config" class="btn-nav nav-sys" title="多槽存檔、字體與世界規則設定">設定</button>
+            <button type="button" id="nav-hub" class="btn-nav nav-sys" title="全系統分類總覽導覽">總覽</button>
+          </span>
+        </nav>
+      </div>
+    </header>
+
+    <!-- 3-Column Main Layout -->
+    <main class="main-grid">
+      <!-- LEFT COLUMN: Protagonist Status & Self Actions -->
+      <section id="panel-left" class="panel panel-left mobile-active">
+        <div class="protag-header" id="protag-profile-trigger" title="點擊查看自身詳細資訊與裝備">
+          <div class="protag-avatar-wrap">
+            <img id="hud-protag-img" src="assets/portraits/protag_1.jpg" alt="主角頭像" />
+          </div>
+          <div class="protag-meta">
+            <div class="name-line">
+              <strong id="hud-protag-name" class="clickable-gold">徐寶寶</strong>
+              <span id="hud-protag-role" class="role-badge role-shou">受</span>
+            </div>
+            <div id="hud-protag-job" class="sub-line">合歡宗·外門弟子 · 第 2/12 階</div>
+            <div id="hud-protag-linggen" class="sub-line accent-jade">水天靈根</div>
+            <div id="hud-protag-badges" class="rel-pills"></div>
+            <div class="protag-metrics-grid">
+              <div class="pm-cell" title="清譽：降低正道仙宗門檻"><span>清譽</span><strong id="hud-rep-r">0</strong></div>
+              <div class="pm-cell" title="魔威：降低魔道妖族門檻"><span>魔威</span><strong id="hud-rep-d">0</strong></div>
+              <div class="pm-cell" title="艷名：吸引仰慕者主動結識與來訪"><span>艷名</span><strong id="hud-rep-a">0</strong></div>
+              <div class="pm-cell" title="道心：穩固心境、助益突破與渡劫"><span>道心</span><strong id="hud-dao-val">35</strong></div>
+              <div class="pm-cell" title="心魔：過高（≥55）將加重渡劫風險"><span>心魔</span><strong id="hud-hd-val">0</strong></div>
+              <div class="pm-cell" title="通緝：達 40 以上會遭九州追捕伏擊"><span>通緝</span><strong id="hud-want-val">0</strong></div>
+              <div class="pm-cell pm-clickable" id="hud-tox-cell" title="丹毒：≥40 突破率 -6%、≥75 突破率 -15% 且靈氣減速；點擊可赴洞府靈泉排毒"><span>丹毒</span><strong id="hud-tox-val">0</strong></div>
+              <div class="pm-cell" title="淫蕩：隨雙修經驗漸增，解鎖更豐富床第表現與雙修效率"><span>淫蕩</span><strong id="hud-lewd-val">0</strong></div>
+            </div>
+            <div class="protag-tier-strip">
+              <span id="hud-dao-tier" class="lewd-tier-pill" style="font-size:11px;padding:1px 6px;">守拙求生</span>
+              <span id="hud-lewd-tier" class="lewd-tier-pill">青澀純情</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Mobile & Quick Urgent Rescue / Captivity Alert Bar -->
+        <div id="mobile-urgent-bar" class="mobile-urgent-bar hidden"></div>
+
+        <!-- Mobile Quick Action Strip (Always Reachable Without Scrolling on Phones) -->
+        <div id="mobile-quick-bar" class="mobile-quick-bar">
+          <button type="button" id="btn-mob-breakthrough" class="btn btn-gold btn-sm hidden">靈氣圓滿 · 立刻突破</button>
+          <button type="button" id="btn-mob-explore" class="btn-act btn-act-highlight">探索推進</button>
+          <button type="button" id="btn-mob-sect" class="btn-act has-dot">宗門堂署<span id="mob-q-sect-dot" class="nav-dot hidden"></span></button>
+          <button type="button" id="btn-mob-exp" class="btn-act">秘境試煉</button>
+          <button type="button" id="btn-mob-slips" class="btn-act has-dot">紅塵玉簡<span id="mob-q-slip-badge" class="nav-count-badge hidden">0</span></button>
+        </div>
+
+        <!-- Protagonist Pregnancy Banner -->
+        <div id="protag-preg-box" class="preg-banner hidden">
+          <div class="preg-banner-top">
+            <span>身懷有孕</span>
+            <span id="protag-preg-month">1 / 10 月</span>
+          </div>
+          <div class="bar-track"><div id="protag-preg-bar" class="bar-fill bar-pink" style="width:10%"></div></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:5px;gap:6px;flex-wrap:wrap;">
+            <div id="protag-preg-father" class="preg-sub">胎兒生父：—</div>
+            <div style="display:flex;gap:4px;flex-wrap:wrap;">
+              <button type="button" id="btn-protag-prenatal" class="btn-xs">撫腹安胎</button>
+              <button type="button" id="btn-protag-prenatal-story" class="btn-xs">溫情伴孕小傳</button>
+              <button type="button" id="btn-protag-abort-enemy" class="btn-xs hidden" style="border-color:rgba(252,129,129,0.65);color:#fc8181;">飲落胎寒藥</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Protagonist Postpartum / Miscarriage Rest Banner -->
+        <div id="protag-postpartum-box" class="preg-banner hidden" style="border-color:rgba(104,211,145,0.6);background:rgba(104,211,145,0.12);">
+          <div class="preg-banner-top">
+            <span id="protag-pp-title" class="accent-jade">產後靜養保護期</span>
+            <span id="protag-pp-days">尚餘 30 日</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:5px;gap:6px;">
+            <div class="preg-sub">靜養期間暫停雙修與遠行爭鬥</div>
+            <button type="button" id="btn-protag-postpartum" class="btn-xs">溫補調理</button>
+          </div>
+        </div>
+
+        <!-- Protagonist Mortal Lifespan Crisis / Heavenly Blood-Pact Alert Banner (v42) -->
+        <div id="protag-lifespan-warn" class="preg-banner hidden" style="border-color:rgba(252,129,129,0.65);background:rgba(229,62,62,0.12);">
+          <div class="preg-banner-top">
+            <span class="accent-red" id="protag-life-title">壽元告急 · 大限逼近</span>
+            <span id="protag-life-rem" class="accent-gold">餘 20 年</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:5px;gap:6px;">
+            <div id="protag-life-sub" class="preg-sub">凡軀有限，須破境續命或向天奪壽</div>
+            <button type="button" id="btn-open-lifespan-panel" class="btn-xs" style="border-color:rgba(252,129,129,0.65);color:#fc8181;">逆命奪壽</button>
+          </div>
+        </div>
+
+        <!-- Realm & Breakthrough -->
+        <div class="stat-card card-accent-gold">
+          <div class="stat-row">
+            <span>境界</span>
+            <strong id="hud-realm" class="realm-text">練氣初階</strong>
+          </div>
+          <div class="stat-row small-row">
+            <span>靈氣 <span id="hud-exp-rate" class="muted">(+0/日)</span></span>
+            <span id="hud-exp-text">0 / 1200</span>
+          </div>
+          <div class="bar-track"><div id="hud-exp-bar" class="bar-fill bar-jade" style="width:0%"></div></div>
+
+          <div class="breakthrough-row">
+            <div class="bt-rates">
+              <div>突破機率 <strong id="hud-lvups" class="accent-gold">55%</strong></div>
+              <div id="hud-lvupd-wrap" class="hidden">渡劫死亡 <strong id="hud-lvupd" class="accent-red">0%</strong></div>
+            </div>
+            <div class="bt-btns">
+              <button type="button" id="btn-yang-lvup" class="btn-xs" title="消耗1點陽氣提升5%突破機率">+陽氣5%</button>
+              <button type="button" id="btn-breakthrough" class="btn btn-gold btn-sm" disabled>突破</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Realm-Tiered Mandatory Breakthrough Quests -->
+        <div id="hud-realm-quests-card" class="stat-card card-accent-jade">
+          <div class="card-title-row">
+            <span id="hud-rq-title">練氣期 · 築基破境試煉</span>
+            <span id="hud-rq-count" class="accent-gold">0 / 3</span>
+          </div>
+          <div id="hud-rq-list" class="realm-quest-list"></div>
+        </div>
+
+        <!-- Age & Combat Power -->
+        <div class="stat-card card-accent-crimson">
+          <div class="stat-row">
+            <span>壽元</span>
+            <div class="inline-action">
+              <strong id="hud-age">18 / 100 歲</strong>
+              <button type="button" id="btn-yang-age" class="btn-xs" title="消耗1點陽氣增加100年壽元">+百年</button>
+            </div>
+          </div>
+          <div class="stat-row" style="margin-top:8px;">
+            <span>武力</span>
+            <div class="inline-action">
+              <strong id="hud-atk">100 / 100</strong>
+              <button type="button" id="btn-quick-heal" class="btn-xs hidden" title="服用還春丹療傷">服丹</button>
+            </div>
+          </div>
+          <div class="bar-track"><div id="hud-atk-bar" class="bar-fill bar-crimson" style="width:100%"></div></div>
+        </div>
+
+        <!-- Sect 3 Skills -->
+        <div class="stat-card card-accent-purple">
+          <div class="card-title-row">
+            <span>宗門功法</span>
+            <span class="muted">耗 1 陽氣升 1 級</span>
+          </div>
+          <div id="hud-skills-list" class="skills-list"></div>
+        </div>
+
+        <!-- Protagonist Self Actions -->
+        <div class="stat-card card-accent-blue">
+          <div class="card-title-row">
+            <span>個人行動</span>
+            <span id="hud-action-label" class="accent-gold">遊歷中</span>
+          </div>
+          <div class="self-actions-grid">
+            <button type="button" id="btn-act-journey" class="btn-act active">遊歷</button>
+            <button type="button" id="btn-act-explore" class="btn-act btn-act-highlight" title="犧牲睡美容覺的時間立刻推進遊歷進度">探索推進</button>
+            <button type="button" id="btn-act-sword" class="btn-act">溫養本命劍</button>
+            <button type="button" id="btn-act-egg" class="btn-act">照料靈蛋</button>
+            <button type="button" id="btn-act-heal" class="btn-act">養傷</button>
+            <button type="button" id="btn-act-idle" class="btn-act">閒適度過</button>
+          </div>
+          <div id="hud-self-progress-wrap" class="self-progress">
+            <div class="stat-row small-row">
+              <span id="hud-self-progress-name">遊歷進度</span>
+              <span id="hud-self-progress-val">0%</span>
+            </div>
+            <div class="bar-track"><div id="hud-self-progress-bar" class="bar-fill bar-gold" style="width:0%"></div></div>
+          </div>
+          <div class="special-progress-row">
+            <span id="hud-sword-status" class="mini-pill">本命劍：靈材 2/8</span>
+            <span id="hud-egg-status" class="mini-pill">靈蛋：未獲得</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- CENTER COLUMN: Starred NPCs & Dual Cultivation / Interactions -->
+      <section id="panel-center" class="panel panel-center">
+        <div class="panel-header">
+          <div>
+            <h2>關注人物</h2>
+            <span id="hud-star-count" class="muted">1 / 10</span>
+          </div>
+          <div class="center-header-actions" style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" id="btn-batch-greet" class="btn btn-secondary btn-sm" title="每月一次向全體關注人物群發飛鶴問候">一鍵問候</button>
+            <button type="button" id="btn-open-people-quick" class="btn btn-outline btn-sm">結識與關注人物</button>
+          </div>
+        </div>
+
+        <!-- Imprisonment Alert Banner -->
+        <div id="imprison-banner" class="imprison-banner hidden">
+          <div class="imprison-title">遭心魔囚禁中</div>
+          <div id="imprison-desc" class="imprison-desc">你正被囚禁於洞府之中，無法前往他處遊歷或拜訪他人。</div>
+          <div class="imprison-btns">
+            <button type="button" id="btn-imprison-escape" class="btn btn-danger btn-sm">試圖逃離</button>
+            <button type="button" id="btn-imprison-dual" class="btn btn-pink btn-sm">與其雙修周旋</button>
+          </div>
+        </div>
+
+        <!-- Captive Cauldron Alert Banner (Protagonist Captured as Another's Cauldron) -->
+        <div id="cauldron-captive-banner" class="cauldron-banner hidden">
+          <div class="cauldron-banner-head">
+            <span class="cauldron-banner-title">身陷禁紋 · 淪為洞府爐鼎</span>
+            <span id="cauldron-captive-stats" class="cauldron-banner-stats">受困 0 日 · 戒心 70%</span>
+          </div>
+          <div id="cauldron-captive-desc" class="cauldron-banner-desc">你已被種下鎖靈禁紋囚於敵修密室，無法自主發起雙修，每 6 日（及被擄或逃脫失利時）將自動遭敵修（或多人同夥）強行採補！</div>
+          <div class="cauldron-banner-btns">
+            <button type="button" id="btn-cauld-escape" class="btn btn-danger btn-sm">強行破陣逃離</button>
+            <button type="button" id="btn-cauld-endure" class="btn btn-secondary btn-sm">忍辱蓄勢降戒心</button>
+            <button type="button" id="btn-cauld-ransom" class="btn btn-outline btn-sm">破財贖身</button>
+            <button type="button" id="btn-cauld-rescue" class="btn btn-pink btn-sm">傳訊摯愛求援</button>
+            <button type="button" id="btn-cauld-spirit" class="btn btn-gold btn-sm">召喚契約靈伴護主</button>
+          </div>
+        </div>
+
+        <!-- Urgent 30-Day NPC Rescue Countdown Alert Banners -->
+        <div id="rescue-alert-list" class="rescue-alert-list hidden"></div>
+
+        <!-- Active Interaction Progress Strip -->
+        <div id="center-act-strip" class="act-strip hidden">
+          <div class="stat-row small-row">
+            <span id="center-act-text">正在與 — 增進感情</span>
+            <span id="center-act-pct">0%</span>
+          </div>
+          <div class="bar-track"><div id="center-act-bar" class="bar-fill bar-pink" style="width:0%"></div></div>
+        </div>
+
+        <!-- Starred Quick Filter Bar -->
+        <div id="starred-filter-bar" class="filter-chips-row" style="padding:8px 12px 2px;margin-bottom:0;">
+          <button type="button" class="filter-chip active" data-sfilter="all">全部</button>
+          <button type="button" class="filter-chip" data-sfilter="spouses">正室側君</button>
+          <button type="button" class="filter-chip" data-sfilter="pregnant">有孕照料</button>
+          <button type="button" class="filter-chip" data-sfilter="canDual">紅心可雙修</button>
+          <button type="button" class="filter-chip" data-sfilter="cauldron">靜室爐鼎</button>
+        </div>
+
+        <!-- Starred Companion Cards -->
+        <div id="starred-list" class="starred-list"></div>
+      </section>
+
+      <!-- RIGHT COLUMN: World & Personal Chronicle Logs -->
+      <section id="panel-right" class="panel panel-right">
+        <div class="panel-header">
+          <h2>天下履歷</h2>
+          <div class="log-controls">
+            <label class="toggle-inline hidden">
+              <input type="checkbox" id="chk-filter-logs" />
+              <span>僅看主角</span>
+            </label>
+            <button type="button" id="btn-all-logs" class="btn btn-outline btn-xs">全部履歷</button>
+          </div>
+        </div>
+        <div id="log-filter-bar" class="filter-chips-row" style="padding:6px 12px 2px;margin-bottom:0;">
+          <button type="button" class="filter-chip active" data-lfilter="all">全部</button>
+          <button type="button" class="filter-chip" data-lfilter="protag">僅主角</button>
+          <button type="button" class="filter-chip" data-lfilter="danger">危急警示</button>
+          <button type="button" class="filter-chip" data-lfilter="romance">紅塵情緣</button>
+        </div>
+        <div id="log-list" class="log-list"></div>
+      </section>
+    </main>
+
+    <!-- Mobile / Narrow Screen Bottom Tab Bar (5-action thumb-friendly bar with live notification badges) -->
+    <nav id="mobile-tabs" class="mobile-tabs" aria-label="行動分頁">
+      <button type="button" class="mob-tab active" data-mob-panel="panel-left">修煉<span id="mob-left-badge" class="mob-badge mob-badge-gold hidden">破</span></button>
+      <button type="button" class="mob-tab" data-mob-panel="panel-center">關注<span id="mob-center-badge" class="mob-badge hidden">急</span></button>
+      <button type="button" class="mob-tab" data-mob-action="abode">洞府<span id="mob-abode-dot" class="mob-dot hidden"></span></button>
+      <button type="button" class="mob-tab" data-mob-panel="panel-right">履歷</button>
+      <button type="button" class="mob-tab" data-mob-action="hub">選單<span id="mob-hub-badge" class="mob-badge hidden">0</span></button>
+    </nav>
+  </div>
+
+  <!-- ================= MODAL OVERLAYS ================= -->
+  <div id="modal-backdrop" class="modal-backdrop hidden"></div>
+
+  <!-- Generic Overlay Modal Container (People / Person Info / Items / Ranking / Config / All Logs / Gift) -->
+  <div id="modal-sheet" class="modal-dialog modal-lg hidden" role="dialog" aria-modal="true">
+    <div class="modal-header">
+      <h3 id="modal-sheet-title">視窗</h3>
+      <button type="button" id="modal-sheet-close" class="btn-close">關閉</button>
+    </div>
+    <div id="modal-sheet-body" class="modal-body"></div>
+    <button type="button" id="btn-sheet-top" class="btn-sheet-top hidden" title="返回視窗頂部">回頂部</button>
+  </div>
+
+  <!-- Intimate Dual Cultivation Modal (Setup + Narrative Scene) -->
+  <div id="modal-intimate" class="modal-dialog modal-md hidden" role="dialog" aria-modal="true">
+    <div class="modal-header modal-header-pink">
+      <h3 id="modal-intimate-title">帳中雙修</h3>
+      <button type="button" id="modal-intimate-close" class="btn-close">關閉</button>
+    </div>
+    <div id="modal-intimate-body" class="modal-body"></div>
+  </div>
+
+  <!-- Event Decision / Alert / Child Naming Modal (Pauses simulation) -->
+  <div id="modal-event" class="modal-dialog modal-sm hidden" role="dialog" aria-modal="true">
+    <div class="modal-header">
+      <h3 id="modal-event-title">奇遇事件</h3>
+    </div>
+    <div id="modal-event-body" class="modal-body"></div>
+    <div id="modal-event-footer" class="modal-footer"></div>
+  </div>
+
+  <!-- HD Portrait Lightbox Viewer -->
+  <div id="modal-lightbox" class="lightbox-overlay hidden" role="dialog" aria-modal="true">
+    <div class="lightbox-card">
+      <img id="lightbox-img" src="" alt="高清立繪鑑賞" />
+      <div class="lightbox-caption">
+        <div>
+          <strong id="lightbox-name" class="accent-gold"></strong>
+          <span id="lightbox-meta" class="muted" style="margin-left:8px;"></span>
+        </div>
+        <button type="button" id="lightbox-close" class="btn-close">關閉 (Esc)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dynamic Floating Jade Slip Notification Card -->
+  <div id="slip-notify-banner" class="slip-notify-banner hidden" role="status" aria-live="polite"></div>
+
+  <!-- Toast Stack -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- Classic script loading (100% file:// offline compatible, zero CORS errors; cache-busted via ?v=93!) -->
+  <script src="js/names.js?v=93"></script>
+  <script src="js/data.js?v=93"></script>
+  <script src="js/portraits.js?v=93"></script>
+  <script src="js/audio.js?v=93"></script>
+  <script src="js/events.js?v=93"></script>
+  <script src="js/engine.js?v=93"></script>
+  <script src="js/ui.js?v=93"></script>
+  <script>
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.protocol === "http:")) {
+      window.addEventListener("load", function () {
+        var hadController = !!navigator.serviceWorker.controller;
+        var reloadedForSw = false;
+        navigator.serviceWorker.addEventListener("controllerchange", function () {
+          if (hadController && !reloadedForSw) {
+            reloadedForSw = true;
+            window.location.reload();
+          }
+        });
+        navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(function (reg) {
+          if (reg && reg.waiting) {
+            try { reg.waiting.postMessage({ type: "SKIP_WAITING" }); } catch (e) {}
+          }
+          if (reg && reg.update) reg.update().catch(function () {});
+          document.addEventListener("visibilitychange", function () {
+            if (!document.hidden && reg && reg.update) reg.update().catch(function () {});
+          });
+        }).catch(function () {});
+      });
+    }
+  </script>
+</body>
+</html>
